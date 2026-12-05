@@ -1,0 +1,29 @@
+{
+	"files.exclude": {
+		"**/node_modules": true,
+		"**/dist": true,
+		"**/coverage": true,
+		"**/.vitest-attachments": true
+	},
+	"search.exclude": {
+		"**/node_modules": true,
+		"**/dist": true,
+		"**/coverage": true,
+		"**/package-lock.json": true
+	},
+	"files.watcherExclude": {
+		"**/node_modules/**": true,
+		"**/dist/**": true
+	},
+	"typescript.preferences.importModuleSpecifier": "relative",
+	"material-icon-theme.folders.associations": {
+		"client": "client",
+		"server": "server",
+		"shared": "shared",
+		"mod": "plugin",
+		"world": "global",
+		"art": "images",
+		"sources": "resource",
+		"pty": "console"
+	}
+}
