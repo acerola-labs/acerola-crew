@@ -3,7 +3,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { modHint } from '../../scripts/docker-up';
 import { hookCommand, hookEntry } from '../../scripts/hooks-install';
 import {
   accountEnv,
@@ -267,7 +266,6 @@ describe('mod-install.ts (funções puras)', () => {
         action: 'warn',
         message: 'ainda com o nome antigo (marketplace codetown); o docker:up não troca sozinho: rode npm run mod:install',
       });
-      expect(modHint({ installed: true, unavailable: false })).toEqual([]);
     });
 
     it('status: mostra os restos antigos e manda rodar npm run mod:install', () => {
@@ -351,10 +349,6 @@ describe('mod-install.ts (funções puras)', () => {
     const elsewhere = planUpdate(stateOf([plugin(MOD_PLUGIN)], '/outro/clone'), o);
     expect(elsewhere.action === 'warn' && elsewhere.message).toMatch(/outra pasta \(\/outro\/clone\).*npm run mod:install/);
     expect(planUpdate(stateOf([plugin(MOD_PLUGIN)], null), o).action).toBe('warn');
-    // A dica do fim do docker:up só aparece quando ninguém instalou (e dá para saber).
-    expect(modHint({ installed: false, unavailable: false }).join('\n')).toMatch(/npm run mod:install.*2\.1\.287\+[\s\S]*usage:install e npm run hooks:install/);
-    expect(modHint({ installed: true, unavailable: false })).toEqual([]);
-    expect(modHint({ installed: false, unavailable: true })).toEqual([]);
   });
 
   it('conferência depois de instalar, mensagem de falha do CLI e status', () => {
@@ -827,7 +821,6 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
         ],
       });
       expect(fake.mutating).toEqual([]);
-      expect(modHint(res)).toEqual([]);
       expect(existsSync(join(home, '.codetown'))).toBe(true);
     });
   });
@@ -896,6 +889,5 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
     expect(res.lines).toEqual([{ level: 'info', text: 'Mod atualizado para 0.3.0 na Conta D; sessões abertas: /reload-plugins' }, hint]);
     expect(fake.mutating).toEqual(['plugin marketplace update habblaud', `plugin update ${MOD_PLUGIN} --scope user`, `plugin update ${PERMISSIONS_PLUGIN} --scope user`]);
     expect(installed('.claude-conta2')[MESSAGES_PLUGIN]).toBeUndefined();
-    expect(modHint(res)).toEqual([]);
   });
 });
