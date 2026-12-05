@@ -5,6 +5,19 @@ estão fazendo: servidor Node sem dependências de runtime (`server/`), página 
 (`shared/`). Todo texto visível passa por `tr('texto em PT')`, com as traduções em `shared/locales/` (`npm run
 i18n:check`), e toda mudança visível entra em "Não lançado" no `CHANGELOG.md`. O resto está no `CONTRIBUTING.md`.
 
+## Regra core: fluxo git 🔒
+
+Vale para todo commit, branch, push e PR deste repositório, sem exceção e sem desvio.
+
+- **Worktree sempre**: nada é salvo na pasta principal do projeto. Todo trabalho nasce em
+  `git worktree add ../<repo>-<nome> -b feature/<nome> origin/develop`.
+- **100% via PR**: `main` e `develop` não recebem commit, merge nem push direto. Tudo entra por
+  pull request com base `develop`.
+- **Commit e título do PR**: `[tipo](local): Mensagem` (tipos: feat fix docs style refactor perf test
+  build ci chore revert). Merge de release: `[merge](local): Versão X.Y.Z`.
+- **Tag**: anotada, com a mensagem exatamente `Versão X.Y.Z: <o que muda, numa frase>`.
+- **Depois do merge**: apague a worktree e a branch (`git worktree remove`, `git branch -d`).
+
 ## AVISO — Habblaud World: dados verdadeiros
 
 O código em `shared/world/` e `server/world/` decide o que o Habblaud envia ao Habblaud World. Modificá-lo (ou qualquer
