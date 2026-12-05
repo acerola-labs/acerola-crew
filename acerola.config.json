@@ -1,0 +1,17 @@
+{
+	"project": "acerola-crew",
+	"description": "O escritório virtual dos seus agentes de código, em pixel art. Web, com servidor Node.",
+	"commit": {
+		"scopes": {
+			"client": "acerola-crew/client/ (o navegador: escritório, interface e arte)",
+			"server": "acerola-crew/server/ (HTTP, PTY, fontes de agente, histórico)",
+			"shared": "acerola-crew/shared/ (tipos e código comum)",
+			"mod": "acerola-crew/mod/ (plugins do Claude Code) e .claude-plugin/",
+			"docs": "docs/ e os .md da raiz",
+			"repo": "acerola-crew/scripts/, scripts/, lefthook.yml e os arquivos de configuração da raiz",
+			"ci": ".github/workflows/",
+			"claude": ".claude/ e CLAUDE.md",
+			"deps": "atualização de dependência"
+		}
+	}
+}
