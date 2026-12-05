@@ -132,7 +132,7 @@ O recurso só existe com **bind local** (`config.ts`, `terminalOffReason`), já 
 
 - Node: `HABBLAUD_HOST` loopback (127.0.0.0/8, `::1`, `localhost`); `0.0.0.0`, `::` ou IP de rede desligam;
 - Docker: o processo sempre escuta em `0.0.0.0` dentro do container, então vale a porta publicada no host,
-  `HABBLAUD_BIND` (o `docker-compose.yml` repassa o mesmo valor ao container): loopback liga; ausente, vazia ou
+  `HABBLAUD_BIND` (o `compose.yml` repassa o mesmo valor ao container): loopback liga; ausente, vazia ou
   qualquer outra desliga;
 - `HABBLAUD_TERMINAL=0` desliga sempre; nenhuma variável liga o terminal com a porta exposta.
 

@@ -2417,7 +2417,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Codex {0} ({1}): monta {2} de {3}, somente leitura.": "Codex {0} ({1}): monta {2} desde {3}, solo lectura.",
   "{0} ainda não tem thread-writer-locks/: no container, sessão aberta = conversa modificada nos últimos 30 min (rode o docker:up de novo depois de usar o Codex).": "{0} aún no tiene thread-writer-locks/: en el contenedor, sesión abierta = conversación modificada en los últimos 30 min (vuelve a ejecutar docker:up después de usar Codex).",
   "Uso ao vivo (mod ou tap de statusline): monta {0} em {1}, somente leitura.": "Uso en vivo (mod o tap de statusline): monta {0} en {1}, solo lectura.",
-  "docker-compose.override.yml gerado.": "docker-compose.override.yml generado.",
+  "compose.override.yml gerado.": "compose.override.yml generado.",
   "Aguardando o Habblaud responder em {0}…": "Esperando a que Habblaud responda en {0}…",
   "o Habblaud não respondeu em {0} s. Veja o que aconteceu com: npm run docker:logs": "Habblaud no respondió en {0} s. Mira qué pasó con: npm run docker:logs",
   "Habblaud{0} no ar: {1}": "Habblaud{0} en línea: {1}",

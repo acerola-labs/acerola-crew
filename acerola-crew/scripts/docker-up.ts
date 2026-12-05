@@ -8,7 +8,7 @@
 // 1. Descobre os config dirs do Claude Code no host (mesma regra do servidor: ~/.claude*,
 //    CLAUDE_CONFIG_DIR ou HABBLAUD_CLAUDE_DIRS; no WSL, também os do Claude Code do Windows, só para observar)
 //    e lê os metadados das contas com detectAccounts.
-// 2. Gera o docker-compose.override.yml montando SOMENTE <conta>/projects e <conta>/sessions,
+// 2. Gera o compose.override.yml montando SOMENTE <conta>/projects e <conta>/sessions,
 //    somente leitura, em /claude/<conta>/... — nunca a pasta inteira da conta, onde ficam
 //    credenciais e configurações — e a pasta do uso capturado pelo statusline
 //    (~/.habblaud/usage, criada se faltar) em /usage, também somente leitura. Passa
@@ -38,7 +38,7 @@
 // versões anteriores, o tap de statusline (npm run usage:install). Os dois gravam os números na pasta
 // montada em /usage. Sem eles, vale o cache do /usage lido das contas ao subir.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -57,14 +57,16 @@ import { ensureServerCert, remoteTargets, remoteTlsBase, tlsPaths } from '../ser
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const HOME = process.env.HOME || homedir();
 const STATE_DIR = join(HOME, '.habblaud');
-const OVERRIDE_FILE = join(ROOT, 'docker-compose.override.yml');
-/** O .env desta pasta, que o Compose lê sozinho. */
+const COMPOSE_DIR = join(ROOT, '.config', 'docker');
+const COMPOSE_FILE = join(COMPOSE_DIR, 'compose.yml');
+const OVERRIDE_FILE = join(COMPOSE_DIR, 'compose.override.yml');
+/** O .env desta pasta. O Compose o procuraria ao lado do compose.yml, então vai explícito (--env-file). */
 const ENV_FILE = join(ROOT, '.env');
 /** Uso capturado no host pelo mod do Habblaud ou pelo tap de statusline (scripts/statusline-tap.mjs). */
 const USAGE_DIR = process.env.HABBLAUD_USAGE_DIR?.trim() ? resolve(process.env.HABBLAUD_USAGE_DIR.trim()) : join(STATE_DIR, 'usage');
 const DEFAULT_PORT = 4747;
 const HEALTH_TIMEOUT_MS = 120_000;
-/** Imagem e volume de dados como o Compose os nomeia (`name: habblaud` no docker-compose.yml). */
+/** Imagem e volume de dados como o Compose os nomeia (`name: habblaud` no compose.yml). */
 const IMAGE = 'habblaud:local';
 const DATA_VOLUME = 'habblaud_habblaud-data';
 /** O mesmo no CodeTown (até a 0.3.2), só para a migração: container_name fixo, rede padrão, volume e imagem. */
@@ -256,7 +258,7 @@ export function envFileValue(text: string, key: string): string | undefined {
   return value;
 }
 
-/** As variáveis do Habblaud World que o docker-compose.yml repassa ao container. */
+/** As variáveis do Habblaud World que o compose.yml repassa ao container. */
 const WORLD_ENV_KEYS = ['HABBLAUD_WORLD', 'HABBLAUD_WORLD_URL', 'HABBLAUD_WORLD_DEV'] as const;
 
 /**
@@ -370,7 +372,8 @@ function checkDocker(): { desktop: boolean } {
 
 function compose(args: string[], port: number): void {
   // HABBLAUD_PORT explícito: vale sobre um eventual .env na pasta do projeto.
-  const res = spawnSync('docker', ['compose', ...args], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, HABBLAUD_PORT: String(port) } });
+  const files = ['-f', COMPOSE_FILE, ...(existsSync(OVERRIDE_FILE) ? ['-f', OVERRIDE_FILE] : []), ...(existsSync(ENV_FILE) ? ['--env-file', ENV_FILE] : [])];
+  const res = spawnSync('docker', ['compose', ...files, ...args], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, HABBLAUD_PORT: String(port) } });
   if (res.error) fail(tr('não consegui rodar "docker compose {0}": {1}', [args.join(' '), res.error.message]));
   if (res.status !== 0) fail(tr('"docker compose {0}" falhou (código {1}).', [args.join(' '), res.status ?? res.signal]));
 }
@@ -575,7 +578,7 @@ async function up(opts: Options, port: number): Promise<void> {
   writeFileSync(tmp, renderOverride(mounts, new Date(), usageDir, hostTimeZone(), codexMounts, remoteTlsDir, remotePorts, hookKey, hookKeyGid), { mode: 0o600 });
   chmodSync(tmp, 0o600);
   renameSync(tmp, OVERRIDE_FILE);
-  say(tr('docker-compose.override.yml gerado.'));
+  say(tr('compose.override.yml gerado.'));
 
   const plan = planUp(inspectDocker(), opts.build);
   const { copyFailed } = runPlan(plan, port, opts.build);

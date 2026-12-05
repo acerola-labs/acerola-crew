@@ -1,5 +1,5 @@
 // Plano de montagens e override do Compose do `npm run docker:up`: o que do host entra no container e onde, os
-// metadados das contas que vão em HABBLAUD_ACCOUNTS e o texto do docker-compose.override.yml. São funções puras (a
+// metadados das contas que vão em HABBLAUD_ACCOUNTS e o texto do compose.override.yml. São funções puras (a
 // resolução dos caminhos reais é injetável), sem efeitos na carga; quem fala com o Docker e com o disco é o
 // scripts/docker-up.ts, que reexporta tudo daqui.
 import { realpathSync, statSync } from 'node:fs';
@@ -243,7 +243,7 @@ export function hostTimeZone(env: NodeJS.ProcessEnv = process.env): string | und
  * `usageDir`: pasta do host com o uso capturado pelo tap de statusline (já existente; caminho real),
  * montada somente leitura em /usage. `timeZone`: fuso do host, repassado como TZ. `codex`: montagens das contas do
  * Codex (planCodexMounts). `remoteTlsDir`: pasta do certificado do acesso remoto, montada em /remote-tls.
- * `extraPorts`: portas a publicar além das do docker-compose.yml. `hookKey`: caminho real, no host, da chave local do
+ * `extraPorts`: portas a publicar além das do compose.yml. `hookKey`: caminho real, no host, da chave local do
  * hook do Codex (só o arquivo), montada somente leitura em /keys/codex-hook.key, com esse caminho em
  * HABBLAUD_CODEX_HOOK_KEY. `hookKeyGid`: o grupo da chave, acrescentado ao processo do container (group_add) quando ele
  * só a lê pelo grupo (keyNeedsGroup).
@@ -282,7 +282,7 @@ export function renderOverride(
     ...env.map(([k, v]) => `      ${k}: ${yamlString(v)}`),
   ];
   if (hookKey && hookKeyGid !== undefined) lines.push('    group_add:', `      - ${yamlString(String(hookKeyGid))}`);
-  // O Compose junta estas portas às do docker-compose.yml.
+  // O Compose junta estas portas às do compose.yml.
   if (extraPorts.length) lines.push('    ports:', ...extraPorts.map((p) => `      - ${yamlString(p)}`));
   const binds = [...mounts, ...codex].flatMap((m) => m.binds);
   if (hookKey) binds.push({ source: hookKey, target: CONTAINER_HOOK_KEY });
