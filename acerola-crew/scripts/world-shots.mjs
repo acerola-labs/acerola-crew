@@ -24,7 +24,7 @@ const opt = (name) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const out = resolve(root, opt('out') ?? 'docs/screenshots');
+const out = resolve(root, opt('out') ?? '../docs/screenshots');
 const executablePath = opt('chromium') ?? process.env.HABBLAUD_CHROMIUM;
 
 let base = opt('url');

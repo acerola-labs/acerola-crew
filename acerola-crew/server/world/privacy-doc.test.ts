@@ -8,7 +8,7 @@ import type { HelloMessage } from '../../shared/world/protocol';
 import schemaJson from '../../shared/world/schema.json';
 import { schemaKeyPaths } from '../../shared/world/schema-validator';
 
-const DOC = readFileSync(join(import.meta.dirname, '..', '..', 'docs', 'world', 'privacidade.md'), 'utf8');
+const DOC = readFileSync(join(import.meta.dirname, '..', '..', '..', 'docs', 'world', 'privacidade.md'), 'utf8');
 const cited = (field: string) => DOC.includes(`\`${field}\``);
 
 describe('docs/world/privacidade.md', () => {
