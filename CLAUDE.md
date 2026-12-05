@@ -64,10 +64,7 @@ Antes de mexer, carregue a skill certa e siga-a:
 - **i18n**: o app usa `tr('texto em PT')` (a chave é o próprio texto), com as traduções em
   `acerola-crew/shared/locales/`, e não o Paraglide com chaves aninhadas. Por isso o check de i18n do
   padrão não está no `lefthook.yml`. A troca depende da escolha de framework do cliente.
-- **Design**: a arte em pixel art (`client/src/art/`, `client/src/world/`) usa cores próprias: é a identidade
-  do app, não interface. A interface (`ui/styles.css`, `ui/world/social.css` e 9 arquivos `.ts` de `ui/`) ainda
-  usa cores próprias e está em `design.exempt` do `acerola.config.json` como dívida: a migração para os
-  tokens do padrão tira os arquivos da lista, um a um.
+- **Design**: a arte em pixel art (`client/src/art/`, `client/src/world/`) usa cores próprias: é a identidade do app, não interface, e fica em `design.exempt`. A interface usa os tokens do padrão (`ui/theme/tokens.css`, tema escuro); as poucas cores literais que sobram em `.ts` (tema do xterm, canvas, ícones em pixel) estão marcadas com `design-allow: <motivo>` na linha. Fontes: a interface ainda usa a Pixelify Sans e a fonte do sistema, não a DM Sans do padrão.
 - **Indentação**: 2 espaços (herdada), não tab; o `.editorconfig` segue o código.
 - **Estrutura**: `client/`, `server/` e `shared/` em vez das camadas do padrão; a reorganização por camadas
   vem depois, junto com a escolha de linguagem do servidor e do framework do cliente.
