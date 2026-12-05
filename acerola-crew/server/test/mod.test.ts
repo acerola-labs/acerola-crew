@@ -1,6 +1,6 @@
-// Plugins do Claude Code no próprio repositório (.claude-plugin/marketplace.json + mod/): versões alinhadas
+// Plugins do Claude Code no próprio repositório (.claude/.claude-plugin/marketplace.json + .claude/plugins/): versões alinhadas
 // com o package.json e estrutura que o Claude Code consegue carregar. O comportamento dos mods em si é
-// testado pelo Claude Code (`claude plugin test` em mod/habblaud e mod/habblaud-mensagens); aqui fica o que o
+// testado pelo Claude Code (`claude plugin test` em .claude/plugins/habblaud e .claude/plugins/habblaud-mensagens); aqui fica o que o
 // vitest consegue conferir sem o Claude Code: arquivos, versões, o hook de permissão do plugin rodando de verdade.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -11,6 +11,8 @@ import { MAX_TIMEOUT_MS } from '../permissions/registry';
 import { posixShell } from './fixtures';
 
 const ROOT = resolve(__dirname, '../..');
+/** A .claude/ do repositório: a raiz do marketplace. */
+const CLAUDE = resolve(ROOT, '..', '.claude');
 const SH = posixShell();
 const PLUGINS = ['habblaud', 'habblaud-permissoes', 'habblaud-mensagens'];
 
@@ -20,8 +22,12 @@ function json(path: string): Rec {
   return JSON.parse(readFileSync(join(ROOT, path), 'utf8')) as Rec;
 }
 
+function claudeJson(path: string): Rec {
+  return JSON.parse(readFileSync(join(CLAUDE, path), 'utf8')) as Rec;
+}
+
 const pkg = json('package.json');
-const market = json('.claude-plugin/marketplace.json');
+const market = claudeJson('.claude-plugin/marketplace.json');
 const entries = (market.plugins as Rec[]) ?? [];
 
 /** Os hooks de settings de um hooks.json de plugin: {matcher, hooks:[{type, command, ...}]} por evento. */
@@ -46,7 +52,7 @@ describe('marketplace e plugins do Claude Code', () => {
     expect(typeof pkg.version).toBe('string');
     expect(market.version).toBe(pkg.version);
     for (const name of PLUGINS) {
-      expect(json(`mod/${name}/.claude-plugin/plugin.json`).version, name).toBe(pkg.version);
+      expect(claudeJson(`plugins/${name}/.claude-plugin/plugin.json`).version, name).toBe(pkg.version);
       const entry = entries.find((e) => e.name === name);
       if (entry?.version !== undefined) expect(entry.version, `entrada ${name}`).toBe(pkg.version);
     }
@@ -59,16 +65,16 @@ describe('marketplace e plugins do Claude Code', () => {
       const source = String(e.source);
       expect(source.startsWith('./'), source).toBe(true);
       expect(source).not.toContain('..');
-      const dir = join(ROOT, source);
+      const dir = join(CLAUDE, source);
       expect(statSync(dir).isDirectory(), source).toBe(true);
-      expect(json(join(source, '.claude-plugin/plugin.json')).name).toBe(e.name);
+      expect(claudeJson(join(source, '.claude-plugin/plugin.json')).name).toBe(e.name);
       expect(existsSync(join(dir, 'hooks', 'hooks.json')), `${source}/hooks/hooks.json`).toBe(true);
     }
   });
 
   it('hooks.json: os módulos dos mods e o script do hook de permissão existem', () => {
     for (const e of entries) {
-      const dir = join(ROOT, String(e.source));
+      const dir = join(CLAUDE, String(e.source));
       const hooksJson = join(dir, 'hooks', 'hooks.json');
       const file = JSON.parse(readFileSync(hooksJson, 'utf8')) as Rec;
       for (const m of (file.modules as string[] | undefined) ?? []) {
@@ -81,13 +87,13 @@ describe('marketplace e plugins do Claude Code', () => {
         expect(existsSync(join(dir, path!)), path).toBe(true);
       }
     }
-    expect(json('mod/habblaud/hooks/hooks.json').modules).toEqual(['./register.ts']);
-    expect(json('mod/habblaud-mensagens/hooks/hooks.json').modules).toEqual(['./register.ts']);
+    expect(claudeJson('plugins/habblaud/hooks/hooks.json').modules).toEqual(['./register.ts']);
+    expect(claudeJson('plugins/habblaud-mensagens/hooks/hooks.json').modules).toEqual(['./register.ts']);
   });
 
   it('os mods só importam arquivos deles mesmos e tipos de "claude-code" (regra do Claude Code)', () => {
     for (const mod of ['habblaud', 'habblaud-mensagens']) {
-      for (const spec of importsOf(join(ROOT, `mod/${mod}/hooks/register.ts`))) {
+      for (const spec of importsOf(join(CLAUDE, `plugins/${mod}/hooks/register.ts`))) {
         expect(spec === 'claude-code' || spec.startsWith('./') || spec.startsWith('../'), `${mod}: ${spec}`).toBe(true);
       }
     }
@@ -95,8 +101,8 @@ describe('marketplace e plugins do Claude Code', () => {
 });
 
 describe('plugin habblaud-permissoes', () => {
-  const dir = join(ROOT, 'mod/habblaud-permissoes');
-  const hooks = settingsHooks(json('mod/habblaud-permissoes/hooks/hooks.json'));
+  const dir = join(CLAUDE, 'plugins/habblaud-permissoes');
+  const hooks = settingsHooks(claudeJson('plugins/habblaud-permissoes/hooks/hooks.json'));
 
   // No plugin a espera vem do ambiente (HABBLAUD_PERMISSION_TIMEOUT), não do comando: o tempo limite do Claude Code
   // precisa caber a maior espera que o hook aceita, senão ele mata o hook antes (era 330 s e cortava em 5 min; a espera vai até 24 h).

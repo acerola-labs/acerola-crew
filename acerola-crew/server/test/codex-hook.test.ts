@@ -21,7 +21,7 @@ import { CODEX_MAIN, CODEX_THREAD, hookJson, servePermissions, type PermissionSe
 
 setQuiet(true);
 
-const HOOK = resolve(__dirname, '../../mod/habblaud-codex/hook.mjs');
+const HOOK = resolve(__dirname, '../../../.claude/plugins/habblaud-codex/hook.mjs');
 /** Chave local do hook (sintética) e uma outra, de quem não é o Habblaud desta máquina. */
 const KEY = Buffer.alloc(32, 7);
 const OTHER_KEY = Buffer.alloc(32, 8);

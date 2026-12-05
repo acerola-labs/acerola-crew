@@ -61,7 +61,7 @@ describe('hooks-install.ts (funções puras)', () => {
   });
 
   it('o script mora no plugin habblaud-permissoes; o caminho antigo (scripts/, até a 0.2) e o novo são "nossos"', () => {
-    expect(HOOK_SCRIPT.endsWith(join('mod', 'habblaud-permissoes', 'hooks', 'permission-hook.mjs'))).toBe(true);
+    expect(HOOK_SCRIPT.endsWith(join('plugins', 'habblaud-permissoes', 'hooks', 'permission-hook.mjs'))).toBe(true);
     expect(existsSync(HOOK_SCRIPT)).toBe(true);
     // O caminho antigo virou um atalho para o novo (instalações de antes da 0.3 seguem funcionando).
     expect(existsSync(LEGACY_HOOK_SCRIPT)).toBe(true);

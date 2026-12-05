@@ -45,11 +45,11 @@ npm run build
 Se a mudança alterar um plugin do Claude Code, valide também o plugin afetado:
 
 ```sh
-claude plugin validate mod/habblaud
-claude plugin test mod/habblaud
+claude plugin validate .claude/plugins/habblaud
+claude plugin test .claude/plugins/habblaud
 ```
 
-Use o caminho do plugin alterado (`mod/habblaud-permissoes` ou `mod/habblaud-mensagens`) quando for o caso.
+Use o caminho do plugin alterado (`.claude/plugins/habblaud-permissoes` ou `.claude/plugins/habblaud-mensagens`) quando for o caso.
 
 ## Abrir um pull request
 

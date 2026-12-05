@@ -20,7 +20,7 @@
 		"client": "client",
 		"server": "server",
 		"shared": "shared",
-		"mod": "plugin",
+		"plugins": "plugin",
 		"world": "global",
 		"art": "images",
 		"sources": "resource",

@@ -6,5 +6,5 @@ dist/
 acerola-crew/.config/docker/compose.override.yml
 acerola-crew/scripts/assets/.cache/
 
-# Configurações locais do Claude Code e caches de geração
-.claude/
+# Configuração local do Claude Code (o resto de .claude/ é versionado)
+.claude/settings.local.json

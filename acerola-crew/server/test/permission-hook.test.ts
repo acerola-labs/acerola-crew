@@ -13,7 +13,7 @@ import { hookJson, MAIN, servePermissions, type PermissionServer } from './permi
 
 setQuiet(true);
 
-const HOOK = resolve(__dirname, '../../mod/habblaud-permissoes/hooks/permission-hook.mjs');
+const HOOK = resolve(__dirname, '../../../.claude/plugins/habblaud-permissoes/hooks/permission-hook.mjs');
 
 /** Funções exportadas pelo hook (JavaScript puro, sem tipos). */
 interface HookModule {

@@ -1,7 +1,7 @@
 // Mensagens pelo escritório (Claude Code 2.1.287+): leva para a sessão o que você digita no Habblaud (no painel
 // do agente ou no terminal da tecla T), como se você tivesse digitado no terminal.
 //
-// O que faz, e `claude plugin validate` lista exatamente o que o módulo chama (a saída está no mod/README.md):
+// O que faz, e `claude plugin validate` lista exatamente o que o módulo chama (a saída está no .claude/plugins/README.md):
 //
 // 1. A cada 2 s, só onde a sessão desenha (`$.session.surfaces()` vazia = `claude -p`/SDK: nada a fazer) ou numa
 //    sessão do app desktop (CLAUDE_CODE_ENTRYPOINT=claude-desktop: SDK por baixo, sem superfície fora da tela), pergunta
@@ -35,7 +35,7 @@
 // $.model, $.fs, leitura da conversa nem decisão de ferramenta; a rede é só 127.0.0.1. O estado fica em variáveis
 // do módulo: um hot reload recomeça do zero (uma mensagem buscada e não confirmada falha no servidor em 30 s).
 // O Claude Code pode carregar o plugin de uma cópia só dele: os ajudantes de caminho são cópias dos de
-// mod/habblaud/hooks/register.ts, não importações.
+// .claude/plugins/habblaud/hooks/register.ts, não importações.
 //
 // Análise estática do Claude Code: cada chamada é escrita por extenso ($.noun.método), o nome do evento é
 // sempre uma string literal e `$` só é passado para funções declaradas no topo deste arquivo.
@@ -103,7 +103,7 @@ interface ModEnv {
 
 /**
  * Normaliza um caminho (barras repetidas, `.`, `..` e a barra do fim): o ambiente do mod não tem node:path. Cópia
- * de mod/habblaud: caminhos do Windows (com drive ou UNC) saem com `/` e o drive conta como raiz; nos outros, `\`
+ * de .claude/plugins/habblaud: caminhos do Windows (com drive ou UNC) saem com `/` e o drive conta como raiz; nos outros, `\`
  * é parte do nome.
  */
 export function normalizePath(p: string): string {

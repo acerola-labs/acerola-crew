@@ -6,15 +6,15 @@
 //   (opções: --dry-run, --node <caminho>, --port <n>, --timeout <s>)
 //
 // No Claude Code 2.1.287+ o mesmo hook vem pronto no plugin `habblaud-permissoes` do marketplace do
-// repositório (mod/habblaud-permissoes, que roda o MESMO script); este instalador fica para as versões
+// repositório (.claude/plugins/habblaud-permissoes, que roda o MESMO script); este instalador fica para as versões
 // anteriores e para tirar instalações antigas.
 //
-// O hook (mod/habblaud-permissoes/hooks/permission-hook.mjs) deixa aprovar ou recusar pelo escritório os
+// O hook (.claude/plugins/habblaud-permissoes/hooks/permission-hook.mjs) deixa aprovar ou recusar pelo escritório os
 // pedidos de permissão ("Do you want to…"): o Claude Code continua mostrando o diálogo no terminal e vale o
 // que você responder primeiro. Sem o Habblaud no ar ou sem nenhuma página aberta, o hook sai na hora e nada muda.
 //
 // Em <conta>/settings.json só a lista hooks.PermissionRequest muda: entra um grupo {matcher: "*", hooks:
-// [{type: "command", command: 'node "<Habblaud>/mod/habblaud-permissoes/hooks/permission-hook.mjs"', timeout,
+// [{type: "command", command: 'node "<Habblaud>/.claude/plugins/habblaud-permissoes/hooks/permission-hook.mjs"', timeout,
 // statusMessage}]} (os demais hooks e chaves ficam como estão). Antes de gravar, uma cópia vai para
 // settings.json.habblaud-backup-<data>. Rodar de novo atualiza o caminho/opções sem duplicar (e troca o
 // caminho antigo, scripts/permission-hook.mjs, de antes da 0.3, e o do nome antigo, mod/codetown-permissoes/).
@@ -27,12 +27,12 @@ import { detectNodeCommand, quotePath, readSettings, tildify, writeSettings, typ
 import { tr } from '../shared/i18n';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const HOOK_SCRIPT = join(ROOT, 'mod', 'habblaud-permissoes', 'hooks', 'permission-hook.mjs');
+export const HOOK_SCRIPT = join(ROOT, '..', '.claude', 'plugins', 'habblaud-permissoes', 'hooks', 'permission-hook.mjs');
 /** Onde o script ficava até a 0.2 (instalações antigas apontam para cá; o status avisa e manda reinstalar). */
 export const LEGACY_HOOK_SCRIPT = join(ROOT, 'scripts', 'permission-hook.mjs');
 /**
  * O hook é reconhecido pelo NOME do arquivo, em qualquer pasta: assim o caminho antigo (scripts/), o do nome
- * antigo (mod/codetown-permissoes/hooks/, que não existe mais) e o novo (mod/habblaud-permissoes/hooks/) contam
+ * antigo (mod/codetown-permissoes/hooks/, que não existe mais) e o novo (.claude/plugins/habblaud-permissoes/hooks/) contam
  * como "nosso", e install/uninstall trocam ou tiram qualquer um deles.
  */
 const HOOK_NAME = 'permission-hook.mjs';

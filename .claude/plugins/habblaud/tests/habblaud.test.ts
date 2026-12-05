@@ -1,4 +1,4 @@
-// Testes do mod do Habblaud, rodados pelo próprio Claude Code: `claude plugin test` dentro de mod/habblaud
+// Testes do mod do Habblaud, rodados pelo próprio Claude Code: `claude plugin test` dentro de .claude/plugins/habblaud
 // (sem sessão, sem login, sem rede). Os stubs respondem no lugar do Claude Code: env, relógio
 // (mock.clock), $.session.usage, $.session.id, $.session.surfaces, $.fs.write, $.http.fetch e $.ui.status.
 import type { CommandRunInput, HttpResponse, On, SessionRateLimit } from 'claude-code'

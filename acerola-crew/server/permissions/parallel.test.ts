@@ -14,7 +14,7 @@ import { ORPHAN_MS, parseDecision, PermissionRegistry, RESOLVED_KEEP_MS, WAIT_MA
 setQuiet(true);
 
 /** decisionOutput do hook do Codex (o que ele imprime para uma resposta da espera; undefined = sai sem decidir). */
-const hook = (await import(pathToFileURL(resolve(__dirname, '../../mod/habblaud-codex/hook.mjs')).href)) as { decisionOutput(result: unknown): unknown };
+const hook = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/plugins/habblaud-codex/hook.mjs')).href)) as { decisionOutput(result: unknown): unknown };
 
 const THREAD = '0199b0c0-1234-7abc-8def-0123456789ab';
 const CHILD = '0199b0c0-5678-7abc-8def-0123456789ab';

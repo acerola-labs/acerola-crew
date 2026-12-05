@@ -11,7 +11,7 @@
 // quem grava os registros (enabledPlugins e extraKnownMarketplaces no settings.json, <conta>/plugins/*.json) é o
 // Claude Code, no formato que ele conhece: este script não edita esses campos.
 //
-// O marketplace é ESTA pasta (.claude-plugin/marketplace.json na raiz do repositório), adicionado como diretório
+// O marketplace é a pasta .claude/ do repositório (.claude/.claude-plugin/marketplace.json), adicionado como diretório
 // local: o Claude Code carrega os plugins direto das pastas em mod/, sem copiar. Depois de um `git pull`, sessões
 // novas (ou /reload-plugins) já rodam o código novo; o `claude plugin update` acerta a versão registrada (o
 // `npm run docker:up` faz isso sozinho para quem já instalou).
@@ -57,6 +57,8 @@ import {
 import { tr } from '../shared/i18n';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+/** A raiz do marketplace: a .claude/ do repositório (.claude-plugin/marketplace.json e plugins/). */
+const MARKET_DIR = resolve(ROOT, '..', '.claude');
 
 /** Nome do marketplace em .claude-plugin/marketplace.json (contrato com mod/). */
 export const MARKETPLACE = 'habblaud';
@@ -981,7 +983,7 @@ async function main(): Promise<void> {
     env: process.env,
     home,
     now: new Date(),
-    root: ROOT,
+    root: MARKET_DIR,
     version: readPackageVersion(ROOT),
     claude: makeClaudeRunner(parsed.claudeCmd),
     out: (l) => console.log(l),
