@@ -9,11 +9,11 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { readEnvValue } from '../server/remote/envfile';
-import { isValidName, primaryIp } from '../server/remote/tls';
-import { tr } from '../shared/i18n';
+import { readEnvValue } from '../../server/remote/envfile';
+import { isValidName, primaryIp } from '../../server/remote/tls';
+import { tr } from '../../shared/i18n';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CHECK_MS = 20_000;
 
 /** Comando que anuncia `host` -> `ip` (undefined = sistema sem suporte). */

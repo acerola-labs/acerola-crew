@@ -38,12 +38,12 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isClaudeDir } from '../server/accounts/detect';
-import { discoverCodexDirs } from '../server/sources/codex/accounts';
+import { isClaudeDir } from '../../server/accounts/detect';
+import { discoverCodexDirs } from '../../server/sources/codex/accounts';
 import { quotePath, readSettings, tildify, writeSettings, type Settings } from './statusline-install';
-import { tr } from '../shared/i18n';
+import { tr } from '../../shared/i18n';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const HOOK_SCRIPT = join(ROOT, '..', '.claude', 'plugins', 'habblaud-codex', 'hook.mjs');
 /** O hook do Habblaud é reconhecido pelo caminho do script no comando (em qualquer pasta do repositório). */
 const HOOK_MARK = /habblaud-codex[\\/]+hook\.mjs/;

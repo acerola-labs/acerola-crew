@@ -7,5 +7,5 @@
   // Os scripts do host em TypeScript (instaladores do tap de statusline, do hook de permissão, do mod e dos
   // hooks do Codex, publicação de versão) também são
   // verificados.
-  "include": [".", "../shared", "../scripts/statusline-install.ts", "../scripts/hooks-install.ts", "../scripts/mod-install.ts", "../scripts/codex-install.ts", "../scripts/remote-setup.ts", "../scripts/remote-mdns.ts", "../scripts/release.ts"]
+  "include": [".", "../shared", "../scripts/install/statusline-install.ts", "../scripts/install/hooks-install.ts", "../scripts/install/mod-install.ts", "../scripts/install/codex-install.ts", "../scripts/install/remote-setup.ts", "../scripts/install/remote-mdns.ts", "../scripts/release/release.ts"]
 }

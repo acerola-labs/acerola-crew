@@ -40,7 +40,7 @@ export interface AccountsServiceOptions {
   now?: () => number;
   /** Intervalo de releitura do .claude.json (cache de uso). */
   refreshMs?: number;
-  /** Pasta com o uso capturado do statusline (scripts/statusline-tap.mjs). Sem ela, a fonte fica desligada. */
+  /** Pasta com o uso capturado do statusline (.claude/hooks/statusline-tap.mjs). Sem ela, a fonte fica desligada. */
   usageDir?: string;
   /** Intervalo de releitura da pasta do statusline (padrão 5 s). */
   statuslineMs?: number;

@@ -127,7 +127,7 @@ export const L = {
 export const HAS_POSIX_MODES = process.platform !== 'win32';
 
 /** Funções do tap de statusline (JavaScript puro, sem tipos). */
-const { originalShell } = (await import(pathToFileURL(resolve(__dirname, '../../scripts/statusline-tap.mjs')).href)) as { originalShell: () => string | true };
+const { originalShell } = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/hooks/statusline-tap.mjs')).href)) as { originalShell: () => string | true };
 
 /**
  * Shell em que o Claude Code roda os comandos de hooks e de statusline, para rodar o comando instalado de verdade:

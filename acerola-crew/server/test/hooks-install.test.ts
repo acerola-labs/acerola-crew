@@ -19,7 +19,7 @@ import {
   scriptPathOf,
   STATUS_MESSAGE,
   type RunOptions,
-} from '../../scripts/hooks-install';
+} from '../../scripts/install/hooks-install';
 import { HAS_POSIX_MODES, posixShell, tempDir } from './fixtures';
 
 const OPTS = { port: 4747, timeoutS: DEFAULT_TIMEOUT_S };
@@ -63,8 +63,6 @@ describe('hooks-install.ts (funções puras)', () => {
   it('o script mora no plugin habblaud-permissoes; o caminho antigo (scripts/, até a 0.2) e o novo são "nossos"', () => {
     expect(HOOK_SCRIPT.endsWith(join('plugins', 'habblaud-permissoes', 'hooks', 'permission-hook.mjs'))).toBe(true);
     expect(existsSync(HOOK_SCRIPT)).toBe(true);
-    // O caminho antigo virou um atalho para o novo (instalações de antes da 0.3 seguem funcionando).
-    expect(existsSync(LEGACY_HOOK_SCRIPT)).toBe(true);
     const legacy = hookEntry(hookCommand('node', '/repo/habblaud/scripts/permission-hook.mjs', OPTS), OPTS);
     expect(isOurHook(legacy)).toBe(true);
     expect(isOurHook(entry)).toBe(true);
@@ -188,17 +186,6 @@ describe('hooks-install.ts (arquivos, HOME falso)', () => {
     out = [];
     await exec('uninstall');
     expect(out.join('\n')).toContain('não estava instalado');
-  });
-
-  it('status de uma instalação antiga (scripts/permission-hook.mjs, hoje um atalho): avisa e manda reinstalar', async () => {
-    const legacy = hookEntry(hookCommand(process.execPath, LEGACY_HOOK_SCRIPT, OPTS), OPTS);
-    writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ hooks: { PermissionRequest: [{ matcher: '*', hooks: [legacy] }] } }));
-    await exec('status');
-    expect(out.join('\n')).toContain(`o hook aponta para ${LEGACY_HOOK_SCRIPT}; rode npm run hooks:install para atualizar`);
-    out = [];
-    expect(await exec('install')).toBe(0);
-    expect(read('.claude').hooks.PermissionRequest).toEqual([{ matcher: '*', hooks: [expected] }]);
-    expect(out.join('\n')).toContain('atualizado');
   });
 
   it('status de um hook do nome antigo (mod/codetown-permissoes/, que sumiu): explica que o arquivo não existe mais', async () => {

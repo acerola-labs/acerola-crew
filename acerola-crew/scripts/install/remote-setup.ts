@@ -14,12 +14,12 @@ import { homedir, userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { addToList, readEnvValue, updateEnv } from '../server/remote/envfile';
-import { hashPassword } from '../server/remote/password';
-import { tr } from '../shared/i18n';
-import { caFingerprint, ensureServerCert, isValidDomain, isValidName, primaryIp, remoteTargets, remoteTlsBase, tlsPaths } from '../server/remote/tls';
+import { addToList, readEnvValue, updateEnv } from '../../server/remote/envfile';
+import { hashPassword } from '../../server/remote/password';
+import { tr } from '../../shared/i18n';
+import { caFingerprint, ensureServerCert, isValidDomain, isValidName, primaryIp, remoteTargets, remoteTlsBase, tlsPaths } from '../../server/remote/tls';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ENV_FILE = join(ROOT, '.env');
 const HOME = process.env.HOME || homedir();
 export const MIN_PASSWORD = 10;

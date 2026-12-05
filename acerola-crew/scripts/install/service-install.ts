@@ -17,10 +17,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { homedir, userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { tr } from '../shared/i18n';
+import { tr } from '../../shared/i18n';
 import { tildify } from './statusline-install';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SERVER_ENTRY = join(ROOT, 'dist', 'server', 'index.js');
 export const SERVICE_NAME = 'habblaud.service';
 /** Primeira linha da unit gerada aqui: é por ela que o instalador sabe que a unit é dele. */

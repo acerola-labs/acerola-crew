@@ -22,11 +22,11 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { discoverClaudeDirs } from '../server/accounts/detect';
+import { discoverClaudeDirs } from '../../server/accounts/detect';
 import { detectNodeCommand, quotePath, readSettings, tildify, writeSettings, type Settings } from './statusline-install';
-import { tr } from '../shared/i18n';
+import { tr } from '../../shared/i18n';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const HOOK_SCRIPT = join(ROOT, '..', '.claude', 'plugins', 'habblaud-permissoes', 'hooks', 'permission-hook.mjs');
 /** Onde o script ficava até a 0.2 (instalações antigas apontam para cá; o status avisa e manda reinstalar). */
 export const LEGACY_HOOK_SCRIPT = join(ROOT, 'scripts', 'permission-hook.mjs');

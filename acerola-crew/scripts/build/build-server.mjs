@@ -1,5 +1,5 @@
 // Empacota o servidor (TypeScript) em um único arquivo ESM em dist/server e grava dist/build.json (commit e "cópia
-// modificada", ver scripts/build-info.mjs).
+// modificada", ver scripts/build/build-info.mjs).
 import { build } from 'esbuild';
 import { writeBuildInfo } from './build-info.mjs';
 

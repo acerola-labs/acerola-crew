@@ -19,7 +19,7 @@ import {
   type RunContext,
   type RunOptions,
   type UnitOptions,
-} from '../../scripts/service-install';
+} from '../../scripts/install/service-install';
 import { tempDir } from './fixtures';
 
 const OPTS: UnitOptions = {
@@ -424,7 +424,7 @@ describe('service-install.ts: defaultExec e main', () => {
 
   it('main de verdade: opção desconhecida sai com 1 e não chama o systemd', () => {
     const root = resolve(__dirname, '..', '..');
-    const r = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/service-install.ts', '--bogus'], {
+    const r = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/install/service-install.ts', '--bogus'], {
       cwd: root,
       encoding: 'utf8',
       timeout: 60_000,

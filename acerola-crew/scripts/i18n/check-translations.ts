@@ -3,11 +3,11 @@
 // Não falha o build: um texto sem tradução simplesmente aparece em PT.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { EN } from '../shared/locales/en';
-import { ES } from '../shared/locales/es';
-import { FR } from '../shared/locales/fr';
+import { EN } from '../../shared/locales/en';
+import { ES } from '../../shared/locales/es';
+import { FR } from '../../shared/locales/fr';
 
-const ROOT = join(import.meta.dirname, '..');
+const ROOT = join(import.meta.dirname, '..', '..');
 const DIRS = ['client/src', 'shared', 'server', 'scripts', '../.claude/plugins'];
 const DICTS: Record<string, Readonly<Record<string, string>>> = { en: EN, es: ES, fr: FR };
 
@@ -20,7 +20,7 @@ export function collectKeys(root = ROOT): Map<string, string[]> {
       const p = join(dir, name);
       if (statSync(p).isDirectory()) {
         if (name !== 'node_modules' && name !== 'dist' && name !== 'locales') walk(p);
-      } else if (p.endsWith('.ts') && !p.endsWith('.test.ts') && name !== 'i18n-check.ts') {
+      } else if (p.endsWith('.ts') && !p.endsWith('.test.ts') && name !== 'check-translations.ts') {
         const src = readFileSync(p, 'utf8');
         for (const m of src.matchAll(re)) {
           const key = unescapeJs(m[2]);
@@ -45,7 +45,7 @@ function unescapeJs(s: string): string {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('i18n-check.ts')) {
+if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('check-translations.ts')) {
   const only = process.argv[2];
   const keys = collectKeys();
   for (const [lang, dict] of Object.entries(DICTS)) {

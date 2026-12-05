@@ -27,7 +27,7 @@ import {
   windowsHookCommand,
   type RunContext,
   type RunOptions,
-} from '../../scripts/codex-install';
+} from '../../scripts/install/codex-install';
 import { posixShell, tempDir } from './fixtures';
 
 const CMD = hookCommand('/repo/habblaud/mod/habblaud-codex/hook.mjs');

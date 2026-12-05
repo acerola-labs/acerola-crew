@@ -27,7 +27,7 @@ export function createBuildReader(rootDir: string): () => string | undefined {
   };
 }
 
-/** O que scripts/build-server.mjs grava em dist/build.json (scripts/build-info.mjs). */
+/** O que scripts/build/build-server.mjs grava em dist/build.json (scripts/build/build-info.mjs). */
 export interface BuildStamp extends BuildInfo {
   /** Quando o build foi feito (ISO); ausente sem o arquivo. */
   builtAt?: string;
