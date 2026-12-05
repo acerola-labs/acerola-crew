@@ -24,14 +24,12 @@
 			".html"
 		],
 		"exempt": [
-			".test.ts$",
-			".d.ts$",
+			"\\.test\\.ts$",
+			"\\.d\\.ts$",
+			"/theme/",
 			"/client/src/art/",
 			"/client/src/world/",
-			"/client/src/net/world-stream.ts$",
-			"/client/src/ui/(icons|project-city|ptypane|rows|timelapse|widgets|daystats|drawer|help).ts$",
-			"/client/src/ui/styles.css$",
-			"/client/src/ui/world/social.css$"
+			"/client/src/net/world(-stream)?\\.ts$"
 		]
 	}
 }
