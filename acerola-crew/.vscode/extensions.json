@@ -1,0 +1,8 @@
+{
+	"recommendations": [
+		"vitest.explorer",
+		"editorconfig.editorconfig",
+		"ms-azuretools.vscode-docker",
+		"pkief.material-icon-theme"
+	]
+}
