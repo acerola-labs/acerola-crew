@@ -6,12 +6,32 @@
 			"client": "acerola-crew/client/ (o navegador: escritório, interface e arte)",
 			"server": "acerola-crew/server/ (HTTP, PTY, fontes de agente, histórico)",
 			"shared": "acerola-crew/shared/ (tipos e código comum)",
-			"mod": "acerola-crew/mod/ (plugins do Claude Code) e .claude-plugin/",
+			"mod": ".claude/plugins/ (plugins do Claude Code) e .claude/.claude-plugin/",
 			"docs": "docs/ e os .md da raiz",
 			"repo": "acerola-crew/scripts/, scripts/, lefthook.yml e os arquivos de configuração da raiz",
 			"ci": ".github/workflows/",
 			"claude": ".claude/ e CLAUDE.md",
 			"deps": "atualização de dependência"
 		}
+	},
+	"design": {
+		"scan": [
+			"acerola-crew/client/src"
+		],
+		"extensions": [
+			".ts",
+			".css",
+			".html"
+		],
+		"exempt": [
+			".test.ts$",
+			".d.ts$",
+			"/client/src/art/",
+			"/client/src/world/",
+			"/client/src/net/world-stream.ts$",
+			"/client/src/ui/(icons|project-city|ptypane|rows|timelapse|widgets|daystats|drawer|help).ts$",
+			"/client/src/ui/styles.css$",
+			"/client/src/ui/world/social.css$"
+		]
 	}
 }
