@@ -54,16 +54,10 @@ export interface ServerConfig {
   updateCheck: boolean;
   /** Observa as sessões do Codex (sources/codex/); HABBLAUD_CODEX=0 desliga. */
   codex: boolean;
-  /** Observa as sessões da CLI do Grok Build (sources/grok/); HABBLAUD_GROK=0 desliga. */
-  grok: boolean;
   /** Servidor do OpenCode observado (sources/opencode/); ausente = desligada (sem HABBLAUD_OPENCODE_URL). */
   opencode?: OpenCodeConfig;
   /** Por que a fonte do OpenCode ficou desligada com a configuração errada (vai para o log ao iniciar). */
   opencodeWarning?: string;
-  /** Aceita agentes externos (POST /api/external/events, sources/external/); HABBLAUD_EXTERNAL=0 desliga. */
-  external: boolean;
-  /** Minutos sem eventos até um agente externo sair sozinho (HABBLAUD_EXTERNAL_TTL; padrão 30). */
-  externalTtlMin?: number;
   /**
    * Canal paralelo de aprovação do Codex (sources/codex/appserver/service.ts: junta-se ao daemon do app-server que o
    * TUI já subiu): o Codex ligado, fora do Docker, a trava do terminal e HABBLAUD_CODEX_APPSERVER sem desligar (ver
@@ -137,12 +131,6 @@ export function parseOpenCodeConfig(env: NodeJS.ProcessEnv): { config?: OpenCode
     password = env.HABBLAUD_OPENCODE_PASSWORD?.trim() || undefined;
   }
   return { config: { url: url.origin, ...(password ? { password } : {}) } };
-}
-
-/** HABBLAUD_EXTERNAL_TTL: minutos (inteiro de 1 a 1440); inválido ou ausente = o padrão da fonte. */
-export function externalTtlOf(v: string | undefined): number | undefined {
-  const n = Number.parseInt(v?.trim() ?? '', 10);
-  return Number.isInteger(n) && n >= 1 && n <= 1440 ? n : undefined;
 }
 
 export function isTruthy(v: string | undefined): boolean {
@@ -331,11 +319,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     repo: pkg.repo,
     updateCheck: !env.HABBLAUD_UPDATE_CHECK?.trim() || isTruthy(env.HABBLAUD_UPDATE_CHECK),
     codex: !env.HABBLAUD_CODEX?.trim() || isTruthy(env.HABBLAUD_CODEX),
-    grok: !env.HABBLAUD_GROK?.trim() || isTruthy(env.HABBLAUD_GROK),
     opencode: opencode.config,
     opencodeWarning: opencode.warning,
-    external: !env.HABBLAUD_EXTERNAL?.trim() || isTruthy(env.HABBLAUD_EXTERNAL),
-    externalTtlMin: externalTtlOf(env.HABBLAUD_EXTERNAL_TTL),
     codexAppServer: codexAppServerOffReason(env, host, inDocker) === undefined,
     remote: remote.config,
     remoteWarning: remote.warning,
