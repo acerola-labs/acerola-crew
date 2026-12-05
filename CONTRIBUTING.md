@@ -53,6 +53,9 @@ Use o caminho do plugin alterado (`mod/habblaud-permissoes` ou `mod/habblaud-men
 
 ## Abrir um pull request
 
+- Trabalhe numa worktree (`git worktree add ../<repo>-<nome> -b feature/<nome> origin/develop`): nada é salvo na
+  pasta principal do projeto. O PR tem como base a `develop`; nada vai direto para a `main` nem para a `develop`.
+- O título segue o commit: `[tipo](local): Mensagem`.
 - Use um título claro e explique o problema, a mudança e como ela foi verificada.
 - Referencie a issue relacionada, se houver.
 - Para mudanças visuais, inclua uma captura de tela ou um GIF, se ajudar a mostrar o resultado. Faça as capturas no
