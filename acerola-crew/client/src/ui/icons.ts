@@ -297,7 +297,7 @@ export const ICONS = {
       '.#.sss.#.',
       '#########',
     ],
-    { '#': 'currentColor', s: '#f7c76b' },
+    { '#': 'currentColor', s: '#f7c76b' }, // design-allow: paleta do ícone em pixel desenhado em SVG inline
   ),
   // Janela de terminal com o prompt ">_".
   terminal: pixelIcon([
@@ -349,7 +349,7 @@ export const FALLBACK_MARK = pixelIcon(
     '..#llllddllll#..',
     '################',
   ],
-  { '#': '#2b3550', l: '#dfe6f2', r: '#ff8a5b', w: '#ffd36b', b: '#7cc8ff', d: '#3a4566' },
+  { '#': '#2b3550', l: '#dfe6f2', r: '#ff8a5b', w: '#ffd36b', b: '#7cc8ff', d: '#3a4566' }, // design-allow: paleta do ícone em pixel desenhado em SVG inline
   'ui-px-icon ui-mark',
 );
 
@@ -369,4 +369,4 @@ export const WORDMARK_ROWS = [
   's...s..ssss.ssss..ssss..sss..ssss..ssss..ssss',
 ] as const;
 
-export const WORDMARK = pixelIcon(WORDMARK_ROWS, { s: 'rgba(6, 8, 14, 0.62)', c: '#f4f1ea', t: '#fac665' }, 'ui-wordmark');
+export const WORDMARK = pixelIcon(WORDMARK_ROWS, { s: 'rgba(6, 8, 14, 0.62)', c: '#f4f1ea', t: '#fac665' }, 'ui-wordmark'); // design-allow: paleta do ícone em pixel desenhado em SVG inline

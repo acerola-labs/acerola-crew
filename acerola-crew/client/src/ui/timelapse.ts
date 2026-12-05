@@ -527,14 +527,14 @@ export class TimelapsePlayer implements UiComponent {
     const max = Math.max(1, ...buckets.map((b) => b.present));
     const bw = Math.max(1, (BUCKET_MS / span) * w + 0.5);
     const css = getComputedStyle(this.ctx.root);
-    const working = css.getPropertyValue('--st-working').trim() || '#4fd18b';
-    const waiting = css.getPropertyValue('--st-waiting').trim() || '#ffb547';
+    const working = css.getPropertyValue('--st-working').trim() || '#4fd18b'; // design-allow: canvas 2D: fillStyle só aceita cor literal
+    const waiting = css.getPropertyValue('--st-waiting').trim() || '#ffb547'; // design-allow: canvas 2D: fillStyle só aceita cor literal
     for (const b of buckets) {
       const bx = x(b.at);
       const hp = Math.round((b.present / max) * (hgt - 3));
       const hw = Math.round((b.working / max) * (hgt - 3));
       if (hp) {
-        g.fillStyle = 'rgba(160, 176, 210, 0.28)';
+        g.fillStyle = 'rgba(160, 176, 210, 0.28)'; // design-allow: canvas 2D: fillStyle só aceita cor literal
         g.fillRect(bx, hgt - hp, bw, hp);
       }
       if (hw) {

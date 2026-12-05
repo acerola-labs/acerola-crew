@@ -75,7 +75,7 @@ export function updateAgentRow(
   if (!r) return;
   row.dataset.id = agent.id;
   updateAvatar(r.avatar, agent, r.size);
-  setStyleVar(row, '--acc', account?.color ?? '#8b98b3');
+  setStyleVar(row, '--acc', account?.color ?? 'var(--muted-foreground)');
   setText(r.name, agent.name);
   updateAccountChip(r.chip, account, agent.account, agent.provider);
   updateRoleBadge(r.role, agent);
