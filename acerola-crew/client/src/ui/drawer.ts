@@ -553,7 +553,7 @@ class AgentView {
     const codex = provider === 'codex';
 
     updateAvatar(this.avatar, a, 'lg');
-    setStyleVar(this.avatar, '--acc', account?.color ?? '#8b98b3');
+    setStyleVar(this.avatar, '--acc', account?.color ?? 'var(--muted-foreground)');
     setText(this.name, a.name);
     this.character.render(a, !!live);
     setText(this.role, roleLabel(a));

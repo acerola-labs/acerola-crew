@@ -575,7 +575,7 @@ export class DayPanel implements UiComponent {
     for (const w of rows) {
       const acc = accounts.get(w.account);
       const chip = h('span', { class: 'ui-acc-chip', text: acc?.short ?? '?', title: acc?.name ?? w.account });
-      setStyleVar(chip, '--acc', acc?.color ?? '#8b98b3');
+      setStyleVar(chip, '--acc', acc?.color ?? 'var(--muted-foreground)');
       if (this.isCodexAccount(w.account)) chip.dataset.provider = 'codex';
       list.append(
         h(

@@ -14,7 +14,7 @@ import { tr } from '../../../shared/i18n';
 const STREET_ICON = pixelIcon(['.......##.', '.##....##.', '.##.#####.', '.##.#.#.#.', '####.....#', '#..##.#.##', '####.....#', '#..##.#.##', '##########']);
 const SIZES_URL = '/api/projects';
 const SIZES_TTL_MS = 60_000;
-const DISTRICT_COLORS: Record<string, string> = { 'C:': '#5fb3ff', 'D:': '#7be0a4', '/': '#7be0a4' };
+const DISTRICT_COLORS: Record<string, string> = { 'C:': '#5fb3ff', 'D:': '#7be0a4', '/': '#7be0a4' }; // design-allow: cor de distrito, dado do mapa da cidade desenhado em canvas
 
 /** Resposta de GET /api/projects (o resto é ignorado). */
 export function parseProjectSizes(raw: unknown): ProjectSize[] {
@@ -211,7 +211,7 @@ export class ProjectCity implements UiComponent {
       tick: this.tick,
       hover: this.hover,
       selected: this.ctx.world.getProject?.() ?? null,
-      accent: DISTRICT_COLORS[this.district ?? ''] ?? '#c79aff',
+      accent: DISTRICT_COLORS[this.district ?? ''] ?? '#c79aff', // design-allow: cor de distrito, dado do mapa da cidade desenhado em canvas
     });
   }
 

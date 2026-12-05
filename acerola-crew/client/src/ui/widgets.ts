@@ -19,7 +19,7 @@ export function createAccountChip(size: 'sm' | 'md' | 'lg' = 'sm'): HTMLElement 
 export function updateAccountChip(chip: HTMLElement, account: AccountInfo | undefined, fallbackId = '', provider?: Provider): void {
   const p = accountProvider(account, fallbackId, provider);
   setText(chip, account?.short ?? fallbackShort(fallbackId, p));
-  setStyleVar(chip, '--acc', account?.color ?? '#8b98b3');
+  setStyleVar(chip, '--acc', account?.color ?? 'var(--muted-foreground)');
   setAttr(chip, 'data-provider', p === 'codex' ? 'codex' : null);
   const label = accountChipLabel(account, fallbackId, p);
   setTitle(chip, label);
