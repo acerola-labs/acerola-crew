@@ -347,8 +347,8 @@ describe('docker-up: Codex — índice das sessões, conta sem sessions/ e HABBL
     expect(codexDisabled({ HABBLAUD_CODEX: '' }, 'HABBLAUD_CODEX=0')).toBe(false);
   });
 
-  it('docker-compose.yml repassa HABBLAUD_CODEX (do ambiente ou do .env) ao servidor no container', () => {
-    const yml = readFileSync(join(ROOT, 'docker-compose.yml'), 'utf8');
+  it('compose.yml repassa HABBLAUD_CODEX (do ambiente ou do .env) ao servidor no container', () => {
+    const yml = readFileSync(join(ROOT, '.config', 'docker', 'compose.yml'), 'utf8');
     expect(yml).toMatch(/^ {6}HABBLAUD_CODEX: \$\{HABBLAUD_CODEX:-\}\r?$/m);
   });
 });
