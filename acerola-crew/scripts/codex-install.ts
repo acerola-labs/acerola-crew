@@ -5,7 +5,7 @@
 //   npm run codex:status      # mostra, por pasta, se os grupos estão lá e se o Habblaud está respondendo
 //   (opções: --dry-run, --conta <id>, --port <n>, --espera <s>)
 //
-// O hook (mod/habblaud-codex/hook.mjs) manda ao escritório o que as sessões do Codex fazem (SessionStart,
+// O hook (.claude/plugins/habblaud-codex/hook.mjs) manda ao escritório o que as sessões do Codex fazem (SessionStart,
 // UserPromptSubmit, PreToolUse, PostToolUse, Stop, SubagentStart, SubagentStop, SessionEnd) e deixa aprovar ou recusar
 // pelo escritório os pedidos de aprovação (PermissionRequest): o Codex espera o hook por até a espera configurada
 // (padrão 25 s) e, sem decisão, segue a aprovação normal no terminal.
@@ -15,7 +15,7 @@
 //
 // Em <pasta>/hooks.json ({description?, hooks: {<Evento>: [{matcher?, hooks: [handler]}]}}) só mudam as listas dos
 // eventos acima: entra, no FIM da lista de cada um, um grupo sem matcher com o handler
-// {type: "command", command: 'node "<Habblaud>/mod/habblaud-codex/hook.mjs"', ...}. O resto do arquivo fica como
+// {type: "command", command: 'node "<Habblaud>/.claude/plugins/habblaud-codex/hook.mjs"', ...}. O resto do arquivo fica como
 // está. Antes de gravar, uma cópia vai para hooks.json.habblaud-backup-<data>.
 //
 // Windows: o Codex roda cada hook como `pwsh.exe -NoProfile -Command "<comando>"` (sem shell configurado, `cmd /C`).
@@ -44,7 +44,7 @@ import { quotePath, readSettings, tildify, writeSettings, type Settings } from '
 import { tr } from '../shared/i18n';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const HOOK_SCRIPT = join(ROOT, 'mod', 'habblaud-codex', 'hook.mjs');
+export const HOOK_SCRIPT = join(ROOT, '..', '.claude', 'plugins', 'habblaud-codex', 'hook.mjs');
 /** O hook do Habblaud é reconhecido pelo caminho do script no comando (em qualquer pasta do repositório). */
 const HOOK_MARK = /habblaud-codex[\\/]+hook\.mjs/;
 export const DEFAULT_PORT = 4747;

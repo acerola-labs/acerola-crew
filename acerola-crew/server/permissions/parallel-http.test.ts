@@ -17,7 +17,7 @@ import type { ParallelSink } from './registry';
 setQuiet(true);
 
 /** run() do hook do Codex: manda o evento e decide (ou não) o PermissionRequest; devolve a saída a imprimir. */
-const hook = (await import(pathToFileURL(resolve(__dirname, '../../mod/habblaud-codex/hook.mjs')).href)) as { run(env: NodeJS.ProcessEnv, stdinText: string): Promise<unknown> };
+const hook = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/plugins/habblaud-codex/hook.mjs')).href)) as { run(env: NodeJS.ProcessEnv, stdinText: string): Promise<unknown> };
 
 type DecideReply = Awaited<ReturnType<ParallelSink['decide']>>;
 

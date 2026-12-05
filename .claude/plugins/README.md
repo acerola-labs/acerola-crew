@@ -1,6 +1,6 @@
 # Plugins do Claude Code do Habblaud
 
-O repositório é também um marketplace de plugins do Claude Code: `.claude-plugin/marketplace.json` (na raiz)
+O repositório é também um marketplace de plugins do Claude Code: `.claude/.claude-plugin/marketplace.json`
 lista o marketplace `habblaud` com três plugins, um em cada pasta daqui: o mod `habblaud` (só observa),
 `habblaud-permissoes` (responder permissões pelo escritório) e `habblaud-mensagens` (mandar mensagens pelo
 escritório). O `npm run mod:install` instala os três; `--sem-permissoes` e `--sem-mensagens` deixam o seu de fora.
@@ -44,7 +44,7 @@ sem configuração, português). O motivo da espera vem do servidor e segue o id
 
 ### O que ele acessa
 
-Saída de `claude plugin validate --strict mod/habblaud` (a análise estática que o Claude Code faz antes de
+Saída de `claude plugin validate --strict .claude/plugins/habblaud` (a análise estática que o Claude Code faz antes de
 carregar o módulo; nada fora desta lista é chamado):
 
 ```
@@ -76,7 +76,7 @@ pelo celular longe do computador, ponha `"env": { "HABBLAUD_PERMISSION_TIMEOUT":
 conta: vale para as sessões abertas depois. Subagentes em segundo plano só mostram o diálogo quando o hook termina,
 por isso o padrão continua 5 min. Precisa de `node` 22+ no `PATH` da sessão.
 
-`claude plugin validate --strict mod/habblaud-permissoes`: `✔ Validation passed` (o validador também confere o
+`claude plugin validate --strict .claude/plugins/habblaud-permissoes`: `✔ Validation passed` (o validador também confere o
 esquema do `hooks.json`).
 
 ## `habblaud-mensagens` — mensagens pelo escritório
@@ -117,7 +117,7 @@ mas não o instala sozinho: numa conta com o mod e sem ele, só dá a dica de ro
 
 ### O que ele acessa
 
-Saída de `claude plugin validate --strict mod/habblaud-mensagens`:
+Saída de `claude plugin validate --strict .claude/plugins/habblaud-mensagens`:
 
 ```
 ❯ ./register.ts hooks: session.start
@@ -140,12 +140,12 @@ consegue mandar uma mensagem às sessões com o plugin: por isso a trava local.
 ## Desenvolver
 
 ```bash
-claude --plugin-dir mod/habblaud                     # carrega o mod numa sessão, sem instalar (recarrega ao salvar)
-claude -p "/habblaud" --plugin-dir mod/habblaud      # testa o comando sem sessão interativa (não chama o modelo)
-cd mod/habblaud && claude plugin test                # testes do mod (tests/*.test.ts), sem sessão, login nem rede
-cd mod/habblaud-mensagens && claude plugin test      # idem para o plugin de mensagens
-claude plugin validate --strict mod/habblaud         # análise estática + manifesto (idem para as outras pastas e .)
-npx tsc -p mod/habblaud                              # tipos (depois de carregar o mod uma vez com --plugin-dir)
+claude --plugin-dir .claude/plugins/habblaud                     # carrega o mod numa sessão, sem instalar (recarrega ao salvar)
+claude -p "/habblaud" --plugin-dir .claude/plugins/habblaud      # testa o comando sem sessão interativa (não chama o modelo)
+cd .claude/plugins/habblaud && claude plugin test                # testes do mod (tests/*.test.ts), sem sessão, login nem rede
+cd .claude/plugins/habblaud-mensagens && claude plugin test      # idem para o plugin de mensagens
+claude plugin validate --strict .claude/plugins/habblaud         # análise estática + manifesto (idem para as outras pastas e .)
+npx tsc -p .claude/plugins/habblaud                              # tipos (depois de carregar o mod uma vez com --plugin-dir)
 ```
 
 Ao carregar um mod, o Claude Code grava os tipos da versão instalada em `<pasta>/.claude-plugin/types/` e um

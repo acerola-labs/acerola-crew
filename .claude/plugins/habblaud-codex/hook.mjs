@@ -4,7 +4,7 @@
 // (PermissionRequest). `npm run codex:install` acrescenta em <CODEX_HOME>/hooks.json, no FIM da lista de cada evento,
 // um grupo que roda:
 //
-//   node "/caminho/do/habblaud/mod/habblaud-codex/hook.mjs"
+//   node "/caminho/do/habblaud/.claude/plugins/habblaud-codex/hook.mjs"
 //
 // O comando nunca leva opções: o Codex guarda a confiança de cada hook (aprovada por você em /hooks) num hash que
 // inclui o comando. Porta e espera ficam em ~/.habblaud/codex-hook.json ({port, permissionTimeoutS}, gravado pelo

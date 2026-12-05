@@ -1,7 +1,7 @@
 // Mod do Habblaud (Claude Code 2.1.287+): liga cada sessão ao escritório sem ler a conversa.
 //
 // Faz três coisas pequenas, e `claude plugin validate` lista exatamente o que o módulo chama (a saída
-// está no mod/README.md):
+// está no .claude/plugins/README.md):
 //
 // 1. Uso do plano (substitui o tap de statusline): em `session.start` e a cada `session.measure`
 //    (depois de cada turno e quando um limite anda um ponto inteiro) grava
