@@ -5,7 +5,7 @@
 #
 # The admin unlocks their own machine from the branch guard with:  git config project.admin true
 #
-# The design and i18n checks of the standard file come in with the rules stage.
+# The i18n check of the standard file does not apply yet: the Crew still translates with tr() (see CLAUDE.md).
 
 commit-msg:
   commands:
@@ -16,6 +16,10 @@ pre-commit:
   commands:
     branch:
       run: sh scripts/git/branch-guard.sh commit
+    design:
+      # UI files only; folders and exemptions live in acerola.config.json.
+      glob: '*.{ts,css,html}'
+      run: node scripts/design/check-design.mjs {staged_files}
 
 pre-merge-commit:
   commands:

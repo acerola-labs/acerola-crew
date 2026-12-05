@@ -32,6 +32,10 @@ jobs:
           cache: npm
           cache-dependency-path: acerola-crew/package-lock.json
 
+      - name: Design (guarda de cor por token)
+        run: node scripts/design/check-design.mjs
+        working-directory: .
+
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
