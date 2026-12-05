@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mdnsCommand } from '../../scripts/remote-mdns';
 import { parseArgs, passwordProblem, remoteEnv, urlFor } from '../../scripts/remote-setup';
-import { remotePortsFrom, renderOverride } from '../../scripts/docker-up';
 import { startRemoteListener, type RemoteListener } from '../http/remote';
 import { setQuiet } from '../log';
 import { HAS_POSIX_MODES, tempDir } from '../test/fixtures';
@@ -94,23 +93,6 @@ describe('setup e anúncio', () => {
     });
     expect(mdnsCommand('linux', 'myclaude', '192.168.1.10', 443)).toEqual({ cmd: 'avahi-publish', args: ['-a', '-R', 'myclaude.local', '192.168.1.10'] });
     expect(mdnsCommand('win32', 'myclaude', '192.168.1.10', 443)).toBeUndefined();
-  });
-  it('docker-up monta SÓ a pasta do certificado do servidor, somente leitura', () => {
-    const yaml = renderOverride([], new Date(0), undefined, undefined, [], '/h/.habblaud/remote-tls/server');
-    expect(yaml).toContain('source: "/h/.habblaud/remote-tls/server"');
-    expect(yaml).toContain('target: "/remote-tls"');
-    expect(yaml).not.toContain('remote-tls/ca');
-  });
-  it('só publica a porta remota (e a do redirecionamento http:// -> https://) com o acesso configurado', () => {
-    expect(remotePortsFrom('')).toEqual([]);
-    expect(remotePortsFrom('HABBLAUD_REMOTE_PORT=443\nHABBLAUD_REMOTE_HTTP_PORT=80\n')).toEqual([]);
-    expect(remotePortsFrom('HABBLAUD_REMOTE_USER=ana\nHABBLAUD_REMOTE_PORT=443\nHABBLAUD_REMOTE_HTTP_PORT=80\nHABBLAUD_REMOTE_BIND=0.0.0.0\n')).toEqual([
-      '0.0.0.0:443:4748',
-      '0.0.0.0:80:4748',
-    ]);
-    expect(remotePortsFrom('HABBLAUD_REMOTE_USER=ana\n')).toEqual(['127.0.0.1:4748:4748']);
-    const yaml = renderOverride([], new Date(0), undefined, undefined, [], undefined, ['0.0.0.0:80:4748']);
-    expect(yaml).toMatch(/    ports:\n      - "0\.0\.0\.0:80:4748"/);
   });
 });
 

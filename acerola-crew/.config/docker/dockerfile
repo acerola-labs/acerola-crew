@@ -2,9 +2,7 @@
 #
 # Habblaud em container: escritório virtual dos agentes do Claude Code.
 #
-# Use `npm run docker:up` (scripts/docker-up.ts): ele detecta as contas do Claude Code no host,
-# gera o compose.override.yml com as montagens SOMENTE LEITURA de <conta>/projects,
-# <conta>/sessions e ~/.habblaud/usage e sobe o serviço. Este dockerfile sozinho não monta nada do host.
+# Suba com o compose (.config/docker/compose.yml). Este dockerfile sozinho não monta nada do host.
 
 # ---------------------------------------------------------------------------------------------
 # Estágio 1: compila o cliente (Vite) e empacota o servidor (esbuild) em dist/.
@@ -27,7 +25,7 @@ RUN npm run build
 # ---------------------------------------------------------------------------------------------
 FROM node:24-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS runtime
 
-# HABBLAUD_USAGE_DIR: onde o docker-up monta (somente leitura) o uso capturado pelo tap de statusline.
+# HABBLAUD_USAGE_DIR: onde o uso capturado pelo mod ou pelo tap de statusline é montado (somente leitura).
 ENV NODE_ENV=production \
     HABBLAUD_HOST=0.0.0.0 \
     HABBLAUD_PORT=4747 \

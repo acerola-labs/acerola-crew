@@ -1,17 +1,9 @@
-# Habblaud no Docker local.
+# Habblaud no Docker.
 #
-# Suba com `npm run docker:up`: o script detecta as contas do Claude Code no host e gera o
-# compose.override.yml (fora do controle de versão) com:
-#   - montagens SOMENTE LEITURA de <conta>/projects e <conta>/sessions em /claude/<conta>/...
-#     (nunca a pasta inteira da conta: lá ficam credenciais e configurações) e de ~/.habblaud/usage
-#     (uso de 5h/semanal capturado pelo tap de statusline) em /usage;
-#   - do Codex, SOMENTE <pasta>/sessions, <pasta>/archived_sessions, <pasta>/thread-writer-locks e o arquivo
-#     <pasta>/session_index.jsonl em /codex/<conta>/... (nunca a pasta inteira: auth.json, config.toml,
-#     history.jsonl, logs e os bancos SQLite ficam no host); a pasta sem sessions/ fica de fora;
-#   - com alguma conta do Codex, SÓ o arquivo ~/.habblaud/codex-hook.key (a chave local do hook do Codex, criada se
-#     faltar) em /keys/codex-hook.key, somente leitura;
-#   - HABBLAUD_CLAUDE_DIRS, HABBLAUD_CODEX_DIRS, HABBLAUD_CODEX_HOOK_KEY, HABBLAUD_ACCOUNTS e HABBLAUD_USAGE_DIR.
-# O docker:up passa o override ao Compose com -f, junto com o compose.yml.
+#   docker compose -f acerola-crew/.config/docker/compose.yml up --build -d
+#
+# O container não enxerga o seu computador: as sessões do Claude Code e do Codex só aparecem se as pastas delas forem
+# montadas, SOMENTE LEITURA, num compose.override.yml (fora do controle de versão, passado com -f junto com este).
 name: habblaud
 
 services:
@@ -27,8 +19,7 @@ services:
     # (HABBLAUD_BIND=0.0.0.0 no .env libera a rede local; veja o README).
     ports:
       - "${HABBLAUD_BIND:-127.0.0.1}:${HABBLAUD_PORT:-4747}:4747"
-      # A porta do acesso pelo celular (com login) só é publicada depois do npm run remote:setup: quem a junta é o
-      # compose.override.yml que o docker:up gera.
+      # A porta do acesso pelo celular (com login) só é publicada junto, num compose.override.yml.
     volumes:
       - habblaud-data:/data
     # Opções que podem vir do .env (ou do ambiente) para dentro do container.
@@ -44,11 +35,9 @@ services:
       # 0 desliga a verificação de versão nova (consulta às releases no GitHub a cada 6 h).
       HABBLAUD_UPDATE_CHECK: ${HABBLAUD_UPDATE_CHECK:-}
       HABBLAUD_LANG: ${HABBLAUD_LANG:-}
-      # 0 desliga as sessões do Codex no escritório. Vale também só no .env: o docker:up lê o mesmo valor (o do
-      # ambiente vence, como aqui) e aí não monta nada do Codex.
+      # 0 desliga as sessões do Codex no escritório. Vale também só no .env.
       HABBLAUD_CODEX: ${HABBLAUD_CODEX:-}
-      # 1 liga o Novo agente pelo escritório (no Docker, quem começa a sessão é o auxiliar do host, npm run
-      # codex:bridge; o terminal interativo em si não roda no container).
+      # 1 liga o Novo agente pelo escritório (o terminal interativo em si não roda no container).
       HABBLAUD_PTY: ${HABBLAUD_PTY:-}
       # Acesso remoto com login (server/http/remote.ts).
       HABBLAUD_REMOTE_USER: ${HABBLAUD_REMOTE_USER:-}
