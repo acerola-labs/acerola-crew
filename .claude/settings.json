@@ -1,0 +1,28 @@
+{
+	"hooks": {
+		"SessionStart": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/design/check-design.mjs --summary",
+						"timeout": 10
+					}
+				]
+			}
+		],
+		"PostToolUse": [
+			{
+				"matcher": "Edit|Write|MultiEdit",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/design/check-design.mjs --hook",
+						"timeout": 20,
+						"statusMessage": "Conferindo o design Acerola…"
+					}
+				]
+			}
+		]
+	}
+}
