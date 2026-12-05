@@ -4,7 +4,7 @@ dist/
 *.log
 .env
 docker-compose.override.yml
-scripts/assets/.cache/
+acerola-crew/scripts/assets/.cache/
 
 # Configurações locais do Claude Code e caches de geração
 .claude/

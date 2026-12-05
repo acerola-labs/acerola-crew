@@ -2,9 +2,9 @@
 # Documentação: https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 version: 2
 updates:
-  # Dependências npm (package.json e package-lock.json na raiz)
+  # Dependências npm (package.json e package-lock.json em acerola-crew/)
   - package-ecosystem: "npm"
-    directory: "/"
+    directory: "/acerola-crew"
     schedule:
       interval: "weekly"
     ignore:
@@ -15,7 +15,7 @@ updates:
 
   # Imagens base do Dockerfile (node:24-alpine)
   - package-ecosystem: "docker"
-    directory: "/"
+    directory: "/acerola-crew"
     schedule:
       interval: "weekly"
     ignore:
