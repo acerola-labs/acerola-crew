@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hookCommand, hookEntry, STATUS_MESSAGE } from '../../scripts/hooks-install';
+import { hookCommand, hookEntry, STATUS_MESSAGE } from '../../scripts/install/hooks-install';
 import { MAX_TIMEOUT_MS } from '../permissions/registry';
 import { posixShell } from './fixtures';
 
@@ -137,17 +137,4 @@ describe('plugin habblaud-permissoes', () => {
     expect(Date.now() - t0).toBeLessThan(5_000);
   });
 
-  it('o caminho antigo (scripts/permission-hook.mjs, das instalações até a 0.2) continua funcionando como atalho', () => {
-    const input = JSON.stringify({ session_id: 's', hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'ls' } });
-    const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'permission-hook.mjs')], {
-      input,
-      encoding: 'utf8',
-      // Com o debug ligado o script conta no stderr o que fez: prova que o main do script novo rodou.
-      env: { PATH: process.env.PATH ?? '', HABBLAUD_PORT: '1', HABBLAUD_HOOK_DEBUG: '1' },
-      timeout: 10_000,
-    });
-    expect(r.status).toBe(0);
-    expect(r.stdout).toBe('');
-    expect(r.stderr).toMatch(/habblaud/i);
-  });
 });

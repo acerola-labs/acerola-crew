@@ -7,7 +7,7 @@
 //   (.env, node_modules como link simbólico, rascunhos) não contam: o build só leva o que o código versionado importa.
 // - HABBLAUD_BUILD_COMMIT e HABBLAUD_BUILD_DIRTY (1/true) substituem a leitura do git (para builds sem o .git).
 //
-// Uso direto: node scripts/build-info.mjs [arquivo]   (padrão: dist/build.json, a partir da pasta atual)
+// Uso direto: node scripts/build/build-info.mjs [arquivo]   (padrão: dist/build.json, a partir da pasta atual)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

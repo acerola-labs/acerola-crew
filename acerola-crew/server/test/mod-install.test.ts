@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { hookCommand, hookEntry } from '../../scripts/hooks-install';
+import { hookCommand, hookEntry } from '../../scripts/install/hooks-install';
 import {
   accountEnv,
   cliMessage,
@@ -33,8 +33,8 @@ import {
   type HealthInfo,
   type PluginInfo,
   type RunOptions,
-} from '../../scripts/mod-install';
-import { wrapCommand } from '../../scripts/statusline-install';
+} from '../../scripts/install/mod-install';
+import { wrapCommand } from '../../scripts/install/statusline-install';
 import { tempDir } from './fixtures';
 
 const ROOT = '/repo/habblaud';

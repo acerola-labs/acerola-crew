@@ -39,9 +39,9 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'nod
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { discoverClaudeDirs, expandHome, isDefaultDir } from '../server/accounts/detect';
-import { LEGACY_NAME } from '../server/legacy';
-import { claudeBinFrom, claudeLaunch } from '../server/claude-bin';
+import { discoverClaudeDirs, expandHome, isDefaultDir } from '../../server/accounts/detect';
+import { LEGACY_NAME } from '../../server/legacy';
+import { claudeBinFrom, claudeLaunch } from '../../server/claude-bin';
 import { DEFAULT_PORT, installedHook, planUninstall as planHookUninstall } from './hooks-install';
 import {
   formatAge,
@@ -54,9 +54,9 @@ import {
   writeSettings,
   type Settings,
 } from './statusline-install';
-import { tr } from '../shared/i18n';
+import { tr } from '../../shared/i18n';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** A raiz do marketplace: a .claude/ do repositório (.claude-plugin/marketplace.json e plugins/). */
 const MARKET_DIR = resolve(ROOT, '..', '.claude');
 

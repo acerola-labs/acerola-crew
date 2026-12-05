@@ -1,5 +1,5 @@
-// Tap de statusline (scripts/statusline-tap.mjs, testado como processo de verdade) e o instalador
-// (scripts/statusline-install.ts). Tudo com HOME e config dirs FALSOS em pastas temporárias.
+// Tap de statusline (.claude/hooks/statusline-tap.mjs, testado como processo de verdade) e o instalador
+// (scripts/install/statusline-install.ts). Tudo com HOME e config dirs FALSOS em pastas temporárias.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -18,10 +18,10 @@ import {
   wrapCommand,
   writeSettings,
   type RunOptions,
-} from '../../scripts/statusline-install';
+} from '../../scripts/install/statusline-install';
 import { HAS_POSIX_MODES, posixShell, tempDir } from './fixtures';
 
-const TAP = resolve(__dirname, '../../scripts/statusline-tap.mjs');
+const TAP = resolve(__dirname, '../../../.claude/hooks/statusline-tap.mjs');
 const { configDirOf, originalShell } = (await import(pathToFileURL(TAP).href)) as {
   configDirOf: (input: unknown, env?: NodeJS.ProcessEnv, home?: string) => string;
   originalShell: (env?: NodeJS.ProcessEnv) => string | true;

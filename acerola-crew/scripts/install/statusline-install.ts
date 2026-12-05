@@ -18,12 +18,12 @@ import { accessSync, chmodSync, constants, existsSync, readFileSync, renameSync,
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { discoverClaudeDirs } from '../server/accounts/detect';
-import { describeStateMigration, LEGACY_NAME, migrateLegacyStateDir } from '../server/legacy';
-import { tr } from '../shared/i18n';
+import { discoverClaudeDirs } from '../../server/accounts/detect';
+import { describeStateMigration, LEGACY_NAME, migrateLegacyStateDir } from '../../server/legacy';
+import { tr } from '../../shared/i18n';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const TAP_SCRIPT = join(ROOT, 'scripts', 'statusline-tap.mjs');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const TAP_SCRIPT = join(ROOT, '..', '.claude', 'hooks', 'statusline-tap.mjs');
 const TAP_NAME = 'statusline-tap.mjs';
 
 const USAGE = tr(`Uso: npm run usage:<install|uninstall|status> [-- opções]

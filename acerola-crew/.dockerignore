@@ -8,8 +8,7 @@
 !client/
 !shared/
 !server/
-!scripts/build-server.mjs
-!scripts/build-info.mjs
+!scripts/build/
 
 # Mesmo dentro das pastas incluídas: nada de lixo local.
 **/node_modules
