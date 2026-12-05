@@ -6,12 +6,7 @@
   em tempo real, o que está fazendo.
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/office.gif" width="820" alt="Sala do escritório com personagens digitando em suas mesas" />
-</p>
-
 > **Em construção.** Este repositório é o ponto de partida do app e ainda está no código original.
-> A imagem acima é do projeto de origem.
 
 ---
 
