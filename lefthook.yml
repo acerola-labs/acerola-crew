@@ -1,0 +1,29 @@
+# Lefthook: the Acerola git hooks.
+# Install once (any of them): mise use -g lefthook · scoop install lefthook · winget install evilmartians.lefthook
+# (written in Go: it is not on crates.io, so cargo install does not work)
+# Then, at the repository root: node scripts/git/setup-git.mjs   (writes Git-Flow and runs lefthook install)
+#
+# The admin unlocks their own machine from the branch guard with:  git config project.admin true
+#
+# The design and i18n checks of the standard file come in with the rules stage.
+
+commit-msg:
+  commands:
+    format:
+      run: node scripts/git/commit-msg.mjs "{1}"
+
+pre-commit:
+  commands:
+    branch:
+      run: sh scripts/git/branch-guard.sh commit
+
+pre-merge-commit:
+  commands:
+    branch:
+      run: sh scripts/git/branch-guard.sh merge
+
+pre-push:
+  commands:
+    branch:
+      use_stdin: true
+      run: sh scripts/git/branch-guard.sh push
