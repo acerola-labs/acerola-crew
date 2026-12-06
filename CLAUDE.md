@@ -20,7 +20,7 @@ Vale para toda tag deste repositório, sem exceção e sem desvio.
 Vale para todo commit, branch, push e PR deste repositório, sem exceção e sem desvio.
 
 - **Worktree sempre**: nada é salvo na pasta principal do projeto. Todo trabalho nasce em
-  `git worktree add ../<repo>-<nome> -b feature/<nome> origin/develop`.
+  `git worktree add .worktree/<nome> -b feature/<nome> origin/develop` (só dentro de `.worktree/`, que o `.gitignore` ignora; nunca em `../`).
 - **100% via PR**: `main` e `develop` não recebem commit, merge nem push direto. Tudo entra por
   pull request com base `develop`; título no mesmo formato do commit, `[tipo](local): Mensagem`.
 - **Depois do merge**: apague a worktree e a branch (`git worktree remove`, `git branch -d`).
