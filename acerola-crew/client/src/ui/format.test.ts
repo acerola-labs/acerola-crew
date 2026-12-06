@@ -67,14 +67,10 @@ describe('formatDuration / formatCountdown', () => {
 
   it('a contagem regressiva sai inteira no idioma ativo (sem "em" em português no meio)', () => {
     const now = 1_000_000;
-    const expected = { en: 'in 2 h 10 min', es: 'en 2 h 10 min', fr: 'dans 2 h 10 min' } as const;
-    setLocale('fr');
-    expect(formatDuration(3 * D + 4 * H)).toBe('3 j 4 h');
-    expect(compactDuration(3 * D + 4 * H)).toBe('3j4h');
-    for (const l of ['en', 'es', 'fr'] as const) {
-      setLocale(l);
-      expect(formatCountdown(now + 2 * H + 10 * M, now), l).toBe(expected[l]);
-    }
+    setLocale('en');
+    expect(formatDuration(3 * D + 4 * H)).toBe('3 d 4 h');
+    expect(compactDuration(3 * D + 4 * H)).toBe('3d4h');
+    expect(formatCountdown(now + 2 * H + 10 * M, now)).toBe('in 2 h 10 min');
   });
 });
 

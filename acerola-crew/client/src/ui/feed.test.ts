@@ -164,8 +164,6 @@ describe('FeedPanel com filtro de conta', () => {
   it.each([
     ['pt-BR', 'filtrado', 'Sem .claude (filtro da barra lateral)'],
     ['en', 'filtered', 'Hiding .claude (sidebar filter)'],
-    ['es', 'filtrado', 'Sin .claude (filtro de la barra lateral)'],
-    ['fr', 'filtré', 'Sans .claude (filtre de la barre latérale)'],
   ] as const)('mostra o rótulo traduzido em %s e o esconde sem filtro', (locale, label, title) => {
     setLocale(locale);
     const a = agent('conta');

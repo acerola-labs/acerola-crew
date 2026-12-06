@@ -37,7 +37,7 @@ escritório. A instalação está no README principal.
 
   Fora do ar: `O Habblaud não respondeu em http://localhost:4747. Para subir: npm run docker:up na pasta do Habblaud.`
 
-Idioma dos avisos e do `/habblaud`: `HABBLAUD_LANG` no ambiente do Claude Code (`en`, `es`, `fr` ou `pt-BR`;
+Idioma dos avisos e do `/habblaud`: `HABBLAUD_LANG` no ambiente do Claude Code (`en` ou `pt-BR`;
 sem configuração, português). O motivo da espera vem do servidor e segue o idioma dele.
 
 ### O que ele acessa
