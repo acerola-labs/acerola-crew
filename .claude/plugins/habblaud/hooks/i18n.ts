@@ -11,12 +11,12 @@ const dictionaries: Record<string, Readonly<Record<string, string>>> = {
     "ninguém precisa de você": "nobody needs you",
     "1 precisa de você": "1 needs you",
     "{0} precisam de você": "{0} need you",
-    "Habblaud {0} em {1}": "Habblaud {0} at {1}",
+    "Crew {0} em {1}": "Crew {0} at {1}",
     "{0} · {1} trabalhando · {2}": "{0} · {1} working · {2}",
     " · dá para responder pelo escritório": " · you can reply from the office",
-    "O Habblaud não respondeu em {0}. Para subir: npm run docker:up na pasta do Habblaud.": "Habblaud did not respond at {0}. To start it: npm run docker:up in the Habblaud folder.",
-    "O Habblaud em {0} está numa versão sem a rota do mod. Para atualizar: git pull e npm run docker:up na pasta do Habblaud.": "Habblaud at {0} is running a version without the mod endpoint. To update: git pull and npm run docker:up in the Habblaud folder.",
-    "Resumo do Habblaud: quantos agentes, quem trabalha e quem precisa de você": "Habblaud summary: agent counts, who is working and who needs you"
+    "O Crew não respondeu em {0}. Para subir: npm run docker:up na pasta do Crew.": "Crew did not respond at {0}. To start it: npm run docker:up in the Crew folder.",
+    "O Crew em {0} está numa versão sem a rota do mod. Para atualizar: git pull e npm run docker:up na pasta do Crew.": "Crew at {0} is running a version without the mod endpoint. To update: git pull and npm run docker:up in the Crew folder.",
+    "Resumo do Crew: quantos agentes, quem trabalha e quem precisa de você": "Crew summary: agent counts, who is working and who needs you"
   }
 }
 
