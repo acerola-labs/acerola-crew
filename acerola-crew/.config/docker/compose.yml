@@ -32,8 +32,6 @@ services:
       HABBLAUD_TERMINAL: ${HABBLAUD_TERMINAL:-}
       # 0 desliga as mensagens pelo escritório (mandar mensagens aos agentes pela página e pelo terminal).
       HABBLAUD_MENSAGENS: ${HABBLAUD_MENSAGENS:-}
-      # 0 desliga a verificação de versão nova (consulta às releases no GitHub a cada 6 h).
-      HABBLAUD_UPDATE_CHECK: ${HABBLAUD_UPDATE_CHECK:-}
       HABBLAUD_LANG: ${HABBLAUD_LANG:-}
       # 0 desliga as sessões do Codex no escritório. Vale também só no .env.
       HABBLAUD_CODEX: ${HABBLAUD_CODEX:-}

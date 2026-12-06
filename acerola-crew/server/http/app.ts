@@ -2,7 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NAME_MAX, parseAppearanceParts, parseCharacterName, parseSeed } from '../../shared/appearance';
 import type { ProjectSize } from '../../shared/projects';
-import type { AccessInfo, AgentInfo, ModSummary, OfficeSnapshot, SourceInfo, UpdateStatus } from '../../shared/types';
+import type { AccessInfo, AgentInfo, ModSummary, OfficeSnapshot, SourceInfo } from '../../shared/types';
 import type { AccountsService } from '../accounts/service';
 import { type CodexHookAuth, handleCodexEvent, verifyHookCall } from '../codex/http';
 import { createProofChecker } from '../codex/key';
@@ -91,23 +91,11 @@ export interface ApiDeps {
   projects?: () => Promise<ProjectSize[]>;
   /** Estatísticas do "Meu dia" (GET /api/stats, http/stats.ts). */
   stats?: DayStatsService;
-  /** Verificação de versão nova no GitHub (GET /api/updates, POST /api/updates/check; updates/checker.ts). */
-  updates?: {
-    status(): UpdateStatus;
-    check(opts: { manual?: boolean }): Promise<UpdateStatus>;
-  };
   /**
    * Porta remota com login (http/remote.ts): `is` diz se a requisição chegou por ela (já autenticada); `allows`, o que
    * HABBLAUD_REMOTE_ALLOW libera. Requisição remota nunca vale pelo Host: só pelo que `allows` liberar.
    */
   remote?: { is(req: IncomingMessage): boolean; allows(feature: RemoteFeature): boolean };
-  /**
-   * Rotas das notificações push (/api/push/*, server/push/routes.ts). Ausente = HABBLAUD_PUSH=0 ou sem chave VAPID:
-   * 404 em todas, e a página não mostra a seção. `allowed` leva a trava desta porta já conferida aqui (nenhum arquivo
-   * de server/push/ lê o cabeçalho Host): na porta local, Host loopback; na remota, o login que o gate conferiu —
-   * receber avisos é o que a página remota já faz pelo SSE, então não há recurso novo em HABBLAUD_REMOTE_ALLOW.
-   */
-  push?: (req: IncomingMessage, res: ServerResponse, url: URL, allowed: boolean) => boolean;
 }
 
 /** GET /api/agents/:id/terminal (ids nunca contêm '/'). */
@@ -223,11 +211,6 @@ export function readJson(req: IncomingMessage, max = MAX_BODY): Promise<unknown>
     });
     req.on('error', fail);
   });
-}
-
-/** Resumo da verificação de versão nova para o /api/health. */
-function updatesSummary(s: UpdateStatus | undefined): { state: UpdateStatus['state']; latest?: string; available: boolean } {
-  return s ? { state: s.state, latest: s.latest, available: s.available } : { state: 'off', available: false };
 }
 
 /** Subagentes aninhados mais fundo que isto não existem na prática; o limite só evita laço num parentId torto. */
@@ -353,14 +336,6 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       sendJson(res, 403, { error: tr('rota só do próprio computador (hooks, plugins e o auxiliar do host)') });
       return true;
     }
-    if (path === '/api/push' || path.startsWith('/api/push/')) {
-      if (!deps.push) {
-        req.resume();
-        sendJson(res, 404, { error: tr('rota desconhecida') });
-        return true;
-      }
-      return deps.push(req, res, url, isRemote(req) || isLoopbackHost(req.headers.host));
-    }
     if (path === '/api/stream') {
       if (method !== 'GET') methodNotAllowed(res, 'GET');
       else hub.attach(req, res);
@@ -387,7 +362,6 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
           pty: !!deps.pty && !remote,
           messages: !!deps.messages && (!remote || trusted(req, 'messages')),
           codexEvents: !!deps.codexLive,
-          updates: updatesSummary(deps.updates?.status()),
           sources: deps.sources(),
           accounts: accounts.allEntries().map((a) =>
             a.provider === 'claude'
@@ -704,26 +678,6 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       if (method !== 'POST') methodNotAllowed(res, 'POST');
       else if (isRemote(req)) sendJson(res, 403, { error: tr('não liberado no acesso remoto (veja HABBLAUD_REMOTE_ALLOW)') });
       else handleDemo(req, res).catch((err) => fail(res, err));
-      return true;
-    }
-    if (path === '/api/updates') {
-      if (!isRead) methodNotAllowed(res, 'GET');
-      else sendJson(res, 200, { version: deps.version, ...(deps.updates?.status() ?? { state: 'off', available: false }) });
-      return true;
-    }
-    if (path === '/api/updates/check') {
-      // "Verificar agora": consulta o GitHub (no máximo uma vez a cada 30 s) e devolve o status novo.
-      if (method !== 'POST') methodNotAllowed(res, 'POST');
-      else {
-        req.resume();
-        const updates = deps.updates;
-        if (!updates) sendJson(res, 200, { version: deps.version, state: 'off', available: false });
-        else
-          updates
-            .check({ manual: true })
-            .then((status) => sendJson(res, 200, { version: deps.version, ...status }))
-            .catch((err) => fail(res, err));
-      }
       return true;
     }
     if (deps.timeline?.(req, res, url)) return true;

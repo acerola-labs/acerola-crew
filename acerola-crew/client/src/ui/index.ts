@@ -38,7 +38,6 @@ import { TERMINAL_UNAVAILABLE_HINT, TerminalPanel } from './terminal';
 import { PtyPanel } from './pty';
 import { TimelapseLauncher } from './timelapse-launcher';
 import { Toasts } from './toasts';
-import { UpdateToaster } from './version';
 import { TopBar } from './topbar';
 import { UpdateBanner } from './update';
 import { FreeArea } from './viewport';
@@ -240,7 +239,6 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
   drawer = new Drawer(ctx, terminal, pty);
   const feed = new FeedPanel(ctx);
   const toasts = new Toasts(ctx);
-  const updateToaster = new UpdateToaster(ctx, (n) => toasts.push(n));
   const quotaToaster = new QuotaToaster(ctx, (n) => toasts.push(n));
   settings = new SettingsPopover(ctx, notifier, sound);
   help = new HelpDialog();
@@ -277,7 +275,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
   }));
   drawer.onLayoutChange = () => applyLayout();
 
-  const components: UiComponent[] = [topbar, sidebar, drawer, terminal, pty, history, deliveries, feed, toasts, settings, empty, banner, tip, notifier, splash, timelapse, sound, day, projectCity, updateToaster, quotaToaster];
+  const components: UiComponent[] = [topbar, sidebar, drawer, terminal, pty, history, deliveries, feed, toasts, settings, empty, banner, tip, notifier, splash, timelapse, sound, day, projectCity, quotaToaster];
 
   // ---------------------------------------------------------------- renderização agrupada por quadro
   let rafId = 0;
