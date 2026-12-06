@@ -9549,8 +9549,17 @@ html.is-replay #world {
   }
 
   .ui-root ::-webkit-scrollbar-track {
-    margin: 16px 0;
+    margin: 8px 0;
     background: transparent;
+  }
+
+  /* Painéis com cantos grandes: o polegar para depois do raio (28 a 32 px) e não é cortado. */
+  .ui-root :is(.ui-popover, .ui-drawer, .ui-sidebar, .ui-side__scroll)::-webkit-scrollbar-track {
+    margin: 32px 0;
+  }
+
+  .ui-root .ui-dialog::-webkit-scrollbar-track {
+    margin: 36px 0;
   }
 
   .ui-root ::-webkit-scrollbar-corner {
