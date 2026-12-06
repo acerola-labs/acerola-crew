@@ -6,18 +6,18 @@ import type { SessionCommand } from './types';
 
 /** Tamanho máximo de uma mensagem (caracteres). */
 export const MESSAGE_MAX = 20_000;
-/** `Activity.tool` da atividade "Mensagem pelo Habblaud" (não é uma ferramenta do agente: é o seu texto entrando). */
-export const MESSAGE_TOOL = 'HabblaudMessage';
+/** `Activity.tool` da atividade "Mensagem pelo Crew" (não é uma ferramenta do agente: é o seu texto entrando). */
+export const MESSAGE_TOOL = 'CrewMessage';
 /** Detalhe da atividade: o começo do texto, mascarado e cortado (o texto inteiro vai só para a sessão). */
 const DETAIL_MAX = 300;
 
 /**
- * Atividade "Mensagem pelo Habblaud" de uma mensagem entregue à sessão (entrou nela ou na fila dela: não quer dizer
+ * Atividade "Mensagem pelo Crew" de uma mensagem entregue à sessão (entrou nela ou na fila dela: não quer dizer
  * que o agente já leu).
  */
 export function describeMessage(text: string): ActivityDescription & { tool: string } {
   const detail = maskedCut(text, DETAIL_MAX);
-  return { kind: 'communicate', icon: '✉️', text: tr('Mensagem pelo Habblaud'), tool: MESSAGE_TOOL, ...(detail ? { detail } : {}) };
+  return { kind: 'communicate', icon: '✉️', text: tr('Mensagem pelo Crew'), tool: MESSAGE_TOOL, ...(detail ? { detail } : {}) };
 }
 
 /** Um comando de barra: o nome sem a barra e o que veio depois dele. */

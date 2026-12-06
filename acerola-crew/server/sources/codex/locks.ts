@@ -1,5 +1,5 @@
 // Sessões abertas do Codex: <CODEX_HOME>/thread-writer-locks/<threadId>.lock fica travado enquanto um processo do
-// Codex tem a thread carregada. A trava é só SONDADA, nunca adquirida: se o Habblaud a segurasse no instante em que o
+// Codex tem a thread carregada. A trava é só SONDADA, nunca adquirida: se o Crew a segurasse no instante em que o
 // Codex tenta retomar a thread, o Codex falharia ("already has an active writer"). Por isso aqui só há open 'r' +
 // leitura de 1 byte, stat, statfs e a leitura do /proc/locks.
 import { closeSync, openSync, readFileSync, readSync, statfsSync, statSync } from 'node:fs';

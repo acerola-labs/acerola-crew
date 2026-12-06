@@ -1,4 +1,4 @@
-# Servidor do Habblaud
+# Servidor do Crew
 
 Node puro (sem dependências de runtime). Observa as sessões **abertas** do Claude Code em todas as
 contas da máquina, mantém o modelo do escritório e transmite tudo via SSE.
@@ -16,7 +16,7 @@ npm run build && npm start   # produção: serve dist/client
 | Atividades, tarefas, título, números | `<config>/projects/<cwd>/<sessionId>.jsonl` (lê o último ~1 MB no boot; o começo em segundo plano) |
 | Subagentes (inclusive de workflows) | `<config>/projects/<cwd>/<sessionId>/subagents/**/agent-*.jsonl` + `.meta.json` |
 | Conta (e-mail, organização) e cache de uso | `~/.claude.json` (conta padrão) ou `<config>/.claude.json` — só esses campos |
-| Uso ao vivo (5h e semanal) | `~/.habblaud/usage/<conta>.json`, gravado pelo mod do Habblaud (`npm run mod:install`) |
+| Uso ao vivo (5h e semanal) | `~/.habblaud/usage/<conta>.json`, gravado pelo mod do Crew (`npm run mod:install`) |
 | Atalho da conta (`c`, `d`...) | linhas `alias x='... claude ...'` de `~/.zshrc`, `~/.bashrc`, `~/.zprofile`, `~/.bash_profile` |
 
 **Forks** (subagentes que herdam o contexto do pai): o transcript começa com uma linha `fork-context-ref`, a
@@ -261,7 +261,7 @@ o plugin `habblaud-mensagens` da sessão o busca (`POST /api/mod/inbox`, a cada 
 - **estados:** `queued` → `sent` (o plugin buscou) → `delivered` ou `failed`. `queued` sem ser buscada em 60 s, `sent`
   sem confirmação em 30 s ou agente que saiu = `failed`, com o motivo. `delivered` = entrou na sessão ou na fila dela
   (com o agente ocupado, entra quando ele terminar o turno). Resolvidas ficam 10 min para o `GET`;
-- entregue: atividade ✉️ "Mensagem pelo Habblaud" no agente (o detalhe mascarado e cortado); agentes do demo recebem
+- entregue: atividade ✉️ "Mensagem pelo Crew" no agente (o detalhe mascarado e cortado); agentes do demo recebem
   mensagens fictícias, entregues em ~1 s, sem sessão real.
 
 As rotas (`messages/http.ts`) seguem a trava do terminal e mais uma chave: `ServerConfig.messages` = terminal ligado e
@@ -292,7 +292,7 @@ Regras:
   `parts` e `custom: true`. Quem está saindo não conta, porque costuma ser a mesma sessão reaberta. Se o nome não
   estiver livre, vale o sorteio de sempre.
 - O personagem tem dono (`owner`, o `sessionId` de quem o recebeu ou salvou por último; o `/clear` passa o dono para a
-  sessão nova): uma sessão que não é a dona e já tem nome guardado mantém o dela, para que um reinício do Habblaud
+  sessão nova): uma sessão que não é a dona e já tem nome guardado mantém o dela, para que um reinício do Crew
   não troque identidades nem mude o personagem de uma sessão no meio dela.
 - Os nomes escolhidos ficam reservados: o sorteio não os entrega, sem diferenciar maiúsculas. O `PUT` responde `409`
   para o nome de alguém presente (inclusive do demo) ou o de outra sala.
@@ -314,7 +314,7 @@ do Codex levam `provider: 'codex'` (ausente = Claude Code). Ids: `<conta>:<threa
   `auth.json` e `config.toml` nunca são lidos; o plano vem de `rate_limits.plan_type`.
 - **Sessões abertas** (`sources/codex/files.ts`, `locks.ts`, `source-presence.ts`): `thread-writer-locks/<threadId>.lock`
   existindo há 3 s (os locks rápidos de manutenção ficam de fora). A trava é só **sondada**, nunca adquirida (se o
-  Habblaud a segurasse quando o Codex retoma a thread, o Codex falharia): no Windows, ler 1 byte dá `EBUSY` = segura;
+  Crew a segurasse quando o Codex retoma a thread, o Codex falharia): no Windows, ler 1 byte dá `EBUSY` = segura;
   no Linux, uma linha `FLOCK WRITE` do `/proc/locks` com o dispositivo:inode do arquivo (lido uma vez por ciclo); no
   macOS, no Docker, no Linux sem `/proc/locks` e numa pasta de travas noutro kernel ou na rede (9p do WSL2, NFS,
   CIFS/SMB, FUSE, virtiofs, vboxsf, pelo `statfs`), só a existência. Segura = aberta, sem prazo (um comando longo
@@ -391,7 +391,7 @@ do Codex levam `provider: 'codex'` (ausente = Claude Code). Ids: `<conta>:<threa
   membro em `/etc/group` nem outro usuário com ele como primário em `/etc/passwd`); senão a chave fica 0600 e o
   `docker:up` avisa.
   Limite da prova do servidor: ela amarra só o nonce (não o status nem o corpo da resposta), então não protege contra
-  um impostor na porta que repasse a chamada do hook a uma segunda instância do Habblaud com a mesma chave (dev ou
+  um impostor na porta que repasse a chamada do hook a uma segunda instância do Crew com a mesma chave (dev ou
   teste com o mesmo `HOME`).
 - **Aprovar pelo hook** (`permissions/*`, `permissions/codex.ts`): o mesmo `POST /api/permissions` com
   `provider: 'codex'`, `account` e `codexHome`; sem sugestões, sem perguntas, sem a busca no transcript; `interrupt` ou
@@ -400,7 +400,7 @@ do Codex levam `provider: 'codex'` (ausente = Claude Code). Ids: `<conta>:<threa
   espera até `permissionTimeoutS` de `~/.habblaud/codex-hook.json` (padrão 25 s) e imprime só `allow` ou `deny`
   (+`message`). O Codex só mostra a aprovação no terminal depois que o hook termina. Passado o prazo do pedido
   (`expiresAt`), o cartão desliga os botões e uma decisão num pedido do Codex dá 404, sem gravar "Aprovado no
-  Habblaud".
+  Crew".
 - **Canal paralelo** (`sources/codex/appserver/`: `ws.ts`, `rpc.ts`, `client.ts`, `service.ts`): para o `codex` no
   terminal ligado ao daemon do app-server. Por conta, pré-filtro pela pasta `<CODEX_HOME>/app-server-control/` (o
   socket AF_UNIX não aparece para o Node no Windows; a pasta sim), confirmação por `codex app-server daemon version`
@@ -430,7 +430,7 @@ do Codex levam `provider: 'codex'` (ausente = Claude Code). Ids: `<conta>:<threa
   daemon não reassina a que já passou dos 60 s. O daemon só descarrega a thread depois de ela ficar ociosa e sem
   inscritos, num prazo do próprio Codex (`thread_unload_delay_secs`: cerca de 1 a 2 min no teste com o 0.160.1; o
   código do Codex prevê até 30 min), e é aí que a trava some e o TUI fechado sai do escritório: no pior caso, 60 s
-  mais o prazo do Codex, contados de novo a cada reinício do Habblaud ou nova carga da thread.
+  mais o prazo do Codex, contados de novo a cada reinício do Crew ou nova carga da thread.
   Sem daemon, confere de novo a cada 30 s; um `thread/loaded/list` que falha com a conexão de pé avisa uma vez e lista
   de novo em 30 s; um `thread/resume` com erro avisa uma vez por conta e thread e é tentado de novo a cada 30 s. A
   conexão que não fica pronta em 15 s (`HANDSHAKE_TIMEOUT_MS`) cai, e ela ou um handshake/`initialize` recusado deixa
@@ -477,7 +477,7 @@ Ligado só com `HABBLAUD_OPENCODE_URL`. A fonte (`sources/opencode/`, `provider:
 | `HABBLAUD_CODEX_HOOK_KEY` | — (Docker: `/keys/codex-hook.key`) | só Docker: caminho da chave do hook do Codex montada pelo `docker:up` (precisa terminar em `codex-hook.key`); fora do Docker vale `~/.habblaud/codex-hook.key`, criada se faltar |
 | `HABBLAUD_MENSAGENS` | ligado (com o terminal) | `0`, `false`, `off` ou `no` desligam só as mensagens pelo escritório |
 | `HABBLAUD_CLAUDE_DIRS` | — | config dirs separados por vírgula; substitui a detecção (`~/.claude*` com `projects/` ou `sessions/` + `CLAUDE_CONFIG_DIR`) |
-| `HABBLAUD_DATA_DIR` | `~/.habblaud` (Docker: `/data`) | estado do Habblaud (nomes e personagens dos projetos persistidos em `names.json`, linha do tempo em `timeline/`, estatísticas do Meu dia em `stats/`, última verificação de versão em `updates.json`) |
+| `HABBLAUD_DATA_DIR` | `~/.habblaud` (Docker: `/data`) | estado do Crew (nomes e personagens dos projetos persistidos em `names.json`, linha do tempo em `timeline/`, estatísticas do Meu dia em `stats/`, última verificação de versão em `updates.json`) |
 | `HABBLAUD_TIMELINE` | ligado | `0` desliga a gravação da linha do tempo do timelapse |
 | `HABBLAUD_LANG` | idioma do sistema (`LC_ALL`/`LANG`/Intl) | idioma dos textos montados pelo servidor: `pt-BR` ou `fr` (shared/i18n.ts) |
 | `HABBLAUD_DEMO` | desligado | `1` liga o modo demonstração ao iniciar |
@@ -487,15 +487,15 @@ Ligado só com `HABBLAUD_OPENCODE_URL`. A fonte (`sources/opencode/`, `provider:
 | `HABBLAUD_ALLOWED_HOSTS` | — | nomes extras aceitos no `Host`/`Origin` (vírgula); `localhost`, `*.localhost` e IPs sempre valem |
 
 No hook de permissão (ambiente do Claude Code; os argumentos `--port`/`--timeout` gravados pelo instalador têm
-preferência): `HABBLAUD_PORT` (porta do Habblaud, padrão `4747`), `HABBLAUD_PERMISSION_TIMEOUT` (segundos de espera
-pela resposta no Habblaud, padrão `300`, entre 5 e 1800) e `HABBLAUD_HOOK_DEBUG=1` (conta no stderr o que fez).
+preferência): `HABBLAUD_PORT` (porta do Crew, padrão `4747`), `HABBLAUD_PERMISSION_TIMEOUT` (segundos de espera
+pela resposta no Crew, padrão `300`, entre 5 e 1800) e `HABBLAUD_HOOK_DEBUG=1` (conta no stderr o que fez).
 
 ## Uso do plano (5h e semanal)
 
 Duas fontes, ambas arquivos locais (nada de credenciais nem chamadas de rede); vale a de números mais recentes
 (`fetchedAt`):
 
-- `statusline` (**recomendada**, `accounts/statusline.ts`): no Claude Code 2.1.287+ o mod do Habblaud recebe o uso do
+- `statusline` (**recomendada**, `accounts/statusline.ts`): no Claude Code 2.1.287+ o mod do Crew recebe o uso do
   plano (`rate_limits`: `five_hour`/`seven_day`, `used_percentage` e `resets_at`) e grava só esses números em
   `~/.habblaud/usage/<conta>.json` (casado com a conta pelo `configDir`; senão pelo `accountId`);
 - `cache`: o `cachedUsageUtilization` que o próprio Claude Code grava ao rodar `/usage`, relido a cada 60 s.
@@ -515,7 +515,7 @@ O repositório é também um marketplace de plugins do Claude Code (`.claude-plu
   `statusline`. O mod escreve com `$.fs.write`, que não é atômico; por isso `StatuslineUsageReader` ignora uma
   leitura vazia ou pela metade, fica com o último registro bom daquele arquivo e o relê no ciclo seguinte;
 - **`GET /api/mod/summary`** (`modSummary` em `http/app.ts`), perguntado a cada 5 s por sessão que desenha (30 s com
-  o Habblaud fora do ar) e pelo comando `/habblaud`: só contagens e quem espera, montado do snapshot atual. Ficam de
+  o Crew fora do ar) e pelo comando `/habblaud`: só contagens e quem espera, montado do snapshot atual. Ficam de
   fora os agentes do demo (que vivem só no snapshot, não no `Office`), quem já encerrou ou entregou e, com
   `?session=` (e `?account=`, se vier), a sessão de quem pergunta: o principal com esse `sessionId` e os subagentes
   dela (o `sessionId` deles é o da sessão que os disparou; por garantia, também quem tem um ancestral dela).

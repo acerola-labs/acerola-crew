@@ -121,7 +121,7 @@ export function claudeLaunch(bin: string, args: readonly string[], env: NodeJS.P
   const target = shimTarget(bin);
   if (target && /\.exe$/i.test(target)) return { file: target, args: [...args], verbatim: false };
   if (target) {
-    // O cli.js do pacote npm: o node.exe ao lado do lançador (como o próprio .cmd faria) ou o que roda o Habblaud.
+    // O cli.js do pacote npm: o node.exe ao lado do lançador (como o próprio .cmd faria) ou o que roda o Crew.
     const local = join(dirname(bin), 'node.exe');
     return { file: existsSync(local) ? local : process.execPath, args: [target, ...args], verbatim: false };
   }

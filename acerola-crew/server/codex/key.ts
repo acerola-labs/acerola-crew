@@ -2,7 +2,7 @@
 // hook já lê (fora do CODEX_HOME). Fora do Docker o servidor cria a chave se faltar; no Docker, o docker:up a cria no host
 // e a monta somente leitura no container (HABBLAUD_CODEX_HOOK_KEY). Cada chamada do hook leva um nonce
 // (`<epoch ms>.<16 bytes hex>`) e a prova HMAC dele; o servidor confere idade, reuso e prova (em tempo constante) e
-// responde com a própria prova do mesmo nonce, para o hook saber que fala com o Habblaud desta máquina, e não com quem
+// responde com a própria prova do mesmo nonce, para o hook saber que fala com o Crew desta máquina, e não com quem
 // ocupou a porta. Nada aqui lança.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -69,7 +69,7 @@ export function loadHookKey(dir: string, opts: { create?: boolean; mode?: number
   }
 }
 
-/** HMAC-SHA256(key, `${role}:${nonce}`) em hex. role 'hook' = quem chama prova que é o hook; 'server' = o servidor prova que é o Habblaud. */
+/** HMAC-SHA256(key, `${role}:${nonce}`) em hex. role 'hook' = quem chama prova que é o hook; 'server' = o servidor prova que é o Crew. */
 export function keyProof(key: Buffer, role: 'hook' | 'server', nonce: string): string {
   return createHmac('sha256', key).update(`${role}:${nonce}`).digest('hex');
 }

@@ -6,14 +6,14 @@
 // Só `item/commandExecution/requestApproval` (de um comando: nem rede nem writeStdin) e
 // `item/fileChange/requestApproval` viram evento, e só eles podem ser respondidos. Qualquer outro pedido do servidor
 // (perguntas, permissões, ferramentas dinâmicas, renovação de token, atestado, elicitação MCP, aprovações v1) NUNCA
-// recebe resposta: a primeira resposta vence, e uma resposta do Habblaud quebraria a sessão do TUI.
+// recebe resposta: a primeira resposta vence, e uma resposta do Crew quebraria a sessão do TUI.
 import { EventEmitter } from 'node:events';
 import { tr } from '../../../../shared/i18n';
 import type { CodexDecision } from '../../../../shared/types';
 import { RpcError, RpcPeer } from './rpc';
 import { WsConnection } from './ws';
 
-/** Notificações que o Habblaud não usa (deltas de texto, saída de comandos, áudio): o app-server nem as manda. */
+/** Notificações que o Crew não usa (deltas de texto, saída de comandos, áudio): o app-server nem as manda. */
 export const OPT_OUT_NOTIFICATIONS: readonly string[] = [
   'item/agentMessage/delta',
   'item/plan/delta',
@@ -216,7 +216,7 @@ export class CodexAppServerClient extends EventEmitter {
   }
 
   close(): void {
-    this.finish(tr('fechada pelo Habblaud'));
+    this.finish(tr('fechada pelo Crew'));
   }
 
   private async open(): Promise<void> {

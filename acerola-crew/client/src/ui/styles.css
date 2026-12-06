@@ -1,4 +1,4 @@
-/* Interface do Habblaud: painéis escuros translúcidos sobre o escritório em pixel art.
+/* Interface do Crew: painéis escuros translúcidos sobre o escritório em pixel art.
    Tipografia: logotipo em pixels (SVG); Pixelify Sans só em rótulos fixos de painel sem "C" maiúsculo nem
    dígitos (na Pixelify o "C" parece "O" e o "5" parece "S"); system-ui para o corpo, nomes, letras de conta e números.
    Identidade: detalhes "em pixel" (pontos de status quadrados, barras segmentadas de uso, ícones em pixels). */
@@ -29,12 +29,11 @@
   --lv-warn: var(--warning);
   --lv-crit: var(--destructive);
 
-  --font-px: 'Pixelify Sans', system-ui, sans-serif;
-  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-ui: var(--font-sans);
   --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
-  --radius: 10px;
-  --radius-sm: 7px;
+  --radius: var(--radius-tile);
+  --radius-sm: var(--radius-inner);
   --top-h: 64px;
   --gap: 10px;
   --side-w: 304px;
@@ -99,7 +98,7 @@
 :where(.ui-root) :focus-visible {
   outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
 }
 
 /* Elementos que não devem capturar o mouse (o #ui libera ponteiro só para filhos diretos). */
@@ -168,11 +167,8 @@
   background: var(--ui-bg);
   -webkit-backdrop-filter: blur(14px) saturate(1.25);
   backdrop-filter: blur(14px) saturate(1.25);
-  border: 1px solid var(--ui-line);
   border-radius: var(--radius);
-  box-shadow:
-    0 12px 32px color-mix(in srgb, var(--crust) 34%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--foreground) 4%, transparent);
+  box-shadow: var(--shadow-lift);
 }
 
 /* ------------------------------------------------------------------ ícones e botões */
@@ -187,7 +183,7 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   color: var(--ui-muted);
   transition:
     background-color 0.15s,
@@ -223,13 +219,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--ui-line-strong);
-  background: var(--ui-bg-soft);
-  font-size: 12px;
-  font-weight: 500;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius-full);
+  border: 0;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 800;
   color: var(--ui-text);
   white-space: nowrap;
   transition:
@@ -245,14 +241,12 @@
 }
 
 .ui-btn:hover {
-  background: var(--ui-bg-hover);
-  border-color: color-mix(in srgb, var(--muted-foreground) 36%, transparent);
+  background: color-mix(in srgb, var(--surface) 82%, var(--foreground));
 }
 
 .ui-btn.is-on {
-  border-color: color-mix(in srgb, var(--chart-5) 55%, transparent);
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent);
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .ui-btn.is-on .ui-px-icon {
@@ -260,21 +254,15 @@
 }
 
 .ui-btn--primary {
-  height: 36px;
-  padding: 0 18px;
-  font-family: var(--font-px);
-  font-size: 15px;
-  letter-spacing: 0.02em;
-  background: var(--info);
-  border-color: var(--info);
-  color: var(--foreground);
-  box-shadow:
-    inset 0 -3px 0 color-mix(in srgb, var(--scrim) 22%, transparent),
-    0 6px 18px color-mix(in srgb, var(--info) 35%, transparent);
+  height: 40px;
+  padding: 0 22px;
+  font-size: 14px;
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .ui-btn--primary:hover {
-  background: var(--info);
+  background: color-mix(in srgb, var(--primary) 88%, var(--foreground));
 }
 
 .ui-btn--sm {
@@ -332,7 +320,7 @@
 .ui-acc-chip--lg {
   width: 30px;
   height: 30px;
-  border-radius: 7px;
+  border-radius: var(--radius-inner);
   font-size: 16px;
   box-shadow:
     inset 0 -3px 0 color-mix(in srgb, var(--scrim) 24%, transparent),
@@ -529,7 +517,7 @@
   justify-content: center;
   flex: none;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: var(--radius-inner);
   background:
     linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--scrim) 18%, transparent)),
     color-mix(in srgb, var(--acc, var(--muted-foreground)) 26%, var(--surface));
@@ -552,7 +540,7 @@
 .ui-avatar--sm {
   width: 30px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
 }
 
 .ui-avatar--md {
@@ -563,7 +551,7 @@
 .ui-avatar--lg {
   width: 76px;
   height: 76px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
 }
 
 .ui-mono,
@@ -653,17 +641,25 @@
   gap: 4px;
 }
 
-/* Logotipo em pixels: 47×8 px da placa da marca, em escala inteira (3×) para ficar nítido. */
+/* Letreiro da marca: o único lugar em Titan One (fonte da marca, nunca em controle). */
 .ui-brand__name {
   display: block;
-  line-height: 0;
+  line-height: 1;
 }
 
 .ui-wordmark {
   display: block;
-  width: 135px;
-  height: 24px;
-  image-rendering: pixelated;
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+
+.ui-wordmark b {
+  font-weight: 400;
+  color: var(--primary);
 }
 
 .ui-topbar__status {
@@ -679,8 +675,8 @@
   gap: 5px;
   height: 18px;
   padding: 0 7px 0 6px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--pill) 35%, transparent);
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
   background: color-mix(in srgb, var(--pill) 12%, transparent);
   font-size: 10.5px;
   font-weight: 600;
@@ -736,7 +732,7 @@
   gap: 4px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid transparent;
   font: 600 10.5px/1 var(--font-mono);
   color: var(--ui-muted);
@@ -763,7 +759,7 @@
 
 .ui-version.is-new {
   padding: 0 7px 0 6px;
-  border-color: color-mix(in srgb, var(--st-working) 45%, transparent);
+  border-color: transparent;
   background: color-mix(in srgb, var(--st-working) 16%, transparent);
   font-family: var(--font-ui);
   color: color-mix(in srgb, var(--st-working) 70%, var(--foreground));
@@ -834,7 +830,7 @@
   align-items: stretch;
   flex: none;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
   border: 1px solid var(--ui-line);
 }
@@ -846,7 +842,7 @@
   justify-content: center;
   min-width: 48px;
   padding: 3px 8px;
-  border-radius: 7px;
+  border-radius: var(--radius-inner);
 }
 
 .ui-counter + .ui-counter {
@@ -938,7 +934,7 @@
   /* Abaixo disso o cartão perderia o reinício; o e-mail some antes (consulta de contêiner abaixo). */
   min-width: 188px;
   padding: 5px 10px 5px 6px;
-  border-radius: 9px;
+  border-radius: var(--radius-inner);
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--acc) 14%, transparent), transparent 46%),
     var(--ui-bg-soft);
@@ -1221,7 +1217,7 @@
   margin-left: auto;
   height: 22px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   background: var(--ui-accent-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chart-5) 30%, transparent);
   color: var(--ui-accent);
@@ -1393,7 +1389,7 @@
   align-items: center;
   gap: 1px;
   padding: 2px;
-  border-radius: 9px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
   border: 1px solid var(--ui-line);
 }
@@ -1439,7 +1435,7 @@
 }
 
 .ui-side__title h2 {
-  font: 600 15px/1 var(--font-px);
+  font: 600 15px/1 var(--font-ui);
   letter-spacing: 0.01em;
 }
 
@@ -1453,7 +1449,7 @@
   gap: 7px;
   height: 34px;
   padding: 0 7px 0 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 22%, transparent);
   border: 1px solid var(--ui-line);
   color: var(--ui-faint);
@@ -1462,7 +1458,7 @@
 }
 
 .ui-search:focus-within {
-  border-color: color-mix(in srgb, var(--chart-5) 55%, transparent);
+  border-color: transparent;
   color: var(--ui-accent);
 }
 
@@ -1510,7 +1506,7 @@
   gap: 6px;
   height: 26px;
   padding: 0 9px 0 5px;
-  border-radius: 7px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line);
   background: var(--ui-bg-soft);
   font-size: 12px;
@@ -1552,9 +1548,8 @@
 }
 
 .ui-room {
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--foreground) 2.2%, transparent);
-  border: 1px solid var(--ui-line);
+  border-radius: var(--radius-tile);
+  background: var(--ui-bg-soft);
 }
 
 .ui-room.is-empty {
@@ -1571,17 +1566,6 @@
   padding: 8px 10px 8px 14px;
   border-radius: 8px 8px 0 0;
   transition: background-color 0.15s;
-}
-
-.ui-room__head::before {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 9px;
-  bottom: 9px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--room);
 }
 
 .ui-room__head:hover {
@@ -1665,7 +1649,7 @@
   gap: 9px;
   width: 100%;
   padding: 5px 8px 5px 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   transition:
     background-color 0.15s,
     opacity 0.3s;
@@ -1898,19 +1882,19 @@
   min-width: 0;
   height: 28px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
 }
 
 .ui-feed__title h2 {
   flex: none;
-  font: 600 13.5px/1 var(--font-px);
+  font: 600 13.5px/1 var(--font-ui);
   letter-spacing: 0.01em;
 }
 
 .ui-feed__filter {
   flex: none;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--foreground) 7%, transparent);
   font-size: 10.5px;
   font-weight: 600;
@@ -1933,7 +1917,7 @@
 .ui-feed__new {
   height: 22px;
   padding: 0 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--ui-accent-soft);
   color: var(--ui-accent);
   font-size: 11.5px;
@@ -1964,7 +1948,7 @@
   width: 100%;
   height: 26px;
   padding: 0 8px 0 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   font-size: 12px;
   transition: background-color 0.12s;
 }
@@ -2047,7 +2031,7 @@
 }
 
 .ui-drawer__kind {
-  font: 500 12.5px/1 var(--font-px);
+  font: 500 12.5px/1 var(--font-ui);
   color: var(--ui-muted);
   letter-spacing: 0.02em;
 }
@@ -2138,7 +2122,7 @@
 .ui-hero__title {
   margin-top: 12px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
   border-inline-start: 2px solid var(--ui-line-strong);
   font-size: 12.5px;
@@ -2152,7 +2136,7 @@
 .ui-gone {
   margin-top: 12px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--muted-foreground) 18%, transparent);
   color: var(--ui-muted);
   font-size: 12.5px;
@@ -2192,9 +2176,9 @@
   gap: 10px;
   margin-top: 14px;
   padding: 11px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--warning) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  border: 1px solid transparent;
   color: var(--chart-3);
   animation: ui-alert-in 0.4s var(--ease);
 }
@@ -2206,7 +2190,7 @@
 
 .ui-alert__title {
   display: block;
-  font: 600 14px/1.2 var(--font-px);
+  font: 900 14px/1.2 var(--font-ui);
   color: var(--st-waiting);
   margin-bottom: 2px;
 }
@@ -2233,7 +2217,7 @@
   padding: 1px 6px;
   border-radius: 5px;
   background: color-mix(in srgb, var(--warning) 18%, transparent);
-  font: 500 11px/1.4 var(--font-px);
+  font: 500 11px/1.4 var(--font-ui);
   color: var(--st-waiting);
 }
 
@@ -2289,7 +2273,7 @@
 }
 
 .ui-sec__title {
-  font: 600 14px/1 var(--font-px);
+  font: 600 14px/1 var(--font-ui);
   letter-spacing: 0.01em;
 }
 
@@ -2311,7 +2295,7 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
   border: 1px solid var(--ui-line);
   font-size: 15px;
@@ -2355,7 +2339,7 @@
   padding: 8px 10px;
   max-height: 160px;
   overflow: auto;
-  border-radius: 7px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 28%, transparent);
   border: 1px solid var(--ui-line);
   color: var(--foreground);
@@ -2535,7 +2519,7 @@
   --room: var(--ui-accent);
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--foreground) 22%, transparent), transparent 50%),
     var(--room);
@@ -2623,7 +2607,7 @@
   align-items: center;
   gap: 2px;
   padding-right: 4px;
-  border-radius: 9px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-solid);
   border: 1px solid var(--ui-line-strong);
   box-shadow:
@@ -2643,7 +2627,7 @@
 
 .ui-toast--alert {
   --lvl: var(--st-waiting);
-  border-color: color-mix(in srgb, var(--warning) 55%, transparent);
+  border-color: transparent;
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--warning) 16%, transparent), color-mix(in srgb, var(--warning) 4%, transparent)),
     var(--ui-bg-solid);
@@ -2675,7 +2659,7 @@
 .ui-toast__count {
   flex: none;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--foreground) 8%, transparent);
   font: 700 11px/1.4 var(--font-ui);
   font-variant-numeric: tabular-nums;
@@ -2714,7 +2698,7 @@
   max-height: calc(100vh - var(--top-h) - 24px);
   overflow-y: auto;
   padding: 0 0 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-solid);
   border: 1px solid var(--ui-line-strong);
   box-shadow: 0 20px 48px color-mix(in srgb, var(--crust) 55%, transparent);
@@ -2748,7 +2732,7 @@
 
 .ui-set-group h3 {
   margin-bottom: 4px;
-  font: 500 12.5px/1.2 var(--font-px);
+  font: 800 12.5px/1.2 var(--font-ui);
   color: var(--ui-muted);
   letter-spacing: 0.02em;
 }
@@ -2863,8 +2847,8 @@
 .ui-about__new {
   margin: 0 0 10px;
   padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--st-working) 35%, transparent);
+  border-radius: var(--radius-inner);
+  border: 1px solid transparent;
   background: color-mix(in srgb, var(--st-working) 8%, transparent);
 }
 
@@ -2893,7 +2877,7 @@
   flex: none;
   width: 38px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--foreground) 10%, transparent);
   border: 1px solid var(--ui-line-strong);
   transition: background-color 0.2s;
@@ -2913,7 +2897,7 @@
 
 .ui-switch[aria-checked='true'] {
   background: var(--info);
-  border-color: var(--info);
+  border-color: transparent;
 }
 
 .ui-switch[aria-checked='true'] .ui-switch__knob {
@@ -2931,14 +2915,14 @@
   grid-auto-columns: 1fr;
   gap: 2px;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 25%, transparent);
   border: 1px solid var(--ui-line);
 }
 
 .ui-seg__opt {
   height: 26px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   text-align: center;
   font-size: 12px;
   color: var(--ui-muted);
@@ -2964,7 +2948,7 @@
   width: min(760px, calc(100vw - 32px));
   max-height: min(86vh, 860px);
   padding: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-tile);
   background: var(--ui-bg-solid);
   border: 1px solid var(--ui-line-strong);
   box-shadow: 0 30px 80px color-mix(in srgb, var(--crust) 60%, transparent);
@@ -3093,7 +3077,7 @@
 .ui-help__usage {
   grid-column: 1 / -1;
   scroll-margin-top: 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
 }
 
 .ui-help__usage h3:focus {
@@ -3161,7 +3145,7 @@
   align-items: center;
   gap: 10px;
   padding: 24px 24px 28px;
-  border-radius: 16px;
+  border-radius: var(--radius-tile);
   background: var(--ui-bg-solid);
   border: 1px solid var(--ui-line-strong);
   box-shadow: 0 30px 70px color-mix(in srgb, var(--crust) 55%, transparent);
@@ -3188,7 +3172,7 @@
   max-height: 32vh;
   aspect-ratio: 16 / 9;
   margin-bottom: 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   overflow: hidden;
   box-shadow:
     0 0 0 1px var(--ui-line-strong),
@@ -3212,7 +3196,7 @@
   background:
     linear-gradient(180deg, transparent 72%, color-mix(in srgb, var(--chart-5) 7%, transparent) 72%),
     radial-gradient(ellipse 60% 18% at 50% 92%, color-mix(in srgb, var(--scrim) 35%, transparent), transparent);
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
 }
 
 .ui-empty__art.is-css > span {
@@ -3333,7 +3317,7 @@
 }
 
 .ui-empty__title {
-  font: 600 22px/1.15 var(--font-px);
+  font: 600 22px/1.15 var(--font-ui);
 }
 
 .ui-empty__text {
@@ -3384,8 +3368,7 @@
 }
 
 .ui-splash__name .ui-wordmark {
-  width: 225px;
-  height: 40px;
+  font-size: 40px;
 }
 
 .ui-splash__text {
@@ -3433,9 +3416,9 @@
   gap: 10px;
   max-width: min(640px, calc(100vw - 24px));
   padding: 8px 8px 8px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-solid);
-  border: 1px solid color-mix(in srgb, var(--destructive) 50%, transparent);
+  border: 1px solid transparent;
   box-shadow: 0 12px 30px color-mix(in srgb, var(--crust) 50%, transparent);
   font-size: 12.5px;
   animation: ui-alert-in 0.3s var(--ease);
@@ -3450,10 +3433,10 @@
   animation: ui-blink 1s steps(2, jump-none) infinite;
 }
 
-/* Aviso de versão nova (página aberta antes de uma atualização do Habblaud). */
+/* Aviso de versão nova (página aberta antes de uma atualização do Crew). */
 .ui-banner--update {
   z-index: 46;
-  border-color: color-mix(in srgb, var(--info) 55%, transparent);
+  border-color: transparent;
 }
 
 .ui-banner--update .ui-banner__dot {
@@ -3469,7 +3452,7 @@
   top: 0;
   max-width: 270px;
   padding: 8px 10px;
-  border-radius: 9px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-solid);
   border: 1px solid var(--ui-line-strong);
   box-shadow: 0 10px 26px color-mix(in srgb, var(--crust) 50%, transparent);
@@ -3486,7 +3469,7 @@
 }
 
 .ui-tip.is-waiting {
-  border-color: color-mix(in srgb, var(--warning) 60%, transparent);
+  border-color: transparent;
 }
 
 .ui-tip__top {
@@ -3725,7 +3708,7 @@
 /* Caixa de status da gaveta. */
 .ui-alert--shell {
   background: color-mix(in srgb, var(--st-shell) 10%, transparent);
-  border-color: color-mix(in srgb, var(--st-shell) 42%, transparent);
+  border-color: transparent;
   color: var(--foreground);
 }
 
@@ -3766,7 +3749,7 @@
 
 .ui-shell {
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
   border: 1px solid var(--ui-line);
 }
@@ -3858,7 +3841,7 @@
   padding: 7px 9px;
   max-height: 140px;
   overflow: auto;
-  border-radius: 7px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 28%, transparent);
   border: 1px solid var(--ui-line);
   color: var(--foreground);
@@ -3893,7 +3876,7 @@
 
 /* Dica do personagem. */
 .ui-tip.is-shell {
-  border-color: color-mix(in srgb, var(--st-shell) 55%, transparent);
+  border-color: transparent;
 }
 
 .ui-tip__mood {
@@ -4354,7 +4337,7 @@
   padding: 7px 10px;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--chart-5) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--chart-5) 20%, transparent);
+  border: 1px solid transparent;
   color: var(--foreground);
   font-size: 12.5px;
 }
@@ -4371,9 +4354,9 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--warning) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--warning) 28%, transparent);
+  border: 1px solid transparent;
   font-size: 15px;
 }
 
@@ -4416,12 +4399,12 @@
   align-items: center;
   height: 21px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-size: 11.5px;
   font-weight: 600;
   color: var(--accent-hero);
   background: color-mix(in srgb, var(--primary) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--primary) 26%, transparent);
+  border: 1px solid transparent;
   cursor: help;
 }
 
@@ -4454,7 +4437,7 @@
 
 .ui-social__name {
   padding: 1px 7px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line);
   background: var(--ui-bg-soft);
   color: var(--ui-text);
@@ -4548,7 +4531,7 @@
 }
 
 .ui-term-cta__label {
-  font: 500 14px/1 var(--font-px);
+  font: 500 14px/1 var(--font-ui);
   letter-spacing: 0.02em;
 }
 
@@ -4650,7 +4633,7 @@
 
 .ui-term__kind {
   flex: none;
-  font: 500 13.5px/1 var(--font-px);
+  font: 500 13.5px/1 var(--font-ui);
   letter-spacing: 0.02em;
   color: var(--ui-muted);
 }
@@ -5034,9 +5017,9 @@ button.ui-term__think:hover,
   flex: none;
   margin: 12px 12px 0;
   padding: 8px 8px 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--destructive) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--destructive) 45%, transparent);
+  border: 1px solid transparent;
   font-size: 12.5px;
   color: var(--foreground);
   animation: ui-alert-in 0.3s var(--ease);
@@ -5054,10 +5037,10 @@ button.ui-term__think:hover,
   transform: translateX(-50%);
   height: 28px;
   padding: 0 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   background: var(--info);
-  border: 1px solid var(--info);
-  font: 500 13px/1 var(--font-px);
+  border: 1px solid transparent;
+  font: 500 13px/1 var(--font-ui);
   letter-spacing: 0.02em;
   white-space: nowrap;
   color: var(--foreground);
@@ -5268,7 +5251,7 @@ button.ui-term__think:hover,
   align-items: start;
   min-height: 34px;
   padding: 7px 6px 7px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 25%, transparent);
   border: 1px solid var(--ui-line-strong);
   cursor: text;
@@ -5280,7 +5263,7 @@ button.ui-term__think:hover,
 }
 
 .ui-term__prompt:focus-within {
-  border-color: color-mix(in srgb, var(--chart-5) 55%, transparent);
+  border-color: transparent;
 }
 
 .ui-term__prompt.is-disabled {
@@ -5349,7 +5332,7 @@ button.ui-term__think:hover,
 
 .ui-msg--drawer .ui-msg__input:focus {
   outline: none;
-  border-color: color-mix(in srgb, var(--chart-5) 60%, transparent);
+  border-color: transparent;
 }
 
 .ui-msg--drawer .ui-msg__input::placeholder {
@@ -5360,7 +5343,7 @@ button.ui-term__think:hover,
   flex: none;
   height: 32px;
   background: var(--ui-accent-soft);
-  border-color: color-mix(in srgb, var(--chart-5) 50%, transparent);
+  border-color: transparent;
   color: var(--foreground);
   font-weight: 600;
 }
@@ -5423,7 +5406,7 @@ button.ui-term__think:hover,
 
 .ui-msg--terminal .ui-msg__send:hover:not(:disabled) {
   color: var(--ui-text);
-  border-color: color-mix(in srgb, var(--chart-5) 55%, transparent);
+  border-color: transparent;
 }
 
 /* Menu de comandos de barra: abre para cima da linha da caixa quando o texto começa com "/". */
@@ -5507,7 +5490,7 @@ button.ui-term__think:hover,
 }
 
 .ui-msg.is-dragover .ui-msg__row {
-  border-color: var(--ui-accent);
+  border-color: transparent;
   box-shadow: 0 0 0 2px var(--ui-accent-soft);
 }
 
@@ -5787,7 +5770,7 @@ a.ui-md__link:hover {
   height: 28px;
   margin-left: auto;
   padding: 0 2px 0 9px;
-  border-radius: 7px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 30%, transparent);
   border: 1px solid var(--ui-line-strong);
   color: var(--ui-faint);
@@ -5799,12 +5782,12 @@ a.ui-md__link:hover {
 }
 
 .ui-term__search:focus-within {
-  border-color: color-mix(in srgb, var(--chart-5) 55%, transparent);
+  border-color: transparent;
   color: var(--ui-accent);
 }
 
 .ui-term__search.is-miss {
-  border-color: color-mix(in srgb, var(--destructive) 55%, transparent);
+  border-color: transparent;
 }
 
 @keyframes ui-term-search-in {
@@ -5960,12 +5943,12 @@ a.ui-md__link:hover {
 
 .ui-term__copy.is-done,
 .ui-root .ui-term__copy.is-done {
-  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+  border-color: transparent;
   color: var(--st-working);
 }
 
 .ui-term__copy.is-fail {
-  border-color: color-mix(in srgb, var(--destructive) 55%, transparent);
+  border-color: transparent;
   color: var(--chart-2);
 }
 
@@ -6067,7 +6050,7 @@ a.ui-md__link:hover {
   gap: 9px;
   width: 100%;
   padding: 7px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-inner);
   transition: background-color 0.12s;
 }
 
@@ -6106,7 +6089,7 @@ a.ui-md__link:hover {
   margin: 0 10px 6px;
   padding: 4px 6px;
   border: 1px solid var(--ui-line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
   color: var(--ui-text);
   font: 11px/1.3 monospace;
@@ -6252,9 +6235,9 @@ html.is-replay #world {
   align-items: center;
   gap: 8px;
   padding: 6px 14px 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--warning-soft) 88%, transparent);
-  border: 1px solid color-mix(in srgb, var(--chart-2) 45%, transparent);
+  border: 1px solid transparent;
   color: var(--chart-3);
   white-space: nowrap;
   box-shadow:
@@ -6271,7 +6254,7 @@ html.is-replay #world {
 }
 
 .ui-lapse-badge__label {
-  font: 700 15px/1 var(--font-px);
+  font: 700 15px/1 var(--font-ui);
   letter-spacing: 0.14em;
 }
 
@@ -6404,7 +6387,7 @@ html.is-replay #world {
   --p: 0%;
   position: relative;
   height: 38px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 25%, transparent);
   border: 1px solid var(--ui-line);
 }
@@ -6423,7 +6406,7 @@ html.is-replay #world {
   inset: 0;
   width: 100%;
   height: 100%;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
 }
 
 /* Trecho já reproduzido e a agulha (com o "botão" quadrado em cima). */
@@ -6593,9 +6576,9 @@ html.is-replay #world {
   --term-dim: var(--muted-foreground);
   margin-top: 14px;
   padding: 11px 12px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--warning) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--warning) 50%, transparent);
+  border: 1px solid transparent;
   box-shadow: inset 3px 0 0 var(--st-waiting);
   color: var(--chart-3);
   animation: ui-alert-in 0.4s var(--ease);
@@ -6621,7 +6604,7 @@ html.is-replay #world {
 
 .ui-perm__title {
   display: block;
-  font: 600 14px/1.2 var(--font-px);
+  font: 900 14px/1.2 var(--font-ui);
   color: var(--st-waiting);
   margin-bottom: 2px;
 }
@@ -6644,15 +6627,15 @@ html.is-replay #world {
 .ui-perm__plain {
   margin-top: 10px;
   padding: 10px 12px 11px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 22%, transparent);
-  border: 1px solid color-mix(in srgb, var(--chart-3) 16%, transparent);
+  border: 1px solid transparent;
 }
 
 .ui-perm__risk {
   display: inline-block;
   padding: 2px 8px 2px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font: 700 10.5px/1.5 var(--font-ui);
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -6664,23 +6647,23 @@ html.is-replay #world {
 .ui-perm__risk.is-baixo {
   color: var(--chart-4);
   background: color-mix(in srgb, var(--success) 18%, transparent);
-  border-color: color-mix(in srgb, var(--success) 60%, transparent);
+  border-color: transparent;
 }
 
 .ui-perm__risk.is-medio {
   color: var(--chart-3);
   background: color-mix(in srgb, var(--warning) 18%, transparent);
-  border-color: color-mix(in srgb, var(--warning) 65%, transparent);
+  border-color: transparent;
 }
 
 .ui-perm__risk.is-alto {
   color: var(--foreground);
   background: color-mix(in srgb, var(--destructive) 20%, transparent);
-  border-color: color-mix(in srgb, var(--destructive) 75%, transparent);
+  border-color: transparent;
 }
 
 .ui-perm.has-alto {
-  border-color: color-mix(in srgb, var(--destructive) 60%, transparent);
+  border-color: transparent;
   box-shadow: inset 3px 0 0 var(--destructive);
 }
 
@@ -6816,25 +6799,25 @@ html.is-replay #world {
 
 .ui-perm__btn--allow {
   background: color-mix(in srgb, var(--success) 18%, transparent);
-  border-color: color-mix(in srgb, var(--success) 60%, transparent);
+  border-color: transparent;
   color: var(--chart-4);
   font-weight: 600;
 }
 
 .ui-perm__btn--allow:hover:not(:disabled) {
   background: color-mix(in srgb, var(--success) 28%, transparent);
-  border-color: color-mix(in srgb, var(--success) 80%, transparent);
+  border-color: transparent;
 }
 
 .ui-perm__btn--deny {
-  border-color: color-mix(in srgb, var(--destructive) 55%, transparent);
+  border-color: transparent;
   color: var(--chart-2);
 }
 
 .ui-perm__btn--deny:hover:not(:disabled),
 .ui-perm__btn--deny.is-on {
   background: color-mix(in srgb, var(--destructive) 16%, transparent);
-  border-color: color-mix(in srgb, var(--destructive) 80%, transparent);
+  border-color: transparent;
 }
 
 .ui-perm__always {
@@ -6887,7 +6870,7 @@ html.is-replay #world {
 
 .ui-perm__reason:focus {
   outline: none;
-  border-color: color-mix(in srgb, var(--warning) 70%, transparent);
+  border-color: transparent;
 }
 
 .ui-perm__check-row {
@@ -6957,18 +6940,18 @@ html.is-replay #world {
   margin-top: 6px;
   padding: 6px 9px;
   border-radius: var(--radius-sm);
-  border: 1px solid color-mix(in srgb, var(--warning) 22%, transparent);
+  border: 1px solid transparent;
   background: color-mix(in srgb, var(--scrim) 18%, transparent);
   font-size: 12px;
   cursor: pointer;
 }
 
 .ui-perm-ask__opt:hover {
-  border-color: color-mix(in srgb, var(--warning) 50%, transparent);
+  border-color: transparent;
 }
 
 .ui-perm-ask__opt:has(.ui-perm-ask__input:checked) {
-  border-color: color-mix(in srgb, var(--warning) 75%, transparent);
+  border-color: transparent;
   background: color-mix(in srgb, var(--warning) 13%, transparent);
 }
 
@@ -7024,7 +7007,7 @@ html.is-replay #world {
 
 .ui-perm-ask__text:focus {
   outline: none;
-  border-color: color-mix(in srgb, var(--warning) 70%, transparent);
+  border-color: transparent;
 }
 
 .ui-perm-ask__text:disabled {
@@ -7063,8 +7046,8 @@ html.is-replay #world {
   flex: none;
   margin: 0 2px;
   padding: 4px 9px;
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--warning) 60%, transparent);
+  border-radius: var(--radius-inner);
+  border: 1px solid transparent;
   background: color-mix(in srgb, var(--warning) 16%, transparent);
   color: var(--chart-3);
   font-size: 12px;
@@ -7162,7 +7145,7 @@ html.is-replay #world {
 
 .ui-snd__chip {
   height: 26px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line);
   background: color-mix(in srgb, var(--scrim) 20%, transparent);
   text-align: center;
@@ -7180,7 +7163,7 @@ html.is-replay #world {
 
 .ui-snd__chip[aria-pressed='true'] {
   background: var(--ui-accent-soft);
-  border-color: color-mix(in srgb, var(--chart-5) 35%, transparent);
+  border-color: transparent;
   color: var(--ui-accent);
   font-weight: 600;
 }
@@ -7344,7 +7327,7 @@ html.is-replay #world {
 .ui-day__kpi {
   min-width: 0;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line);
   background: var(--ui-bg-soft);
 }
@@ -7430,7 +7413,7 @@ html.is-replay #world {
   grid-column: 1 / -1;
   min-width: 0;
   padding: 14px 16px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line);
   background: var(--ui-bg-soft);
 }
@@ -7726,7 +7709,7 @@ html.is-replay #world {
   gap: 8px;
   min-width: 0;
   padding: 12px 14px;
-  border-radius: 9px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line);
   background: color-mix(in srgb, var(--scrim) 14%, transparent);
   box-shadow: inset 0 3px 0 var(--acc);
@@ -7828,7 +7811,7 @@ html.is-replay #world {
   min-width: 170px;
   max-width: 260px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line-strong);
   background: var(--crust);
   box-shadow: 0 10px 28px color-mix(in srgb, var(--crust) 55%, transparent);
@@ -7879,7 +7862,7 @@ html.is-replay #world {
 .ui-day__empty {
   grid-column: 1 / -1;
   padding: 28px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line);
   background: var(--ui-bg-soft);
   color: var(--ui-muted);
@@ -8056,7 +8039,7 @@ html.is-replay #world {
   opacity: 0.94;
 }
 
-/* Terminal expandido na tela toda do Habblaud (botão ao lado do fechar). */
+/* Terminal expandido na tela toda do Crew (botão ao lado do fechar). */
 .ui-term.is-max {
   z-index: 46;
   inset: calc(var(--top-h) + var(--gap)) var(--gap) var(--gap) !important; /* design-allow: estado especial (oculto, tela cheia ou celular) precisa vencer a regra base */
@@ -8213,7 +8196,7 @@ html.is-replay #world {
   z-index: 60;
   width: 260px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-solid);
   border: 1px solid var(--ui-line-strong);
   box-shadow: 0 14px 40px color-mix(in srgb, var(--crust) 50%, transparent);
@@ -8232,7 +8215,7 @@ html.is-replay #world {
   width: 100%;
   box-sizing: border-box;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line-strong);
   background: var(--ui-bg-soft);
   color: var(--ui-text);
@@ -8242,7 +8225,7 @@ html.is-replay #world {
 .ui-spawn__label {
   display: block;
   margin: 8px 0 4px;
-  font: 500 12.5px/1.2 var(--font-px);
+  font: 800 12.5px/1.2 var(--font-ui);
   color: var(--ui-muted);
 }
 
@@ -8275,7 +8258,7 @@ html.is-replay #world {
   width: 100%;
   min-height: 44px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line);
   background: var(--ui-bg-soft);
   color: var(--ui-text);
@@ -8290,7 +8273,7 @@ html.is-replay #world {
 }
 
 .ui-spawn__folder.is-on {
-  border-color: var(--ui-accent);
+  border-color: transparent;
   background: color-mix(in srgb, var(--ui-accent) 14%, transparent);
 }
 
@@ -8357,7 +8340,7 @@ html.is-replay #world {
 }
 
 .ui-dictate.is-recording {
-  border-color: var(--ui-danger, var(--destructive));
+  border-color: transparent;
   color: var(--ui-danger, var(--destructive));
   animation: ui-dictate-pulse 1.2s ease-in-out infinite;
 }
@@ -8391,7 +8374,7 @@ html.is-replay #world {
   align-items: center;
   gap: 8px;
   padding: 4px 4px 4px 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line);
   background: var(--ui-bg-soft);
 }
@@ -8399,14 +8382,14 @@ html.is-replay #world {
 .ui-spawn__thumb {
   width: 36px;
   height: 36px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   object-fit: cover;
 }
 
 .ui-spawn__thumb--doc {
   display: grid;
   place-items: center;
-  font: 600 9px/1 var(--font-px);
+  font: 600 9px/1 var(--font-ui);
   color: var(--ui-muted);
   border: 1px solid var(--ui-line-strong);
 }
@@ -8474,7 +8457,7 @@ html.is-replay #world {
 .ui-char {
   margin-top: 12px;
   padding: 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
   border: 1px solid var(--ui-line-strong);
   box-shadow: inset 3px 0 0 var(--ui-accent);
@@ -8579,7 +8562,7 @@ html.is-replay #world {
 .ui-char__chip {
   height: 24px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line-strong);
   background: var(--ui-bg-soft);
   font-size: 12px;
@@ -8591,7 +8574,7 @@ html.is-replay #world {
 }
 
 .ui-char__chip[aria-checked='true'] {
-  border-color: color-mix(in srgb, var(--chart-5) 60%, transparent);
+  border-color: transparent;
   background: var(--ui-accent-soft);
   color: var(--ui-accent);
 }
@@ -8664,12 +8647,12 @@ html.is-replay #world {
 }
 
 .ui-btn--accent {
-  border-color: color-mix(in srgb, var(--st-working) 60%, transparent);
+  border-color: transparent;
   color: color-mix(in srgb, var(--st-working) 70%, var(--foreground));
 }
 
 .ui-btn--danger {
-  border-color: color-mix(in srgb, var(--destructive) 45%, transparent);
+  border-color: transparent;
   color: var(--destructive);
 }
 
@@ -8679,7 +8662,7 @@ html.is-replay #world {
 
 .ui-btn.is-confirm {
   background: color-mix(in srgb, var(--warning) 18%, transparent);
-  border-color: var(--st-waiting);
+  border-color: transparent;
   color: var(--chart-3);
 }
 
@@ -8690,7 +8673,7 @@ html.is-replay #world {
 .ui-pty__live {
   flex: none;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-size: 11px;
   font-weight: 600;
   color: color-mix(in srgb, var(--st-working) 75%, var(--foreground));
@@ -8730,7 +8713,7 @@ html.is-replay #world {
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   background: var(--ui-bg-solid);
   color: var(--ui-muted);
   cursor: pointer;
@@ -8919,7 +8902,7 @@ html.is-replay #world {
 }
 
 .ui-pty__away strong {
-  font: 500 16px/1.2 var(--font-px);
+  font: 500 16px/1.2 var(--font-ui);
 }
 
 .ui-pty__away p {
@@ -8977,7 +8960,7 @@ html.is-replay #world {
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: var(--warning);
   color: var(--crust);
   font: 700 10px/16px var(--font-ui);
@@ -9025,7 +9008,7 @@ html.is-replay #world {
   gap: 6px;
   width: 100%;
   padding: 11px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--ui-line);
   background: linear-gradient(180deg, color-mix(in srgb, var(--foreground) 4.5%, transparent), color-mix(in srgb, var(--foreground) 1.5%, transparent));
   color: var(--ui-text);
@@ -9050,7 +9033,7 @@ html.is-replay #world {
 }
 
 .ui-deliv-card.is-new {
-  border-color: color-mix(in srgb, var(--warning) 55%, transparent);
+  border-color: transparent;
   box-shadow: inset 3px 0 0 var(--warning);
 }
 
@@ -9087,7 +9070,7 @@ html.is-replay #world {
 .ui-deliv-card__new {
   flex: none;
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--warning) 18%, transparent);
   color: var(--chart-3);
   font-size: 10.5px;
@@ -9127,7 +9110,7 @@ html.is-replay #world {
   flex: none;
   width: 64px;
   height: 48px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   object-fit: cover;
   background: color-mix(in srgb, var(--scrim) 30%, transparent);
   border: 1px solid var(--ui-line);
@@ -9139,7 +9122,7 @@ html.is-replay #world {
   place-items: center;
   align-content: center;
   gap: 2px;
-  font: 700 10px/1 var(--font-px);
+  font: 700 10px/1 var(--font-ui);
   color: var(--ui-muted);
 }
 
@@ -9164,10 +9147,10 @@ html.is-replay #world {
   display: inline-grid;
   place-items: center;
   flex: none;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--chart-5) 16%, transparent);
   color: var(--foreground);
-  font: 700 12px/1 var(--font-px);
+  font: 700 12px/1 var(--font-ui);
 }
 
 .ui-deliv-initial--sm { width: 22px; height: 22px; }
@@ -9184,7 +9167,7 @@ html.is-replay #world {
 .ui-deliv-modal {
   width: min(640px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px);
-  border-radius: 16px;
+  border-radius: var(--radius-tile);
   background: var(--ui-bg-solid);
   border: 1px solid var(--ui-line-strong);
   box-shadow: 0 24px 80px color-mix(in srgb, var(--scrim) 55%, transparent);
@@ -9244,9 +9227,9 @@ html.is-replay #world {
 
 .ui-deliv-modal__summary {
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--chart-5) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--chart-5) 25%, transparent);
+  border: 1px solid transparent;
 }
 
 .ui-deliv-modal__summary p,
@@ -9257,7 +9240,7 @@ html.is-replay #world {
 }
 
 .ui-deliv-modal__label {
-  font: 600 11px/1 var(--font-px);
+  font: 600 11px/1 var(--font-ui);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--ui-faint);
@@ -9320,7 +9303,7 @@ html.is-replay #world {
 .ui-deliv-md pre {
   overflow-x: auto;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 35%, transparent);
   font-size: 12px;
 }
@@ -9403,7 +9386,7 @@ html.is-replay #world {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
 }
 
 .ui-deliv-viewer__img {
@@ -9426,7 +9409,7 @@ html.is-replay #world {
   width: 100%;
   height: 100%;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   background: var(--foreground);
 }
 
@@ -9436,7 +9419,7 @@ html.is-replay #world {
   margin: 0;
   overflow: auto;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--foreground) 4%, transparent);
   font: 12px/1.5 var(--font-mono);
   white-space: pre-wrap;
@@ -9459,8 +9442,8 @@ html.is-replay #world {
   gap: 10px;
   width: min(420px, calc(100vw - 24px));
   padding: 10px 14px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--warning) 55%, transparent);
+  border-radius: var(--radius-tile);
+  border: 1px solid transparent;
   background: color-mix(in srgb, var(--crust) 96%, transparent);
   color: var(--ui-text);
   text-align: left;
@@ -9592,7 +9575,7 @@ html.is-replay #world {
 
 .ui-pcity__tab[aria-pressed='true'],
 .ui-pcity__item[aria-pressed='true'] {
-  border-color: var(--ui-accent);
+  border-color: transparent;
   background: var(--ui-accent-soft);
 }
 
@@ -9637,7 +9620,7 @@ html.is-replay #world {
   gap: 4px;
   height: 18px;
   padding: 0 5px 0 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid color-mix(in srgb, var(--chip) 32%, transparent);
   background: color-mix(in srgb, var(--chip) 10%, transparent);
   font: 600 10.5px/1 var(--font-ui);

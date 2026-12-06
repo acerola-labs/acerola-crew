@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Hook do Habblaud para o OpenAI Codex (CLI `codex` e o app desktop, que gravam no mesmo CODEX_HOME): mostra no
+// Hook do Crew para o OpenAI Codex (CLI `codex` e o app desktop, que gravam no mesmo CODEX_HOME): mostra no
 // escritório o que as sessões do Codex fazem e deixa aprovar ou recusar pelo escritório os pedidos de aprovação
 // (PermissionRequest). `npm run codex:install` acrescenta em <CODEX_HOME>/hooks.json, no FIM da lista de cada evento,
 // um grupo que roda:
@@ -17,14 +17,14 @@
 //    a conta (basename do CODEX_HOME, como o servidor calcula) e o caminho do CODEX_HOME;
 // 3. só no PermissionRequest: registra o pedido em POST /api/permissions (provider "codex") e espera a decisão em
 //    GET /api/permissions/:id/wait até a espera do arquivo (padrão 25 s, entre 5 e 120). Aprovado: imprime a decisão
-//    allow; recusado: deny com o motivo. Qualquer outra coisa ("responder no terminal", tempo esgotado, Habblaud fora
+//    allow; recusado: deny com o motivo. Qualquer outra coisa ("responder no terminal", tempo esgotado, Crew fora
 //    do ar ou sem página aberta): sai sem imprimir nada e o Codex segue a aprovação normal. Atenção: o Codex só mostra
 //    a aprovação no terminal DEPOIS que o hook termina (enquanto isso, o terminal mostra o statusMessage do hook).
 //
-// Prova (a porta não basta: com o Habblaud parado, qualquer processo pode ocupá-la): o hook lê a chave local em
+// Prova (a porta não basta: com o Crew parado, qualquer processo pode ocupá-la): o hook lê a chave local em
 // ~/.habblaud/codex-hook.key (32 bytes; o servidor cria, e no Docker o docker:up cria no host). Cada chamada leva um
 // nonce novo (`<epoch ms>.<16 bytes hex>`, x-habblaud-nonce) e a prova HMAC-SHA256(chave, "hook:<nonce>")
-// (x-habblaud-proof); o Habblaud desta máquina responde com HMAC-SHA256(chave, "server:<nonce>"). Só vale um 201 ou
+// (x-habblaud-proof); o Crew desta máquina responde com HMAC-SHA256(chave, "server:<nonce>"). Só vale um 201 ou
 // uma decisão cuja resposta traga essa prova, e o pedido só é registrado se a resposta do evento também a trouxe. Sem
 // chave (ou ilegível) os eventos vão sem prova e o PermissionRequest sai sem decidir: o pedido segue no terminal.
 //
@@ -51,19 +51,19 @@ export const KEY_FILE = 'codex-hook.key';
 export const NONCE_HEADER = 'x-habblaud-nonce';
 export const PROOF_HEADER = 'x-habblaud-proof';
 const KEY_BYTES = 32;
-/** Eventos mandados ao Habblaud (o PermissionRequest também, antes de registrar o pedido). */
+/** Eventos mandados ao Crew (o PermissionRequest também, antes de registrar o pedido). */
 export const OBSERVED = new Set(['SessionStart', 'SessionEnd', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'SubagentStart', 'SubagentStop', 'PermissionRequest']);
-/** Prazo do envio de um evento: o Habblaud responde na hora (e o hook não pode atrasar o Codex). */
+/** Prazo do envio de um evento: o Crew responde na hora (e o hook não pode atrasar o Codex). */
 const EVENT_TIMEOUT_MS = 1_500;
 /** O SessionEnd tem só 1 s no Codex (e roda sempre em primeiro plano). */
 const SESSION_END_TIMEOUT_MS = 600;
-/** Registrar o pedido: se o Habblaud não responder nisso, ele está fora do ar (ou travado). */
+/** Registrar o pedido: se o Crew não responder nisso, ele está fora do ar (ou travado). */
 const REGISTER_TIMEOUT_MS = 2_000;
 /** Espera máxima de cada long-poll (o servidor responde "pending" e o hook pergunta de novo). */
 const POLL_S = 25;
 const STDIN_TIMEOUT_MS = 5_000;
 const MAX_STDIN = 8 * 1024 * 1024;
-/** Textos do evento e dos argumentos mandados ao Habblaud (o servidor só mostra prévias). */
+/** Textos do evento e dos argumentos mandados ao Crew (o servidor só mostra prévias). */
 const MAX_STRING = 8_000;
 /** Corpo do pedido (o servidor recusa acima de 256 KB). */
 const MAX_BODY = 200_000;
@@ -116,7 +116,7 @@ export function keyProof(key, role, nonce) {
   return createHmac('sha256', key).update(`${role}:${nonce}`).digest('hex');
 }
 
-/** A resposta prova que veio do Habblaud desta máquina: `header` = a prova do servidor para o nonce desta chamada. */
+/** A resposta prova que veio do Crew desta máquina: `header` = a prova do servidor para o nonce desta chamada. */
 export function provesServer(key, nonce, header) {
   if (typeof header !== 'string' || !/^[0-9a-f]{64}$/.test(header)) return false;
   return timingSafeEqual(Buffer.from(header, 'hex'), Buffer.from(keyProof(key, 'server', nonce), 'hex'));
@@ -168,7 +168,7 @@ export function eventBody(input, account, codexHome) {
   return body;
 }
 
-/** Corpo de POST /api/permissions: só o que o Habblaud usa (nada do transcript_path). */
+/** Corpo de POST /api/permissions: só o que o Crew usa (nada do transcript_path). */
 export function permissionBody(input, account, codexHome, timeoutMs) {
   const body = { provider: 'codex', account, codexHome, session_id: input.session_id, tool_name: input.tool_name, tool_input: {}, timeout_ms: timeoutMs };
   for (const k of ['agent_id', 'agent_type', 'cwd', 'turn_id']) if (typeof input[k] === 'string') body[k] = input[k];
@@ -176,13 +176,13 @@ export function permissionBody(input, account, codexHome, timeoutMs) {
   return body;
 }
 
-/** Saída do hook para uma decisão do Habblaud (undefined = sair sem decidir). Só allow e deny (+ message). */
+/** Saída do hook para uma decisão do Crew (undefined = sair sem decidir). Só allow e deny (+ message). */
 export function decisionOutput(result) {
   if (!result || result.status !== 'decided') return undefined;
   if (result.behavior === 'allow') return { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } };
   if (result.behavior === 'deny') {
     const reason = typeof result.message === 'string' && result.message.trim() ? result.message.trim().slice(0, 1_000) : '';
-    const message = reason ? `Recusado pelo usuário no Habblaud: ${reason}` : 'Recusado pelo usuário no Habblaud.';
+    const message = reason ? `Recusado pelo usuário no Crew: ${reason}` : 'Recusado pelo usuário no Crew.';
     return { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'deny', message } } };
   }
   return undefined;
@@ -208,7 +208,7 @@ function readStdin() {
 }
 
 /**
- * Requisição ao Habblaud local; null = fora do ar, tempo esgotado ou resposta ilegível. Com a chave, leva um nonce novo
+ * Requisição ao Crew local; null = fora do ar, tempo esgotado ou resposta ilegível. Com a chave, leva um nonce novo
  * e a prova do hook; `proven` = a resposta trouxe a prova do servidor para esse nonce (sem chave, nunca).
  */
 async function call(base, method, path, body, timeoutMs, key) {
@@ -261,14 +261,14 @@ export async function run(env = process.env, stdinText) {
     const account = accountOf(codexHome);
     const base = `http://127.0.0.1:${cfg.port}`;
     const sent = await call(base, 'POST', '/api/codex/events', eventBody(input, account, codexHome), event === 'SessionEnd' ? SESSION_END_TIMEOUT_MS : EVENT_TIMEOUT_MS, key);
-    debug(`${event}: ${sent ? `${sent.status} ${JSON.stringify(sent.json ?? null)}${sent.proven ? ' (provado)' : ''}` : 'Habblaud fora do ar'}`);
+    debug(`${event}: ${sent ? `${sent.status} ${JSON.stringify(sent.json ?? null)}${sent.proven ? ' (provado)' : ''}` : 'Crew fora do ar'}`);
     if (event !== 'PermissionRequest' || typeof input.tool_name !== 'string' || !input.tool_name) return undefined;
-    // Sem resposta nem ao evento: o Habblaud está fora do ar (ou travado); a aprovação segue no terminal.
+    // Sem resposta nem ao evento: o Crew está fora do ar (ou travado); a aprovação segue no terminal.
     if (!sent) return undefined;
-    // Sem a chave, ou o evento respondido sem a prova do servidor: não dá para saber se é o Habblaud desta máquina
+    // Sem a chave, ou o evento respondido sem a prova do servidor: não dá para saber se é o Crew desta máquina
     // (pode ser quem ocupou a porta). Nunca decide; nem registra (o cartão ficaria sem ninguém para ouvir a resposta).
     if (!key || !sent.proven) {
-      debug(key ? 'resposta sem a prova do Habblaud: vale o terminal' : `sem a chave em ~/.habblaud/${KEY_FILE}: vale o terminal`);
+      debug(key ? 'resposta sem a prova do Crew: vale o terminal' : `sem a chave em ~/.habblaud/${KEY_FILE}: vale o terminal`);
       return undefined;
     }
 
@@ -276,7 +276,7 @@ export async function run(env = process.env, stdinText) {
     const deadline = startedAt + cfg.waitMs;
     const reg = await call(base, 'POST', '/api/permissions', permissionBody(input, account, codexHome, Math.max(0, deadline - Date.now())), REGISTER_TIMEOUT_MS, key);
     if (!reg || reg.status !== 201 || !reg.proven || typeof reg.json?.id !== 'string') {
-      debug(`sem desvio (${reg ? `${reg.status} ${JSON.stringify(reg.json ?? null)}${reg.proven ? '' : ', sem prova'}` : 'Habblaud fora do ar'})`);
+      debug(`sem desvio (${reg ? `${reg.status} ${JSON.stringify(reg.json ?? null)}${reg.proven ? '' : ', sem prova'}` : 'Crew fora do ar'})`);
       return undefined;
     }
     const id = encodeURIComponent(reg.json.id);
@@ -288,7 +288,7 @@ export async function run(env = process.env, stdinText) {
       }
       const waitS = Math.max(0.05, Math.min(POLL_S, left / 1_000));
       const r = await call(base, 'GET', `/api/permissions/${id}/wait?timeout=${waitS}`, undefined, waitS * 1_000 + 5_000, key);
-      // Sem a prova do servidor, nem "pending" vale: quem respondeu não é o Habblaud desta máquina.
+      // Sem a prova do servidor, nem "pending" vale: quem respondeu não é o Crew desta máquina.
       if (!r || r.status !== 200 || !r.proven) return undefined;
       if (r.json?.status === 'pending') continue;
       debug(`resposta: ${JSON.stringify(r.json)}`);

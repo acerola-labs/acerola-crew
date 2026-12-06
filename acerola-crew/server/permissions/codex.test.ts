@@ -159,13 +159,13 @@ describe('PermissionRegistry: pedidos do Codex', () => {
     expect(registry.detail(id)).toBeDefined();
     clock.advance(1);
     for (const d of [{ behavior: 'allow' }, { behavior: 'deny', message: 'não' }, { behavior: 'terminal' }] as const) expect(registry.decide(id, d)).toBe('not-found');
-    expect(office.commit().feed.map((f) => f.activity.text)).not.toContain('Aprovado no Habblaud');
+    expect(office.commit().feed.map((f) => f.activity.text)).not.toContain('Aprovado no Crew');
     // O cartão segue até a folga (o relógio o fecha), sem ninguém para receber.
     expect(registry.detail(id)).toBeDefined();
 
     // Claude Code: o hook dele pode voltar a esperar; a decisão tardia continua valendo.
     expect(registry.decide(claude, { behavior: 'allow' })).toBe('ok');
-    expect(office.commit().feed.map((f) => f.activity.text)).toContain('Aprovado no Habblaud');
+    expect(office.commit().feed.map((f) => f.activity.text)).toContain('Aprovado no Crew');
   });
 
   it('AskUserQuestion vindo do Codex não é pergunta: aprova-se como os outros pedidos', () => {

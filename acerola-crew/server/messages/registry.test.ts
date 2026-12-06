@@ -213,7 +213,7 @@ describe('MessageRegistry: entrega pelo plugin', () => {
     const commit = office.commit();
     const feed = commit.feed.map((f) => f.activity);
     expect(feed).toHaveLength(1);
-    expect(feed[0]).toMatchObject({ kind: 'communicate', icon: '✉️', text: 'Mensagem pelo Habblaud', at: clock.now() });
+    expect(feed[0]).toMatchObject({ kind: 'communicate', icon: '✉️', text: 'Mensagem pelo Crew', at: clock.now() });
     expect(feed[0].detail).not.toContain(secret);
     expect(feed[0].detail!.length).toBeLessThanOrEqual(300);
     expect(feed[0].detail).toMatch(/^Use /);
@@ -427,7 +427,7 @@ describe('MessageRegistry: anexos', () => {
     expect(t.registry.inbox({ session: SESSION })).toEqual([]);
     t.settle(['/home/u/.habblaud/attachments/20261013-120000-m-abc/tela.png']);
     await flush();
-    expect(t.registry.inbox({ session: SESSION })).toEqual([{ id, text: 'olha esta tela\n\nAnexo enviado pelo Habblaud:\n- /home/u/.habblaud/attachments/20261013-120000-m-abc/tela.png' }]);
+    expect(t.registry.inbox({ session: SESSION })).toEqual([{ id, text: 'olha esta tela\n\nAnexo enviado pelo Crew:\n- /home/u/.habblaud/attachments/20261013-120000-m-abc/tela.png' }]);
   });
 
   it('só anexos, sem texto: vale; sem anexos, o texto vazio continua recusado', async () => {
@@ -436,7 +436,7 @@ describe('MessageRegistry: anexos', () => {
     const id = sent(t.registry.send({ agentId: MAIN, text: '', attachments: [t.put(), t.put()] }));
     t.settle(['/a/tela.png', '/a/tela-2.png']);
     await flush();
-    expect(t.registry.inbox({ session: SESSION })).toEqual([{ id, text: 'Anexos enviados pelo Habblaud:\n- /a/tela.png\n- /a/tela-2.png' }]);
+    expect(t.registry.inbox({ session: SESSION })).toEqual([{ id, text: 'Anexos enviados pelo Crew:\n- /a/tela.png\n- /a/tela-2.png' }]);
     expect(() => t.registry.send({ agentId: MAIN, text: '' })).toThrow();
     expect(() => t.registry.send({ agentId: MAIN, text: 'x', attachments: 'a' })).toThrow();
     expect(() => t.registry.send({ agentId: MAIN, text: 'x', attachments: ['1', '2', '3', '4', '5', '6'] })).toThrow();
@@ -496,7 +496,7 @@ describe('MessageRegistry: demo', () => {
     registry.tick();
     expect(registry.get(id)?.status).toBe('delivered');
     const after = office.commit().snapshot.agents.find((a) => a.id === demo.id)!;
-    expect(after.recent.at(-1)).toMatchObject({ kind: 'communicate', text: 'Mensagem pelo Habblaud', detail: 'oi, demo' });
+    expect(after.recent.at(-1)).toMatchObject({ kind: 'communicate', text: 'Mensagem pelo Crew', detail: 'oi, demo' });
   });
 
   it('demo desligado no meio do caminho: a mensagem falha (o agente saiu)', () => {

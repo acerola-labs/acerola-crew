@@ -334,7 +334,7 @@ describe('CodexAppServerService: daemon e conexão', () => {
     s.svc.tick();
     await until(() => s.proxies.length === 1);
 
-    // Act: a conta sai da lista; volta; e o Habblaud para.
+    // Act: a conta sai da lista; volta; e o Crew para.
     s.accounts.splice(0);
     s.svc.tick();
     s.accounts.push({ id: ACCOUNT, home: s.home });
@@ -473,7 +473,7 @@ describe('CodexAppServerService: threads', () => {
   });
 });
 
-describe('CodexAppServerService: o Habblaud não segura thread que o usuário fechou (C1)', () => {
+describe('CodexAppServerService: o Crew não segura thread que o usuário fechou (C1)', () => {
   /** Fecha o turno, passa o prazo e espera o thread/unsubscribe. */
   async function released(s: Setup, fake: FakeAppServer): Promise<void> {
     s.svc.setTurnOpen(ACCOUNT, THREAD, false);
@@ -570,7 +570,7 @@ describe('CodexAppServerService: o Habblaud não segura thread que o usuário fe
     expect(fake.calls('thread/resume')).toHaveLength(2);
   });
 
-  it('turno reaberto com a thread fora do thread/loaded/list: nenhum resume (o Habblaud nunca faz o daemon carregar a thread)', async () => {
+  it('turno reaberto com a thread fora do thread/loaded/list: nenhum resume (o Crew nunca faz o daemon carregar a thread)', async () => {
     // Arrange
     const threads = [THREAD];
     const s = setup({ threads });
@@ -891,7 +891,7 @@ describe('CodexAppServerService: pedidos de aprovação', () => {
     expect(fake.responses()).toEqual([]);
   });
 
-  it('subagente que o escritório não mostra: nenhum cartão e nenhuma resposta do Habblaud (vale o terminal)', async () => {
+  it('subagente que o escritório não mostra: nenhum cartão e nenhuma resposta do Crew (vale o terminal)', async () => {
     // Arrange
     const s = setup();
     const fake = await connected(s);
@@ -1028,7 +1028,7 @@ describe('CodexAppServerService: queda e corrida (Review Focus #3 e #4)', () => 
     expect(s.logs.join('\n')).not.toMatch(/caiu/);
   });
 
-  it('daemon que para de responder (o proxy, filho do Habblaud, segue vivo e nada fecha): o batimento derruba a conexão no prazo, fecha o cartão, mata o proxy, avisa e reconecta', async () => {
+  it('daemon que para de responder (o proxy, filho do Crew, segue vivo e nada fecha): o batimento derruba a conexão no prazo, fecha o cartão, mata o proxy, avisa e reconecta', async () => {
     // Arrange
     const s = setup({ service: { heartbeatMs: 20, heartbeatTimeoutMs: 150 } });
     const fake = await connected(s);

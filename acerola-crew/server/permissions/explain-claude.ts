@@ -1,6 +1,6 @@
 // Refino opcional da explicação em linguagem de leigo (HABBLAUD_EXPLICAR=claude): o servidor pede ao Claude Code deste
 // computador (`claude -p --model haiku`) uma frase melhor para o `what`, por cima da explicação automática de
-// shared/explain.ts. Desligado por padrão: usa o plano de quem roda o Habblaud (uma chamada curta por pedido) e leva
+// shared/explain.ts. Desligado por padrão: usa o plano de quem roda o Crew (uma chamada curta por pedido) e leva
 // alguns segundos. Regras:
 // - só o texto muda: o risco (baixo/médio/alto) continua o da heurística, nunca o do modelo;
 // - tempo limite de 8 s; sem resposta, com erro ou resposta estranha (vazia, longa demais, várias linhas), fica o

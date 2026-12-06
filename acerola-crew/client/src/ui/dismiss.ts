@@ -1,6 +1,6 @@
 // Dispensar um personagem: a sessão continua aberta no Claude Code, mas o agente sai do escritório e dos painéis
 // desta página até fazer algo novo. É só o que VOCÊ vê — o servidor continua contando a sessão, e o que sobe para o
-// Habblaud World não muda (ver shared/world/README.md).
+// Crew World não muda (ver shared/world/README.md).
 // A dispensa fica em prefs.dismissedAgents (localStorage) com a hora do clique e caduca sozinha quando a sessão
 // registra qualquer coisa nova (AgentInfo.lastEventAt passa da hora da dispensa) ou quando ela sai do escritório.
 import type { AgentInfo } from '../../../shared/types';

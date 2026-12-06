@@ -189,6 +189,6 @@ describe('WsConnection', () => {
     const last = c.frames.at(-1)!;
     expect(last.opcode).toBe(OP_CLOSE);
     expect(last.payload.readUInt16BE(0)).toBe(1000);
-    expect(c.events).toEqual(['open', 'close:fechada pelo Habblaud']);
+    expect(c.events).toEqual(['open', 'close:fechada pelo Crew']);
   });
 });

@@ -1,4 +1,4 @@
-// Marca customizada: PNGs em <pasta de dados>/brand/ substituem os do Habblaud sem recompilar.
+// Marca customizada: PNGs em <pasta de dados>/brand/ substituem os do Crew sem recompilar.
 //
 //   logo.png     -> ícone da barra superior e da abertura, favicons e ícones do app
 //   signage.png  -> placa da recepção (opcional; sem ele, a placa usa logo.png)

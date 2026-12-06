@@ -113,7 +113,7 @@ export function pidAlive(pid: number): boolean {
   }
 }
 
-/** O processo da sessão roda no Windows e nós não (Habblaud no WSL)? Então o PID dela não é um PID daqui. */
+/** O processo da sessão roda no Windows e nós não (Crew no WSL)? Então o PID dela não é um PID daqui. */
 export function isForeignWindowsEntry(e: RegistryEntry, platform: NodeJS.Platform = process.platform): boolean {
   return platform !== 'win32' && isWindowsPidDomain(e.pidDomain);
 }

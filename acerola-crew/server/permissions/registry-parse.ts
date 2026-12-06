@@ -27,7 +27,7 @@ export class InvalidRequest extends Error {}
 /** Formato ORIGINAL de uma pergunta do AskUserQuestion: para conferir as respostas, que voltam por posição. */
 export interface AskFormat {
   multiSelect: boolean;
-  /** Quantas opções o original tem (inclusive as que o Habblaud não mostra). */
+  /** Quantas opções o original tem (inclusive as que o Crew não mostra). */
   options: number;
 }
 
@@ -116,7 +116,7 @@ function ruleText(raw: unknown): string | undefined {
 }
 
 /**
- * Sugestões "sempre permitir" que o Habblaud oferece: só `addRules` com `behavior: "allow"` num destino
+ * Sugestões "sempre permitir" que o Crew oferece: só `addRules` com `behavior: "allow"` num destino
  * conhecido. A página escolhe pela posição e o hook aplica a sugestão ORIGINAL que recebeu do Claude Code
  * (o servidor nunca inventa regras).
  */

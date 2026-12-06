@@ -1,4 +1,4 @@
-// Aparência sorteada a partir de uma semente (puro: sem Node nem DOM), a mesma do escritório e do Habblaud World.
+// Aparência sorteada a partir de uma semente (puro: sem Node nem DOM), a mesma do escritório e do Crew World.
 // - `appearanceFromSeed`: veio de client/src/art/character/appearance.ts sem mudar o resultado (o cliente re-exporta
 //   daqui; um teste confere 20 sementes contra a saída gravada antes da mudança). `look` só enviesa os estilos; nada
 //   é exclusivo de um look, exceto barba ('m').
