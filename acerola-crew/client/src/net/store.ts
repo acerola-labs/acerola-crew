@@ -289,7 +289,7 @@ export class OfficeStore {
         body: JSON.stringify(body),
       });
     } catch {
-      return tr('Sem conexão com o Habblaud.');
+      return tr('Sem conexão com o Crew.');
     }
     if (res.ok) return undefined;
     try {

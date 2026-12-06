@@ -27,7 +27,7 @@ export class VersionChip implements UiComponent {
     setHidden(this.el, !info);
     if (!info) return;
     setText(this.text, `v${info.version}`);
-    const title = tr('Habblaud v{0}. Clique para ver detalhes.', [info.version]);
+    const title = tr('Crew v{0}. Clique para ver detalhes.', [info.version]);
     setTitle(this.el, title);
     setAttr(this.el, 'aria-label', title);
   }
@@ -44,7 +44,7 @@ export class AboutGroup {
       'div',
       { class: 'ui-set-group ui-about', attrs: { id: 'ui-about' } },
       h('h3', { text: tr('Sobre'), tabIndex: -1 }),
-      h('div', { class: 'ui-about__head' }, h('span', { class: 'ui-about__name' }, 'Habblaud ', this.name)),
+      h('div', { class: 'ui-about__head' }, h('span', { class: 'ui-about__name' }, 'Acerola Crew ', this.name)),
     );
   }
 

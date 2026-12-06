@@ -333,7 +333,7 @@ export class PermissionCard {
     this.details.open = true;
     this.note = h('p', { class: 'ui-perm__note', hidden: true });
     this.queue = h('p', { class: 'ui-perm__queue', hidden: true });
-    this.remote = h('p', { class: 'ui-perm__note', hidden: true, text: tr('Para responder por aqui, abra o Habblaud por http://localhost (ou 127.0.0.1). Por enquanto, responda no terminal.') });
+    this.remote = h('p', { class: 'ui-perm__note', hidden: true, text: tr('Para responder por aqui, abra o Crew por http://localhost (ou 127.0.0.1). Por enquanto, responda no terminal.') });
 
     this.approveBtn = h('button', { class: 'ui-btn ui-perm__btn ui-perm__btn--allow', type: 'button', on: { click: () => this.send({ behavior: 'allow' }) } }, tr('✓ Aprovar'));
     this.sessionBtn = h(
@@ -362,7 +362,7 @@ export class PermissionCard {
     );
     this.terminalBtn = h(
       'button',
-      { class: 'ui-btn ui-perm__btn', type: 'button', title: tr('O Habblaud deixa este pedido de lado: vale o que você responder no terminal'), on: { click: () => this.send({ behavior: 'terminal' }) } },
+      { class: 'ui-btn ui-perm__btn', type: 'button', title: tr('O Crew deixa este pedido de lado: vale o que você responder no terminal'), on: { click: () => this.send({ behavior: 'terminal' }) } },
       tr('Responder no terminal'),
     );
 
@@ -480,7 +480,7 @@ export class PermissionCard {
       setText(this.plainCtx, plain.context);
       setHidden(this.plainCtx, !plain.context);
       this.plainWhat.classList.toggle('is-refined', plain.refined);
-      setTitle(this.plainWhat, plain.refined ? tr('Explicação refinada pelo Claude Code deste computador (HABBLAUD_EXPLICAR=claude)') : tr('Explicação automática do Habblaud, sem modelo de IA'));
+      setTitle(this.plainWhat, plain.refined ? tr('Explicação refinada pelo Claude Code deste computador (HABBLAUD_EXPLICAR=claude)') : tr('Explicação automática do Crew, sem modelo de IA'));
     }
     // Canal paralelo: sem prazo (o pedido espera aqui e no terminal ao mesmo tempo).
     setHidden(this.timer, !!par);
@@ -490,7 +490,7 @@ export class PermissionCard {
         this.timer,
         codex
           ? tr('Pedido feito às {0}. Sem resposta aqui até {1}, o Codex segue sem a decisão do escritório e pede a aprovação no terminal.', [formatClock(p.createdAt), formatClock(p.expiresAt)])
-          : tr('Pedido feito às {0}. Sem resposta aqui até {1}, o Habblaud devolve o pedido ao terminal.', [formatClock(p.createdAt), formatClock(p.expiresAt)]),
+          : tr('Pedido feito às {0}. Sem resposta aqui até {1}, o Crew devolve o pedido ao terminal.', [formatClock(p.createdAt), formatClock(p.expiresAt)]),
       );
     }
 
@@ -548,7 +548,7 @@ export class PermissionCard {
     );
     setTitle(
       this.terminalBtn,
-      codex ? tr('O Habblaud solta o pedido agora: o Codex mostra a aprovação no terminal') : tr('O Habblaud deixa este pedido de lado: vale o que você responder no terminal'),
+      codex ? tr('O Crew solta o pedido agora: o Codex mostra a aprovação no terminal') : tr('O Crew deixa este pedido de lado: vale o que você responder no terminal'),
     );
     this.suggestions.sync(opts.always ? (p.suggestions ?? []) : []);
     for (const b of this.suggestions.container.querySelectorAll('button')) b.disabled = busy;
@@ -634,7 +634,7 @@ export class PermissionCard {
     try {
       error = await this.ctx.store.decidePermission(id, d);
     } catch {
-      error = tr('Não foi possível falar com o Habblaud. Responda no terminal.');
+      error = tr('Não foi possível falar com o Crew. Responda no terminal.');
     }
     if (this.id !== id) return;
     if (error) {

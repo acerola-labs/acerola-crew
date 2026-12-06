@@ -2,7 +2,6 @@
 // de progresso, item da lista de tarefas e linha de atividade.
 import type { AccountInfo, Activity, AgentInfo, AgentStatus, Provider, TaskItem } from '../../../shared/types';
 import { h, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom';
-import { WORDMARK } from './icons';
 import { shellDoneKind, shellLine, shellStage, statusLabel, type ShellWait } from './model';
 import { accountChipLabel, accountProvider, fallbackShort, showsProviderTag } from './provider';
 import { tr } from '../../../shared/i18n';
@@ -147,10 +146,7 @@ export function updateShellActivityLine(el: HTMLElement, wait: ShellWait, now: n
   );
 }
 
-/** Nome do produto como logotipo em pixels (o texto fica para leitores de tela). */
+/** Nome do produto como letreiro (Titan One: é a marca, nunca um controle). */
 export function wordmark(cls = 'ui-brand__name'): HTMLElement {
-  const el = h('span', { class: cls });
-  el.innerHTML = WORDMARK;
-  el.append(h('span', { class: 'ui-sr', text: 'Habblaud' }));
-  return el;
+  return h('span', { class: `${cls} ui-wordmark`, attrs: { 'aria-label': 'Acerola Crew' } }, 'Acerola ', h('b', {}, 'Crew'));
 }
