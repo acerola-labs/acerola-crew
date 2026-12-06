@@ -178,7 +178,7 @@ export class WsConnection extends EventEmitter {
       code.writeUInt16BE(1000, 0);
       this.sendFrame(OP_CLOSE, code);
     }
-    this.finish(tr('fechada pelo Habblaud'));
+    this.finish(tr('fechada pelo Crew'));
   }
 
   private onData = (chunk: Buffer | string): void => {

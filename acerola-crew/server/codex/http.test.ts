@@ -171,7 +171,7 @@ describe('POST /api/codex/events: chave local do hook (no Docker, tudo chega pel
       expect((await post(base, PATH, { [REMOTE]: GATEWAY, ...headers })).status, JSON.stringify(headers)).toBe(403);
     }
     expect(calls).toHaveLength(0);
-    // As recusas não queimaram o nonce: a prova certa passa, e a resposta prova que é o Habblaud (papel "server").
+    // As recusas não queimaram o nonce: a prova certa passa, e a resposta prova que é o Crew (papel "server").
     const r = await post(base, PATH, { [REMOTE]: GATEWAY, ...signed(n) });
     expect(r).toMatchObject({ status: 200, json: { ok: true }, proof: keyProof(KEY, 'server', n) });
     expect(calls).toEqual([EVENT]);

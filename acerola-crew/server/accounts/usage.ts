@@ -1,6 +1,6 @@
 // Uso do plano (sessão de 5h e semanal) por conta, vindo de fontes locais:
 // - 'statusline': rate_limits que o Claude Code envia ao statusline, gravados pelo
-//   o mod do Habblaud (recomendado: ao vivo);
+//   o mod do Crew (recomendado: ao vivo);
 // - 'cache': cachedUsageUtilization gravado pelo próprio Claude Code (quando alguém roda /usage);
 // - 'codex': rate_limits dos arquivos de sessão do Codex, empurrados pela fonte do Codex (AccountsService.setUsage).
 // Vale sempre a fonte com os números mais recentes (maior fetchedAt). Nenhuma delas lê credenciais

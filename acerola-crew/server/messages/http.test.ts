@@ -270,7 +270,7 @@ describe('rotas', () => {
     expect((await post(srv, '/api/messages', { agentId: MAIN, text: 'veja', attachments: [id] })).status).toBe(201);
     await sleep(20);
     const inbox = (await post(srv, '/api/mod/inbox', { session: SESSION, account: 'acc' })).json as { messages: InboxMessage[] };
-    expect(inbox.messages.map((m) => m.text)).toEqual(['veja\n\nAnexo enviado pelo Habblaud:\n- /anexos/tela.png']);
+    expect(inbox.messages.map((m) => m.text)).toEqual(['veja\n\nAnexo enviado pelo Crew:\n- /anexos/tela.png']);
     // O mesmo anexo não serve a outra mensagem.
     expect(await post(srv, '/api/messages', { agentId: MAIN, text: 'de novo', attachments: [id] })).toMatchObject({ status: 409, json: { error: expect.stringMatching(/expirou/) } });
     await srv.close();
@@ -303,7 +303,7 @@ describe('rotas', () => {
     expect(done).toMatchObject({ id: msg.id, status: 'delivered' });
     expect(done.updatedAt).toBeGreaterThanOrEqual(done.createdAt);
     const agent = (await snapshot(srv)).agents.find((a) => a.id === MAIN)!;
-    expect(agent.recent.at(-1)).toMatchObject({ icon: '✉️', text: 'Mensagem pelo Habblaud', detail: 'Agora roda os testes de novo e me diga o que falhou' });
+    expect(agent.recent.at(-1)).toMatchObject({ icon: '✉️', text: 'Mensagem pelo Crew', detail: 'Agora roda os testes de novo e me diga o que falhou' });
   });
 
   it('a sessão some (sem rodadas): canMessage volta a falso e a mensagem na fila falha no prazo', async () => {
@@ -332,7 +332,7 @@ describe('rotas', () => {
     expect((await request(srv.base, `/api/messages/${encodeURIComponent(msg.id)}`)).json).toMatchObject({ status: 'delivered' });
     srv.office.tick();
     const after = (await snapshot(srv)).agents.find((a) => a.id === demo.id)!;
-    expect(after.recent.some((a) => a.text === 'Mensagem pelo Habblaud' && a.detail === 'oi, demo')).toBe(true);
+    expect(after.recent.some((a) => a.text === 'Mensagem pelo Crew' && a.detail === 'oi, demo')).toBe(true);
   });
 
   it('demo com o recurso desligado: os agentes fictícios também não recebem', async () => {

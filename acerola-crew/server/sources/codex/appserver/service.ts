@@ -20,7 +20,7 @@
 //   uma thread descarregada faria o daemon carregá-la), e desassina UNSUBSCRIBE_AFTER_MS depois de o turno dela fechar
 //   (setTurnOpen), até o turno reabrir. Com o turno aberto e nenhum evento da thread por STALE_RELEASE_MS (o TUI fechou
 //   no meio do turno, por exemplo esperando uma aprovação), também desassina: a presença não serve de sinal, porque a
-//   assinatura do Habblaud mantém a thread carregada e a trava presa.
+//   assinatura do Crew mantém a thread carregada e a trava presa.
 import { execFile, spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,14 +43,14 @@ export const UNSUBSCRIBE_AFTER_MS = 60_000;
 /**
  * Turno aberto sem nenhum evento da thread (notificação ou pedido do app-server, turno reaberto) por isto: desassina.
  * O mesmo prazo máximo que o Codex dá a uma thread ociosa sem inscritos antes de descarregá-la. Um comando longo não
- * manda eventos (a saída vem em deltas, que o Habblaud dispensa): passado o prazo, os pedidos seguintes voltam ao hook.
+ * manda eventos (a saída vem em deltas, que o Crew dispensa): passado o prazo, os pedidos seguintes voltam ao hook.
  */
 export const STALE_RELEASE_MS = 30 * 60_000;
 /** Proxy aberto sem a conexão ficar pronta (101 + initialize) até aqui: cai e tenta de novo com backoff. */
 export const HANDSHAKE_TIMEOUT_MS = 15_000;
 /**
  * Batimento da conexão pronta: um ping (thread/loaded/list de 1) a cada HEARTBEAT_MS; sem resposta em
- * HEARTBEAT_TIMEOUT_MS, a conexão cai. Com o daemon morto, o proxy (filho do Habblaud) segue vivo e nada fecha.
+ * HEARTBEAT_TIMEOUT_MS, a conexão cai. Com o daemon morto, o proxy (filho do Crew) segue vivo e nada fecha.
  */
 export const HEARTBEAT_MS = 15_000;
 export const HEARTBEAT_TIMEOUT_MS = 10_000;
@@ -70,14 +70,14 @@ export interface CodexProxy {
 }
 
 export interface CodexAppServerServiceOptions {
-  /** Contas do Codex: `id` do Habblaud (o mesmo que o registro passa ao owns) e a pasta CODEX_HOME. */
+  /** Contas do Codex: `id` do Crew (o mesmo que o registro passa ao owns) e a pasta CODEX_HOME. */
   accounts: () => Array<{ id: string; home: string }>;
   registry: Pick<PermissionRegistry, 'registerParallel' | 'resolveParallel'>;
   /** Executável do Codex (findCodexBin de messages/codex.ts); ausente = o canal não liga. */
   codexBin?: string;
   spawnProxy?: (bin: string, home: string) => CodexProxy;
   log?: (msg: string) => void;
-  /** Versão do Habblaud (clientInfo do initialize). */
+  /** Versão do Crew (clientInfo do initialize). */
   version?: string;
   /** Confere se o daemon da conta está no ar (testes); padrão: daemonRunning. */
   daemonCheck?: (bin: string, home: string) => Promise<boolean>;
@@ -218,7 +218,7 @@ export class CodexAppServerService implements ParallelSink {
     this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-    for (const st of [...this.states.values()]) if (st.conn) this.drop(st, st.conn, tr('fechada pelo Habblaud'));
+    for (const st of [...this.states.values()]) if (st.conn) this.drop(st, st.conn, tr('fechada pelo Crew'));
     this.states.clear();
     this.closedTurns.clear();
   }
@@ -233,7 +233,7 @@ export class CodexAppServerService implements ParallelSink {
       const ids = new Set(accounts.map((a) => a.id));
       for (const st of [...this.states.values()]) {
         if (ids.has(st.id)) continue;
-        // Sai do mapa antes da queda: o drop não avisa "não ficou pronto" de uma conexão que o Habblaud mesmo fechou.
+        // Sai do mapa antes da queda: o drop não avisa "não ficou pronto" de uma conexão que o Crew mesmo fechou.
         this.states.delete(st.id);
         this.closedTurns.delete(st.id);
         if (st.conn) this.drop(st, st.conn, tr('a conta saiu da lista'));
@@ -429,7 +429,7 @@ export class CodexAppServerService implements ParallelSink {
       else if (this.idle(st.id, threadId, now)) this.release(conn, threadId);
       else if (!closed?.has(threadId) && now - (conn.activeAt.get(threadId) ?? now) >= STALE_RELEASE_MS) {
         this.release(conn, threadId);
-        this.say(tr('Codex ({0}): uma thread assinada ficou {1} min com o turno aberto e sem nenhum evento (o terminal fechou?); o Habblaud a soltou, e os pedidos dela voltam ao hook ({2}).', [st.id, STALE_RELEASE_MS / 60_000, threadId]));
+        this.say(tr('Codex ({0}): uma thread assinada ficou {1} min com o turno aberto e sem nenhum evento (o terminal fechou?); o Crew a soltou, e os pedidos dela voltam ao hook ({2}).', [st.id, STALE_RELEASE_MS / 60_000, threadId]));
       }
     }
     if (now < conn.listAt) return;
@@ -478,7 +478,7 @@ export class CodexAppServerService implements ParallelSink {
   /**
    * Fim de uma conexão (uma vez só): fecha os pedidos dela, mata o proxy e agenda a reconexão. Queda antes de ficar pronta
    * (proxy que saiu, handshake ou initialize recusado, prazo do handshake) vai para o log uma vez por conta e motivo,
-   * menos quando o próprio Habblaud fechou (stop, conta que saiu da lista).
+   * menos quando o próprio Crew fechou (stop, conta que saiu da lista).
    */
   private drop(st: AccountState, conn: Conn, reason: string): void {
     if (conn.closed) return;
@@ -562,7 +562,7 @@ export class CodexAppServerService implements ParallelSink {
     void conn.client.unsubscribe(threadId);
   }
 
-  /** O turno fechou há UNSUBSCRIBE_AFTER_MS ou mais (e não reabriu): o Habblaud não assina nem segura a thread. */
+  /** O turno fechou há UNSUBSCRIBE_AFTER_MS ou mais (e não reabriu): o Crew não assina nem segura a thread. */
   private idle(account: string, threadId: string, now: number): boolean {
     const at = this.closedTurns.get(account)?.get(threadId);
     return typeof at === 'number' && now - at >= UNSUBSCRIBE_AFTER_MS;

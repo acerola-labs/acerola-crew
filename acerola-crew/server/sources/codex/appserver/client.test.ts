@@ -184,7 +184,7 @@ describe('CodexAppServerClient: conexão', () => {
     b.client.close();
     b.client.close();
     await until(() => b.fake.clientClosed);
-    expect(b.ev.closes).toEqual(['fechada pelo Habblaud']);
+    expect(b.ev.closes).toEqual(['fechada pelo Crew']);
   });
 
   it('ouvinte que lança ao tratar uma mensagem: a conexão fecha com o motivo', async () => {
@@ -225,7 +225,7 @@ describe('CodexAppServerClient: threads', () => {
     const mute = client.ping().catch((e: Error) => e.message);
     await until(() => fake.calls('thread/loaded/list').length === 3);
     client.close();
-    await expect(mute).resolves.toBe('conexão encerrada: fechada pelo Habblaud');
+    await expect(mute).resolves.toBe('conexão encerrada: fechada pelo Crew');
     await expect(client.ping()).rejects.toThrow(/sem conexão com o app-server/);
   });
 

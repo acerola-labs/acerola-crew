@@ -1,4 +1,4 @@
-// Habblaud rodando no WSL e observando também o Claude Code do Windows da mesma máquina: as sessões dele ficam em
+// Crew rodando no WSL e observando também o Claude Code do Windows da mesma máquina: as sessões dele ficam em
 // /mnt/<unidade>/Users/<perfil>/.claude*, com caminhos (`C:\...`) e PIDs do Windows. Aqui fica a tradução entre os
 // dois lados: reconhecer o WSL, converter caminhos e saber quais PIDs do Windows estão vivos (pelo tasklist.exe,
 // já que um PID do Windows não existe no Linux). Node puro e sem dependências.

@@ -135,6 +135,6 @@ export function createMessageRoutes(
     if (listing) return void files(req, res, id).catch((err) => fail(res, err));
     const msg = registry.get(id);
     if (msg) sendJson(res, 200, msg);
-    else sendJson(res, 404, { error: tr('mensagem desconhecida: ela já foi resolvida há mais de 10 min ou o Habblaud reiniciou') });
+    else sendJson(res, 404, { error: tr('mensagem desconhecida: ela já foi resolvida há mais de 10 min ou o Crew reiniciou') });
   };
 }

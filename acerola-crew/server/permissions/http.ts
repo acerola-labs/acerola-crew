@@ -113,7 +113,7 @@ export function createPermissionRoutes(
       case 'invalid-answer':
         return sendJson(res, 400, { error: tr('resposta que não serve para este pedido: pergunta se responde com "answer" (cada pergunta uma vez, com as opções dela); os outros pedidos, com "allow" ou "deny"') });
       case 'unsupported':
-        return sendJson(res, 400, { error: tr('o Codex não aceita esta resposta pelo Habblaud (interromper, "sempre permitir" ou uma decisão que o pedido não oferece): aprove, recuse ou responda no terminal') });
+        return sendJson(res, 400, { error: tr('o Codex não aceita esta resposta pelo Crew (interromper, "sempre permitir" ou uma decisão que o pedido não oferece): aprove, recuse ou responda no terminal') });
       case 'unavailable':
         return sendJson(res, 503, { error: tr('o canal com o Codex não está disponível agora: responda no terminal') });
       default: {

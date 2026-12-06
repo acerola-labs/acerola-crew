@@ -1,4 +1,4 @@
-// Contas observadas + uso de cada uma: mod do Habblaud (recomendado) e cache do /usage
+// Contas observadas + uso de cada uma: mod do Crew (recomendado) e cache do /usage
 // gravado no .claude.json. Só arquivos locais: nada de credenciais nem chamadas de rede.
 //
 // As contas do Claude Code saem dos config dirs (detectAccounts). As de outras ferramentas (Codex) chegam de fora,
@@ -40,7 +40,7 @@ export interface AccountsServiceOptions {
   now?: () => number;
   /** Intervalo de releitura do .claude.json (cache de uso). */
   refreshMs?: number;
-  /** Pasta com o uso capturado do statusline (o mod do Habblaud). Sem ela, a fonte fica desligada. */
+  /** Pasta com o uso capturado do statusline (o mod do Crew). Sem ela, a fonte fica desligada. */
   usageDir?: string;
   /** Intervalo de releitura da pasta do statusline (padrão 5 s). */
   statuslineMs?: number;
@@ -89,7 +89,7 @@ export class AccountsService {
   }
 
   /**
-   * Relê os arquivos do mod do Habblaud e aplica a cada conta o mais recente que casar
+   * Relê os arquivos do mod do Crew e aplica a cada conta o mais recente que casar
    * (pelo config dir; senão pelo id/basename). Conta sem arquivo perde a fonte 'statusline'.
    */
   refreshStatusline(): void {

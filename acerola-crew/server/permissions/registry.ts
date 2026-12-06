@@ -64,10 +64,10 @@ const NO_EXPIRY = Number.MAX_SAFE_INTEGER;
 /** Justificativa do pedido (app-server) no detalhe da atividade. */
 const REASON_MAX = 300;
 const PARALLEL_DONE: Readonly<Record<CodexDecision, string>> = {
-  accept: tr('Aprovado no Habblaud'),
-  acceptForSession: tr('Aprovado no Habblaud (nesta sessão)'),
-  decline: tr('Recusado no Habblaud'),
-  cancel: tr('Recusado no Habblaud (e interrompido)'),
+  accept: tr('Aprovado no Crew'),
+  acceptForSession: tr('Aprovado no Crew (nesta sessão)'),
+  decline: tr('Recusado no Crew'),
+  cancel: tr('Recusado no Crew (e interrompido)'),
 };
 
 /** O que o registro usa do Office (interface mínima: facilita os testes). */
@@ -120,7 +120,7 @@ export type ReleaseReason = 'terminal' | 'answered' | 'expired' | 'orphan' | 'go
 export interface ParallelRequestInput {
   /** Chave única do pedido no canal (ex.: `<conta>:<requestId>`). */
   key: string;
-  /** Conta do Codex (id do Habblaud, já desambiguado) e thread. */
+  /** Conta do Codex (id do Crew, já desambiguado) e thread. */
   account: string;
   threadId: string;
   tool: string; // 'exec_command' | 'apply_patch' (nomes do codexToolView)
@@ -483,8 +483,8 @@ export class PermissionRegistry {
     const now = this.now();
     const act: Activity =
       d.behavior === 'allow'
-        ? { id: `${p.agentId}#perm-ok:${id}`, at: now, kind: 'other', icon: '✅', text: d.suggestion !== undefined ? tr('Aprovado no Habblaud (sempre permitir)') : tr('Aprovado no Habblaud'), detail: p.info.title, tool: 'PermissionRequest' }
-        : { id: `${p.agentId}#perm-no:${id}`, at: now, kind: 'wait', icon: '🚫', text: tr('Recusado no Habblaud'), detail: d.message ? `${p.info.title} — ${d.message}` : p.info.title, tool: 'PermissionRequest' };
+        ? { id: `${p.agentId}#perm-ok:${id}`, at: now, kind: 'other', icon: '✅', text: d.suggestion !== undefined ? tr('Aprovado no Crew (sempre permitir)') : tr('Aprovado no Crew'), detail: p.info.title, tool: 'PermissionRequest' }
+        : { id: `${p.agentId}#perm-no:${id}`, at: now, kind: 'wait', icon: '🚫', text: tr('Recusado no Crew'), detail: d.message ? `${p.info.title} — ${d.message}` : p.info.title, tool: 'PermissionRequest' };
     this.opts.office.addActivity(p.agentId, act, false);
     return 'ok';
   }
@@ -498,7 +498,7 @@ export class PermissionRegistry {
     const answers = checkAnswers(questions, raw);
     if (!answers || answers.some((a) => !fitsFormat(p.askFormat?.[a.question], a))) return 'invalid-answer';
     this.resolve(p, { status: 'decided', behavior: 'answer', answers });
-    const act: Activity = { id: `${p.agentId}#perm-answer:${p.info.id}`, at: this.now(), kind: 'other', icon: '💬', text: tr('Respondido no Habblaud'), detail: answerSummary(questions, answers), tool: 'PermissionRequest' };
+    const act: Activity = { id: `${p.agentId}#perm-answer:${p.info.id}`, at: this.now(), kind: 'other', icon: '💬', text: tr('Respondido no Crew'), detail: answerSummary(questions, answers), tool: 'PermissionRequest' };
     this.opts.office.addActivity(p.agentId, act, false);
     return 'ok';
   }
@@ -596,7 +596,7 @@ export class PermissionRegistry {
 
   /**
    * Agente do Codex de um pedido: o do thread `agent_id ?? session_id` (o subagente tem thread próprio; o principal é o
-   * thread raiz). A conta só desempata (ids de thread são UUIDs). Subagente que o Habblaud não mostra: o pedido vai
+   * thread raiz). A conta só desempata (ids de thread são UUIDs). Subagente que o Crew não mostra: o pedido vai
    * para o principal, com o tipo dele.
    */
   private resolveCodexAgent(sessionId: string, agentId: string | undefined, agentType: string | undefined, account: string | undefined): { id: string; subagent?: string } | undefined {
@@ -627,7 +627,7 @@ export class PermissionRegistry {
   /** O tool_result da chamada apareceu no transcript (respondido no terminal)? Nunca lança. */
   private answeredInTerminal(p: Pending, now: number): boolean {
     p.lastScanAt = now;
-    // Subagente que o Habblaud não acompanha (pedido mostrado no principal): o transcript dele não é
+    // Subagente que o Crew não acompanha (pedido mostrado no principal): o transcript dele não é
     // conhecido e o do principal não tem a chamada; sobram a expiração e o órfão.
     if (p.hookAgentId && p.agentId !== `${p.sessionId}:${p.hookAgentId}`) return false;
     const path = this.opts.transcriptPathOf?.(p.agentId);

@@ -9,7 +9,7 @@
 // esteja com o thread aberto agora; outro retorno = falhou, e a 1ª linha do stderr diz por quê ("Error: ... no rollout
 // found for thread id ..."). O comando não sobe o servidor compartilhado do Codex (daemon): só sonda o socket dele e,
 // sem daemon no ar, usa um app-server embutido no próprio processo. De um jeito ou de outro, é o Codex gravando o
-// estado da conta (o SQLite em CODEX_HOME): a única escrita em CODEX_HOME que o servidor do Habblaud provoca, e só quando você
+// estado da conta (o SQLite em CODEX_HOME): a única escrita em CODEX_HOME que o servidor do Crew provoca, e só quando você
 // manda uma mensagem.
 // Node puro e sem dependências: também é importado pelo auxiliar do host (via tsx).
 import { execFile } from 'node:child_process';
@@ -19,7 +19,7 @@ import { tr } from '../../shared/i18n';
 
 /** Prazo de um `codex queue`. */
 export const QUEUE_TIMEOUT_MS = 20_000;
-/** Id de thread do Codex (UUID; `codex queue --thread` também aceitaria nomes, mas o Habblaud só manda ids). */
+/** Id de thread do Codex (UUID; `codex queue --thread` também aceitaria nomes, mas o Crew só manda ids). */
 export const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ERROR_MAX = 300;
 

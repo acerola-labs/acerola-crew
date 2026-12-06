@@ -65,9 +65,9 @@ describe('anexos do Novo agente', () => {
 
   it('o pedido ganha a lista dos caminhos', () => {
     expect(promptWithAttachments('Corrija o layout', ['/h/.habblaud/attachments/x/print.png'])).toBe(
-      'Corrija o layout\n\nAnexo enviado pelo Habblaud (leia antes de começar):\n- /h/.habblaud/attachments/x/print.png',
+      'Corrija o layout\n\nAnexo enviado pelo Crew (leia antes de começar):\n- /h/.habblaud/attachments/x/print.png',
     );
-    expect(promptWithAttachments('', ['/a', '/b'])).toBe('Anexos enviados pelo Habblaud (leia antes de começar):\n- /a\n- /b');
+    expect(promptWithAttachments('', ['/a', '/b'])).toBe('Anexos enviados pelo Crew (leia antes de começar):\n- /a\n- /b');
     expect(promptWithAttachments('só texto', [])).toBe('só texto');
   });
 
@@ -88,8 +88,8 @@ describe('anexos do Novo agente', () => {
 describe('anexos das mensagens', () => {
   it('messageWithAttachments: os caminhos no fim do texto (ou sozinhos, sem texto)', () => {
     expect(messageWithAttachments('oi', [])).toBe('oi');
-    expect(messageWithAttachments('olha  \n', ['/a/x.png'])).toBe('olha\n\nAnexo enviado pelo Habblaud:\n- /a/x.png');
-    expect(messageWithAttachments('  ', ['/a/x.png', '/a/y.txt'])).toBe('Anexos enviados pelo Habblaud:\n- /a/x.png\n- /a/y.txt');
+    expect(messageWithAttachments('olha  \n', ['/a/x.png'])).toBe('olha\n\nAnexo enviado pelo Crew:\n- /a/x.png');
+    expect(messageWithAttachments('  ', ['/a/x.png', '/a/y.txt'])).toBe('Anexos enviados pelo Crew:\n- /a/x.png\n- /a/y.txt');
   });
 
   it('pruneAttachments: apaga só as pastas de anexos antigas (pelo nome), e nada mais', () => {
