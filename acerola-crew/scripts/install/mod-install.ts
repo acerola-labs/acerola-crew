@@ -1,4 +1,4 @@
-// Instala (ou remove) o mod do Habblaud no Claude Code de cada conta. Roda no HOST, com tsx:
+// Instala (ou remove) o mod do Crew no Claude Code de cada conta. Roda no HOST, com tsx:
 //
 //   npm run mod:install      # marketplace "habblaud" (esta pasta) + plugins habblaud, habblaud-permissoes e
 //                            # habblaud-mensagens
@@ -33,7 +33,7 @@ import { claudeBinFrom, claudeLaunch } from '../../server/claude-bin';
 import { formatAge, readSettings, tildify, usageDirOf, type Settings } from './settings-file';
 import { tr } from '../../shared/i18n';
 
-/** Porta padrão do Habblaud local. */
+/** Porta padrão do Crew local. */
 const DEFAULT_PORT = 4747;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -46,9 +46,9 @@ export const MARKETPLACE = 'habblaud';
 export const MOD_PLUGIN = `habblaud@${MARKETPLACE}`;
 /** O settings hook PermissionRequest de responder pelo escritório, empacotado como plugin. */
 export const PERMISSIONS_PLUGIN = `habblaud-permissoes@${MARKETPLACE}`;
-/** Mandar mensagens pelo escritório: leva para a sessão, como suas, as mensagens digitadas no Habblaud. */
+/** Mandar mensagens pelo escritório: leva para a sessão, como suas, as mensagens digitadas no Crew. */
 export const MESSAGES_PLUGIN = `habblaud-mensagens@${MARKETPLACE}`;
-/** Os plugins do Habblaud, na ordem da saída (status, remoção, atualização). */
+/** Os plugins do Crew, na ordem da saída (status, remoção, atualização). */
 export const PLUGINS = [MOD_PLUGIN, PERMISSIONS_PLUGIN, MESSAGES_PLUGIN] as const;
 /** Primeira versão do Claude Code (terminal) que carrega mods. */
 export const MIN_CLAUDE_VERSION = '2.1.287';
@@ -57,7 +57,7 @@ const SCOPE = 'user';
 /** Tempo máximo de cada chamada ao CLI (o add/update de um diretório local leva poucos segundos). */
 const CLI_TIMEOUT_MS = 120_000;
 
-const USAGE = tr('Uso: npm run mod:<install|uninstall|status> [-- opções]\n\n  install     instala o mod do Habblaud no Claude Code de cada conta (marketplace desta pasta + plugins)\n  uninstall   tira os plugins e o marketplace do Habblaud de cada conta\n  status      mostra, por conta, o marketplace, os plugins (e versões)\n\nOpções:\n  --sem-permissoes   não instala o plugin de responder permissões pelo escritório\n  --sem-mensagens    não instala o plugin de mandar mensagens pelo escritório (um já instalado continua)\n  --conta <pasta>    só esta conta (ex.: --conta ~/.claude-conta2); pode repetir\n  --dry-run          mostra o que faria, sem instalar nem gravar nada\n  --claude <cmd>     comando do Claude Code (padrão: claude, do PATH)\n  -h, --help         mostra esta ajuda\n\nPrecisa do Claude Code {0} ou mais novo.\n\nContas: as mesmas do servidor (~/.claude* com projects/ ou sessions/, CLAUDE_CONFIG_DIR ou\nHABBLAUD_CLAUDE_DIRS). Uso capturado em HABBLAUD_USAGE_DIR (padrão ~/.habblaud/usage).', [MIN_CLAUDE_VERSION]);
+const USAGE = tr('Uso: npm run mod:<install|uninstall|status> [-- opções]\n\n  install     instala o mod do Crew no Claude Code de cada conta (marketplace desta pasta + plugins)\n  uninstall   tira os plugins e o marketplace do Crew de cada conta\n  status      mostra, por conta, o marketplace, os plugins (e versões)\n\nOpções:\n  --sem-permissoes   não instala o plugin de responder permissões pelo escritório\n  --sem-mensagens    não instala o plugin de mandar mensagens pelo escritório (um já instalado continua)\n  --conta <pasta>    só esta conta (ex.: --conta ~/.claude-conta2); pode repetir\n  --dry-run          mostra o que faria, sem instalar nem gravar nada\n  --claude <cmd>     comando do Claude Code (padrão: claude, do PATH)\n  -h, --help         mostra esta ajuda\n\nPrecisa do Claude Code {0} ou mais novo.\n\nContas: as mesmas do servidor (~/.claude* com projects/ ou sessions/, CLAUDE_CONFIG_DIR ou\nHABBLAUD_CLAUDE_DIRS). Uso capturado em HABBLAUD_USAGE_DIR (padrão ~/.habblaud/usage).', [MIN_CLAUDE_VERSION]);
 
 // ---------------------------------------------------------------------------------------------
 // O CLI do Claude Code (injetável: os testes nunca chamam o de verdade)
@@ -217,7 +217,7 @@ export function parseMarketplaceList(stdout: string): MarketplaceInfo[] | undefi
   return out;
 }
 
-/** O que uma conta tem do Habblaud no Claude Code. */
+/** O que uma conta tem do Crew no Claude Code. */
 export interface AccountState {
   marketplace?: MarketplaceInfo;
   plugins: PluginInfo[];
@@ -298,7 +298,7 @@ export function planInstall(state: AccountState, o: PlanOptions): InstallPlan {
   } else if (m.path && same(m.path, o.root)) {
     plan.items.push({ args: ['plugin', 'marketplace', 'update', MARKETPLACE], message: tr('marketplace {0}: catálogo relido desta pasta', [MARKETPLACE]) });
   } else {
-    // Outra pasta (o Habblaud mudou de lugar) ou outra origem: o add com a mesma chave só troca a origem e
+    // Outra pasta (o Crew mudou de lugar) ou outra origem: o add com a mesma chave só troca a origem e
     // mantém os plugins instalados.
     plan.items.push({
       args: ['plugin', 'marketplace', 'add', o.root],
@@ -435,11 +435,11 @@ export interface RunContext {
   version: string;
   claude: ClaudeRunner;
   out: (line: string) => void;
-  /** Consulta o /api/health do Habblaud no status (testes injetam um falso). */
+  /** Consulta o /api/health do Crew no status (testes injetam um falso). */
   health?: (port: number) => Promise<HealthInfo | undefined>;
 }
 
-/** O que o status usa do /api/health (`messages` só existe a partir do Habblaud com mensagens pelo escritório). */
+/** O que o status usa do /api/health (`messages` só existe a partir do Crew com mensagens pelo escritório). */
 export interface HealthInfo {
   permissions?: boolean;
   messages?: boolean;
@@ -457,7 +457,7 @@ async function fetchHealth(port: number): Promise<HealthInfo | undefined> {
   }
 }
 
-/** Porta do Habblaud (HABBLAUD_PORT ou a padrão). */
+/** Porta do Crew (HABBLAUD_PORT ou a padrão). */
 function habblaudPort(env: NodeJS.ProcessEnv): number {
   const p = Number.parseInt(env.HABBLAUD_PORT ?? '', 10);
   return Number.isInteger(p) && p > 0 && p < 65_536 ? p : DEFAULT_PORT;
@@ -547,7 +547,7 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
   }
   const manifest = join(ctx.root, '.claude-plugin', 'marketplace.json');
   if (opts.command === 'install' && !existsSync(manifest)) {
-    out(tr('Não achei {0}: esta pasta não tem o mod (versão antiga do Habblaud? rode git pull).', [tildify(manifest, home)]));
+    out(tr('Não achei {0}: esta pasta não tem o mod (versão antiga do Crew? rode git pull).', [tildify(manifest, home)]));
     return 1;
   }
 
@@ -568,7 +568,7 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
     }
   }
   if (opts.command === 'status') {
-    out(tr('Claude Code {0}{1} · Habblaud {2} em {3}', [cliVersion ?? tr('(versão desconhecida)'), cliVersion && !versionAtLeast(cliVersion, MIN_CLAUDE_VERSION) ? tr(' — o mod precisa do {0}+', [MIN_CLAUDE_VERSION]) : '', ctx.version, tildify(ctx.root, home)]));
+    out(tr('Claude Code {0}{1} · Crew {2} em {3}', [cliVersion ?? tr('(versão desconhecida)'), cliVersion && !versionAtLeast(cliVersion, MIN_CLAUDE_VERSION) ? tr(' — o mod precisa do {0}+', [MIN_CLAUDE_VERSION]) : '', ctx.version, tildify(ctx.root, home)]));
   }
 
   // O mod grava o uso em ~/.habblaud/usage, mas não cria a pasta (o container a monta, se for o caso).
@@ -664,7 +664,7 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
   if (opts.command === 'install' && !opts.dryRun && !failures) {
     out('');
     out(tr('Pronto. Sessões novas do Claude Code já carregam o mod; nas que já estão abertas, rode /reload-plugins (ou'));
-    out(tr('reabra a sessão). O uso de 5h/semanal chega ao Habblaud depois da próxima resposta de cada sessão.'));
+    out(tr('reabra a sessão). O uso de 5h/semanal chega ao Crew depois da próxima resposta de cada sessão.'));
     out(tr('Para conferir: npm run mod:status · Para desfazer: npm run mod:uninstall'));
   }
   if (opts.command === 'uninstall' && !opts.dryRun && changed) {
@@ -672,19 +672,19 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
     out(tr('Pronto. Sessões já abertas continuam com o mod até /reload-plugins (ou até reabrir a sessão).'));
   }
   if (opts.command === 'status') {
-    // O mod e os plugins só falam com o Habblaud local: diz se ele está lá para responder.
+    // O mod e os plugins só falam com o Crew local: diz se ele está lá para responder.
     const port = habblaudPort(env);
     const health = await (ctx.health ?? fetchHealth)(port);
-    const at = tr('Habblaud em http://127.0.0.1:{0}', [port]);
+    const at = tr('Crew em http://127.0.0.1:{0}', [port]);
     if (!health) out(tr('{0}: fora do ar (o mod segue gravando o uso; os pedidos de permissão ficam só no terminal).', [at]));
     else if (health.permissions) out(tr('{0}: no ar e respondendo pedidos de permissão (com alguma página aberta).', [at]));
     else out(tr('{0}: no ar, mas responder pelo escritório está desligado (porta exposta na rede ou HABBLAUD_TERMINAL=0).', [at]));
-    // Um Habblaud de antes das mensagens não diz nada sobre elas.
+    // Um Crew de antes das mensagens não diz nada sobre elas.
     if (health && typeof health.messages === 'boolean') {
       out(
         health.messages
           ? tr('Mensagens pelo escritório: ligadas (chegam às sessões abertas com o plugin {0}).', [shortName(MESSAGES_PLUGIN)])
-          : tr('Mensagens pelo escritório: desligadas no Habblaud (porta exposta na rede, HABBLAUD_TERMINAL=0 ou HABBLAUD_MENSAGENS=0).'),
+          : tr('Mensagens pelo escritório: desligadas no Crew (porta exposta na rede, HABBLAUD_TERMINAL=0 ou HABBLAUD_MENSAGENS=0).'),
       );
     }
   }
