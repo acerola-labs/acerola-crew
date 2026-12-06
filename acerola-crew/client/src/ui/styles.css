@@ -9543,23 +9543,27 @@ html.is-replay #world {
     scrollbar-color: auto;
   }
 
+  /* Faixa de 14 px: polegar de 4 px, afastado 6 px da borda do painel (nunca encosta nela). */
   .ui-root ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 14px;
+    height: 14px;
   }
 
+  /* Trilho mais curto que o painel: o polegar não chega às pontas. */
   .ui-root ::-webkit-scrollbar-track {
-    margin: 8px 0;
+    margin: 12px 0;
     background: transparent;
   }
 
-  /* Painéis com cantos grandes: o polegar para depois do raio (28 a 32 px) e não é cortado. */
-  .ui-root :is(.ui-popover, .ui-drawer, .ui-sidebar, .ui-side__scroll)::-webkit-scrollbar-track {
-    margin: 32px 0;
+  /* Painéis e dialogs com cantos grandes (28 a 32 px): o trilho começa e termina depois da curva. */
+  .ui-root
+    :is(.ui-popover, .ui-drawer, .ui-sidebar, .ui-side__scroll, .ui-drawer__body, .ui-feed__scroll, .ui-hist__list, .ui-term__scroll, .ui-empty)::-webkit-scrollbar-track {
+    margin: 36px 0;
   }
 
-  .ui-root .ui-dialog::-webkit-scrollbar-track {
-    margin: 36px 0;
+  .ui-root
+    :is(.ui-dialog, .ui-dialog__body, .ui-day__body, .ui-deliv-modal__body, .ui-deliv-viewer__body)::-webkit-scrollbar-track {
+    margin: 40px 0;
   }
 
   .ui-root ::-webkit-scrollbar-corner {
@@ -9567,14 +9571,23 @@ html.is-replay #world {
   }
 
   .ui-root ::-webkit-scrollbar-thumb {
-    border: 3px solid transparent;
+    border-style: solid;
+    border-color: transparent;
     border-radius: var(--radius-full);
     background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
-    background-clip: content-box;
+    background-clip: padding-box;
+  }
+
+  .ui-root ::-webkit-scrollbar-thumb:vertical {
+    border-width: 0 6px 0 4px;
+  }
+
+  .ui-root ::-webkit-scrollbar-thumb:horizontal {
+    border-width: 4px 0 6px;
   }
 
   .ui-root ::-webkit-scrollbar-thumb:hover {
     background: color-mix(in srgb, var(--muted-foreground) 60%, transparent);
-    background-clip: content-box;
+    background-clip: padding-box;
   }
 }

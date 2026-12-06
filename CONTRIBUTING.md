@@ -13,7 +13,7 @@ estão nas skills em `.claude/skills/`.
 ## Fluxo
 
 - Trabalhe sempre numa worktree, com branch `feature/<nome>` ou `bugfix/<nome>` a partir da `develop`:
-  `git worktree add ../acerola-crew-<nome> -b feature/<nome> origin/develop`.
+  `git worktree add .worktree/<nome> -b feature/<nome> origin/develop` (a pasta `.worktree/` fica no projeto e é ignorada pelo git).
 - A `main` e a `develop` são travadas. Tudo entra por pull request para a `develop`.
 - Commit `[tipo](local): Mensagem`, um local por commit. Tipos: `feat`, `fix`, `refactor`, `test`,
   `docs`, `style`, `perf`, `build`, `ci`, `chore`, `merge`. Locais em `acerola.config.json`.
