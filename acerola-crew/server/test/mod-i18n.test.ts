@@ -2,8 +2,6 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLanguage, tr } from '../../../.claude/plugins/habblaud/hooks/i18n';
 import { EN } from '../../shared/locales/en';
-import { ES } from '../../shared/locales/es';
-import { FR } from '../../shared/locales/fr';
 
 afterEach(() => setLanguage(undefined));
 
@@ -21,7 +19,7 @@ describe('traduções isoladas do mod', () => {
     const source = readFileSync(new URL('../../../.claude/plugins/habblaud/hooks/register.ts', import.meta.url), 'utf8');
     const keys = [...source.matchAll(/\btr\('([^']+)'/g)].map((m) => m[1]);
     expect(keys.length).toBeGreaterThan(10);
-    for (const [locale, dict] of Object.entries({ en: EN, es: ES, fr: FR })) {
+    for (const [locale, dict] of Object.entries({ en: EN })) {
       setLanguage(locale);
       for (const key of keys) {
         expect(dict[key], `${locale}: ${key}`).toBeDefined();

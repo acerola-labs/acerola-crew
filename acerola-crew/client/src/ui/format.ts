@@ -39,7 +39,6 @@ export function formatDuration(ms: number): string {
   }
   const d = Math.floor(v / DAY);
   const h = Math.floor((v % DAY) / HOUR);
-  // "d" de dia muda com o idioma (em francês, "j", como no relativeTime).
   return h ? tr('{0} d {1} h', [d, h]) : tr('{0} d', [d]);
 }
 
