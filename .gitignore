@@ -1,5 +1,8 @@
 node_modules/
 .worktree/
+
+# Local data (Postgres files and, later, object storage): never versioned
+data/
 dist/
 .DS_Store
 *.log

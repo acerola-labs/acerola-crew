@@ -54,6 +54,9 @@ Antes de mexer, carregue a skill certa e siga-a:
   e `plugins/` (os três plugins do produto e o marketplace, em `.claude/.claude-plugin/`).
 - `scripts/` da raiz é o padrão (`git/`, `design/`); os scripts do app ficam em `acerola-crew/scripts/`
   (`build/`, `install/`, `i18n/`, `release/`).
+- Banco: PostgreSQL 19 com Drizzle, em `acerola-crew/server/db/`; os dados ficam em `data/` (ignorada pelo git). Todo banco, schema, tabela e
+  coluna tem `COMMENT ON` em inglês (o teste `server/db/database.test.ts` reprova o que ficar sem). Migração: `npx drizzle-kit generate` e
+  acrescente os `COMMENT` no `.sql` gerado. Teste de banco: `CREW_TEST_DATABASE_URL` (veja `compose.dev.yml`).
 - Tudo é local: o app não deve falar com a internet (a cidade online do Habblaud, o World, foi removida).
 
 ## Desvios do padrão

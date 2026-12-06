@@ -22,6 +22,8 @@ export interface ServerConfig {
   claudeDirs: string[];
   /** Onde o Crew guarda o próprio estado (nomes persistidos). */
   dataDir: string;
+  /** Postgres connection string (CREW_DATABASE_URL). The app does not start without the database. */
+  databaseUrl: string;
   /**
    * Pasta com o uso capturado pelo statusline do Claude Code (o mod do Crew):
    * CREW_USAGE_DIR ou ~/.crew/usage. No Docker, o docker-up monta essa pasta em /usage.
@@ -224,6 +226,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     inDocker,
     home,
     claudeDirs: discoverObservedClaudeDirs(env, home),
+    databaseUrl: env.CREW_DATABASE_URL?.trim() || 'postgres://crew:crew@127.0.0.1:5432/crew',
     dataDir: resolve(env.CREW_DATA_DIR?.trim() || (inDocker ? '/data' : join(home, '.crew'))),
     usageDir: resolve(env.CREW_USAGE_DIR?.trim() || join(home, '.crew', 'usage')),
     allowedHosts: parseAllowedHosts(env.CREW_ALLOWED_HOSTS),

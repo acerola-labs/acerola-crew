@@ -7,6 +7,29 @@
 name: crew
 
 services:
+  # Database: the only place the app keeps its data. Not published to the host (see compose.dev.yml for local work).
+  postgres:
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    container_name: crew-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crew
+      # The database is only reachable from the compose network. Set a strong value when anything else can reach it.
+      POSTGRES_PASSWORD: ${CREW_DB_PASSWORD:-crew}
+      POSTGRES_DB: crew
+    volumes:
+      # <repo>/data/postgres: easy to find and to back up. Postgres 19 keeps its files under /var/lib/postgresql/19/.
+      - ${CREW_DATA_HOST_DIR:-../../../data}/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crew -d crew"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
   crew:
     build:
       # A pasta do app (acerola-crew/), onde estão o package.json e o .dockerignore.
@@ -15,6 +38,9 @@ services:
     image: crew:local
     container_name: crew
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     # Os transcripts são sensíveis: por padrão a porta é publicada SÓ na interface local do host
     # (CREW_BIND=0.0.0.0 no .env libera a rede local; veja o README).
     ports:
@@ -23,6 +49,7 @@ services:
       - crew-data:/data
     # Opções que podem vir do .env (ou do ambiente) para dentro do container.
     environment:
+      CREW_DATABASE_URL: postgres://crew:${CREW_DB_PASSWORD:-crew}@postgres:5432/crew
       CREW_ALLOWED_HOSTS: ${CREW_ALLOWED_HOSTS:-}
       CREW_DEMO: ${CREW_DEMO:-}
       CREW_ROOM_TITLES: ${CREW_ROOM_TITLES:-}
