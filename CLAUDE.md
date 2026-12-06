@@ -54,8 +54,7 @@ Antes de mexer, carregue a skill certa e siga-a:
   e `plugins/` (os três plugins do produto e o marketplace, em `.claude/.claude-plugin/`).
 - `scripts/` da raiz é o padrão (`git/`, `design/`); os scripts do app ficam em `acerola-crew/scripts/`
   (`build/`, `install/`, `i18n/`, `release/`).
-- Tudo é local: o app não deve falar com a internet. O `shared/world` e o `server/world` (a cidade online
-  do Habblaud) saem na limpeza; até lá, não mexa no que eles enviam ao servidor do Habblaud World.
+- Tudo é local: o app não deve falar com a internet (a cidade online do Habblaud, o World, foi removida).
 
 ## Desvios do padrão
 
