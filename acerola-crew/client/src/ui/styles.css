@@ -2713,6 +2713,7 @@
   margin: 0;
   width: min(440px, calc(100vw - 16px));
   max-height: calc(100vh - var(--top-h) - 32px);
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 0 0 8px;
   border: 0;
@@ -9547,7 +9548,11 @@ html.is-replay #world {
     height: 10px;
   }
 
-  .ui-root ::-webkit-scrollbar-track,
+  .ui-root ::-webkit-scrollbar-track {
+    margin: 16px 0;
+    background: transparent;
+  }
+
   .ui-root ::-webkit-scrollbar-corner {
     background: transparent;
   }
