@@ -54,8 +54,6 @@ import { createWhisperTranscriber, findWhisper } from './dictation/whisper';
 import { DeliveryIndex } from './deliveries/deliveries';
 import { FileFetcher } from './deliveries/fetcher';
 import type { AgentInfo } from '../shared/types';
-import { createProjectSizes } from './projects/sizes';
-import { groupProjects } from '../shared/projects';
 
 const config = loadConfig();
 const startedAt = Date.now();
@@ -342,7 +340,6 @@ const ticker = setInterval(() => {
   }
 }, 250);
 
-const projectSizes = createProjectSizes();
 const api = createApiHandler({
   renameRoom: (id, name) => {
     const path = office.roomPath(id);
@@ -377,10 +374,6 @@ const api = createApiHandler({
     return recentFolders(history ? await history.list().catch(() => []) : [], rooms);
   },
   codexLive,
-  projects: () => {
-    const snap = hub.current();
-    return projectSizes(groupProjects({ rooms: snap.rooms.filter((r) => !isDemoId(r.id)), agents: [] }).map((g) => g.root));
-  },
   codexHookKey,
   stats,
 });
