@@ -1,6 +1,6 @@
-// Chave local do hook do Codex: um segredo de 32 bytes em ~/.habblaud/codex-hook.key, a pasta do codex-hook.json que o
+// Chave local do hook do Codex: um segredo de 32 bytes em ~/.crew/codex-hook.key, a pasta do codex-hook.json que o
 // hook já lê (fora do CODEX_HOME). Fora do Docker o servidor cria a chave se faltar; no Docker, o docker:up a cria no host
-// e a monta somente leitura no container (HABBLAUD_CODEX_HOOK_KEY). Cada chamada do hook leva um nonce
+// e a monta somente leitura no container (CREW_CODEX_HOOK_KEY). Cada chamada do hook leva um nonce
 // (`<epoch ms>.<16 bytes hex>`) e a prova HMAC dele; o servidor confere idade, reuso e prova (em tempo constante) e
 // responde com a própria prova do mesmo nonce, para o hook saber que fala com o Crew desta máquina, e não com quem
 // ocupou a porta. Nada aqui lança.
@@ -9,8 +9,8 @@ import { chmodSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 
 export const HOOK_KEY_FILE = 'codex-hook.key';
-export const PROOF_HEADER = 'x-habblaud-proof';
-export const NONCE_HEADER = 'x-habblaud-nonce';
+export const PROOF_HEADER = 'x-crew-proof';
+export const NONCE_HEADER = 'x-crew-nonce';
 /** Nonce = `<epoch ms>.<16 bytes hex>`; vale por NONCE_MAX_AGE_MS e uma vez só. */
 export const NONCE_MAX_AGE_MS = 60_000;
 
@@ -46,8 +46,8 @@ function fixMode(file: string, mode: number): void {
  * Lê `<dir>/codex-hook.key` (32 bytes). create=true cria (aleatório) se faltar. undefined = ausente/ilegível.
  * mode: o modo da chave (0600; 0640 quando o grupo precisa ler, no Docker Engine em Linux), aplicado também a uma
  * chave que já existe.
- * dir = `~/.habblaud` no host (a mesma pasta do `codex-hook.json` do upstream); no Docker, o arquivo montado
- * (env `HABBLAUD_CODEX_HOOK_KEY` com o caminho).
+ * dir = `~/.crew` no host (a mesma pasta do `codex-hook.json` do upstream); no Docker, o arquivo montado
+ * (env `CREW_CODEX_HOOK_KEY` com o caminho).
  * Um arquivo com outro tamanho nunca é sobrescrito (nem com create): fica ilegível até alguém apagá-lo.
  */
 export function loadHookKey(dir: string, opts: { create?: boolean; mode?: number } = {}): Buffer | undefined {

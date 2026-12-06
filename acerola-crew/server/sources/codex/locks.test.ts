@@ -82,14 +82,14 @@ describe('sondagem das travas do Codex', () => {
         // Arrange: um PowerShell trava o arquivo vazio inteiro e espera uma linha no stdin para soltar.
         const p = lockFile(1);
         const script = [
-          "$f = [System.IO.File]::Open($env:HABBLAUD_LOCK, 'Open', 'ReadWrite', 'ReadWrite')",
+          "$f = [System.IO.File]::Open($env:CREW_LOCK, 'Open', 'ReadWrite', 'ReadWrite')",
           '$f.Lock(0, [long]::MaxValue)',
           "[Console]::Out.WriteLine('travado'); [Console]::Out.Flush()",
           '[void][Console]::In.ReadLine()',
           '$f.Unlock(0, [long]::MaxValue); $f.Close()',
         ].join('; ');
         const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-          env: { ...process.env, HABBLAUD_LOCK: p },
+          env: { ...process.env, CREW_LOCK: p },
           stdio: ['pipe', 'pipe', 'ignore'],
         });
         try {

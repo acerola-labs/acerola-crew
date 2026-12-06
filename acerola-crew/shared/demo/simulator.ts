@@ -1,5 +1,5 @@
 // Simulador de escritório para demonstração e desenvolvimento.
-// Puro (sem Node/DOM): roda no servidor (HABBLAUD_DEMO=1) e no navegador (?mock=1).
+// Puro (sem Node/DOM): roda no servidor (CREW_DEMO=1) e no navegador (?mock=1).
 //
 // Gera sessões fictícias com ciclos realistas: prompt -> trabalho -> (permissão ou pergunta, com pedido
 // fictício para responder pelo escritório) -> (subagentes)

@@ -1,4 +1,4 @@
-// Eventos dos hooks do Codex (mod/habblaud-codex/hook.mjs, que npm run codex:install acrescenta em
+// Eventos dos hooks do Codex (mod/crew-codex/hook.mjs, que npm run codex:install acrescenta em
 // <CODEX_HOME>/hooks.json): SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, Stop,
 // SubagentStart, SubagentStop e SessionEnd chegam aqui com a conta e vão para a fonte do Codex (CodexLive), que
 // atualiza o agente na hora, sem esperar a conversa chegar ao arquivo. Os eventos só observam (a resposta nunca volta
@@ -38,7 +38,7 @@ export interface CodexHookAuth {
 /**
  * Confere uma chamada do hook do Codex (o Host local a rota já conferiu). Só lê cabeçalhos e o socket: a rota dos eventos
  * chama antes de ler o corpo; uma rota que só sabe que a chamada é do Codex pelo corpo pode chamar depois do readJson.
- * - 'proof': nonce e prova do hook válidos; a resposta já leva `x-habblaud-proof` = keyProof(key, 'server', nonce);
+ * - 'proof': nonce e prova do hook válidos; a resposta já leva `x-crew-proof` = keyProof(key, 'server', nonce);
  * - 'loopback': sem prova válida, mas pela conexão do próprio computador (aceita, sem a prova do servidor);
  * - 'denied': nem uma coisa nem outra (a rota responde 403).
  * Fora do Docker, conexão de fora do loopback é sempre recusada, com ou sem prova (o hook roda no mesmo computador).

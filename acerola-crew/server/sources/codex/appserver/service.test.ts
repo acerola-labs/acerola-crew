@@ -56,7 +56,7 @@ function warnings(): Array<[string, string]> {
 
 /** CODEX_HOME temporário (vazio), com ou sem a pasta do socket do daemon. */
 function tempHome(withControl = true): string {
-  const dir = mkdtempSync(join(tmpdir(), 'habblaud-appserver-'));
+  const dir = mkdtempSync(join(tmpdir(), 'crew-appserver-'));
   if (withControl) mkdirSync(join(dir, 'app-server-control'));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
@@ -163,7 +163,7 @@ async function connected(s: Setup): Promise<FakeAppServer> {
 const pendingOf = (s: Setup) => [...s.registry.snapshot()].map(([agentId, info]) => ({ agentId, ...info }));
 const flush = () => new Promise<void>((ok) => setTimeout(ok, 30));
 
-/** JSON do hook PermissionRequest do Codex (mod/habblaud-codex/hook.mjs) para a thread principal. */
+/** JSON do hook PermissionRequest do Codex (mod/crew-codex/hook.mjs) para a thread principal. */
 function codexHook() {
   return { provider: 'codex', account: ACCOUNT, codexHome: '/u/.codex', session_id: THREAD, cwd: '/p/loja', tool_name: 'Bash', tool_input: { command: 'rm -rf build' }, timeout_ms: 25_000 };
 }
@@ -209,7 +209,7 @@ describe('CodexAppServerService: daemon e conexão', () => {
     expect(s.proxies).toHaveLength(0);
   });
 
-  it('daemon no ar: proxy com o binário e o CODEX_HOME da conta, initialize como habblaud, resume SEM overrides; owns só da thread assinada', async () => {
+  it('daemon no ar: proxy com o binário e o CODEX_HOME da conta, initialize como crew, resume SEM overrides; owns só da thread assinada', async () => {
     // Arrange
     const s = setup();
 
@@ -218,7 +218,7 @@ describe('CodexAppServerService: daemon e conexão', () => {
 
     // Assert
     expect(s.proxies.map((p) => [p.bin, p.home])).toEqual([[BIN, s.home]]);
-    expect(fake.calls('initialize')[0].params).toMatchObject({ clientInfo: { name: 'habblaud', version: '9.9.9' } });
+    expect(fake.calls('initialize')[0].params).toMatchObject({ clientInfo: { name: 'crew', version: '9.9.9' } });
     expect(fake.calls('thread/resume').map((m) => m.params)).toEqual([{ threadId: THREAD, excludeTurns: true }]);
     expect(s.svc.owns(ACCOUNT, THREAD)).toBe(true);
     expect(s.svc.owns(ACCOUNT, OTHER)).toBe(false);
@@ -238,7 +238,7 @@ describe('CodexAppServerService: daemon e conexão', () => {
     // Assert
     expect(s.daemon.checks).toEqual([]);
     expect(s.proxies).toHaveLength(0);
-    expect(s.logs.join('\n')).toMatch(/HABBLAUD_CODEX_BIN/);
+    expect(s.logs.join('\n')).toMatch(/CREW_CODEX_BIN/);
   });
 
   it('conta que sai da lista: mata o proxy e fecha os pedidos abertos (e, depois do stop, nada reconecta)', async () => {
@@ -1110,24 +1110,24 @@ describe('processos e configuração', () => {
     expect(exits).toBe(1);
   });
 
-  it('codexAppServerOffReason/loadConfig: ligado por padrão; HABBLAUD_CODEX_APPSERVER=0, HABBLAUD_CODEX=0, a trava do terminal e o Docker desligam', () => {
+  it('codexAppServerOffReason/loadConfig: ligado por padrão; CREW_CODEX_APPSERVER=0, CREW_CODEX=0, a trava do terminal e o Docker desligam', () => {
     // Arrange
     const home = tempHome(false);
-    const cfg = (env: NodeJS.ProcessEnv) => loadConfig({ HOME: home, HABBLAUD_IN_DOCKER: '0', ...env }, []);
+    const cfg = (env: NodeJS.ProcessEnv) => loadConfig({ HOME: home, CREW_IN_DOCKER: '0', ...env }, []);
 
     // Assert
     expect(cfg({}).codexAppServer).toBe(true);
-    expect(cfg({ HABBLAUD_CODEX_APPSERVER: '1' }).codexAppServer).toBe(true);
+    expect(cfg({ CREW_CODEX_APPSERVER: '1' }).codexAppServer).toBe(true);
     for (const v of ['0', 'false', 'off']) {
-      expect(cfg({ HABBLAUD_CODEX_APPSERVER: v }).codexAppServer).toBe(false);
-      expect(codexAppServerOffReason({ HABBLAUD_CODEX_APPSERVER: v }, '127.0.0.1', false)).toBe(`HABBLAUD_CODEX_APPSERVER=${v}`);
+      expect(cfg({ CREW_CODEX_APPSERVER: v }).codexAppServer).toBe(false);
+      expect(codexAppServerOffReason({ CREW_CODEX_APPSERVER: v }, '127.0.0.1', false)).toBe(`CREW_CODEX_APPSERVER=${v}`);
     }
-    expect(cfg({ HABBLAUD_CODEX: '0' }).codexAppServer).toBe(false);
-    expect(cfg({ HABBLAUD_TERMINAL: '0' }).codexAppServer).toBe(false);
-    expect(cfg({ HABBLAUD_HOST: '0.0.0.0' }).codexAppServer).toBe(false);
-    expect(cfg({ HABBLAUD_IN_DOCKER: '1', HABBLAUD_HOST: '0.0.0.0', HABBLAUD_BIND: '127.0.0.1' })).toMatchObject({ terminal: true, codexAppServer: false });
-    expect(codexAppServerOffReason({ HABBLAUD_CODEX: '0' }, '127.0.0.1', false)).toBe('HABBLAUD_CODEX=0');
-    expect(codexAppServerOffReason({ HABBLAUD_BIND: '127.0.0.1' }, '0.0.0.0', true)).toMatch(/Docker/);
+    expect(cfg({ CREW_CODEX: '0' }).codexAppServer).toBe(false);
+    expect(cfg({ CREW_TERMINAL: '0' }).codexAppServer).toBe(false);
+    expect(cfg({ CREW_HOST: '0.0.0.0' }).codexAppServer).toBe(false);
+    expect(cfg({ CREW_IN_DOCKER: '1', CREW_HOST: '0.0.0.0', CREW_BIND: '127.0.0.1' })).toMatchObject({ terminal: true, codexAppServer: false });
+    expect(codexAppServerOffReason({ CREW_CODEX: '0' }, '127.0.0.1', false)).toBe('CREW_CODEX=0');
+    expect(codexAppServerOffReason({ CREW_BIND: '127.0.0.1' }, '0.0.0.0', true)).toMatch(/Docker/);
     expect(codexAppServerOffReason({}, '0.0.0.0', false)).toMatch(/^mesma trava do terminal: /);
     expect(codexAppServerOffReason({}, '127.0.0.1', false)).toBeUndefined();
   });

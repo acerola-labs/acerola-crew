@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Habblaud em container: escritório virtual dos agentes do Claude Code.
+# Crew em container: escritório virtual dos agentes do Claude Code.
 #
 # Suba com o compose (.config/docker/compose.yml). Este dockerfile sozinho não monta nada do host.
 
@@ -25,20 +25,20 @@ RUN npm run build
 # ---------------------------------------------------------------------------------------------
 FROM node:24-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS runtime
 
-# HABBLAUD_USAGE_DIR: onde o uso capturado pelo mod é montado (somente leitura).
+# CREW_USAGE_DIR: onde o uso capturado pelo mod é montado (somente leitura).
 ENV NODE_ENV=production \
-    HABBLAUD_HOST=0.0.0.0 \
-    HABBLAUD_PORT=4747 \
-    HABBLAUD_IN_DOCKER=1 \
-    HABBLAUD_DATA_DIR=/data \
-    HABBLAUD_USAGE_DIR=/usage
+    CREW_HOST=0.0.0.0 \
+    CREW_PORT=4747 \
+    CREW_IN_DOCKER=1 \
+    CREW_DATA_DIR=/data \
+    CREW_USAGE_DIR=/usage
 
 WORKDIR /app
 
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/dist ./dist
 
-# Estado do Habblaud (nomes persistidos). O volume nomeado herda este dono na primeira montagem.
+# Estado do Crew (nomes persistidos). O volume nomeado herda este dono na primeira montagem.
 RUN mkdir -p /data && chown node:node /data
 
 # Usuário sem privilégios (já existe na imagem oficial do Node). O código fica com dono root,

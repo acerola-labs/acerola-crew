@@ -8,7 +8,7 @@
 // - modo Node: o próprio servidor;
 // - Docker: o auxiliar do host (scripts/codex-bridge.ts, npm run codex:bridge) busca os pedidos em
 //   POST /api/host/spawn/poll, confere a pasta, roda e confirma em POST /api/host/spawn/ack.
-// Anexos (spawn/attachments.ts): quem roda grava os arquivos em ~/.habblaud/attachments/ e põe os caminhos no fim
+// Anexos (spawn/attachments.ts): quem roda grava os arquivos em ~/.crew/attachments/ e põe os caminhos no fim
 // do pedido. Sem shell (execFile), com prazo, e o pedido vai depois de `--` (nunca vira opção nem subcomando).
 // Node puro e sem dependências: também é importado pelo auxiliar do host (via tsx).
 import { execFile } from 'node:child_process';
@@ -85,7 +85,7 @@ export function spawnUrl(req: SpawnRequest): string {
   const q = new URLSearchParams();
   q.set('folder', req.folder);
   if (req.prompt.trim()) q.set('q', req.prompt);
-  q.set('source', 'habblaud');
+  q.set('source', 'crew');
   return `claude://code/new?${q.toString().replace(/\+/g, '%20')}`;
 }
 
@@ -183,7 +183,7 @@ export interface SpawnServiceOptions {
   folderProblem?: (folder: string) => string | undefined;
   /** Anexos enviados antes do pedido (POST /api/spawn/attachments); ausente = pedidos sem anexos. */
   attachments?: AttachmentStore;
-  /** Modo direto: grava os anexos e devolve os caminhos (padrão: ~/.habblaud/attachments/). */
+  /** Modo direto: grava os anexos e devolve os caminhos (padrão: ~/.crew/attachments/). */
   writeFiles?: (spawnId: string, files: readonly Attachment[]) => string[];
   now?: () => number;
   newId?: () => string;

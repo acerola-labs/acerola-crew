@@ -6,7 +6,7 @@
 // o servidor lista no modo Node; no Docker, o pedido sai na mesma rodada com `list: true` e o auxiliar devolve os
 // caminhos. A lista de cada projeto vale LIST_FRESH_MS.
 // E, no Docker, os anexos de uma mensagem da caixa (spawn/attachments.ts): o pedido sai com `write: true` e os
-// arquivos em base64, o auxiliar os grava em ~/.habblaud/attachments/ e devolve os caminhos.
+// arquivos em base64, o auxiliar os grava em ~/.crew/attachments/ e devolve os caminhos.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { tr } from '../../shared/i18n';

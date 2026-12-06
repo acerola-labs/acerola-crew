@@ -4,11 +4,11 @@
 // (PermissionRequest). `npm run codex:install` acrescenta em <CODEX_HOME>/hooks.json, no FIM da lista de cada evento,
 // um grupo que roda:
 //
-//   node "/caminho/do/habblaud/.claude/plugins/habblaud-codex/hook.mjs"
+//   node "/caminho/do/crew/.claude/plugins/crew-codex/hook.mjs"
 //
 // O comando nunca leva opções: o Codex guarda a confiança de cada hook (aprovada por você em /hooks) num hash que
-// inclui o comando. Porta e espera ficam em ~/.habblaud/codex-hook.json ({port, permissionTimeoutS}, gravado pelo
-// instalador); HABBLAUD_PORT vale como reserva (o ambiente do hook é o do processo que subiu o daemon do Codex, então
+// inclui o comando. Porta e espera ficam em ~/.crew/codex-hook.json ({port, permissionTimeoutS}, gravado pelo
+// instalador); CREW_PORT vale como reserva (o ambiente do hook é o do processo que subiu o daemon do Codex, então
 // variáveis exportadas no seu shell nem sempre chegam aqui).
 //
 // O hook:
@@ -22,9 +22,9 @@
 //    a aprovação no terminal DEPOIS que o hook termina (enquanto isso, o terminal mostra o statusMessage do hook).
 //
 // Prova (a porta não basta: com o Crew parado, qualquer processo pode ocupá-la): o hook lê a chave local em
-// ~/.habblaud/codex-hook.key (32 bytes; o servidor cria, e no Docker o docker:up cria no host). Cada chamada leva um
-// nonce novo (`<epoch ms>.<16 bytes hex>`, x-habblaud-nonce) e a prova HMAC-SHA256(chave, "hook:<nonce>")
-// (x-habblaud-proof); o Crew desta máquina responde com HMAC-SHA256(chave, "server:<nonce>"). Só vale um 201 ou
+// ~/.crew/codex-hook.key (32 bytes; o servidor cria, e no Docker o docker:up cria no host). Cada chamada leva um
+// nonce novo (`<epoch ms>.<16 bytes hex>`, x-crew-nonce) e a prova HMAC-SHA256(chave, "hook:<nonce>")
+// (x-crew-proof); o Crew desta máquina responde com HMAC-SHA256(chave, "server:<nonce>"). Só vale um 201 ou
 // uma decisão cuja resposta traga essa prova, e o pedido só é registrado se a resposta do evento também a trouxe. Sem
 // chave (ou ilegível) os eventos vão sem prova e o PermissionRequest sai sem decidir: o pedido segue no terminal.
 //
@@ -32,7 +32,7 @@
 // sem saída (nunca com 2, que no Codex recusa o pedido). Nunca imprime updatedInput, updatedPermissions nem interrupt
 // (o Codex não os aceita: o hook "falha" sem decidir). Nos eventos de observação, nada vai para o stdout (no
 // UserPromptSubmit e no SessionStart ele viraria contexto do modelo). Só fala com 127.0.0.1.
-// HABBLAUD_HOOK_DEBUG=1 escreve o que acontece no stderr.
+// CREW_HOOK_DEBUG=1 escreve o que acontece no stderr.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -44,12 +44,12 @@ export const DEFAULT_PORT = 4747;
 export const DEFAULT_WAIT_S = 25;
 export const MIN_WAIT_S = 5;
 export const MAX_WAIT_S = 120;
-/** Arquivo de configuração, em ~/.habblaud (o instalador grava). */
+/** Arquivo de configuração, em ~/.crew (o instalador grava). */
 export const CONFIG_FILE = 'codex-hook.json';
-/** Chave local do hook, em ~/.habblaud (a mesma de server/codex/key.ts: 32 bytes brutos). */
+/** Chave local do hook, em ~/.crew (a mesma de server/codex/key.ts: 32 bytes brutos). */
 export const KEY_FILE = 'codex-hook.key';
-export const NONCE_HEADER = 'x-habblaud-nonce';
-export const PROOF_HEADER = 'x-habblaud-proof';
+export const NONCE_HEADER = 'x-crew-nonce';
+export const PROOF_HEADER = 'x-crew-proof';
 const KEY_BYTES = 32;
 /** Eventos mandados ao Crew (o PermissionRequest também, antes de registrar o pedido). */
 export const OBSERVED = new Set(['SessionStart', 'SessionEnd', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'SubagentStart', 'SubagentStop', 'PermissionRequest']);
@@ -68,7 +68,7 @@ const MAX_STRING = 8_000;
 /** Corpo do pedido (o servidor recusa acima de 256 KB). */
 const MAX_BODY = 200_000;
 
-const debug = process.env.HABBLAUD_HOOK_DEBUG === '1' ? (msg) => process.stderr.write(`[habblaud-codex] ${msg}\n`) : () => {};
+const debug = process.env.CREW_HOOK_DEBUG === '1' ? (msg) => process.stderr.write(`[crew-codex] ${msg}\n`) : () => {};
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const validPort = (p) => Number.isInteger(p) && p > 0 && p < 65_536;
@@ -80,20 +80,20 @@ function expandHome(p, home) {
 }
 
 /**
- * Porta e espera: ~/.habblaud/codex-hook.json ({port, permissionTimeoutS}); sem porta no arquivo, HABBLAUD_PORT;
+ * Porta e espera: ~/.crew/codex-hook.json ({port, permissionTimeoutS}); sem porta no arquivo, CREW_PORT;
  * senão os padrões. Arquivo ausente ou ilegível = padrões.
  */
 export function readConfig(env = process.env) {
   const home = env.HOME || homedir();
   let file;
   try {
-    file = JSON.parse(readFileSync(join(home, '.habblaud', CONFIG_FILE), 'utf8'));
+    file = JSON.parse(readFileSync(join(home, '.crew', CONFIG_FILE), 'utf8'));
   } catch {
     file = undefined;
   }
   const f = isObject(file) ? file : {};
   const filePort = Number(f.port);
-  const envPort = Number.parseInt(env.HABBLAUD_PORT ?? '', 10);
+  const envPort = Number.parseInt(env.CREW_PORT ?? '', 10);
   const wait = Number(f.permissionTimeoutS);
   return {
     port: validPort(filePort) ? filePort : validPort(envPort) ? envPort : DEFAULT_PORT,
@@ -101,10 +101,10 @@ export function readConfig(env = process.env) {
   };
 }
 
-/** A chave local do hook (~/.habblaud/codex-hook.key), só se tiver exatamente 32 bytes; undefined = ausente ou ilegível. */
+/** A chave local do hook (~/.crew/codex-hook.key), só se tiver exatamente 32 bytes; undefined = ausente ou ilegível. */
 export function readKey(env = process.env) {
   try {
-    const key = readFileSync(join(env.HOME || homedir(), '.habblaud', KEY_FILE));
+    const key = readFileSync(join(env.HOME || homedir(), '.crew', KEY_FILE));
     return key.length === KEY_BYTES ? key : undefined;
   } catch {
     return undefined;
@@ -268,7 +268,7 @@ export async function run(env = process.env, stdinText) {
     // Sem a chave, ou o evento respondido sem a prova do servidor: não dá para saber se é o Crew desta máquina
     // (pode ser quem ocupou a porta). Nunca decide; nem registra (o cartão ficaria sem ninguém para ouvir a resposta).
     if (!key || !sent.proven) {
-      debug(key ? 'resposta sem a prova do Crew: vale o terminal' : `sem a chave em ~/.habblaud/${KEY_FILE}: vale o terminal`);
+      debug(key ? 'resposta sem a prova do Crew: vale o terminal' : `sem a chave em ~/.crew/${KEY_FILE}: vale o terminal`);
       return undefined;
     }
 

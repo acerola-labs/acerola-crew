@@ -1,7 +1,7 @@
 // Servidor do Crew: observa as sessões abertas do Claude Code (todas as contas),
 // mantém o modelo do escritório e transmite via SSE. Sem dependências de runtime.
 //   npm run dev    -> tsx server/index.ts --dev (Vite em middleware mode, HMR no mesmo servidor)
-//   npm run demo   -> idem, com --demo (simulador ligado, como HABBLAUD_DEMO=1)
+//   npm run demo   -> idem, com --demo (simulador ligado, como CREW_DEMO=1)
 //   npm start      -> node dist/server/index.js (serve dist/client)
 import http from 'node:http';
 import { basename, dirname, join } from 'node:path';
@@ -92,7 +92,7 @@ const office = new Office({
   ptys: () => (late.ptys ? { status: late.ptys.status(), list: late.ptys.list() } : { status: { enabled: false, reason: late.ptyOff ?? tr('desligado') }, list: [] }),
 });
 // Fontes de agentes, uma por ferramenta (sources/source.ts): a do Claude Code e, depois dela, a do Codex (quando há
-// pastas do Codex; HABBLAUD_CODEX=0 desliga), com o histórico dela no HistorySet abaixo e as contas registradas por
+// pastas do Codex; CREW_CODEX=0 desliga), com o histórico dela no HistorySet abaixo e as contas registradas por
 // ela mesma (accounts.setProviderAccounts). `codex` também recebe os eventos dos hooks do Codex (CodexLive).
 const claude = new ClaudeWatcher({ accounts, office, inDocker: config.inDocker });
 const agents = new SourceSet([claude]);
@@ -103,27 +103,27 @@ const codex = codexDirs.length
   ? new CodexSource({ accounts, office, dirs: codexDirs, env: process.env, home: config.home, onTurn: (a, t, open) => late.codexAppServer?.setTurnOpen(a, t, open) })
   : undefined;
 if (codex) agents.add(codex);
-// Fonte do OpenCode (sources/opencode/): desligada por padrão; liga com HABBLAUD_OPENCODE_URL (ver config.ts).
+// Fonte do OpenCode (sources/opencode/): desligada por padrão; liga com CREW_OPENCODE_URL (ver config.ts).
 const opencode = config.opencode ? new OpenCodeSource({ accounts, office, config: config.opencode }) : undefined;
 if (opencode) agents.add(opencode);
-// Eventos dos hooks do Codex (POST /api/codex/events, mod/habblaud-codex/hook.mjs): vão para a fonte do Codex ao vivo
-// (CodexLive); sem ela (nenhuma pasta do Codex ou HABBLAUD_CODEX=0) a rota responde {ok: false}.
+// Eventos dos hooks do Codex (POST /api/codex/events, mod/crew-codex/hook.mjs): vão para a fonte do Codex ao vivo
+// (CodexLive); sem ela (nenhuma pasta do Codex ou CREW_CODEX=0) a rota responde {ok: false}.
 const codexLive: CodexLive | undefined = codex;
 // Chave local do hook do Codex (codex/key.ts), só com o Codex no escritório: a prova das chamadas do hook que não vêm
-// pelo loopback (no Docker, todas). Fora do Docker, ~/.habblaud/codex-hook.key (a pasta do codex-hook.json que o hook lê),
+// pelo loopback (no Docker, todas). Fora do Docker, ~/.crew/codex-hook.key (a pasta do codex-hook.json que o hook lê),
 // criada se faltar, no Docker, só lida do arquivo que o docker:up monta
-// (HABBLAUD_CODEX_HOOK_KEY, terminado em codex-hook.key).
+// (CREW_CODEX_HOOK_KEY, terminado em codex-hook.key).
 function loadCodexHookKey(): Buffer | undefined {
-  if (!config.inDocker) return loadHookKey(join(config.home, '.habblaud'), { create: true });
-  const file = process.env.HABBLAUD_CODEX_HOOK_KEY?.trim();
+  if (!config.inDocker) return loadHookKey(join(config.home, '.crew'), { create: true });
+  const file = process.env.CREW_CODEX_HOOK_KEY?.trim();
   return file && basename(file) === HOOK_KEY_FILE ? loadHookKey(dirname(file)) : undefined;
 }
 const codexHookKey = codex ? loadCodexHookKey() : undefined;
 if (codex && !codexHookKey) {
   log.warn(
     config.inDocker
-      ? tr('Codex: sem a chave do hook (HABBLAUD_CODEX_HOOK_KEY); os eventos do hook do Codex vão ser recusados no container. Rode o npm run docker:up de novo.')
-      : tr('Codex: não consegui ler nem criar {0} (precisa ter 32 bytes; apague para recriar); as chamadas do hook do Codex só valem pelo loopback.', [join(config.home, '.habblaud', HOOK_KEY_FILE)]),
+      ? tr('Codex: sem a chave do hook (CREW_CODEX_HOOK_KEY); os eventos do hook do Codex vão ser recusados no container. Rode o npm run docker:up de novo.')
+      : tr('Codex: não consegui ler nem criar {0} (precisa ter 32 bytes; apague para recriar); as chamadas do hook do Codex só valem pelo loopback.', [join(config.home, '.crew', HOOK_KEY_FILE)]),
   );
 }
 late.office = office;
@@ -188,17 +188,17 @@ const timelineDir = join(config.dataDir, TIMELINE_DIR);
 const timeline = config.timeline ? new TimelineRecorder({ dir: timelineDir }) : undefined;
 if (timeline) hub.onSnapshot((snap) => timeline.ingest(snap));
 // Explicação em linguagem de leigo dos pedidos (shared/explain.ts) refinada pelo Claude Code local: opt-in com
-// HABBLAUD_EXPLICAR=claude (usa o plano de quem roda o Crew; sem o `claude`, fica só a explicação automática).
-const explicar = process.env.HABBLAUD_EXPLICAR?.trim().toLowerCase();
+// CREW_EXPLICAR=claude (usa o plano de quem roda o Crew; sem o `claude`, fica só a explicação automática).
+const explicar = process.env.CREW_EXPLICAR?.trim().toLowerCase();
 let explainRefiner: ((info: PermissionRequestInfo, plain: PlainExplanation) => Promise<string | undefined>) | undefined;
 if (explicar === 'claude') {
   const bin = runnableClaudeBin();
   if (bin) {
     explainRefiner = createClaudeRefiner({ claudeBin: bin });
-    log.info(tr('Explicação dos pedidos refinada pelo Claude Code local (HABBLAUD_EXPLICAR=claude): usa o seu plano, uma chamada curta por pedido.'));
-  } else log.warn(tr('HABBLAUD_EXPLICAR=claude, mas o executável "claude" não foi encontrado: fica só a explicação automática.'));
+    log.info(tr('Explicação dos pedidos refinada pelo Claude Code local (CREW_EXPLICAR=claude): usa o seu plano, uma chamada curta por pedido.'));
+  } else log.warn(tr('CREW_EXPLICAR=claude, mas o executável "claude" não foi encontrado: fica só a explicação automática.'));
 } else if (explicar && explicar !== '0' && explicar !== 'off' && explicar !== 'false' && explicar !== 'no') {
-  log.warn(tr('HABBLAUD_EXPLICAR={0} não é reconhecido (só "claude"): fica só a explicação automática.', [explicar]));
+  log.warn(tr('CREW_EXPLICAR={0} não é reconhecido (só "claude"): fica só a explicação automática.', [explicar]));
 }
 
 // Responder pelo escritório (hook PermissionRequest): age sobre as sessões, então segue a mesma trava.
@@ -219,7 +219,7 @@ const permissions = config.terminal
 late.permissions = permissions;
 // Aprovação do codex no terminal pelo escritório (canal paralelo, sources/codex/appserver/service.ts): junta-se ao daemon
 // do app-server que o TUI já subiu em cada conta Codex (nunca o inicia). Mesma trava do terminal, fora do Docker e
-// HABBLAUD_CODEX_APPSERVER=0 desliga (config.codexAppServer). O binário é procurado aqui, à parte do das mensagens (que só
+// CREW_CODEX_APPSERVER=0 desliga (config.codexAppServer). O binário é procurado aqui, à parte do das mensagens (que só
 // é procurado com elas ligadas).
 const codexAppServerBin = codex && config.codexAppServer ? findCodexBin(process.env) : undefined;
 const codexAppServer =
@@ -233,14 +233,14 @@ const codexAppServer =
     : undefined;
 late.codexAppServer = codexAppServer;
 permissions?.setParallelSink(codexAppServer);
-// Mensagens pelo escritório (plugin habblaud-mensagens): entram na sessão como se você as tivesse digitado, então
-// seguem a mesma trava (e HABBLAUD_MENSAGENS=0 desliga só elas). Ao Codex vão por `codex queue` (messages/codex.ts):
-// fora do Docker o próprio servidor roda o comando (HABBLAUD_CODEX_BIN ou `codex` do PATH); no Docker, o auxiliar do
+// Mensagens pelo escritório (plugin crew-mensagens): entram na sessão como se você as tivesse digitado, então
+// seguem a mesma trava (e CREW_MENSAGENS=0 desliga só elas). Ao Codex vão por `codex queue` (messages/codex.ts):
+// fora do Docker o próprio servidor roda o comando (CREW_CODEX_BIN ou `codex` do PATH); no Docker, o auxiliar do
 // host (npm run codex:bridge).
 const codexBin = config.messages && !config.inDocker ? findCodexBin(process.env) : undefined;
 // Terminal interativo e Novo agente: os dois rodam o Claude Code neste computador, então pedem a mesma liberação,
-// HABBLAUD_PTY=1 (aceita os mesmos valores do HABBLAUD_TERMINAL).
-const ptyFlag = process.env.HABBLAUD_PTY?.trim();
+// CREW_PTY=1 (aceita os mesmos valores do CREW_TERMINAL).
+const ptyFlag = process.env.CREW_PTY?.trim();
 const ptyOptIn = isTruthy(ptyFlag);
 // Novo agente pelo escritório (sessão do Claude Code em segundo plano, ou a tela do app do Claude preenchida): a
 // liberação acima mais a trava das mensagens. No Docker, quem roda é o auxiliar do host (npm run codex:bridge).
@@ -256,7 +256,7 @@ const dictation = config.messages
   ? new DictationService(whisper && !('missing' in whisper) ? { transcriber: createWhisperTranscriber(whisper) } : {})
   : undefined;
 // Anexos das mensagens (imagens e arquivos colados ou arrastados na caixa): gravados no computador da sessão, em
-// ~/.habblaud/attachments/, e a mensagem leva os caminhos. No Node o servidor grava; no Docker, o auxiliar do host.
+// ~/.crew/attachments/, e a mensagem leva os caminhos. No Node o servidor grava; no Docker, o auxiliar do host.
 const messageFiles = config.messages && (!config.inDocker || deliveryFiles) ? new AttachmentStore() : undefined;
 const messages = config.messages
   ? new MessageRegistry({
@@ -283,18 +283,18 @@ const messages = config.messages
   : undefined;
 late.messages = messages;
 
-// Terminal interativo (abrir/assumir sessões e encerrar agentes): opt-in com HABBLAUD_PTY=1, só com bind local, fora
+// Terminal interativo (abrir/assumir sessões e encerrar agentes): opt-in com CREW_PTY=1, só com bind local, fora
 // do Docker, com node-pty e o executável do claude no PATH.
-const claudeBinSetting = process.env.HABBLAUD_CLAUDE_BIN?.trim();
+const claudeBinSetting = process.env.CREW_CLAUDE_BIN?.trim();
 const claudeBin = claudeBinFrom();
 let spawnPty: SpawnPty | null = null;
 let ptyScreen: ScreenFactory | undefined;
 let ptyOff: string | undefined;
-if (!ptyOptIn) ptyOff = ptyFlag ? tr('desligado por HABBLAUD_PTY={0}', [ptyFlag]) : tr('desligado (ligue com HABBLAUD_PTY=1)');
+if (!ptyOptIn) ptyOff = ptyFlag ? tr('desligado por CREW_PTY={0}', [ptyFlag]) : tr('desligado (ligue com CREW_PTY=1)');
 else if (config.inDocker) ptyOff = tr('indisponível no Docker (rode com npm start)');
 else if (!config.terminal) ptyOff = tr('mesma trava do terminal ({0})', [terminalOffReason(process.env, config.host, config.inDocker)]);
-else if (!claudeBin) ptyOff = claudeBinSetting ? tr('HABBLAUD_CLAUDE_BIN não encontrado no PATH ({0})', [claudeBinSetting]) : tr('executável "claude" não encontrado no PATH (defina HABBLAUD_CLAUDE_BIN)');
-else if (!isExecutableFile(claudeBin)) ptyOff = tr('o executável do Claude Code não roda: {0} (confira o HABBLAUD_CLAUDE_BIN)', [claudeBin]);
+else if (!claudeBin) ptyOff = claudeBinSetting ? tr('CREW_CLAUDE_BIN não encontrado no PATH ({0})', [claudeBinSetting]) : tr('executável "claude" não encontrado no PATH (defina CREW_CLAUDE_BIN)');
+else if (!isExecutableFile(claudeBin)) ptyOff = tr('o executável do Claude Code não roda: {0} (confira o CREW_CLAUDE_BIN)', [claudeBin]);
 else {
   const loaded = await loadPty();
   spawnPty = loaded.spawn;
@@ -432,7 +432,7 @@ server.on('request', (req, res) => {
 });
 
 server.on('error', (err: NodeJS.ErrnoException) => {
-  if (err.code === 'EADDRINUSE') log.error(tr('A porta {0} já está em uso (defina HABBLAUD_PORT para usar outra).', [config.port]));
+  if (err.code === 'EADDRINUSE') log.error(tr('A porta {0} já está em uso (defina CREW_PORT para usar outra).', [config.port]));
   else log.error(tr('Erro no servidor HTTP: {0}', [errMsg(err)]));
   process.exit(1);
 });
@@ -441,7 +441,7 @@ server.listen(config.port, config.host, () => {
   const host = config.host === '0.0.0.0' || config.host === '::' ? 'localhost' : config.host;
   log.info(tr('🏢 Crew {0}{1}{2} em http://{3}:{4}', [config.version, config.dev ? ' (dev)' : '', config.inDocker ? ' (docker)' : '', host, config.port]));
   const list = accounts.entries();
-  if (!list.length) log.warn(tr('Nenhuma pasta do Claude Code encontrada (defina HABBLAUD_CLAUDE_DIRS).'));
+  if (!list.length) log.warn(tr('Nenhuma pasta do Claude Code encontrada (defina CREW_CLAUDE_DIRS).'));
   for (const dir of codexDirsRefused(process.env, config.home)) {
     log.warn(tr('{0} é uma pasta do Codex, não do Claude Code: fica fora das contas do Claude Code.', [dir]));
   }
@@ -461,7 +461,7 @@ server.listen(config.port, config.host, () => {
     if (!codexAppServer) log.info(tr('   Aprovação do codex no terminal pelo escritório: desligada ({0}).', [codexAppServerOffReason(process.env, config.host, config.inDocker)]));
     else if (codexAppServerBin) log.info(tr('   Aprovação do codex no terminal pelo escritório: pelo daemon do app-server, quando o codex o deixar no ar ({0}).', [codexAppServerBin]));
   } else {
-    log.info(tr('   Codex: {0}.', [config.codex ? tr('nenhuma pasta do Codex encontrada (defina HABBLAUD_CODEX_DIRS)') : tr('desligado (HABBLAUD_CODEX=0)')]));
+    log.info(tr('   Codex: {0}.', [config.codex ? tr('nenhuma pasta do Codex encontrada (defina CREW_CODEX_DIRS)') : tr('desligado (CREW_CODEX=0)')]));
   }
   const oc = config.opencode;
   if (oc) log.info(tr('   OpenCode: ligado em {0} ({1}).', [oc.url, oc.password ? tr('com senha') : tr('sem senha')]));
@@ -472,18 +472,18 @@ server.listen(config.port, config.host, () => {
   log.info(ptys ? tr('   Terminal interativo: ligado ({0}).', [claudeBin]) : tr('   Terminal interativo: {0}.', [ptyOff ?? tr('desligado')]));
   log.info(
     !spawn
-      ? tr('   Novo agente: desligado ({0}).', [!ptyOptIn ? tr('ligue com HABBLAUD_PTY=1') : tr('mesma trava das mensagens')])
+      ? tr('   Novo agente: desligado ({0}).', [!ptyOptIn ? tr('ligue com CREW_PTY=1') : tr('mesma trava das mensagens')])
       : config.inDocker
         ? tr('   Novo agente: ligado, pelo auxiliar do host (deixe npm run codex:bridge rodando no computador).')
         : spawnBin
           ? tr('   Novo agente: ligado ({0} --bg; pasta ainda não confiável abre no app do Claude).', [spawnBin])
           : tr('   Novo agente: ligado, só pelo app do Claude (claude não encontrado no PATH).'),
   );
-  log.info(timeline ? tr('   Linha do tempo (timelapse): gravando em {0}.', [timelineDir]) : tr('   Linha do tempo (timelapse): gravação desligada (HABBLAUD_TIMELINE).'));
+  log.info(timeline ? tr('   Linha do tempo (timelapse): gravando em {0}.', [timelineDir]) : tr('   Linha do tempo (timelapse): gravação desligada (CREW_TIMELINE).'));
   log.info(tr('   Responder pelo escritório: {0}.', [config.terminal ? tr('ligado (precisa do mod: npm run mod:install)') : tr('desligado (mesma trava do terminal)')]));
   log.info(
     config.messages
-      ? tr('   Mensagens pelo escritório: ligadas (precisa do plugin habblaud-mensagens: npm run mod:install).')
+      ? tr('   Mensagens pelo escritório: ligadas (precisa do plugin crew-mensagens: npm run mod:install).')
       : tr('   Mensagens pelo escritório: desligadas ({0}).', [messagesOffReason(process.env, config.host, config.inDocker)]),
   );
   if (config.messages) {
@@ -492,7 +492,7 @@ server.listen(config.port, config.host, () => {
         ? tr('   Mensagens ao Codex: pelo codex queue ({0}).', [codexBin])
         : config.inDocker
           ? tr('   Mensagens ao Codex: pelo auxiliar do host (deixe npm run codex:bridge rodando no Mac).')
-          : tr('   Mensagens ao Codex: sem o binário do Codex (codex no PATH ou HABBLAUD_CODEX_BIN); o auxiliar npm run codex:bridge também serve.'),
+          : tr('   Mensagens ao Codex: sem o binário do Codex (codex no PATH ou CREW_CODEX_BIN); o auxiliar npm run codex:bridge também serve.'),
     );
   }
 });
