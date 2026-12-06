@@ -41,19 +41,24 @@ export interface EditorRow {
   kind: 'style' | 'color';
 }
 
-export const EDITOR_GROUPS: readonly { title: string; rows: readonly EditorRow[] }[] = [
-  { title: tr('Pele'), rows: [{ key: 'skin', label: tr('Tom'), kind: 'color' }] },
+/** Contexto de cada grupo: o editor põe uma divisória só quando o contexto muda. */
+export type EditorSection = 'body' | 'outfit' | 'extras';
+
+export const EDITOR_GROUPS: readonly { title: string; section: EditorSection; rows: readonly EditorRow[] }[] = [
+  { title: tr('Pele'), section: 'body', rows: [{ key: 'skin', label: tr('Tom'), kind: 'color' }] },
   {
     title: tr('Cabelo'),
+    section: 'body',
     rows: [
       { key: 'hairStyle', label: tr('Estilo'), kind: 'style' },
       { key: 'hair', label: tr('Cor'), kind: 'color' },
     ],
   },
-  { title: tr('Barba'), rows: [{ key: 'facialHair', label: tr('Estilo'), kind: 'style' }] },
-  { title: tr('Olhos'), rows: [{ key: 'eyes', label: tr('Cor'), kind: 'color' }] },
+  { title: tr('Barba'), section: 'body', rows: [{ key: 'facialHair', label: tr('Estilo'), kind: 'style' }] },
+  { title: tr('Olhos'), section: 'body', rows: [{ key: 'eyes', label: tr('Cor'), kind: 'color' }] },
   {
     title: tr('Parte de cima'),
+    section: 'outfit',
     rows: [
       { key: 'topStyle', label: tr('Estilo'), kind: 'style' },
       { key: 'top', label: tr('Cor'), kind: 'color' },
@@ -62,14 +67,16 @@ export const EDITOR_GROUPS: readonly { title: string; rows: readonly EditorRow[]
   },
   {
     title: tr('Parte de baixo'),
+    section: 'outfit',
     rows: [
       { key: 'bottomStyle', label: tr('Estilo'), kind: 'style' },
       { key: 'bottom', label: tr('Cor'), kind: 'color' },
     ],
   },
-  { title: tr('Sapatos'), rows: [{ key: 'shoes', label: tr('Cor'), kind: 'color' }] },
+  { title: tr('Sapatos'), section: 'outfit', rows: [{ key: 'shoes', label: tr('Cor'), kind: 'color' }] },
   {
     title: tr('Acessório'),
+    section: 'extras',
     rows: [
       { key: 'accessory', label: tr('Tipo'), kind: 'style' },
       { key: 'accessoryColor', label: tr('Cor'), kind: 'color' },

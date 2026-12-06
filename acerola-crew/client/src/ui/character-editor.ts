@@ -20,8 +20,8 @@ function randomSeed(): number {
 export class CharacterEditor {
   /** Lápis "Editar personagem", ao lado do nome no topo da gaveta. */
   readonly button: HTMLButtonElement;
-  /** Painel do editor (escondido enquanto não está editando). */
-  readonly el: HTMLElement;
+  /** Dialog do editor (modal; fechado enquanto não está editando). */
+  readonly el: HTMLDialogElement;
   private agentId = '';
   private editId = 0;
   private editing = false;
@@ -48,19 +48,38 @@ export class CharacterEditor {
     this.saveBtn = h('button', { class: 'ui-btn ui-btn--primary', type: 'button', text: tr('Salvar'), on: { click: () => void this.save() } });
     const cancel = h('button', { class: 'ui-btn', type: 'button', text: tr('Cancelar'), on: { click: () => this.cancel() } });
     this.resetBtn = h('button', { class: 'ui-link-btn ui-char__reset', type: 'button', text: tr('Voltar ao sorteio'), on: { click: () => void this.reset() } });
+    const close = iconButton(ICONS.close, tr('Fechar'), () => this.cancel(), 'ui-icon-btn--sm');
     this.el = h(
-      'section',
-      { class: 'ui-char', hidden: true, attrs: { 'aria-label': tr('Editar personagem') }, on: { keydown: (ev) => this.onKey(ev) } },
+      'dialog',
+      {
+        class: 'ui-dialog ui-char-dialog',
+        attrs: { 'aria-labelledby': 'ui-char-title' },
+        on: {
+          keydown: (ev) => this.onKey(ev),
+          cancel: (ev) => {
+            ev.preventDefault();
+            this.cancel();
+          },
+          click: (ev) => {
+            if (ev.target === this.el) this.cancel();
+          },
+        },
+      },
+      h('div', { class: 'ui-dialog__head' }, h('h2', { text: tr('Editar personagem'), attrs: { id: 'ui-char-title' } }), close),
       h(
         'div',
-        { class: 'ui-char__top' },
-        this.fields.preview,
-        h('div', { class: 'ui-char__head' }, h('label', { class: 'ui-char__label' }, h('span', { text: tr('Nome') }), this.nameInput), roll),
+        { class: 'ui-char' },
+        h(
+          'div',
+          { class: 'ui-char__side' },
+          this.fields.preview,
+          h('label', { class: 'ui-char__label' }, h('span', { text: tr('Nome') }), this.nameInput),
+          roll,
+          h('p', { class: 'ui-muted ui-small', text: tr('Vale para o projeto: a próxima sessão nesta sala chega com este personagem.') }),
+        ),
+        this.fields.groups,
       ),
-      h('p', { class: 'ui-muted ui-small', text: tr('Vale para o projeto: a próxima sessão nesta sala chega com este personagem.') }),
-      this.fields.groups,
-      this.error,
-      h('div', { class: 'ui-char__actions' }, this.saveBtn, cancel, this.resetBtn),
+      h('div', { class: 'ui-char__footer' }, this.error, h('div', { class: 'ui-char__actions' }, this.saveBtn, cancel, this.resetBtn)),
     );
   }
 
@@ -101,7 +120,7 @@ export class CharacterEditor {
     setHidden(this.resetBtn, !a.custom);
     this.showError(null);
     this.editing = true;
-    setHidden(this.el, false);
+    if (!this.el.open) this.el.showModal();
     setAttr(this.button, 'aria-expanded', 'true');
     this.fields.set({ ...this.base, ...a.parts });
     this.nameInput.focus();
@@ -114,7 +133,7 @@ export class CharacterEditor {
     this.editing = false;
     this.busy = false;
     this.saveBtn.disabled = false;
-    setHidden(this.el, true);
+    if (this.el.open) this.el.close();
     setAttr(this.button, 'aria-expanded', 'false');
   }
 

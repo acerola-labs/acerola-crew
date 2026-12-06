@@ -519,10 +519,7 @@
   flex: none;
   overflow: hidden;
   border-radius: var(--radius-inner);
-  background:
-    linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--scrim) 18%, transparent)),
-    color-mix(in srgb, var(--acc, var(--muted-foreground)) 26%, var(--surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent);
+  background: var(--surface);
 }
 
 .ui-avatar img {
@@ -950,11 +947,14 @@
   border-color: var(--ui-line-strong);
 }
 
+/* Logo da conta: um quadrado de 44 px (não a coluna esticada do cartão), cantos só um pouco arredondados. */
 .ui-usage-card > .ui-acc-chip {
-  align-self: stretch;
-  width: 30px;
-  height: auto;
-  min-height: 30px;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  border-radius: calc(var(--radius-inner) / 2);
+  font-size: 20px;
 }
 
 /* Selo de "números antigos" sobre o chip: só no celular, onde o cabeçalho do cartão some. */
@@ -1663,8 +1663,8 @@
 .ui-nodes {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  padding: 0 4px 5px;
+  gap: 8px;
+  padding: 0 10px 12px;
 }
 
 .ui-agent {
@@ -1687,7 +1687,7 @@
 }
 
 .ui-agent.is-selected {
-  background: var(--ui-accent-soft);
+  background: var(--primary-soft);
 }
 
 .ui-agent.is-offline,
@@ -1696,11 +1696,11 @@
 }
 
 .ui-agent.is-waiting {
-  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  background: var(--warning-soft);
 }
 
 .ui-agent.is-waiting.is-selected {
-  background: color-mix(in srgb, var(--warning) 20%, transparent);
+  background: var(--warning-soft);
 }
 
 .ui-agent__main {
@@ -1768,7 +1768,6 @@
   left: -12px;
   top: 0;
   bottom: 0;
-  border-inline-start: 1px solid var(--ui-line-strong);
 }
 
 .ui-subs__caption::before {
@@ -2145,7 +2144,6 @@
   padding: 8px 10px;
   border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
-  border-inline-start: 2px solid var(--ui-line-strong);
   font-size: 12.5px;
   color: var(--foreground);
   display: -webkit-box;
@@ -3677,11 +3675,11 @@
 }
 
 .ui-agent.is-shell {
-  background: color-mix(in srgb, var(--st-shell) 6%, transparent);
+  background: var(--info-soft);
 }
 
 .ui-agent.is-shell.is-selected {
-  background: color-mix(in srgb, var(--st-shell) 13%, transparent);
+  background: var(--info-soft);
 }
 
 /* Contador "⏳ N shells" na barra superior (só aparece com shells rodando). */
@@ -4229,7 +4227,8 @@
   }
 
   .ui-usage-card > .ui-acc-chip {
-    width: 22px;
+    width: 28px;
+    height: 28px;
     font-size: 14px;
   }
 
@@ -4667,7 +4666,6 @@
   min-width: 0;
   margin-left: 2px;
   padding-left: 10px;
-  border-inline-start: 1px solid var(--ui-line);
 }
 
 .ui-term__name {
@@ -4961,7 +4959,6 @@ button.ui-term__think:hover,
 .ui-term__think-text {
   margin-top: 4px;
   padding-left: 1ch;
-  border-inline-start: 2px solid var(--ui-line-strong);
   white-space: pre-wrap;
   font-style: italic;
   color: var(--term-dim);
@@ -5690,7 +5687,6 @@ a.ui-md__link:hover {
 .ui-md__quote {
   margin: 0;
   padding-left: 1.2ch;
-  border-inline-start: 2px solid var(--ui-line-strong);
   white-space: pre-wrap;
   font-style: italic;
   color: var(--ui-muted);
@@ -8134,8 +8130,19 @@ html.is-replay #world {
   user-select: none;
 }
 
+/* Card do agente: a linha em cima e, quando há terminal, a faixa de baixo ocupando a largura toda. */
 .ui-node__head {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-tile);
+  background: var(--card);
+}
+
+.ui-node__head > .ui-agent {
+  border-radius: 0;
+  padding: 10px 14px 10px 12px;
 }
 
 /* Arrastar agentes na lista lateral para reordenar (mesma ordem das abas do terminal). */
@@ -8449,53 +8456,55 @@ html.is-replay #world {
   align-self: center;
 }
 
-.ui-char {
-  margin-top: 12px;
-  padding: 16px;
-  border: 0;
-  border-radius: var(--radius-tile);
-  background: var(--surface);
-  animation: ui-alert-in 0.4s var(--ease);
+/* Editor do personagem: dialog modal em duas colunas (prévia e nome à esquerda, peças à direita) e rodapé fixo. */
+.ui-char-dialog {
+  width: min(760px, calc(100vw - 32px));
 }
 
-.ui-char__top {
+.ui-char {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: end;
-  gap: 12px;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 28px;
+  padding: 8px 24px 20px;
+  overflow-y: auto;
+}
+
+.ui-char__side {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .ui-char__preview {
+  width: 100%;
+  height: auto;
   image-rendering: pixelated;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--foreground) 4%, transparent);
-}
-
-.ui-char__head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+  border-radius: var(--radius-tile);
+  background: var(--surface);
 }
 
 .ui-char__label {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   width: 100%;
   font-size: 12px;
-  color: var(--ui-muted);
+  font-weight: 800;
+  color: var(--muted-foreground);
 }
 
 .ui-char__name {
   width: 100%;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
+  height: 40px;
+  padding: 0 16px;
   border: 0;
-  background: color-mix(in srgb, var(--scrim) 25%, transparent);
-  font: 600 14px/1 var(--font-ui);
-  color: var(--ui-text);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  font: 800 14px/1 var(--font-ui);
+  color: var(--foreground);
 }
 
 .ui-root .ui-char__name:focus-visible {
@@ -8503,81 +8512,130 @@ html.is-replay #world {
   background-image: linear-gradient(var(--focus-tint), var(--focus-tint));
 }
 
-/* Criando com o nome reservado no cadastro: o campo só mostra o nome. */
 .ui-char__name.is-fixed {
-  border-style: dashed;
-  background: color-mix(in srgb, var(--scrim) 12%, transparent);
-  color: var(--ui-muted);
+  background: var(--muted);
+  color: var(--muted-foreground);
   cursor: default;
 }
 
 .ui-char__groups {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 22px;
+  min-width: 0;
 }
 
 .ui-char__group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
+.ui-char__divider {
+  height: 0;
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
+
 .ui-char__group legend {
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   padding: 0;
-  font: 600 12px/1.2 var(--font-ui);
-  color: var(--ui-text);
+  font: 900 17px/1.2 var(--font-ui);
+  color: var(--foreground);
 }
 
 .ui-char__row {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  align-items: start;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .ui-char__row-label {
-  padding-top: 4px;
-  font-size: 11px;
-  color: var(--ui-faint);
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--foreground);
 }
 
 .ui-char__opts {
   display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Carrossel: uma fileira que rola de lado, com encaixe e as setas nas pontas. */
+.ui-char__carousel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   gap: 6px;
   min-width: 0;
 }
 
-.ui-char__chip {
-  height: 28px;
-  padding: 0 12px;
+.ui-char__opts--style {
+  position: relative;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 4px 2px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+}
+
+.ui-char__tile {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 84px;
+  padding: 8px 6px 10px;
   border: 0;
-  border-radius: var(--radius-full);
-  background: var(--card);
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--ui-text);
-  white-space: nowrap;
+  border-radius: var(--radius-inner);
+  background: var(--surface);
+  color: var(--muted-foreground);
+  scroll-snap-align: center;
+  transition: background-color 0.15s;
 }
 
-.ui-char__chip:hover {
-  background: color-mix(in srgb, var(--card) 84%, var(--foreground));
+.ui-char__tile:hover {
+  background: var(--muted);
 }
 
-.ui-char__chip[aria-checked='true'] {
+.ui-char__tile[aria-checked='true'] {
   background: var(--foreground);
   color: var(--background);
 }
 
+.ui-char__thumb {
+  width: 60px;
+  height: 60px;
+  image-rendering: pixelated;
+}
+
+.ui-char__tile-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.ui-char__tile[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .ui-char__swatch {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border: 0;
   border-radius: var(--radius-full);
   background: var(--swatch);
@@ -8586,20 +8644,51 @@ html.is-replay #world {
 
 .ui-char__swatch[aria-checked='true'] {
   box-shadow:
-    0 0 0 2px var(--surface),
+    0 0 0 2px var(--card),
     0 0 0 4px var(--foreground);
 }
 
-.ui-char__chip[aria-disabled='true'],
 .ui-char__swatch[aria-disabled='true'] {
   opacity: 0.35;
   cursor: not-allowed;
 }
 
-.ui-root .ui-char__chip:focus-visible,
+.ui-root .ui-char__tile:focus-visible,
 .ui-root .ui-char__swatch:focus-visible {
   outline: 0;
   background-image: linear-gradient(var(--focus-tint), var(--focus-tint));
+}
+
+.ui-char__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: none;
+  padding: 16px 24px 24px;
+  border-block-start: 1px solid var(--border);
+}
+
+/* Botões do rodapé: pílula de 44 px e font-black, os dois do mesmo tamanho (principal em primary, o outro em surface). */
+.ui-char__actions .ui-btn {
+  height: 44px;
+  padding: 0 24px;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+@media (max-width: 640px) {
+  .ui-char {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-char__side {
+    position: static;
+  }
+
+  .ui-char__preview {
+    width: 160px;
+    align-self: center;
+  }
 }
 
 .ui-char__error {
@@ -8696,30 +8785,22 @@ html.is-replay #world {
   height: 100%;
 }
 
-/* Atalho para o terminal do agente na lista lateral: no lugar do status, só com o mouse em cima (ou aberto). */
-.ui-node__head {
-  position: relative;
-}
-
+/* Faixa de baixo do card do agente: abre o terminal (fica acesa enquanto ele estiver aberto). */
 .ui-node__term {
-  position: absolute;
-  top: 50%;
-  right: 4px;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
   border: 0;
-  border-radius: var(--radius-inner);
-  background: var(--ui-bg-solid);
-  color: var(--ui-muted);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font: 800 12.5px/1 var(--font-ui);
   cursor: pointer;
-  opacity: 0;
-  transform: translateY(-50%) scale(0.9);
   transition:
-    opacity 0.12s,
-    transform 0.12s,
-    background-color 0.12s;
+    background-color 0.12s,
+    color 0.12s;
 }
 
 .ui-node__term svg {
@@ -8727,33 +8808,18 @@ html.is-replay #world {
   height: 15px;
 }
 
-.ui-node__head:hover .ui-node__term,
-.ui-node__term:focus-visible,
-.ui-node__term.is-on {
-  opacity: 1;
-  transform: translateY(-50%);
-}
-
 .ui-node__term:hover {
   color: var(--foreground);
-  background: color-mix(in srgb, var(--ui-accent) 24%, var(--ui-bg-solid));
+  background: var(--surface);
 }
 
 .ui-node__term.is-live {
-  color: color-mix(in srgb, var(--st-working) 80%, var(--foreground));
+  color: var(--success);
 }
 
 .ui-node__term.is-on {
-  color: var(--foreground);
-  background: color-mix(in srgb, var(--ui-accent) 32%, var(--ui-bg-solid));
-  box-shadow: inset 0 0 0 1px var(--ui-accent);
-}
-
-/* O botão fica por cima do status: esconde o quadradinho enquanto ele aparece. */
-.ui-node__head:hover > .ui-agent > .ui-status-dot,
-.ui-node__head:has(.ui-node__term:focus-visible) > .ui-agent > .ui-status-dot,
-.ui-node__head:has(.ui-node__term.is-on) > .ui-agent > .ui-status-dot {
-  visibility: hidden;
+  color: var(--primary);
+  background: var(--primary-soft);
 }
 
 /* Abas da janela de terminal: os agentes do mesmo projeto. */
