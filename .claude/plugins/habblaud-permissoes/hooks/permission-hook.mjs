@@ -6,10 +6,7 @@
 // - plugin `habblaud-permissoes` do marketplace do repositório (Claude Code 2.1.287+): o hooks.json ao
 //   lado roda `node "${CLAUDE_PLUGIN_ROOT}/hooks/permission-hook.mjs"`, com a porta vinda de HABBLAUD_PORT.
 //   O Claude Code copia SÓ a pasta do plugin para o cache de plugins: por isso nada de imports fora de
-//   `node:*` aqui;
-// - `npm run hooks:install` (versões anteriores), que grava em cada <conta>/settings.json:
-//
-//   node /caminho/do/habblaud/.claude/plugins/habblaud-permissoes/hooks/permission-hook.mjs [--port 4747] [--timeout 300]
+//   `node:*` aqui.
 //
 // O Claude Code mostra o diálogo no terminal e roda este hook AO MESMO TEMPO (vale o que responder
 // primeiro); em subagentes em segundo plano o diálogo só aparece depois que o hook termina. O hook:

@@ -16,7 +16,7 @@ npm run build && npm start   # produção: serve dist/client
 | Atividades, tarefas, título, números | `<config>/projects/<cwd>/<sessionId>.jsonl` (lê o último ~1 MB no boot; o começo em segundo plano) |
 | Subagentes (inclusive de workflows) | `<config>/projects/<cwd>/<sessionId>/subagents/**/agent-*.jsonl` + `.meta.json` |
 | Conta (e-mail, organização) e cache de uso | `~/.claude.json` (conta padrão) ou `<config>/.claude.json` — só esses campos |
-| Uso ao vivo (5h e semanal) | `~/.habblaud/usage/<conta>.json`, gravado pelo mod do Habblaud (`npm run mod:install`) ou pelo `scripts/statusline-tap.mjs` (`npm run usage:install`) |
+| Uso ao vivo (5h e semanal) | `~/.habblaud/usage/<conta>.json`, gravado pelo mod do Habblaud (`npm run mod:install`) |
 | Atalho da conta (`c`, `d`...) | linhas `alias x='... claude ...'` de `~/.zshrc`, `~/.bashrc`, `~/.zprofile`, `~/.bash_profile` |
 
 **Forks** (subagentes que herdam o contexto do pai): o transcript começa com uma linha `fork-context-ref`, a
@@ -207,9 +207,8 @@ dentro da pasta `projects/` da conta (404); segmentos que não decodificam respo
 trava do terminal (recurso ligado e `Host` local, senão 403) e só aceitam `GET` (a lista, também `HEAD`; senão 405).
 ## Responder pelo escritório
 
-O hook `PermissionRequest` do Claude Code (`mod/habblaud-permissoes/hooks/permission-hook.mjs`, com `matcher: "*"`:
-pelo plugin `habblaud-permissoes` no Claude Code 2.1.287+ ou instalado em `<conta>/settings.json` por
-`npm run hooks:install`) roda **junto** com o diálogo de permissão do terminal: vale o que
+O hook `PermissionRequest` do Claude Code (`.claude/plugins/habblaud-permissoes/hooks/permission-hook.mjs`, com
+`matcher: "*"`, pelo plugin `habblaud-permissoes` no Claude Code 2.1.287+) roda **junto** com o diálogo de permissão do terminal: vale o que
 responder primeiro. Em subagentes em segundo plano o Claude Code roda o hook antes e só mostra o diálogo depois que
 ele sai. O hook manda o pedido (`session_id`, `agent_id`/`agent_type`, `cwd`, `tool_name`, `tool_input` com textos
 cortados, `permission_suggestions` e o próprio `timeout_ms`) e espera; com `decided` imprime
@@ -484,7 +483,7 @@ Ligado só com `HABBLAUD_OPENCODE_URL`. A fonte (`sources/opencode/`, `provider:
 | `HABBLAUD_DEMO` | desligado | `1` liga o modo demonstração ao iniciar |
 | `HABBLAUD_IN_DOCKER` | auto (`/.dockerenv`) | `1` = não confere PIDs (são do host) |
 | `HABBLAUD_ACCOUNTS` | — | JSON com metadados das contas vindos do host (Docker): `[{id, configDir, mountDir, short, name, email, organization, plan, color, cachedUsage}]`, casados por `id`, `mountDir` ou `configDir` |
-| `HABBLAUD_USAGE_DIR` | `~/.habblaud/usage` (Docker: `/usage`) | pasta do uso capturado pelo tap de statusline ou pelo mod do Claude Code, relida a cada 5 s |
+| `HABBLAUD_USAGE_DIR` | `~/.habblaud/usage` (Docker: `/usage`) | pasta do uso capturado pelo mod do Claude Code, relida a cada 5 s |
 | `HABBLAUD_ALLOWED_HOSTS` | — | nomes extras aceitos no `Host`/`Origin` (vírgula); `localhost`, `*.localhost` e IPs sempre valem |
 
 No hook de permissão (ambiente do Claude Code; os argumentos `--port`/`--timeout` gravados pelo instalador têm
@@ -496,11 +495,9 @@ pela resposta no Habblaud, padrão `300`, entre 5 e 1800) e `HABBLAUD_HOOK_DEBUG
 Duas fontes, ambas arquivos locais (nada de credenciais nem chamadas de rede); vale a de números mais recentes
 (`fetchedAt`):
 
-- `statusline` (**recomendada**, `accounts/statusline.ts`): o Claude Code envia ao comando de statusline um JSON
-  com `rate_limits` (`five_hour`/`seven_day`: `used_percentage` e `resets_at` em segundos). O
-  `scripts/statusline-tap.mjs`, instalado na frente do statusline de cada conta por `npm run usage:install`,
-  grava só esses números em `~/.habblaud/usage/<conta>.json` (casado com a conta pelo `configDir`; senão pelo
-  `accountId`). No Claude Code 2.1.287+ o mod do Habblaud grava o mesmo arquivo (ver abaixo);
+- `statusline` (**recomendada**, `accounts/statusline.ts`): no Claude Code 2.1.287+ o mod do Habblaud recebe o uso do
+  plano (`rate_limits`: `five_hour`/`seven_day`, `used_percentage` e `resets_at`) e grava só esses números em
+  `~/.habblaud/usage/<conta>.json` (casado com a conta pelo `configDir`; senão pelo `accountId`);
 - `cache`: o `cachedUsageUtilization` que o próprio Claude Code grava ao rodar `/usage`, relido a cada 60 s.
 
 Sem nenhuma das duas, a conta fica `disabled` ("sem dados de uso"). Números com mais de 30 min aparecem como
@@ -528,7 +525,7 @@ O repositório é também um marketplace de plugins do Claude Code (`.claude-plu
 ## Estrutura
 
 - `config.ts`, `log.ts`, `index.ts` — configuração, logs curtos (nunca conteúdo de conversas) e entrada.
-- `accounts/` — detecção de contas (`detect.ts`, também usado pelo `docker-up`), uso (`usage.ts`), tap de statusline (`statusline.ts`), serviço (`service.ts`).
+- `accounts/` — detecção de contas (`detect.ts`), uso (`usage.ts`), arquivos do mod (`statusline.ts`), serviço (`service.ts`).
 - `sources/` — registro de sessões, leitura incremental (`tail.ts`), parser de transcripts (atividades em `transcript.ts`; conversa do terminal em `terminal.ts`; eventos do GitHub em `github.ts`), subagentes, o histórico de sessões (`history.ts`) e o orquestrador (`watcher.ts`).
 - `sources/codex/` — fonte do Codex: contas (`accounts.ts`), arquivos (`files.ts`), sondagem das travas (`locks.ts`), varredura reversa (`reader.ts`), parser do rollout (`rollout.ts`, com a máscara em `rollout-mask.ts`, `session_meta` e uso em `rollout-meta.ts`, estado e helpers de texto em `rollout-state.ts`, descrição das ferramentas em `rollout-tools.ts` e leitura de valores em `rollout-util.ts`), comando de dentro do shell (`command.ts`), comandos em segundo plano (`shells.ts`), terminal (`terminal.ts`), histórico (`history.ts`), a fonte (`source.ts`, com tipos em `source-types.ts`, presença em `source-presence.ts`, eventos dos hooks em `source-hooks.ts`, uso do plano em `source-usage.ts`, jobs de shell em `source-shells.ts`, árvore de subagentes em `source-tree.ts`, começo do rollout em `source-scan.ts` e o fs.watch em `source-watch.ts`) e o canal paralelo (`appserver/`: WebSocket em `ws.ts`, JSON-RPC em `rpc.ts`, cliente do app-server em `client.ts` e o serviço por conta em `service.ts`).
 - `codex/` — eventos dos hooks do Codex e a guarda deles (`http.ts`) e a chave local do hook (`key.ts`).
@@ -539,5 +536,4 @@ O repositório é também um marketplace de plugins do Claude Code (`.claude-plu
 - `messages/` — mensagens pelo escritório: fila, presença das sessões e prazos (`registry.ts`) e rotas (`http.ts`).
 
 Testes: `npx vitest run server shared` (fixtures sintéticas em `server/test/fixtures.ts`; os scripts do host —
-tap de statusline, hook de permissão (rodado como processo contra um servidor de teste), instaladores e
-`docker-up` — são testados em `server/test/` com HOME e config dirs falsos).
+hook de permissão (rodado como processo contra um servidor de teste) e instaladores — são testados em `server/test/` com HOME e config dirs falsos).

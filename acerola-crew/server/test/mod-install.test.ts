@@ -3,14 +3,11 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { hookCommand, hookEntry } from '../../scripts/install/hooks-install';
 import {
   accountEnv,
   cliMessage,
   cliSteps,
   describeStatus,
-  LEGACY_PLUGINS,
-  MESSAGES_HINT,
   MESSAGES_PLUGIN,
   MOD_PLUGIN,
   parseArgs,
@@ -20,11 +17,8 @@ import {
   parseVersion,
   PERMISSIONS_PLUGIN,
   planInstall,
-  planMigration,
   planUninstall,
-  planUpdate,
   run,
-  updateInstalledMods,
   verifyInstall,
   versionAtLeast,
   type AccountState,
@@ -34,22 +28,15 @@ import {
   type PluginInfo,
   type RunOptions,
 } from '../../scripts/install/mod-install';
-import { wrapCommand } from '../../scripts/install/statusline-install';
 import { tempDir } from './fixtures';
 
 const ROOT = '/repo/habblaud';
 const same = (a: string, b: string) => a === b;
 const plugin = (id: string, extra: Partial<PluginInfo> = {}): PluginInfo => ({ id, version: '0.2.0', scope: 'user', enabled: true, errors: [], ...extra });
-const stateOf = (plugins: PluginInfo[] = [], path: string | null = ROOT, legacyPath?: string): AccountState => ({
+const stateOf = (plugins: PluginInfo[] = [], path: string | null = ROOT): AccountState => ({
   marketplace: path ? { name: 'habblaud', source: 'directory', path } : undefined,
-  legacyMarketplace: legacyPath ? { name: 'codetown', source: 'directory', path: legacyPath } : undefined,
   plugins,
 });
-// O que o mod:install da 0.3 (nome antigo, CodeTown) deixou: o marketplace codetown nesta pasta e os dois plugins.
-const OLD_MOD = 'codetown@codetown';
-const OLD_PERM = 'codetown-permissoes@codetown';
-const legacyState = (plugins: PluginInfo[] = [], path: string | null = null) =>
-  stateOf([plugin(OLD_MOD, { version: '0.3.2' }), plugin(OLD_PERM, { version: '0.3.2' }), ...plugins], path, ROOT);
 const argsOf = (plan: ReturnType<typeof planInstall>) => cliSteps(plan).map((s) => s.args.join(' '));
 
 // Saídas reais do `claude plugin list --json` e `claude plugin marketplace list --json` (Claude Code 2.1.293),
@@ -205,152 +192,6 @@ describe('mod-install.ts (funções puras)', () => {
     expect(none.items).toHaveLength(4);
   });
 
-  describe('nome antigo (codetown, até a 0.3.2)', () => {
-    it('os registros antigos derivam do nome antigo', () => {
-      expect(LEGACY_PLUGINS).toEqual([OLD_MOD, OLD_PERM]);
-    });
-
-    it('install: tira os plugins antigos e o marketplace codetown ANTES de adicionar o habblaud (mesma pasta)', () => {
-      const plan = planInstall(legacyState(), { root: ROOT, version: '0.4.0', permissions: true, messages: true, sameDir: same });
-      expect(argsOf(plan)).toEqual([
-        `plugin uninstall ${OLD_MOD} --scope user`,
-        `plugin uninstall ${OLD_PERM} --scope user`,
-        'plugin marketplace remove codetown',
-        `plugin marketplace add ${ROOT}`,
-        `plugin install ${MOD_PLUGIN} --scope user`,
-        `plugin install ${PERMISSIONS_PLUGIN} --scope user`,
-        `plugin install ${MESSAGES_PLUGIN} --scope user`,
-      ]);
-      const steps = cliSteps(plan);
-      expect(steps.slice(0, 3).map((s) => s.message)).toEqual(['codetown (nome antigo): removido', 'codetown-permissoes (nome antigo): removido', 'marketplace codetown (nome antigo): removido']);
-      // Plugin antigo que não sai não segura a instalação (o marketplace o leva junto); o marketplace segura.
-      expect(steps.slice(0, 3).map((s) => !!s.keepGoing)).toEqual([true, true, false]);
-      expect(steps.slice(0, 3).some((s) => s.plugin)).toBe(false);
-      expect(plan.plugins).toEqual([MOD_PLUGIN, PERMISSIONS_PLUGIN, MESSAGES_PLUGIN]);
-      // Só o marketplace sobrou (ou outra pasta, de um clone antigo): sai do mesmo jeito. Plugin antigo num escopo
-      // de projeto não é deste script.
-      expect(argsOf(planInstall(stateOf([plugin(OLD_MOD, { scope: 'project' })], null, '/clone/antigo'), { root: ROOT, version: '0.4.0', permissions: false, messages: false, sameDir: same }))).toEqual([
-        'plugin marketplace remove codetown',
-        `plugin marketplace add ${ROOT}`,
-        `plugin install ${MOD_PLUGIN} --scope user`,
-      ]);
-      // Migração pela metade (habblaud já instalado, plugin antigo ainda lá): tira o antigo e segue como sempre.
-      expect(argsOf(planInstall(stateOf([plugin(MOD_PLUGIN, { version: '0.4.0' }), plugin(OLD_MOD)]), { root: ROOT, version: '0.4.0', permissions: false, messages: false, sameDir: same }))).toEqual([
-        `plugin uninstall ${OLD_MOD} --scope user`,
-        'plugin marketplace update habblaud',
-      ]);
-    });
-
-    it('uninstall: tira também os restos antigos; sem eles, nada muda', () => {
-      expect(argsOf(planUninstall(legacyState([plugin(MOD_PLUGIN)], ROOT)))).toEqual([
-        `plugin uninstall ${OLD_MOD} --scope user`,
-        `plugin uninstall ${OLD_PERM} --scope user`,
-        'plugin marketplace remove codetown',
-        `plugin uninstall ${MOD_PLUGIN} --scope user`,
-        'plugin marketplace remove habblaud',
-      ]);
-      const onlyOld = planUninstall(legacyState());
-      expect(argsOf(onlyOld)).toEqual([`plugin uninstall ${OLD_MOD} --scope user`, `plugin uninstall ${OLD_PERM} --scope user`, 'plugin marketplace remove codetown']);
-      expect(onlyOld.items.filter((i) => 'unchanged' in i)).toHaveLength(4);
-    });
-
-    it('docker:up: com restos antigos só avisa (nunca migra sozinho) e conta como instalado', () => {
-      const o = { root: ROOT, version: '0.4.0', sameDir: same };
-      const warn = planUpdate(legacyState(), o);
-      expect(warn).toEqual({
-        action: 'warn',
-        message: 'ainda com o nome antigo (marketplace codetown, codetown@codetown 0.3.2, codetown-permissoes@codetown 0.3.2); o docker:up não troca sozinho: rode npm run mod:install',
-      });
-      // Mesmo com o habblaud em dia, ou só com o marketplace antigo: aviso, nenhum passo.
-      expect(planUpdate(stateOf([plugin(MOD_PLUGIN, { version: '0.4.0' })], ROOT, ROOT), o)).toEqual({
-        action: 'warn',
-        message: 'ainda com o nome antigo (marketplace codetown); o docker:up não troca sozinho: rode npm run mod:install',
-      });
-    });
-
-    it('status: mostra os restos antigos e manda rodar npm run mod:install', () => {
-      const lines = describeStatus(legacyState(), {}, { root: ROOT, version: '0.4.0', home: '/h', sameDir: same });
-      expect(lines).toEqual([
-        'marketplace habblaud: não adicionado',
-        'habblaud: não instalado',
-        'habblaud-permissoes: não instalado',
-        'habblaud-mensagens: não instalado',
-        '! nome antigo ainda registrado: marketplace codetown (esta pasta), codetown@codetown 0.3.2, codetown-permissoes@codetown 0.3.2; npm run mod:install troca pelo habblaud',
-      ]);
-      const elsewhere = describeStatus(stateOf([], null, '/h/clone/codetown'), {}, { root: ROOT, version: '0.4.0', home: '/h', sameDir: same });
-      expect(elsewhere[4]).toBe('! nome antigo ainda registrado: marketplace codetown (~/clone/codetown); npm run mod:install troca pelo habblaud');
-      expect(describeStatus(stateOf([]), {}, { root: ROOT, version: '0.4.0', home: '/h', sameDir: same }).join('\n')).not.toContain('nome antigo');
-    });
-
-    it('migração do jeito antigo: hook e tap de uma pasta com o nome antigo também são reconhecidos', () => {
-      const tap = wrapCommand('node', '/x/codetown/scripts/statusline-tap.mjs', 'ccstatusline');
-      const hook = hookEntry(hookCommand('node', '/x/codetown/mod/codetown-permissoes/hooks/permission-hook.mjs', { port: 4747, timeoutS: 300 }), { port: 4747, timeoutS: 300 });
-      const m = planMigration({ statusLine: { type: 'command', command: tap }, hooks: { PermissionRequest: [{ matcher: '*', hooks: [hook] }] } }, { modInstalled: true, permissionsInstalled: true, permissions: true });
-      expect(m.settings).toEqual({ statusLine: { type: 'command', command: 'ccstatusline' } });
-      expect(m.done).toHaveLength(2);
-    });
-  });
-
-  describe('migração do jeito antigo', () => {
-    const tap = wrapCommand('node', '/repo/habblaud/scripts/statusline-tap.mjs', 'npx -y ccstatusline');
-    const hook = hookEntry(hookCommand('node', '/repo/habblaud/scripts/permission-hook.mjs', { port: 4747, timeoutS: 300 }), { port: 4747, timeoutS: 300 });
-    const mine = { type: 'command', command: 'meu-hook' };
-    const settings = {
-      model: 'opus',
-      statusLine: { type: 'command', command: tap, padding: 0 },
-      hooks: { PermissionRequest: [{ matcher: '*', hooks: [mine, hook] }], Stop: [{ hooks: [mine] }] },
-      enabledPlugins: { [MOD_PLUGIN]: true },
-    };
-
-    it('com os dois plugins instalados: devolve o statusline original e tira só o hook do Habblaud, numa gravação', () => {
-      const m = planMigration(settings, { modInstalled: true, permissionsInstalled: true, permissions: true });
-      expect(m.settings).toEqual({
-        model: 'opus',
-        statusLine: { type: 'command', command: 'npx -y ccstatusline', padding: 0 },
-        hooks: { PermissionRequest: [{ matcher: '*', hooks: [mine] }], Stop: [{ hooks: [mine] }] },
-        enabledPlugins: { [MOD_PLUGIN]: true },
-      });
-      expect(m.done).toHaveLength(2);
-      expect(m.done[0]).toContain('restaurado: npx -y ccstatusline');
-    });
-
-    it('--sem-permissoes mantém o hook; plugin que não ficou instalado não leva o antigo embora', () => {
-      const semPerm = planMigration(settings, { modInstalled: true, permissionsInstalled: false, permissions: false });
-      expect((semPerm.settings?.hooks as Record<string, unknown>).PermissionRequest).toEqual(settings.hooks.PermissionRequest);
-      expect(semPerm.kept).toEqual(['hook de permissão antigo mantido (--sem-permissoes)']);
-      const falhou = planMigration(settings, { modInstalled: false, permissionsInstalled: false, permissions: true });
-      expect(falhou.settings).toBeUndefined();
-      expect(falhou.kept).toHaveLength(2);
-      // Nada do jeito antigo: nada a fazer.
-      expect(planMigration({ model: 'opus' }, { modInstalled: true, permissionsInstalled: true, permissions: true })).toEqual({ done: [], kept: [], warnings: [] });
-    });
-
-    it('formato inesperado: avisa e não mexe', () => {
-      const m = planMigration({ statusLine: { type: 'command', command: 'echo statusline-tap.mjs quebrado' } }, { modInstalled: true, permissionsInstalled: true, permissions: true });
-      expect(m.settings).toBeUndefined();
-      expect(m.warnings[0]).toMatch(/usage:uninstall/);
-    });
-  });
-
-  it('docker:up: atualiza só o que já está instalado e só a partir desta pasta', () => {
-    const o = { root: ROOT, version: '0.3.0', sameDir: same };
-    expect(planUpdate(stateOf([]), o)).toEqual({ action: 'none', installed: false });
-    expect(planUpdate(stateOf([plugin(MOD_PLUGIN, { version: '0.3.0' }), plugin(MESSAGES_PLUGIN, { version: '0.3.0' })]), o)).toEqual({ action: 'none', installed: true });
-    // O mod sem o plugin de mensagens (instalado antes dele): nada a instalar, só a dica.
-    expect(planUpdate(stateOf([plugin(MOD_PLUGIN, { version: '0.3.0' })]), o)).toEqual({ action: 'none', installed: true, hint: MESSAGES_HINT });
-    expect(MESSAGES_HINT).toBe('rode npm run mod:install para mandar mensagens pelo escritório (plugin habblaud-mensagens)');
-    const up = planUpdate(stateOf([plugin(MOD_PLUGIN), plugin(PERMISSIONS_PLUGIN, { version: '0.3.0' })]), o);
-    expect(up.action === 'update' && up.steps.map((s) => s.args.join(' '))).toEqual(['plugin marketplace update habblaud', `plugin update ${MOD_PLUGIN} --scope user`]);
-    expect(up.action === 'update' && up.hint).toBe(MESSAGES_HINT);
-    // O de mensagens instalado acompanha a versão como os outros; sem o mod, nenhuma dica.
-    const msg = planUpdate(stateOf([plugin(MOD_PLUGIN, { version: '0.3.0' }), plugin(MESSAGES_PLUGIN)]), o);
-    expect(msg).toEqual({ action: 'update', steps: [expect.objectContaining({ args: ['plugin', 'marketplace', 'update', 'habblaud'] }), expect.objectContaining({ args: ['plugin', 'update', MESSAGES_PLUGIN, '--scope', 'user'], plugin: MESSAGES_PLUGIN })] });
-    expect(planUpdate(stateOf([plugin(PERMISSIONS_PLUGIN, { version: '0.3.0' })]), o)).toEqual({ action: 'none', installed: true });
-    const elsewhere = planUpdate(stateOf([plugin(MOD_PLUGIN)], '/outro/clone'), o);
-    expect(elsewhere.action === 'warn' && elsewhere.message).toMatch(/outra pasta \(\/outro\/clone\).*npm run mod:install/);
-    expect(planUpdate(stateOf([plugin(MOD_PLUGIN)], null), o).action).toBe('warn');
-  });
-
   it('conferência depois de instalar, mensagem de falha do CLI e status', () => {
     const after = stateOf([plugin(MOD_PLUGIN, { version: '0.1.0' }), plugin(PERMISSIONS_PLUGIN, { enabled: false, errors: ['boom'] })]);
     expect(verifyInstall(after, [MOD_PLUGIN, PERMISSIONS_PLUGIN, 'outro@habblaud'], '0.2.0')).toEqual([
@@ -363,14 +204,12 @@ describe('mod-install.ts (funções puras)', () => {
     expect(cliMessage({ code: null, stdout: '', stderr: '', error: 'sem claude' })).toBe('sem claude');
     expect(cliMessage({ code: 2, stdout: '', stderr: '' })).toBe('saiu com código 2');
 
-    const tap = wrapCommand('node', '/r/scripts/statusline-tap.mjs', 'ccstatusline');
-    const lines = describeStatus(stateOf([plugin(MOD_PLUGIN, { version: '0.1.0', folderVersion: '0.2.0', readFromFolder: '/h/x' })]), { statusLine: { command: tap }, disableAllHooks: true }, { root: ROOT, version: '0.2.0', home: '/h', sameDir: same });
+    const lines = describeStatus(stateOf([plugin(MOD_PLUGIN, { version: '0.1.0', folderVersion: '0.2.0', readFromFolder: '/h/x' })]), { disableAllHooks: true }, { root: ROOT, version: '0.2.0', home: '/h', sameDir: same });
     expect(lines).toEqual([
       'marketplace habblaud: esta pasta',
-      'habblaud: instalado, ligado, versão 0.1.0 (esta pasta: 0.2.0; npm run mod:install ou npm run docker:up atualiza), carrega 0.2.0 de ~/x',
+      'habblaud: instalado, ligado, versão 0.1.0 (esta pasta: 0.2.0; npm run mod:install atualiza), carrega 0.2.0 de ~/x',
       'habblaud-permissoes: não instalado',
       'habblaud-mensagens: não instalado',
-      '! tap de statusline antigo ainda instalado junto com o mod: npm run mod:install tira (ou npm run usage:uninstall)',
       '! disableAllHooks está ligado no settings.json desta conta: nenhum mod (nem hook) roda',
     ]);
   });
@@ -489,12 +328,9 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
   let usageDir: string;
   let out: string[];
   let fake: FakeClaude;
-  const tap = wrapCommand('node', '/x/habblaud/scripts/statusline-tap.mjs', 'npx -y ccstatusline');
-  const hook = hookEntry(hookCommand('node', '/x/habblaud/scripts/permission-hook.mjs', { port: 4747, timeoutS: 300 }), { port: 4747, timeoutS: 300 });
   const original = {
     model: 'opus',
-    statusLine: { type: 'command', command: tap },
-    hooks: { PermissionRequest: [{ matcher: '*', hooks: [hook] }], Stop: [{ hooks: [{ type: 'command', command: 'say pronto' }] }] },
+    hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say pronto' }] }] },
   };
 
   beforeEach(() => {
@@ -531,7 +367,7 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
   const read = (acc: string) => JSON.parse(readFileSync(join(home, acc, 'settings.json'), 'utf8'));
   const installed = (acc: string) => Object.fromEntries(fake.account(join(home, acc)).plugins);
 
-  it('install: as duas contas, cada uma com a sua pasta; migra o tap e o hook com backup; de novo = nada a fazer', async () => {
+  it('install: as duas contas, cada uma com a sua pasta; de novo = nada a fazer', async () => {
     expect(await exec('install')).toBe(0);
     for (const acc of ['.claude', '.claude-conta2']) {
       expect(Object.fromEntries(fake.account(join(home, acc)).marketplaces)).toEqual({ habblaud: root });
@@ -544,14 +380,11 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
     // A conta padrão nunca recebe o CLAUDE_CONFIG_DIR herdado da outra.
     expect(fake.accounts.size).toBe(2);
     expect(fake.calls.filter((c) => c.args[1] === 'install' && c.args[2] === MOD_PLUGIN).map((c) => c.configDir)).toEqual([join(home, '.claude'), join(home, '.claude-conta2')]);
-    expect(read('.claude')).toEqual({ model: 'opus', statusLine: { type: 'command', command: 'npx -y ccstatusline' }, hooks: { Stop: original.hooks.Stop } });
-    expect(JSON.parse(readFileSync(join(home, '.claude', 'settings.json.habblaud-backup-20261008-093000'), 'utf8'))).toEqual(original);
-    // Conta sem nada do jeito antigo: o settings.json nem é criado.
+    // O instalador não mexe no settings.json (quem registra os plugins é o Claude Code).
+    expect(read('.claude')).toEqual(original);
     expect(existsSync(join(home, '.claude-conta2', 'settings.json'))).toBe(false);
     expect(existsSync(usageDir)).toBe(true);
     const text = out.join('\n');
-    expect(text).toContain('tap de statusline antigo removido');
-    expect(text).toContain('hook de permissão antigo removido');
     expect(text).toContain('/reload-plugins');
 
     out = [];
@@ -559,27 +392,22 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
     expect(await exec('install')).toBe(0);
     expect(fake.mutating).toEqual(['plugin marketplace update habblaud', 'plugin marketplace update habblaud']);
     expect(out.join('\n')).toContain('habblaud: já instalado na versão 0.2.0');
-    expect(readdirSync(join(home, '.claude')).filter((f) => f.includes('backup'))).toHaveLength(1);
   });
 
-  it('--sem-permissoes e --sem-mensagens: só o mod; o hook antigo fica; --conta limita a uma conta', async () => {
+  it('--sem-permissoes e --sem-mensagens: só o mod; --conta limita a uma conta', async () => {
     expect(await exec('install', { permissions: false, messages: false, accounts: [join(home, '.claude')] })).toBe(0);
     expect(installed('.claude')).toEqual({ [MOD_PLUGIN]: { version: '0.2.0', enabled: true } });
     expect(fake.calls.filter((c) => c.args[0] === 'plugin' && c.configDir === join(home, '.claude-conta2'))).toEqual([]);
-    const s = read('.claude');
-    expect(s.statusLine).toEqual({ type: 'command', command: 'npx -y ccstatusline' });
-    expect(s.hooks.PermissionRequest).toEqual(original.hooks.PermissionRequest);
-    expect(out.join('\n')).toContain('hook de permissão antigo mantido (--sem-permissoes)');
+    expect(read('.claude')).toEqual(original);
     await expect(exec('install', { accounts: [join(home, 'nao-existe')] })).rejects.toThrow(/pasta não encontrada/);
   });
 
-  it('Claude Code antigo: explica, sugere o jeito antigo e não mexe em nada', async () => {
+  it('Claude Code antigo: explica o que atualizar e não mexe em nada', async () => {
     fake.version = '2.1.286 (Claude Code)';
     expect(await exec('install')).toBe(1);
     const text = out.join('\n');
     expect(text).toContain('precisa do Claude Code 2.1.287 ou mais novo, e este é o 2.1.286');
-    expect(text).toContain('npm run usage:install');
-    expect(text).toContain('npm run hooks:install');
+    expect(text).toContain('claude update');
     expect(fake.mutating).toEqual([]);
     expect(read('.claude')).toEqual(original);
     expect(existsSync(usageDir)).toBe(false);
@@ -606,17 +434,15 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
     expect(existsSync(usageDir)).toBe(false);
     const text = out.join('\n');
     expect(text).toContain(`~ marketplace habblaud: adicionado (esta pasta) (simulação: claude plugin marketplace add ${root})`);
-    expect(text).toContain('~ tap de statusline antigo removido');
   });
 
-  it('falha do CLI: a conta para ali, sai com erro e o jeito antigo continua (não fica sem nenhum dos dois)', async () => {
+  it('falha do CLI: a conta para ali e sai com erro', async () => {
     fake.fail = (args) => args[1] === 'install' && args[2] === MOD_PLUGIN;
     expect(await exec('install', { accounts: [join(home, '.claude')] })).toBe(1);
     const text = out.join('\n');
     expect(text).toContain('✗ habblaud: falhou (Failed: boom)');
     expect(fake.mutating).toEqual([`plugin marketplace add ${root}`, `plugin install ${MOD_PLUGIN} --scope user`]);
     expect(read('.claude')).toEqual(original);
-    expect(text).toContain('tap de statusline antigo mantido');
     expect(text).not.toContain('Pronto.');
   });
 
@@ -632,8 +458,6 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
     expect(text).toMatch(
       /• \.claude \(~\/\.claude\)\n {4}marketplace habblaud: esta pasta\n {4}habblaud: instalado, ligado, versão 0.2.0\n {4}habblaud-permissoes: não instalado\n {4}habblaud-mensagens: instalado, ligado, versão 0.2.0\n/,
     );
-    expect(text).toContain('! tap de statusline antigo ainda instalado junto com o mod');
-    expect(text).toContain('hook de permissão antigo instalado (jeito antigo');
     expect(text).toContain('último uso capturado há 5 min (pelo mod)');
     expect(text).toContain('Habblaud em http://127.0.0.1:4747: fora do ar');
     expect(text).not.toContain('Mensagens pelo escritório');
@@ -658,236 +482,11 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
     expect(fake.mutating).toEqual([...removes, ...removes]);
     expect(installed('.claude')).toEqual({});
     expect(fake.account(join(home, '.claude')).marketplaces.size).toBe(0);
-    // O desinstalador não mexe no settings.json (o tap e o hook antigos são do usage/hooks:uninstall).
+    // O desinstalador não mexe no settings.json.
     expect(read('.claude')).toEqual(original);
-    expect(out.join('\n')).toContain('npm run usage:install e npm run hooks:install');
     out = [];
     expect(await exec('uninstall')).toBe(0);
     expect(out.join('\n')).toContain('= marketplace habblaud: não estava adicionado');
   });
 
-  describe('nome antigo (codetown): o que o mod:install da 0.3 deixou', () => {
-    const oldHook = hookEntry(hookCommand('node', '/x/codetown/mod/codetown-permissoes/hooks/permission-hook.mjs', { port: 4747, timeoutS: 300 }), { port: 4747, timeoutS: 300 });
-    const oldSettings = { model: 'opus', hooks: { PermissionRequest: [{ matcher: '*', hooks: [oldHook] }] } };
-    const OLD = ['plugin uninstall codetown@codetown --scope user', 'plugin uninstall codetown-permissoes@codetown --scope user', 'plugin marketplace remove codetown'];
-
-    beforeEach(() => {
-      // Conta padrão: marketplace codetown NESTA pasta, os dois plugins antigos, um hook de settings do caminho
-      // antigo (hooks:install da 0.3) e o uso em ~/.codetown. A conta 2 não tem nada.
-      const acc = fake.account(join(home, '.claude'));
-      acc.marketplaces.set('codetown', root);
-      acc.plugins.set('codetown@codetown', { version: '0.3.2', enabled: true });
-      acc.plugins.set('codetown-permissoes@codetown', { version: '0.3.2', enabled: true });
-      writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify(oldSettings));
-      mkdirSync(join(home, '.codetown', 'usage'), { recursive: true });
-      writeFileSync(join(home, '.codetown', 'usage', '.claude.json'), '{"source":"mod"}');
-    });
-
-    it('install: tira os antigos ANTES de adicionar o habblaud, leva ~/.codetown para ~/.habblaud e tira o hook antigo', async () => {
-      expect(await exec('install')).toBe(0);
-      expect(fake.mutating).toEqual([
-        ...OLD,
-        `plugin marketplace add ${root}`,
-        `plugin install ${MOD_PLUGIN} --scope user`,
-        `plugin install ${PERMISSIONS_PLUGIN} --scope user`,
-        `plugin install ${MESSAGES_PLUGIN} --scope user`,
-        // Conta 2, sem restos.
-        `plugin marketplace add ${root}`,
-        `plugin install ${MOD_PLUGIN} --scope user`,
-        `plugin install ${PERMISSIONS_PLUGIN} --scope user`,
-        `plugin install ${MESSAGES_PLUGIN} --scope user`,
-      ]);
-      expect(Object.fromEntries(fake.account(join(home, '.claude')).marketplaces)).toEqual({ habblaud: root });
-      expect(Object.keys(installed('.claude'))).toEqual([MOD_PLUGIN, PERMISSIONS_PLUGIN, MESSAGES_PLUGIN]);
-      expect(read('.claude')).toEqual({ model: 'opus' });
-      // A pasta de estado muda de nome mesmo com HABBLAUD_USAGE_DIR em outro lugar (criada à parte).
-      expect(existsSync(join(home, '.codetown'))).toBe(false);
-      expect(readFileSync(join(home, '.habblaud', 'usage', '.claude.json'), 'utf8')).toBe('{"source":"mod"}');
-      expect(existsSync(usageDir)).toBe(true);
-      const text = out.join('\n');
-      expect(text.split('\n')[0]).toBe('✓ ~/.codetown (nome antigo) agora é ~/.habblaud.');
-      expect(text).toContain(
-        [
-          '.claude (~/.claude):',
-          '  ✓ codetown (nome antigo): removido',
-          '  ✓ codetown-permissoes (nome antigo): removido',
-          '  ✓ marketplace codetown (nome antigo): removido',
-          '  ✓ marketplace habblaud: adicionado (esta pasta)',
-          '  ✓ habblaud: instalado',
-          '  ✓ habblaud-permissoes: instalado',
-          '  ✓ habblaud-mensagens: instalado',
-          '  ✓ hook de permissão antigo removido: o plugin habblaud-permissoes responde no lugar dele',
-        ].join('\n'),
-      );
-      expect(text).not.toContain('ainda registrado');
-      expect(text).toContain('Pronto.');
-
-      // De novo: nada mais do nome antigo.
-      out = [];
-      fake.calls = [];
-      expect(await exec('install')).toBe(0);
-      expect(fake.mutating).toEqual(['plugin marketplace update habblaud', 'plugin marketplace update habblaud']);
-      expect(out.join('\n')).not.toContain('nome antigo');
-    });
-
-    it('sem HABBLAUD_USAGE_DIR: o uso antigo já vira a pasta do uso; com ~/.habblaud existente, só o que falta vai', async () => {
-      mkdirSync(join(home, '.habblaud'), { recursive: true });
-      writeFileSync(join(home, '.habblaud', 'names.json'), '{}');
-      expect(await exec('install', { accounts: [join(home, '.claude')] }, undefined, { HABBLAUD_USAGE_DIR: undefined })).toBe(0);
-      expect(readFileSync(join(home, '.habblaud', 'usage', '.claude.json'), 'utf8')).toBe('{"source":"mod"}');
-      expect(readFileSync(join(home, '.habblaud', 'names.json'), 'utf8')).toBe('{}');
-      expect(existsSync(join(home, '.codetown'))).toBe(false);
-      const text = out.join('\n');
-      expect(text).toContain('✓ de ~/.codetown (nome antigo) para ~/.habblaud: usage.');
-      expect(text).not.toContain('pasta do uso criada');
-    });
-
-    it('plugin antigo que não sai não segura a instalação: o marketplace codetown o leva junto (mas a falha conta)', async () => {
-      fake.fail = (args) => args[1] === 'uninstall' && args[2] === 'codetown@codetown';
-      expect(await exec('install', { accounts: [join(home, '.claude')] })).toBe(1);
-      expect(fake.mutating).toEqual([
-        ...OLD,
-        `plugin marketplace add ${root}`,
-        `plugin install ${MOD_PLUGIN} --scope user`,
-        `plugin install ${PERMISSIONS_PLUGIN} --scope user`,
-        `plugin install ${MESSAGES_PLUGIN} --scope user`,
-      ]);
-      expect(Object.keys(installed('.claude'))).toEqual([MOD_PLUGIN, PERMISSIONS_PLUGIN, MESSAGES_PLUGIN]);
-      expect(read('.claude')).toEqual({ model: 'opus' });
-      const text = out.join('\n');
-      expect(text).toContain('  ✗ codetown (nome antigo): falhou (Failed: boom)');
-      expect(text).not.toContain('ainda registrado');
-      expect(text).not.toContain('Pronto.');
-    });
-
-    it('marketplace codetown que não sai: para ali (nunca dois nomes para a mesma pasta), avisa e o hook antigo fica', async () => {
-      fake.fail = (args) => args.join(' ') === 'plugin marketplace remove codetown';
-      expect(await exec('install', { accounts: [join(home, '.claude')] })).toBe(1);
-      expect(fake.mutating).toEqual(OLD);
-      expect(Object.fromEntries(fake.account(join(home, '.claude')).marketplaces)).toEqual({ codetown: root });
-      expect(read('.claude')).toEqual(oldSettings);
-      const text = out.join('\n');
-      expect(text).toContain('  ✗ marketplace codetown (nome antigo): falhou (Failed: boom)');
-      expect(text).toContain('  ! nome antigo ainda registrado: marketplace codetown; rode npm run mod:install de novo');
-      expect(text).toContain('hook de permissão antigo mantido (o plugin de permissões não ficou instalado)');
-    });
-
-    it('--dry-run: mostra a limpeza e a pasta que mudaria, sem mexer em nada', async () => {
-      expect(await exec('install', { dryRun: true, accounts: [join(home, '.claude')] })).toBe(0);
-      expect(fake.mutating).toEqual([]);
-      expect(existsSync(join(home, '.codetown', 'usage', '.claude.json'))).toBe(true);
-      expect(existsSync(join(home, '.habblaud'))).toBe(false);
-      expect(read('.claude')).toEqual(oldSettings);
-      const text = out.join('\n');
-      expect(text).toContain('~ ~/.codetown (nome antigo) vai para ~/.habblaud (simulação: nada movido)');
-      expect(text).toContain('  ~ codetown (nome antigo): removido (simulação: claude plugin uninstall codetown@codetown --scope user)');
-      expect(text).toContain('  ~ marketplace codetown (nome antigo): removido (simulação: claude plugin marketplace remove codetown)');
-    });
-
-    it('status mostra os restos antigos; uninstall tira também eles (e não mexe na pasta de estado)', async () => {
-      expect(await exec('status', { accounts: [join(home, '.claude')] })).toBe(0);
-      let text = out.join('\n');
-      expect(text).toContain('    ! nome antigo ainda registrado: marketplace codetown (esta pasta), codetown@codetown 0.3.2, codetown-permissoes@codetown 0.3.2; npm run mod:install troca pelo habblaud');
-      expect(text).toContain('    hook de permissão antigo instalado (jeito antigo');
-      expect(fake.mutating).toEqual([]);
-
-      out = [];
-      expect(await exec('uninstall', { accounts: [join(home, '.claude')] })).toBe(0);
-      expect(fake.mutating).toEqual(OLD);
-      expect(fake.account(join(home, '.claude')).marketplaces.size).toBe(0);
-      expect(installed('.claude')).toEqual({});
-      text = out.join('\n');
-      expect(text).toContain('  ✓ marketplace codetown (nome antigo): removido');
-      expect(text).toContain('  = habblaud: não estava instalado');
-      expect(text).toContain('Pronto.');
-      expect(existsSync(join(home, '.codetown', 'usage', '.claude.json'))).toBe(true);
-    });
-
-    it('docker:up: só avisa, não troca nada sozinho e não mostra a dica de instalar do zero', () => {
-      const accounts = [
-        { dir: join(home, '.claude'), label: 'Conta C' },
-        { dir: join(home, '.claude-conta2'), label: 'Conta D' },
-      ];
-      const res = updateInstalledMods(accounts, { env: { HOME: home }, home, root, version: '0.4.0', claude: fake.runner });
-      expect(res).toEqual({
-        installed: true,
-        unavailable: false,
-        missing: [join(home, '.claude-conta2')],
-        lines: [
-          {
-            level: 'warn',
-            text: 'mod na Conta C: ainda com o nome antigo (marketplace codetown, codetown@codetown 0.3.2, codetown-permissoes@codetown 0.3.2); o docker:up não troca sozinho: rode npm run mod:install',
-          },
-        ],
-      });
-      expect(fake.mutating).toEqual([]);
-      expect(existsSync(join(home, '.codetown'))).toBe(true);
-    });
-  });
-
-  it('docker:up: atualiza para a versão nova só quem tem o mod; nunca instala; nunca lança', async () => {
-    const accounts = [
-      { dir: join(home, '.claude'), label: 'Conta C' },
-      { dir: join(home, '.claude-conta2'), label: 'Conta D' },
-    ];
-    const ctx = { env: { HOME: home }, home, root, claude: fake.runner };
-    expect(updateInstalledMods(accounts, { ...ctx, version: '0.2.0' })).toEqual({ installed: false, unavailable: false, lines: [], missing: [join(home, '.claude'), join(home, '.claude-conta2')] });
-    expect(fake.mutating).toEqual([]);
-
-    await exec('install', { accounts: [join(home, '.claude-conta2')] });
-    fake.calls = [];
-    expect(updateInstalledMods(accounts, { ...ctx, version: '0.2.0' })).toEqual({ installed: true, unavailable: false, lines: [], missing: [join(home, '.claude')] });
-    expect(fake.mutating).toEqual([]);
-
-    // git pull: os manifestos em mod/ e o package.json passam para 0.3.0.
-    fake.folderVersion = '0.3.0';
-    const res = updateInstalledMods(accounts, { ...ctx, version: '0.3.0' });
-    expect(res.lines).toEqual([{ level: 'info', text: 'Mod atualizado para 0.3.0 na Conta D; sessões abertas: /reload-plugins' }]);
-    expect(fake.mutating).toEqual([
-      'plugin marketplace update habblaud',
-      `plugin update ${MOD_PLUGIN} --scope user`,
-      `plugin update ${PERMISSIONS_PLUGIN} --scope user`,
-      `plugin update ${MESSAGES_PLUGIN} --scope user`,
-    ]);
-    expect(installed('.claude-conta2')[MOD_PLUGIN]).toEqual({ version: '0.3.0', enabled: true });
-    expect(installed('.claude')).toEqual({});
-
-    // O update "dá certo" mas a versão não muda (manifesto atrasado): aviso, não "atualizado".
-    const stuck = updateInstalledMods(accounts, { ...ctx, version: '0.4.0' });
-    expect(stuck.lines[0].level).toBe('warn');
-    expect(stuck.lines[0].text).toMatch(/Conta D: habblaud: o Claude Code registra a versão 0.3.0, não a 0.4.0/);
-
-    // Sem o claude, ou com o runner lançando: um aviso só e nada de exceção.
-    fake.missing = true;
-    expect(updateInstalledMods(accounts, { ...ctx, version: '0.4.0' })).toEqual({
-      installed: false,
-      unavailable: true,
-      lines: [{ level: 'warn', text: 'não consegui consultar o Claude Code (o comando "claude" não foi encontrado no PATH); o mod não foi conferido.' }],
-      missing: [],
-    });
-    const boom: ClaudeRunner = () => {
-      throw new Error('explodiu');
-    };
-    expect(updateInstalledMods(accounts, { ...ctx, version: '0.4.0', claude: boom }).unavailable).toBe(true);
-  });
-
-  it('docker:up: conta com o mod e sem o plugin de mensagens: não instala nada, só dá a dica (também ao atualizar)', async () => {
-    const accounts = [
-      { dir: join(home, '.claude'), label: 'Conta C' },
-      { dir: join(home, '.claude-conta2'), label: 'Conta D' },
-    ];
-    const ctx = { env: { HOME: home }, home, root, claude: fake.runner };
-    // Instalado com --sem-mensagens (ou antes de o plugin existir), só na conta 2.
-    await exec('install', { messages: false, accounts: [join(home, '.claude-conta2')] });
-    fake.calls = [];
-    const hint = { level: 'info', text: 'Dica para a Conta D: rode npm run mod:install para mandar mensagens pelo escritório (plugin habblaud-mensagens)' };
-    expect(updateInstalledMods(accounts, { ...ctx, version: '0.2.0' })).toEqual({ installed: true, unavailable: false, lines: [hint], missing: [join(home, '.claude')] });
-    expect(fake.mutating).toEqual([]);
-
-    fake.folderVersion = '0.3.0';
-    const res = updateInstalledMods(accounts, { ...ctx, version: '0.3.0' });
-    expect(res.lines).toEqual([{ level: 'info', text: 'Mod atualizado para 0.3.0 na Conta D; sessões abertas: /reload-plugins' }, hint]);
-    expect(fake.mutating).toEqual(['plugin marketplace update habblaud', `plugin update ${MOD_PLUGIN} --scope user`, `plugin update ${PERMISSIONS_PLUGIN} --scope user`]);
-    expect(installed('.claude-conta2')[MESSAGES_PLUGIN]).toBeUndefined();
-  });
 });

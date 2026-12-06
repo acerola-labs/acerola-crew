@@ -3,7 +3,7 @@
 //   npm run mod:install      # marketplace "habblaud" (esta pasta) + plugins habblaud, habblaud-permissoes e
 //                            # habblaud-mensagens
 //   npm run mod:uninstall    # tira os três plugins e o marketplace de cada conta
-//   npm run mod:status       # por conta: marketplace, plugins (e versões) e restos do jeito antigo
+//   npm run mod:status       # por conta: marketplace, plugins (e versões)
 //   (opções: --sem-permissoes, --sem-mensagens, --conta <pasta>, --dry-run, --claude <comando>)
 //
 // Tudo passa pelo CLI do próprio Claude Code (`claude plugin ...`), rodado uma vez por conta com o
@@ -14,21 +14,10 @@
 // O marketplace é a pasta .claude/ do repositório (.claude/.claude-plugin/marketplace.json), adicionado como diretório
 // local: o Claude Code carrega os plugins direto das pastas em mod/, sem copiar. Depois de um `git pull`, sessões
 // novas (ou /reload-plugins) já rodam o código novo; o `claude plugin update` acerta a versão registrada (o
-// `npm run docker:up` faz isso sozinho para quem já instalou).
+// `npm run mod:install` de novo faz isso).
 //
 // Mensagens pelo escritório (habblaud-mensagens, o plugin que digita na sessão em seu nome): vai junto por padrão;
-// com --sem-mensagens fica de fora, e um já instalado continua (como o de permissões com --sem-permissoes). O
-// docker:up não o acrescenta sozinho: numa conta com o mod e sem ele, só dá a dica de rodar o mod:install (numa conta
-// sem nada do Habblaud, o docker:up instala os três, menos com --no-mod).
-//
-// Migração do jeito antigo: o mod grava o uso no mesmo arquivo do tap de statusline (usage:install) e o plugin
-// de permissões faz o mesmo que o settings hook PermissionRequest (hooks:install). Na instalação, cada um sai do
-// settings.json da conta (com backup), pelas funções dos instaladores antigos, para não ficarem dois capturando
-// o uso nem dois respondendo o mesmo pedido. Com --sem-permissoes, o hook antigo fica como está.
-//
-// Nome antigo (CodeTown, até a 0.3.2): o install tira os plugins codetown e codetown-permissoes e o marketplace
-// codetown (esta mesma pasta, com o nome que o manifesto não tem mais) ANTES de adicionar o habblaud, e leva
-// ~/.codetown para ~/.habblaud. O uninstall também os tira, o status os mostra e o docker:up só avisa.
+// com --sem-mensagens fica de fora, e um já instalado continua (como o de permissões com --sem-permissoes).
 //
 // Status (e o plano de cada conta): vem de `claude plugin list --json` e `claude plugin marketplace list --json`,
 // saídas documentadas que já resolvem escopo, ligado/desligado e CLAUDE_CODE_PLUGIN_CACHE_DIR. Os arquivos
@@ -40,21 +29,12 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { discoverClaudeDirs, expandHome, isDefaultDir } from '../../server/accounts/detect';
-import { LEGACY_NAME } from '../../server/legacy';
 import { claudeBinFrom, claudeLaunch } from '../../server/claude-bin';
-import { DEFAULT_PORT, installedHook, planUninstall as planHookUninstall } from './hooks-install';
-import {
-  formatAge,
-  isTapCommand,
-  migrateLegacyState,
-  planUninstall as planTapUninstall,
-  readSettings,
-  tildify,
-  usageDirOf,
-  writeSettings,
-  type Settings,
-} from './statusline-install';
+import { formatAge, readSettings, tildify, usageDirOf, type Settings } from './settings-file';
 import { tr } from '../../shared/i18n';
+
+/** Porta padrão do Habblaud local. */
+const DEFAULT_PORT = 4747;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** A raiz do marketplace: a .claude/ do repositório (.claude-plugin/marketplace.json e plugins/). */
@@ -70,10 +50,6 @@ export const PERMISSIONS_PLUGIN = `habblaud-permissoes@${MARKETPLACE}`;
 export const MESSAGES_PLUGIN = `habblaud-mensagens@${MARKETPLACE}`;
 /** Os plugins do Habblaud, na ordem da saída (status, remoção, atualização). */
 export const PLUGINS = [MOD_PLUGIN, PERMISSIONS_PLUGIN, MESSAGES_PLUGIN] as const;
-/** Marketplace do nome antigo (CodeTown, até a 0.3.2): a mesma pasta, registrada com o nome que ela tinha. */
-export const LEGACY_MARKETPLACE = LEGACY_NAME;
-/** Os plugins que vinham dele (o mod e o de permissões, com o nome antigo). */
-export const LEGACY_PLUGINS = [`${LEGACY_NAME}@${LEGACY_MARKETPLACE}`, `${LEGACY_NAME}-permissoes@${LEGACY_MARKETPLACE}`] as const;
 /** Primeira versão do Claude Code (terminal) que carrega mods. */
 export const MIN_CLAUDE_VERSION = '2.1.287';
 /** Os plugins vão sempre para o escopo do usuário: valem em todos os projetos da conta. */
@@ -81,7 +57,7 @@ const SCOPE = 'user';
 /** Tempo máximo de cada chamada ao CLI (o add/update de um diretório local leva poucos segundos). */
 const CLI_TIMEOUT_MS = 120_000;
 
-const USAGE = tr('Uso: npm run mod:<install|uninstall|status> [-- opções]\n\n  install     instala o mod do Habblaud no Claude Code de cada conta (marketplace desta pasta + plugins)\n              e tira o que ele substitui: o tap de statusline e o hook de permissão antigos e o mod do\n              nome antigo (codetown)\n  uninstall   tira os plugins e o marketplace do Habblaud de cada conta (e os do nome antigo, se sobraram)\n  status      mostra, por conta, o marketplace, os plugins (e versões) e o que sobrou do jeito antigo\n\nOpções:\n  --sem-permissoes   não instala o plugin de responder permissões pelo escritório (e mantém o hook antigo)\n  --sem-mensagens    não instala o plugin de mandar mensagens pelo escritório (um já instalado continua)\n  --conta <pasta>    só esta conta (ex.: --conta ~/.claude-conta2); pode repetir\n  --dry-run          mostra o que faria, sem instalar nem gravar nada\n  --claude <cmd>     comando do Claude Code (padrão: claude, do PATH)\n  -h, --help         mostra esta ajuda\n\nPrecisa do Claude Code {0} ou mais novo. Em versões anteriores, use o jeito antigo:\nnpm run usage:install (uso ao vivo) e npm run hooks:install (responder permissões); mandar mensagens pelo\nescritório só existe com o mod.\n\nContas: as mesmas do servidor (~/.claude* com projects/ ou sessions/, CLAUDE_CONFIG_DIR ou\nHABBLAUD_CLAUDE_DIRS). Uso capturado em HABBLAUD_USAGE_DIR (padrão ~/.habblaud/usage).', [MIN_CLAUDE_VERSION]);
+const USAGE = tr('Uso: npm run mod:<install|uninstall|status> [-- opções]\n\n  install     instala o mod do Habblaud no Claude Code de cada conta (marketplace desta pasta + plugins)\n  uninstall   tira os plugins e o marketplace do Habblaud de cada conta\n  status      mostra, por conta, o marketplace, os plugins (e versões)\n\nOpções:\n  --sem-permissoes   não instala o plugin de responder permissões pelo escritório\n  --sem-mensagens    não instala o plugin de mandar mensagens pelo escritório (um já instalado continua)\n  --conta <pasta>    só esta conta (ex.: --conta ~/.claude-conta2); pode repetir\n  --dry-run          mostra o que faria, sem instalar nem gravar nada\n  --claude <cmd>     comando do Claude Code (padrão: claude, do PATH)\n  -h, --help         mostra esta ajuda\n\nPrecisa do Claude Code {0} ou mais novo.\n\nContas: as mesmas do servidor (~/.claude* com projects/ ou sessions/, CLAUDE_CONFIG_DIR ou\nHABBLAUD_CLAUDE_DIRS). Uso capturado em HABBLAUD_USAGE_DIR (padrão ~/.habblaud/usage).', [MIN_CLAUDE_VERSION]);
 
 // ---------------------------------------------------------------------------------------------
 // O CLI do Claude Code (injetável: os testes nunca chamam o de verdade)
@@ -244,30 +220,12 @@ export function parseMarketplaceList(stdout: string): MarketplaceInfo[] | undefi
 /** O que uma conta tem do Habblaud no Claude Code. */
 export interface AccountState {
   marketplace?: MarketplaceInfo;
-  /** O marketplace do nome antigo (codetown), se ainda estiver registrado. */
-  legacyMarketplace?: MarketplaceInfo;
   plugins: PluginInfo[];
 }
 
 /** A instalação de `id` no escopo do usuário (o único que este script gerencia). */
 export function userInstall(state: AccountState, id: string): PluginInfo | undefined {
   return state.plugins.find((p) => p.id === id && (p.scope === SCOPE || p.scope === undefined));
-}
-
-/** Plugins do nome antigo no escopo do usuário (onde o mod:install da 0.3 os pôs). */
-export function legacyPlugins(state: AccountState): PluginInfo[] {
-  return LEGACY_PLUGINS.map((id) => userInstall(state, id)).filter((p): p is PluginInfo => !!p);
-}
-
-/**
- * Os restos do nome antigo numa frase ("marketplace codetown, codetown@codetown 0.3.2"), ou undefined se não
- * sobrou nada. `where` descreve a pasta do marketplace (o status diz se é esta).
- */
-export function legacySummary(state: AccountState, where?: (m: MarketplaceInfo) => string): string | undefined {
-  const parts = legacyPlugins(state).map((p) => `${p.id}${p.version ? ` ${p.version}` : ''}`);
-  const m = state.legacyMarketplace;
-  if (m) parts.unshift(`marketplace ${LEGACY_MARKETPLACE}${where ? ` (${where(m)})` : ''}`);
-  return parts.length ? parts.join(', ') : undefined;
 }
 
 /** Uma chamada ao CLI, com a frase que conta o que ela faz. */
@@ -326,23 +284,7 @@ export function sameDir(a: string, b: string): boolean {
 const shortName = (id: string) => id.split('@')[0];
 
 /**
- * Passos que tiram os restos do nome antigo: os plugins (escopo do usuário) e depois o marketplace. Um plugin
- * que não sair não segura os passos seguintes: tirar o marketplace leva junto o que veio dele.
- */
-function legacySteps(state: AccountState): CliStep[] {
-  const steps: CliStep[] = legacyPlugins(state).map((p) => ({
-    args: ['plugin', 'uninstall', p.id, '--scope', SCOPE],
-    message: tr('{0} (nome antigo): removido', [shortName(p.id)]),
-    keepGoing: true,
-  }));
-  if (state.legacyMarketplace) {
-    steps.push({ args: ['plugin', 'marketplace', 'remove', LEGACY_MARKETPLACE], message: tr('marketplace {0} (nome antigo): removido', [LEGACY_MARKETPLACE]) });
-  }
-  return steps;
-}
-
-/**
- * Passos de instalação de uma conta, a partir do que ela já tem. Os restos do nome antigo saem primeiro. O
+ * Passos de instalação de uma conta, a partir do que ela já tem. O
  * marketplace é adicionado (ou, se já existe, tem o catálogo relido; se apontava para outra pasta, passa a
  * apontar para esta). Cada plugin é instalado, religado (se estava desligado) ou atualizado (se a versão
  * registrada difere da do package.json).
@@ -350,9 +292,6 @@ function legacySteps(state: AccountState): CliStep[] {
 export function planInstall(state: AccountState, o: PlanOptions): InstallPlan {
   const same = o.sameDir ?? sameDir;
   const plan: InstallPlan = { items: [], notes: [], plugins: [] };
-  // O marketplace codetown aponta para esta mesma pasta: ele sai antes de o habblaud entrar, para nunca ficarem
-  // dois nomes registrados para a mesma pasta (um deles que o manifesto não tem mais).
-  plan.items.push(...legacySteps(state));
   const m = state.marketplace;
   if (!m) {
     plan.items.push({ args: ['plugin', 'marketplace', 'add', o.root], message: tr('marketplace {0}: adicionado (esta pasta)', [MARKETPLACE]) });
@@ -404,12 +343,11 @@ export function planInstall(state: AccountState, o: PlanOptions): InstallPlan {
 }
 
 /**
- * Passos de remoção: os restos do nome antigo (se houver), os plugins do escopo do usuário e o marketplace, só o
- * que existir. (Tirar o marketplace já desinstalaria o que veio dele, mas um passo por plugin deixa claro, na
+ * Passos de remoção: os plugins do escopo do usuário e o marketplace, só o que existir. (Tirar o marketplace já desinstalaria o que veio dele, mas um passo por plugin deixa claro, na
  * saída, o que saiu.)
  */
 export function planUninstall(state: AccountState): InstallPlan {
-  const plan: InstallPlan = { items: [...legacySteps(state)], notes: [], plugins: [] };
+  const plan: InstallPlan = { items: [], notes: [], plugins: [] };
   for (const id of PLUGINS) {
     const name = shortName(id);
     if (userInstall(state, id)) plan.items.push({ args: ['plugin', 'uninstall', id, '--scope', SCOPE], message: tr('{0}: removido', [name]), plugin: id });
@@ -418,50 +356,6 @@ export function planUninstall(state: AccountState): InstallPlan {
   if (state.marketplace) plan.items.push({ args: ['plugin', 'marketplace', 'remove', MARKETPLACE], message: tr('marketplace {0}: removido', [MARKETPLACE]) });
   else plan.items.push({ unchanged: tr('marketplace {0}: não estava adicionado', [MARKETPLACE]) });
   return plan;
-}
-
-export interface MigrationPlan {
-  /** settings.json novo, se algo mudou. */
-  settings?: Settings;
-  /** O que foi tirado (vira ✓). */
-  done: string[];
-  /** O que ficou e por quê (vira "="). */
-  kept: string[];
-  /** Formatos que não dá para mexer com segurança (vira "!"). */
-  warnings: string[];
-}
-
-/**
- * Tira do settings.json o que o mod substitui: o tap de statusline (se o mod ficou instalado) e o hook de
- * permissão antigo (se o plugin de permissões ficou instalado). Uma gravação só, para um backup só.
- */
-export function planMigration(settings: Settings, o: { modInstalled: boolean; permissionsInstalled: boolean; permissions: boolean }): MigrationPlan {
-  const out: MigrationPlan = { done: [], kept: [], warnings: [] };
-  let next = settings;
-  const sl = rec(settings.statusLine);
-  if (sl && isTapCommand(sl.command)) {
-    if (!o.modInstalled) out.kept.push(tr('tap de statusline antigo mantido (o mod não ficou instalado)'));
-    else {
-      const p = planTapUninstall(next);
-      if (p.action === 'uninstall') {
-        next = p.settings;
-        out.done.push(tr('tap de statusline antigo removido: o mod grava o uso no lugar dele ({0})', [p.message]));
-      } else if (p.action === 'skip') out.warnings.push(tr('tap de statusline antigo: {0} (rode npm run usage:uninstall depois de conferir)', [p.message]));
-    }
-  }
-  if (installedHook(next)) {
-    if (!o.permissions) out.kept.push(tr('hook de permissão antigo mantido (--sem-permissoes)'));
-    else if (!o.permissionsInstalled) out.kept.push(tr('hook de permissão antigo mantido (o plugin de permissões não ficou instalado)'));
-    else {
-      const p = planHookUninstall(next);
-      if (p.action === 'uninstall') {
-        next = p.settings;
-        out.done.push(tr('hook de permissão antigo removido: o plugin {0} responde no lugar dele', [shortName(PERMISSIONS_PLUGIN)]));
-      } else if (p.action === 'skip') out.warnings.push(tr('hook de permissão antigo: {0} (rode npm run hooks:uninstall depois de conferir)', [p.message]));
-    }
-  }
-  if (next !== settings) out.settings = next;
-  return out;
 }
 
 /** Diferenças entre o que deveria ter ficado instalado e o que o Claude Code registra depois dos passos. */
@@ -476,45 +370,6 @@ export function verifyInstall(after: AccountState, plugins: string[], version: s
     if (p?.errors.length) out.push(`${name}: ${p.errors.join('; ')}`);
   }
   return out;
-}
-
-/**
- * Para o docker:up: atualiza só o que já está instalado (instalar do zero é com o run(), chamado pelo docker:up). `hint` é a dica para quem tem o mod e não o
- * plugin de mensagens (que veio depois): o docker:up não o instala sozinho.
- */
-export type UpdatePlan =
-  | { action: 'none'; installed: boolean; hint?: string }
-  | { action: 'update'; steps: CliStep[]; hint?: string }
-  | { action: 'warn'; message: string };
-
-/** A dica do plugin de mensagens, quando a conta tem o mod e não ele. */
-export const MESSAGES_HINT = tr('rode npm run mod:install para mandar mensagens pelo escritório (plugin {0})', [shortName(MESSAGES_PLUGIN)]);
-
-export function planUpdate(state: AccountState, o: { root: string; version: string; sameDir?: (a: string, b: string) => boolean }): UpdatePlan {
-  const same = o.sameDir ?? sameDir;
-  // Nome antigo: a troca (tirar o codetown, instalar o habblaud) é do mod:install; aqui só o aviso. Um aviso conta
-  // como "instalado", então a dica de instalar do zero não aparece para quem já usava o mod.
-  const legacy = legacySummary(state);
-  if (legacy) return { action: 'warn', message: tr('ainda com o nome antigo ({0}); o docker:up não troca sozinho: rode npm run mod:install', [legacy]) };
-  const installed = PLUGINS.map((id) => userInstall(state, id)).filter((p): p is PluginInfo => !!p);
-  if (!installed.length) return { action: 'none', installed: false };
-  const hint = userInstall(state, MOD_PLUGIN) && !userInstall(state, MESSAGES_PLUGIN) ? { hint: MESSAGES_HINT } : {};
-  const stale = installed.filter((p) => p.version !== o.version);
-  if (!stale.length) return { action: 'none', installed: true, ...hint };
-  // Marketplace de outra pasta (outro clone, pasta movida): atualizar dali não traria esta versão.
-  const m = state.marketplace;
-  if (!m) return { action: 'warn', message: tr('o mod está instalado, mas o marketplace {0} sumiu; rode npm run mod:install', [MARKETPLACE]) };
-  if (!m.path || !same(m.path, o.root)) {
-    return { action: 'warn', message: tr('o mod vem de outra pasta ({0}), então não foi atualizado; para usar esta: npm run mod:install', [m.path ?? m.source ?? '?']) };
-  }
-  return {
-    action: 'update',
-    steps: [
-      { args: ['plugin', 'marketplace', 'update', MARKETPLACE], message: tr('marketplace {0}: catálogo relido', [MARKETPLACE]) },
-      ...stale.map((p) => ({ args: ['plugin', 'update', p.id, '--scope', SCOPE], message: `${shortName(p.id)}: ${p.version ?? '?'} → ${o.version}`, plugin: p.id })),
-    ],
-    ...hint,
-  };
 }
 
 /** Últimas linhas úteis da saída do CLI (para explicar uma falha). */
@@ -544,31 +399,11 @@ export function describeStatus(state: AccountState, settings: Settings, o: { roo
     }
     for (const p of all) {
       const parts = [tr('instalado{0}', [p.scope && p.scope !== SCOPE ? tr(' (escopo {0})', [p.scope]) : '']), p.enabled ? tr('ligado') : tr('desligado')];
-      parts.push(tr('versão {0}{1}', [p.version ?? '?', p.version === o.version ? '' : tr(' (esta pasta: {0}; npm run mod:install ou npm run docker:up atualiza)', [o.version])]));
+      parts.push(tr('versão {0}{1}', [p.version ?? '?', p.version === o.version ? '' : tr(' (esta pasta: {0}; npm run mod:install atualiza)', [o.version])]));
       if (p.folderVersion && p.folderVersion !== p.version) parts.push(tr('carrega {0} de {1}', [p.folderVersion, tildify(p.readFromFolder ?? '?', o.home)]));
       if (p.errors.length) parts.push(`erro: ${p.errors.join('; ')}`);
       lines.push(`${name}: ${parts.join(', ')}`);
     }
-  }
-  const legacy = legacySummary(state, (lm) => (lm.path && same(lm.path, o.root) ? tr('esta pasta') : lm.path ? tildify(lm.path, o.home) : (lm.source ?? '?')));
-  if (legacy) lines.push(tr('! nome antigo ainda registrado: {0}; npm run mod:install troca pelo habblaud', [legacy]));
-  const sl = rec(settings.statusLine);
-  const hook = installedHook(settings);
-  const modOn = !!userInstall(state, MOD_PLUGIN);
-  const permOn = !!userInstall(state, PERMISSIONS_PLUGIN);
-  if (sl && isTapCommand(sl.command)) {
-    lines.push(
-      modOn
-        ? tr('! tap de statusline antigo ainda instalado junto com o mod: npm run mod:install tira (ou npm run usage:uninstall)')
-        : tr('tap de statusline antigo instalado (jeito antigo; o mod o substitui)'),
-    );
-  }
-  if (hook) {
-    lines.push(
-      permOn
-        ? tr('! hook de permissão antigo ainda no settings.json junto com o plugin: os dois respondem; npm run mod:install tira (ou npm run hooks:uninstall)')
-        : tr('hook de permissão antigo instalado (jeito antigo; o plugin de permissões o substitui)'),
-    );
   }
   if (settings.disableAllHooks === true) lines.push(tr('! disableAllHooks está ligado no settings.json desta conta: nenhum mod (nem hook) roda'));
   return lines;
@@ -672,7 +507,7 @@ export function readAccountState(claude: ClaudeRunner, env: NodeJS.ProcessEnv): 
   if (pr.error || pr.code !== 0) return { error: tr('não consegui listar os plugins ({0})', [cliMessage(pr)]) };
   const plugins = parsePluginList(pr.stdout);
   if (!plugins) return { error: tr('não entendi a lista de plugins do Claude Code') };
-  return { marketplace: markets.find((m) => m.name === MARKETPLACE), legacyMarketplace: markets.find((m) => m.name === LEGACY_MARKETPLACE), plugins };
+  return { marketplace: markets.find((m) => m.name === MARKETPLACE), plugins };
 }
 
 /** Pastas das contas: as de --conta (que precisam existir) ou as detectadas. */
@@ -690,13 +525,13 @@ function accountDirs(opts: RunOptions, env: NodeJS.ProcessEnv, home: string): st
   });
 }
 
-/** Último uso capturado (pelo mod ou pelo tap) de uma conta, para o status. */
+/** Último uso capturado pelo mod de uma conta, para o status. */
 function lastCapture(dir: string, env: NodeJS.ProcessEnv, home: string, now: Date): string {
   const file = join(usageDirOf(env, home), `${basename(dir)}.json`);
   try {
     const j = JSON.parse(readFileSync(file, 'utf8')) as Rec;
     const at = typeof j.fetchedAt === 'number' ? j.fetchedAt : statSync(file).mtimeMs;
-    return tr('último uso capturado há {0} ({1})', [formatAge(now.getTime() - at), j.source === 'mod' ? tr('pelo mod') : tr('pelo tap de statusline')]);
+    return tr('último uso capturado há {0} ({1})', [formatAge(now.getTime() - at), tr('pelo mod')]);
   } catch {
     return tr('nenhum uso capturado ainda (chega depois da próxima resposta numa sessão aberta desta conta)');
   }
@@ -728,9 +563,7 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
     if (!cliVersion) out(tr('! Não entendi a versão do Claude Code ("{0}"); sigo assim mesmo.', [cliMessage(vr)]));
     else if (!versionAtLeast(cliVersion, MIN_CLAUDE_VERSION)) {
       out(tr('O mod precisa do Claude Code {0} ou mais novo, e este é o {1}.', [MIN_CLAUDE_VERSION, cliVersion]));
-      out(tr('Atualize o Claude Code (claude update) e rode de novo. Ou use o jeito antigo, que funciona em versões anteriores:'));
-      out(tr('  npm run usage:install    # uso de 5h/semanal ao vivo (tap de statusline)'));
-      out(tr('  npm run hooks:install    # responder pedidos de permissão pelo escritório'));
+      out(tr('Atualize o Claude Code (claude update) e rode de novo.'));
       return 1;
     }
   }
@@ -738,12 +571,7 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
     out(tr('Claude Code {0}{1} · Habblaud {2} em {3}', [cliVersion ?? tr('(versão desconhecida)'), cliVersion && !versionAtLeast(cliVersion, MIN_CLAUDE_VERSION) ? tr(' — o mod precisa do {0}+', [MIN_CLAUDE_VERSION]) : '', ctx.version, tildify(ctx.root, home)]));
   }
 
-  // Nome antigo: ~/.codetown vira ~/.habblaud antes de criar (ou usar) a pasta do uso.
-  if (opts.command === 'install') {
-    const moved = migrateLegacyState(home, opts.dryRun);
-    if (moved) out(moved);
-  }
-  // O mod grava o uso em ~/.habblaud/usage, mas não cria a pasta (o docker:up também a monta no container).
+  // O mod grava o uso em ~/.habblaud/usage, mas não cria a pasta (o container a monta, se for o caso).
   if (opts.command === 'install' && !opts.dryRun) {
     const usageDir = usageDirOf(env, home);
     try {
@@ -825,37 +653,12 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
       const after = readAccountState(ctx.claude, cenv);
       if (!('error' in after)) {
         for (const w of verifyInstall(after, plan.plugins, ctx.version)) out(`  ! ${w}`);
-        const legacy = legacySummary(after);
-        if (legacy) out(tr('  ! nome antigo ainda registrado: {0}; rode npm run mod:install de novo (ou confira com npm run mod:status)', [legacy]));
         ok = (id: string) => userInstall(after, id)?.enabled === true;
       }
     }
 
-    // Migração: lê o settings.json DEPOIS do CLI (ele também grava ali: enabledPlugins, marketplaces).
     const read = readSettings(file);
-    if ('error' in read) {
-      out(tr('  ✗ settings.json: {0}; o tap e o hook antigos não foram conferidos', [read.error]));
-      failures++;
-      continue;
-    }
-    const mig = planMigration(read.settings, { modInstalled: ok(MOD_PLUGIN), permissionsInstalled: ok(PERMISSIONS_PLUGIN), permissions: opts.permissions });
-    for (const k of mig.kept) out(`  = ${k}`);
-    for (const w of mig.warnings) out(`  ! ${w}`);
-    if (read.settings.disableAllHooks === true) out(tr('  ! disableAllHooks está ligado no settings.json desta conta: o mod não roda até você desligar'));
-    if (!mig.settings) continue;
-    if (opts.dryRun) {
-      for (const d of mig.done) out(tr('  ~ {0} (simulação: nada gravado)', [d]));
-      continue;
-    }
-    try {
-      const backup = writeSettings(file, mig.settings, read.raw, ctx.now);
-      for (const d of mig.done) out(`  ✓ ${d}`);
-      if (backup) out(tr('    backup do settings.json em {0}', [tildify(backup, home)]));
-      changed++;
-    } catch (err) {
-      out(tr('  ✗ não consegui gravar o settings.json ({0}); o tap e o hook antigos continuam', [(err as Error).message]));
-      failures++;
-    }
+    if (!('error' in read) && read.settings.disableAllHooks === true) out(tr('  ! disableAllHooks está ligado no settings.json desta conta: o mod não roda até você desligar'));
   }
 
   if (opts.command === 'install' && !opts.dryRun && !failures) {
@@ -867,7 +670,6 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
   if (opts.command === 'uninstall' && !opts.dryRun && changed) {
     out('');
     out(tr('Pronto. Sessões já abertas continuam com o mod até /reload-plugins (ou até reabrir a sessão).'));
-    out(tr('Para voltar ao jeito antigo (Claude Code anterior ao 2.1.287): npm run usage:install e npm run hooks:install'));
   }
   if (opts.command === 'status') {
     // O mod e os plugins só falam com o Habblaud local: diz se ele está lá para responder.
@@ -887,89 +689,6 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
     }
   }
   return failures ? 1 : 0;
-}
-
-// ---------------------------------------------------------------------------------------------
-// Para o docker:up: atualiza o mod de quem já instalou
-// ---------------------------------------------------------------------------------------------
-
-export interface ModUpdateContext {
-  env: NodeJS.ProcessEnv;
-  home: string;
-  root: string;
-  version: string;
-  claude: ClaudeRunner;
-}
-
-export interface ModUpdateResult {
-  /** Alguma conta tem o mod (ou um dos outros plugins) instalado, mesmo que com o nome antigo. */
-  installed: boolean;
-  /** Não deu para consultar o Claude Code em nenhuma conta (ex.: `claude` fora do PATH). */
-  unavailable: boolean;
-  /** Contas sem nenhum plugin do Habblaud (o docker:up instala nelas, menos com --no-mod). */
-  missing: string[];
-  lines: Array<{ level: 'info' | 'warn'; text: string }>;
-}
-
-/**
- * Para cada conta com o mod instalado numa versão diferente da do package.json: relê o catálogo e atualiza os
- * plugins instalados. Com restos do nome antigo, só avisa (a troca é do mod:install). Com o mod e sem o plugin de
- * mensagens, dá a dica de rodar o mod:install. Não instala nada (as contas sem o mod voltam em `missing`) e nunca
- * lança: qualquer falha vira um aviso.
- */
-export function updateInstalledMods(accounts: Array<{ dir: string; label: string }>, ctx: ModUpdateContext): ModUpdateResult {
-  const res: ModUpdateResult = { installed: false, unavailable: false, lines: [], missing: [] };
-  if (!accounts.length) return res;
-  // Um runner que nunca lança: qualquer exceção vira uma falha comum (o docker:up não pode cair por isso).
-  const claude: ClaudeRunner = (args, env) => {
-    try {
-      return ctx.claude(args, env);
-    } catch (err) {
-      return { code: null, stdout: '', stderr: '', error: (err as Error).message };
-    }
-  };
-  // Sem o CLI, a mesma falha se repetiria em todas as contas: confere uma vez e avisa uma vez.
-  const probe = claude(['--version'], ctx.env);
-  if (probe.error || probe.code !== 0) {
-    res.unavailable = true;
-    res.lines.push({ level: 'warn', text: tr('não consegui consultar o Claude Code ({0}); o mod não foi conferido.', [cliMessage(probe)]) });
-    return res;
-  }
-  for (const { dir, label } of accounts) {
-    const env = accountEnv(ctx.env, dir, ctx.home);
-    const state = readAccountState(claude, env);
-    if ('error' in state) {
-      res.lines.push({ level: 'warn', text: tr('mod na {0}: {1}', [label, state.error]) });
-      continue;
-    }
-    const plan = planUpdate(state, { root: ctx.root, version: ctx.version });
-    if (plan.action !== 'none' || plan.installed) res.installed = true;
-    else res.missing.push(dir);
-    if (plan.action === 'warn') {
-      res.lines.push({ level: 'warn', text: tr('mod na {0}: {1}', [label, plan.message]) });
-      continue;
-    }
-    if (plan.action === 'update') res.lines.push(applyUpdate(plan.steps, { claude, env, version: ctx.version, label }));
-    // Tem o mod e não o plugin de mensagens (que veio depois): o docker:up não o instala sozinho, só dá a dica.
-    if (plan.hint) res.lines.push({ level: 'info', text: tr('Dica para a {0}: {1}', [label, plan.hint]) });
-  }
-  return res;
-}
-
-/** Roda os passos da atualização de uma conta e conta como foi, numa linha. */
-function applyUpdate(steps: CliStep[], o: { claude: ClaudeRunner; env: NodeJS.ProcessEnv; version: string; label: string }): ModUpdateResult['lines'][number] {
-  for (const step of steps) {
-    const r = o.claude(step.args, o.env);
-    if (r.error || r.code !== 0) {
-      return { level: 'warn', text: tr('não consegui atualizar o mod na {0}: {1} ({2}). Tente: npm run mod:install', [o.label, step.message.split(':')[0], cliMessage(r)]) };
-    }
-  }
-  // Só diz "atualizado" se o Claude Code passou mesmo a registrar a versão nova.
-  const after = readAccountState(o.claude, o.env);
-  const ids = steps.flatMap((s) => (s.plugin ? [s.plugin] : []));
-  const issues = 'error' in after ? [after.error] : verifyInstall(after, ids, o.version);
-  if (issues.length) return { level: 'warn', text: tr('mod na {0}: {1}', [o.label, issues.join('; ')]) };
-  return { level: 'info', text: tr('Mod atualizado para {0} na {1}; sessões abertas: /reload-plugins', [o.version, o.label]) };
 }
 
 async function main(): Promise<void> {

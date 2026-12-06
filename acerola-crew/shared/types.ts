@@ -304,12 +304,12 @@ export interface AccountUsage {
   /**
    * Origem dos números (todas são arquivos locais gravados pela própria ferramenta):
    * - 'statusline': capturado ao vivo e gravado em ~/.habblaud/usage/<conta>.json pelo mod do Habblaud
-   *   (mod/habblaud, recomendado) ou pelo .claude/hooks/statusline-tap.mjs (campo rate_limits do statusline);
+   *   (mod/habblaud, recomendado) (campo rate_limits do statusline);
    * - 'cache': `cachedUsageUtilization` gravado pelo próprio Claude Code (atualiza quando alguém roda /usage);
    * - 'codex': `rate_limits` dos arquivos de sessão do Codex (só se renovam enquanto alguma sessão roda).
    */
   source: 'cache' | 'statusline' | 'codex';
-  /** Quem gravou o arquivo ao vivo ('statusline'): o mod do Habblaud no Claude Code ou o tap de statusline. */
+  /** Quem gravou o arquivo ao vivo ('statusline'): o mod do Habblaud no Claude Code. */
   via?: 'mod' | 'tap';
   /**
    * Conta sem cota nem créditos para usar agora (Codex: `rate_limits.primary` nulo, ex.: créditos do workspace
@@ -345,7 +345,7 @@ export interface AccountInfo {
   /**
    * - ok: números recentes;
    * - stale: números antigos (ex.: cache do /usage de horas atrás);
-   * - disabled: sem números (tap de statusline não instalado e nenhum cache do /usage).
+   * - disabled: sem números (mod não instalado e nenhum cache do /usage).
    */
   usageStatus: 'ok' | 'stale' | 'disabled';
 }

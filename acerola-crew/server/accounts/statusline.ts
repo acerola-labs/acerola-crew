@@ -1,4 +1,4 @@
-// Fonte 'statusline' de uso: arquivos <usageDir>/<conta>.json gravados por .claude/hooks/statusline-tap.mjs
+// Fonte 'statusline' de uso: arquivos <usageDir>/<conta>.json gravados pelo mod do Habblaud
 // a partir do JSON que o próprio Claude Code envia ao comando de statusline (campo rate_limits), ou
 // pelo mod do Claude Code (mod/habblaud, a partir de `$.session.usage()`), no mesmo formato.
 // Não lê credenciais nem chama API nenhuma: só arquivos pequenos, relidos a cada ~5 s.

@@ -6,7 +6,6 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hookCommand, hookEntry, STATUS_MESSAGE } from '../../scripts/install/hooks-install';
 import { MAX_TIMEOUT_MS } from '../permissions/registry';
 import { posixShell } from './fixtures';
 
@@ -106,13 +105,17 @@ describe('plugin habblaud-permissoes', () => {
 
   // No plugin a espera vem do ambiente (HABBLAUD_PERMISSION_TIMEOUT), não do comando: o tempo limite do Claude Code
   // precisa caber a maior espera que o hook aceita, senão ele mata o hook antes (era 330 s e cortava em 5 min; a espera vai até 24 h).
-  it('o mesmo hook do instalador: PermissionRequest, matcher "*", mensagem igual e tempo limite que cabe a espera máxima', () => {
-    const installed = hookEntry(hookCommand('node', '/x/permission-hook.mjs', { port: 4747, timeoutS: MAX_TIMEOUT_MS / 1000 }), { port: 4747, timeoutS: MAX_TIMEOUT_MS / 1000 });
+  it('hook PermissionRequest, matcher "*", mensagem de espera e tempo limite que cabe a espera máxima', () => {
     expect(hooks).toHaveLength(1);
     expect(hooks[0]).toEqual({
       event: 'PermissionRequest',
       matcher: '*',
-      hook: { type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/permission-hook.mjs"', timeout: installed.timeout, statusMessage: STATUS_MESSAGE },
+      hook: {
+        type: 'command',
+        command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/permission-hook.mjs"',
+        timeout: MAX_TIMEOUT_MS / 1000 + 30,
+        statusMessage: 'Aguardando resposta no Habblaud',
+      },
     });
   });
 

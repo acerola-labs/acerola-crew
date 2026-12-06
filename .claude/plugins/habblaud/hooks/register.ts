@@ -3,9 +3,9 @@
 // Faz três coisas pequenas, e `claude plugin validate` lista exatamente o que o módulo chama (a saída
 // está no .claude/plugins/README.md):
 //
-// 1. Uso do plano (substitui o tap de statusline): em `session.start` e a cada `session.measure`
+// 1. Uso do plano: em `session.start` e a cada `session.measure`
 //    (depois de cada turno e quando um limite anda um ponto inteiro) grava
-//    <HABBLAUD_USAGE_DIR ou ~/.habblaud/usage>/<conta>.json no MESMO formato do scripts/statusline-tap.mjs
+//    <HABBLAUD_USAGE_DIR ou ~/.habblaud/usage>/<conta>.json com `"source": "mod"`
 //    ({accountId, configDir, fetchedAt, five_hour, seven_day}, `resets_at` em segundos) mais
 //    `source: "mod"`. O servidor lê esses arquivos em server/accounts/statusline.ts.
 // 2. Uma linha embaixo do prompt quando OUTRA sessão precisa de você: a cada 5 s pergunta ao Habblaud
