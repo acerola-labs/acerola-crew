@@ -53,12 +53,12 @@ export interface ApiDeps {
   /**
    * Rotas das mensagens pelo escritório (/api/messages, a caixa de entrada do plugin em /api/mod/inbox e a do auxiliar
    * do Codex em /api/codex/bridge/*, server/messages/http.ts). Só existem com ServerConfig.messages (a trava do
-   * terminal e HABBLAUD_MENSAGENS); a trava do Host local é conferida aqui antes de chamá-las.
+   * terminal e CREW_MENSAGENS); a trava do Host local é conferida aqui antes de chamá-las.
    */
   messages?: (req: IncomingMessage, res: ServerResponse, path: string) => void;
   /**
    * Terminal interativo e ações nos agentes (/api/pty/*, POST /api/agents/:id/stop|takeover; http/pty.ts).
-   * Ausente = desligado (sem HABBLAUD_PTY=1, Docker, sem node-pty ou sem bind local).
+   * Ausente = desligado (sem CREW_PTY=1, Docker, sem node-pty ou sem bind local).
    */
   pty?: (req: IncomingMessage, res: ServerResponse, path: string) => void;
   /**
@@ -68,7 +68,7 @@ export interface ApiDeps {
    */
   codexLive?: CodexLive;
   /**
-   * Chave local do hook do Codex (server/codex/key.ts): fora do Docker, ~/.habblaud/codex-hook.key; no Docker, o arquivo
+   * Chave local do hook do Codex (server/codex/key.ts): fora do Docker, ~/.crew/codex-hook.key; no Docker, o arquivo
    * que o docker:up monta. Sem ela, nenhuma chamada do hook vinda de fora do loopback é aceita.
    */
   codexHookKey?: Buffer;
@@ -579,7 +579,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       // As mensagens entram na sessão como se você as tivesse digitado: a mesma trava (recurso ligado + Host local).
       if (!deps.messages) {
         sendJson(res, 403, {
-          error: tr('mensagens pelo escritório desligadas: só funcionam com o Crew acessível apenas pelo próprio computador (e sem HABBLAUD_MENSAGENS=0)'),
+          error: tr('mensagens pelo escritório desligadas: só funcionam com o Crew acessível apenas pelo próprio computador (e sem CREW_MENSAGENS=0)'),
         });
       } else if (!trusted(req)) {
         sendJson(res, 403, { error: tr('mensagens só são mandadas pelo próprio computador (http://localhost ou http://127.0.0.1)') });

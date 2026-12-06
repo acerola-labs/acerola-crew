@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moveAgent, orderAgents } from './agentorder';
 
-const KEY = 'habblaud.tabs.order';
+const KEY = 'crew.tabs.order';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -126,7 +126,7 @@ describe('moveAgent', () => {
     expect(guardado(st2).r).toEqual(['s2', 's3', 's4', 's1']);
   });
 
-  it('AGORD-12: grava em habblaud.tabs.order as sessões (não os ids) na nova ordem', () => {
+  it('AGORD-12: grava em crew.tabs.order as sessões (não os ids) na nova ordem', () => {
     const st = install();
     expect(mover('a1', 'a2', true)).toBe(true);
     expect(st.data.get(KEY)).toBe('{"r":["s2","s1","s3","s4"]}');

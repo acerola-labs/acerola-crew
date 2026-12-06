@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moveRoom, orderRooms } from './roomorder';
 
-const KEY = 'habblaud.rooms.order';
+const KEY = 'crew.rooms.order';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -89,7 +89,7 @@ describe('moveRoom', () => {
     expect(guardado(st)).toBe('["b","c","d","a"]');
   });
 
-  it('SALORD-10: grava em habblaud.rooms.order um array JSON com a nova ordem', () => {
+  it('SALORD-10: grava em crew.rooms.order um array JSON com a nova ordem', () => {
     const st = install();
     moveRoom(ORDEM, 'a', 'c', true);
     expect(st.setItem).toHaveBeenCalledTimes(1);

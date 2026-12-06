@@ -90,7 +90,7 @@ export function readSettings(file: string): { settings: Settings; raw?: string }
 export function writeSettings(file: string, settings: Settings, raw: string | undefined, now: Date): string | undefined {
   let mode = 0o600;
   if (raw !== undefined) mode = statSync(file).mode & 0o777;
-  const tmp = `${file}.habblaud-tmp-${process.pid}`;
+  const tmp = `${file}.crew-tmp-${process.pid}`;
   writeFileSync(tmp, `${JSON.stringify(settings, null, 2)}\n`, { mode });
   chmodSync(tmp, mode);
   // Relê agora: o backup é o que o rename substitui. Se mudou desde a leitura, aborta (sem merge).
@@ -109,16 +109,16 @@ export function writeSettings(file: string, settings: Settings, raw: string | un
   }
   let backup: string | undefined;
   if (current !== undefined) {
-    backup = `${file}.habblaud-backup-${stamp(now)}`;
-    for (let i = 2; existsSync(backup); i++) backup = `${file}.habblaud-backup-${stamp(now)}-${i}`;
+    backup = `${file}.crew-backup-${stamp(now)}`;
+    for (let i = 2; existsSync(backup); i++) backup = `${file}.crew-backup-${stamp(now)}-${i}`;
     writeFileSync(backup, current, { mode: 0o600 });
   }
   renameSync(tmp, file);
   return backup;
 }
 
-/** Pasta do uso capturado (HABBLAUD_USAGE_DIR ou ~/.habblaud/usage); também usada pelo mod-install. */
+/** Pasta do uso capturado (CREW_USAGE_DIR ou ~/.crew/usage); também usada pelo mod-install. */
 export function usageDirOf(env: NodeJS.ProcessEnv, home: string): string {
-  const d = env.HABBLAUD_USAGE_DIR?.trim();
-  return d ? resolve(d.replace(/^~(?=\/|$)/, home)) : join(home, '.habblaud', 'usage');
+  const d = env.CREW_USAGE_DIR?.trim();
+  return d ? resolve(d.replace(/^~(?=\/|$)/, home)) : join(home, '.crew', 'usage');
 }

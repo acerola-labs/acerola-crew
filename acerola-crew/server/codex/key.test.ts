@@ -21,7 +21,7 @@ afterEach(() => {
 function dir(): string {
   const tmp = tempDir();
   cleanup = tmp.cleanup;
-  return join(tmp.dir, '.habblaud');
+  return join(tmp.dir, '.crew');
 }
 
 describe('loadHookKey', () => {
@@ -99,7 +99,7 @@ describe('keyProof e cabeçalhos', () => {
     expect(keyProof(KEY, 'hook', n)).toBe('a1c8a95d89542ee151ef9c96f726801afec7174eee93c2d090cb50290115caff');
     expect(keyProof(KEY, 'server', n)).toBe('3c6e17653b284617eb15138e0c66fa903b5653a71d0242b6801907158dd9843d');
     expect(keyProof(OTHER, 'hook', n)).not.toBe(keyProof(KEY, 'hook', n));
-    expect([HOOK_KEY_FILE, PROOF_HEADER, NONCE_HEADER, NONCE_MAX_AGE_MS]).toEqual(['codex-hook.key', 'x-habblaud-proof', 'x-habblaud-nonce', 60_000]);
+    expect([HOOK_KEY_FILE, PROOF_HEADER, NONCE_HEADER, NONCE_MAX_AGE_MS]).toEqual(['codex-hook.key', 'x-crew-proof', 'x-crew-nonce', 60_000]);
   });
 });
 

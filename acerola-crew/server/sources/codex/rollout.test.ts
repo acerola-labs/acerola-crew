@@ -675,7 +675,7 @@ describe('request_user_input: o agente espera você (P9)', () => {
 });
 
 describe('update_plan dentro do exec do code mode (P10)', () => {
-  const marker = '__habblaudExecutou';
+  const marker = '__crewExecutou';
   /** custom_tool_call `exec` (code mode) com o JS dado. */
   const codeMode = (callId: string, js: string) => R.customToolCall(callId, 'exec', js, AT);
 

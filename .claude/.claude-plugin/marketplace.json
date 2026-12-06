@@ -1,25 +1,25 @@
 {
-  "name": "habblaud",
+  "name": "crew",
   "owner": { "name": "Márcio Junior", "url": "https://github.com/marmottajr" },
-  "description": "Plugins do Habblaud, o escritório virtual em pixel art das suas sessões do Claude Code.",
+  "description": "Plugins do Crew, o escritório virtual em pixel art das suas sessões do Claude Code.",
   "version": "1.0.6",
   "plugins": [
     {
-      "name": "habblaud",
-      "source": "./plugins/habblaud",
-      "description": "Mod do Habblaud: uso do plano (5h e semanal) para o escritório, aviso embaixo do prompt quando outra sessão precisa de você e o comando /habblaud.",
+      "name": "crew",
+      "source": "./plugins/crew",
+      "description": "Mod do Crew: uso do plano (5h e semanal) para o escritório, aviso embaixo do prompt quando outra sessão precisa de você e o comando /crew.",
       "category": "productivity"
     },
     {
-      "name": "habblaud-permissoes",
-      "source": "./plugins/habblaud-permissoes",
-      "description": "Aprovar ou recusar pelo Habblaud os pedidos de permissão do Claude Code e responder as perguntas do agente (hook PermissionRequest).",
+      "name": "crew-permissoes",
+      "source": "./plugins/crew-permissoes",
+      "description": "Aprovar ou recusar pelo Crew os pedidos de permissão do Claude Code e responder as perguntas do agente (hook PermissionRequest).",
       "category": "productivity"
     },
     {
-      "name": "habblaud-mensagens",
-      "source": "./plugins/habblaud-mensagens",
-      "description": "Mandar mensagens pelo Habblaud: o que você digita no escritório entra na sessão como se você tivesse digitado no terminal.",
+      "name": "crew-mensagens",
+      "source": "./plugins/crew-mensagens",
+      "description": "Mandar mensagens pelo Crew: o que você digita no escritório entra na sessão como se você tivesse digitado no terminal.",
       "category": "productivity"
     }
   ]

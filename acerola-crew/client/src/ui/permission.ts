@@ -1,7 +1,7 @@
 // Responder pelo escritório: cartão do pedido de permissão na gaveta do agente (Aprovar, Recusar com
 // motivo, "sempre permitir" e Responder no terminal) ou das perguntas do AskUserQuestion (opções, "Outro" e
 // Responder), e os atalhos que levam até ele (aviso, contador da barra superior e tecla P). O pedido chega
-// pelo hook PermissionRequest (.claude/plugins/habblaud-permissoes/hooks/permission-hook.mjs); o diálogo continua no
+// pelo hook PermissionRequest (.claude/plugins/crew-permissoes/hooks/permission-hook.mjs); o diálogo continua no
 // terminal e vale o que for respondido primeiro.
 // Pedido do Codex (`provider: 'codex'`): o hook dele só espera alguns segundos e o terminal só mostra a aprovação
 // depois que você responder aqui ou o prazo acabar; não há "sempre permitir" nem "interromper", e recusar pede um
@@ -24,7 +24,7 @@ import { diffLineKind, moreLabel, previewText, showToolInput, splitToolTitle } f
 import { tr } from '../../../shared/i18n';
 
 /** Evento (em ctx.root) que pede para o cartão de um agente aparecer: rolar até ele e receber o foco. */
-export const PERMISSION_FOCUS_EVENT = 'habblaud:permission-focus';
+export const PERMISSION_FOCUS_EVENT = 'crew:permission-focus';
 const PREVIEW_LINES = 12;
 const MESSAGE_MAX = 1_000;
 
@@ -100,7 +100,7 @@ export interface PlainView {
   what: string;
   why: string;
   context: string;
-  /** O texto foi refinado pelo Claude Code local (HABBLAUD_EXPLICAR=claude). */
+  /** O texto foi refinado pelo Claude Code local (CREW_EXPLICAR=claude). */
   refined: boolean;
 }
 
@@ -480,7 +480,7 @@ export class PermissionCard {
       setText(this.plainCtx, plain.context);
       setHidden(this.plainCtx, !plain.context);
       this.plainWhat.classList.toggle('is-refined', plain.refined);
-      setTitle(this.plainWhat, plain.refined ? tr('Explicação refinada pelo Claude Code deste computador (HABBLAUD_EXPLICAR=claude)') : tr('Explicação automática do Crew, sem modelo de IA'));
+      setTitle(this.plainWhat, plain.refined ? tr('Explicação refinada pelo Claude Code deste computador (CREW_EXPLICAR=claude)') : tr('Explicação automática do Crew, sem modelo de IA'));
     }
     // Canal paralelo: sem prazo (o pedido espera aqui e no terminal ao mesmo tempo).
     setHidden(this.timer, !!par);

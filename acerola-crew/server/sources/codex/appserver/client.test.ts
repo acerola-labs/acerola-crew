@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 function make(fake: FakeAppServer) {
-  const client = new CodexAppServerClient({ input: fake.toClient, output: fake.fromClient, clientName: 'habblaud', version: '9.9.9' });
+  const client = new CodexAppServerClient({ input: fake.toClient, output: fake.fromClient, clientName: 'crew', version: '9.9.9' });
   clients.push(client);
   const ev = { approvals: [] as ApprovalRequest[], resolved: [] as unknown[], started: [] as string[], threadClosed: [] as string[], closes: [] as string[] };
   client.on('approval', (a: ApprovalRequest) => ev.approvals.push(a));
@@ -103,7 +103,7 @@ describe('CodexAppServerClient: conexão', () => {
     await until(() => fake.received.length === 2);
     expect(client.start()).toBe(started);
     expect(fake.received[0]).toMatchObject({ method: 'initialize' });
-    expect(fake.received[0].params).toEqual({ clientInfo: { name: 'habblaud', version: '9.9.9' }, capabilities: { optOutNotificationMethods: [...OPT_OUT_NOTIFICATIONS] } });
+    expect(fake.received[0].params).toEqual({ clientInfo: { name: 'crew', version: '9.9.9' }, capabilities: { optOutNotificationMethods: [...OPT_OUT_NOTIFICATIONS] } });
     expect(fake.received[1]).toEqual({ method: 'initialized' });
   });
 

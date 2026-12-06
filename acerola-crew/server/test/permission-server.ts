@@ -1,8 +1,8 @@
 // Servidor de teste para "responder pelo escritório": Office + Hub + rotas de verdade (guard, app e
 // /api/permissions) numa porta livre do 127.0.0.1, com um agente principal na sessão "sess-1".
-// Usado pelos testes das rotas e do hook (mod/habblaud-permissoes/hooks/permission-hook.mjs rodado como processo).
+// Usado pelos testes das rotas e do hook (mod/crew-permissoes/hooks/permission-hook.mjs rodado como processo).
 // Com `codex`, também um agente principal do Codex (conta ".codex", thread CODEX_THREAD) e a fonte do Codex ao vivo
-// (`codexLive`, um falso) para o hook do Codex (mod/habblaud-codex/hook.mjs); `codexHookKey` é a chave local do hook
+// (`codexLive`, um falso) para o hook do Codex (mod/crew-codex/hook.mjs); `codexHookKey` é a chave local do hook
 // (server/codex/key.ts) e `inDocker` liga a regra do container. O cabeçalho `x-test-remote` troca o endereço de quem
 // conecta (o servidor escuta no 127.0.0.1), para simular o gateway do Docker.
 import http from 'node:http';
@@ -86,7 +86,7 @@ export async function servePermissions(
     codexLive: opts.codexLive,
     codexHookKey: opts.codexHookKey,
   });
-  const guard = createRequestGuard({ allowedHosts: new Set(['habblaud.lan']) });
+  const guard = createRequestGuard({ allowedHosts: new Set(['crew.lan']) });
   const server = http.createServer((req, res) => {
     // A cada requisição (o keep-alive reaproveita o socket): o endereço do cabeçalho de teste, senão o loopback.
     const remote = req.headers['x-test-remote'];

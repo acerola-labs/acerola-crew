@@ -1,14 +1,14 @@
 {
-  "name": "habblaud",
+  "name": "acerola-crew",
   "version": "1.0.6",
   "private": true,
   "description": "Escritório virtual animado que mostra, em tempo real, o que seus agentes do Claude Code estão fazendo.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/marmottajr/habblaud.git"
+    "url": "git+https://github.com/acerola-labs/acerola-crew.git"
   },
-  "homepage": "https://github.com/marmottajr/habblaud#readme",
+  "homepage": "https://github.com/acerola-labs/acerola-crew#readme",
   "type": "module",
   "engines": {
     "node": ">=22.12"

@@ -6,7 +6,7 @@ import { acceptRefined, createClaudeRefiner, refinePrompt, type Runner } from '.
 const info: PermissionRequestInfo = { id: 'p1', tool: 'Bash', title: 'Bash(rm -rf dist)', text: 'Organizando arquivos', icon: '🗂️', input: 'rm -rf dist', inputKind: 'command', createdAt: 0, expiresAt: 1 };
 const plain: PlainExplanation = { risk: 'alto', what: 'O agente quer apagar a pasta dist e tudo que há dentro, na pasta do projeto loja.', why: 'Risco alto.' };
 
-describe('refino com o Claude Code local (HABBLAUD_EXPLICAR=claude)', () => {
+describe('refino com o Claude Code local (CREW_EXPLICAR=claude)', () => {
   it('o prompt leva o que o cartão já mostra e pede uma frase só', () => {
     const p = refinePrompt(info, plain);
     expect(p).toContain('Ferramenta: Bash');

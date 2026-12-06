@@ -37,7 +37,7 @@ async function until(cond: () => boolean, label: string, ms = 3_000): Promise<vo
 
 function harness(opts: { password?: string; configPassword?: string; timing?: Partial<OpenCodeTiming> } = {}) {
   const fake = new FakeOpenCode({ password: opts.password });
-  const home = mkdtempSync(join(tmpdir(), 'habblaud-oc-test-'));
+  const home = mkdtempSync(join(tmpdir(), 'crew-oc-test-'));
   cleanups.push(() => rmSync(home, { recursive: true, force: true }));
   const late: { office?: Office } = {};
   const accounts = new AccountsService({ dirs: [], home, env: {}, onChange: () => late.office?.markDirty() });

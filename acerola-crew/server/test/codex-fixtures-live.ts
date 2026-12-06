@@ -7,7 +7,7 @@ const ts = (at: number) => new Date(at).toISOString();
 
 /** Texto cifrado sintético no formato de um token Fernet (`gAAAAA` + base64 url-safe, longo). */
 export function fernet(seed = 'sintetico'): string {
-  return `gAAAAAB${Buffer.from(`habblaud-teste-${seed}-`.repeat(12)).toString('base64url')}`;
+  return `gAAAAAB${Buffer.from(`crew-teste-${seed}-`.repeat(12)).toString('base64url')}`;
 }
 
 /** spawn_agent do 0.160.1: a mensagem vem cifrada; só o task_name e o tipo ficam legíveis. */

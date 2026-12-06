@@ -6,12 +6,12 @@
 //
 // Regras de risco:
 // - baixo: ler; gravar ou editar dentro do projeto da sessão, no caderno interno do Claude Code (~/.claude*), do
-//   Codex (~/.codex*) ou do Crew (~/.habblaud); rodar testes, build, lint e scripts do projeto;
+//   Codex (~/.codex*) ou do Crew (~/.crew); rodar testes, build, lint e scripts do projeto;
 // - médio: comando que cria ou altera fora do projeto, instalar pacote, git commit/push/pull, acesso à rede, nuvem,
 //   encerrar programas, ferramentas MCP que mudam algo;
 // - alto: apagar (rm, git reset --hard, git clean, force push, DROP/DELETE/TRUNCATE), sudo, mandar mensagem ou
 //   e-mail a alguém, dinheiro, mexer em chaves e senhas (~/.ssh, .env, credenciais), baixar e executar da internet.
-// Código puro (shared/): usado pelo servidor ao registrar o pedido e pelo modo demonstração; HABBLAUD_EXPLICAR=claude
+// Código puro (shared/): usado pelo servidor ao registrar o pedido e pelo modo demonstração; CREW_EXPLICAR=claude
 // (server/permissions/explain-claude.ts) só refina o texto por cima disto e nunca abaixa o risco.
 import { basename, maskSecrets, shellWords, splitShell, truncate } from './activity';
 import { tr } from './i18n';
@@ -65,7 +65,7 @@ function plain(risk: PlainRisk, what: string, why: string, context?: string): Pl
 // ------------------------------------------------------------------ lugares
 
 /** Onde um caminho cai, do ponto de vista de quem aprova. */
-export type Zone = 'project' | 'claude' | 'codex' | 'habblaud' | 'temp' | 'secrets' | 'home' | 'system' | 'unknown';
+export type Zone = 'project' | 'claude' | 'codex' | 'crew' | 'temp' | 'secrets' | 'home' | 'system' | 'unknown';
 
 export interface Place {
   zone: Zone;
@@ -147,7 +147,7 @@ export function describePlace(rawPath: string, ctx: ExplainContext): Place {
     const top = inHome.split('/')[0] ?? '';
     if (/^\.claude/.test(top)) return at('claude', tr('no caderno interno do Claude Code (~/{0})', [top]), tr('o caderno interno do Claude Code (~/{0})', [top]));
     if (/^\.codex/.test(top)) return at('codex', tr('no caderno interno do Codex (~/{0})', [top]), tr('o caderno interno do Codex (~/{0})', [top]));
-    if (top === '.habblaud') return at('habblaud', tr('nas anotações do Crew (~/.habblaud)'), tr('as anotações do Crew (~/.habblaud)'));
+    if (top === '.crew') return at('crew', tr('nas anotações do Crew (~/.crew)'), tr('as anotações do Crew (~/.crew)'));
     if (!top) return at('home', tr('na pasta pessoal da sua conta'), tr('a pasta pessoal da sua conta'));
     const known = HOME_FOLDERS[top];
     if (known) return at('home', ...known());
@@ -173,7 +173,7 @@ function writeRisk(place: Place): PlainRisk {
     case 'project':
     case 'claude':
     case 'codex':
-    case 'habblaud':
+    case 'crew':
     case 'temp':
       return 'baixo';
     case 'secrets':
@@ -192,7 +192,7 @@ function writeWhy(place: Place, verb: string): string {
     case 'claude':
     case 'codex':
       return tr('Risco baixo: é a pasta interna da ferramenta, não mexe nos seus projetos.');
-    case 'habblaud':
+    case 'crew':
       return tr('Risco baixo: só as anotações do Crew.');
     case 'temp':
       return tr('Risco baixo: pasta temporária, que o sistema limpa sozinho.');
@@ -588,7 +588,7 @@ function describeSeg(seg: Seg, ctx: ExplainContext, whole: string): CmdView {
     const script = args.find((a) => /[./]/.test(a) && !/^\d+(\.\d+)*$/.test(a));
     if (script) {
       const p = describePlace(script, ctx);
-      const ok = p.zone === 'project' || p.zone === 'temp' || p.zone === 'claude' || p.zone === 'habblaud';
+      const ok = p.zone === 'project' || p.zone === 'temp' || p.zone === 'claude' || p.zone === 'crew';
       return mk(ok ? 'baixo' : 'medio', tr('executar o script {0} {1}', [fileName(script) || safe(script, 40), p.label]), ok ? tr('Risco baixo: script do próprio projeto.') : tr('Risco médio: script de fora do projeto.'));
     }
     return mk('medio', tr('executar um trecho de código ({0}) no terminal', [prog]), tr('Risco médio: código escrito na hora; os detalhes técnicos mostram o que faz.'));

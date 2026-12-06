@@ -1,5 +1,5 @@
 // Testes do plugin de mensagens, rodados pelo próprio Claude Code: `claude plugin test` dentro de
-// .claude/plugins/habblaud-mensagens (sem sessão, sem login, sem rede). Os stubs respondem no lugar do Claude Code e do
+// .claude/plugins/crew-mensagens (sem sessão, sem login, sem rede). Os stubs respondem no lugar do Claude Code e do
 // Crew: env, relógio (mock.clock), $.session.id, $.session.surfaces, $.http.fetch (as duas rotas do
 // servidor), o prompt.submit de baixo (a sessão: aceita, um hook recusa, a chamada lança ou fica presa) e o
 // command.run de baixo (o comando roda, não existe ou fica na fila da sessão ocupada) e, nos testes da lista de
@@ -71,7 +71,7 @@ function batches(...list: Answer[]): () => Answer {
 /** Registra todos os stubs (antes da primeira chamada em $, como o kit exige) e devolve o que foi capturado. */
 function world(on: On, w: World = {}) {
   const clock = mock.clock(on, { now: NOW })
-  mock.env(on, w.env ?? { HOME: '/home/fulano', CLAUDE_CONFIG_DIR: '~/.claude-conta2', HABBLAUD_PORT: PORT })
+  mock.env(on, w.env ?? { HOME: '/home/fulano', CLAUDE_CONFIG_DIR: '~/.claude-conta2', CREW_PORT: PORT })
   const sent: Sent[] = []
   const submits: Array<{ text: string; origin: unknown }> = []
   const commands: Array<{ command: string; args: string; origin: unknown }> = []
@@ -155,7 +155,7 @@ describe('rodadas', () => {
     await $.session.start(START)
     await w.clock.advance(2_000)
     expect(w.texts()).toEqual(['roda os testes', typed])
-    expect(w.submits[0]?.origin).toEqual({ kind: 'plugin', name: 'habblaud-mensagens', asUser: true })
+    expect(w.submits[0]?.origin).toEqual({ kind: 'plugin', name: 'crew-mensagens', asUser: true })
     expect(w.acks()).toEqual([{ url: ACK_URL, method: 'POST', headers: JSON_HEADERS, body: { session: 'sess-1', results: [{ id: 'm1', ok: true }, { id: 'm2', ok: true }] } }])
     await w.clock.advance(2_000)
     expect(w.sent.map((s) => s.url)).toEqual([INBOX_URL, ACK_URL, INBOX_URL])
@@ -277,7 +277,7 @@ describe('rodadas', () => {
       { command: 'compact', args: '' },
       { command: 'model', args: 'opus 4' },
     ])
-    expect(w.commands[0]?.origin).toEqual({ kind: 'plugin', name: 'habblaud-mensagens' })
+    expect(w.commands[0]?.origin).toEqual({ kind: 'plugin', name: 'crew-mensagens' })
     expect(w.texts()).toEqual(['e agora segue'])
     expect(w.acks()[0]?.body).toEqual({ session: 'sess-1', results: [{ id: 'm1', ok: true }, { id: 'm2', ok: true }, { id: 'm3', ok: true }] })
   })
@@ -328,7 +328,7 @@ describe('rodadas', () => {
   })
 
   test('sessão do app desktop fora da tela (SDK sem superfície): pergunta mesmo assim', async ($, on) => {
-    const w = world(on, { surfaces: [], env: { HOME: '/home/fulano', CLAUDE_CODE_ENTRYPOINT: 'claude-desktop', HABBLAUD_PORT: PORT } })
+    const w = world(on, { surfaces: [], env: { HOME: '/home/fulano', CLAUDE_CODE_ENTRYPOINT: 'claude-desktop', CREW_PORT: PORT } })
     await $.session.start({ cwd: '/work', surface: null, isInteractive: false })
     await w.clock.advance(2_000)
     expect(w.inboxes().length).toBe(1)
@@ -344,7 +344,7 @@ describe('rodadas', () => {
 
 describe('lista de comandos de barra', () => {
   const COMPACT = { name: 'compact', description: 'Compacta a conversa', source: 'builtin' } as const
-  const RESUMO = { name: 'habblaud', description: 'Resumo do escritório', source: 'plugin', plugin: 'habblaud' } as const
+  const RESUMO = { name: 'crew', description: 'Resumo do escritório', source: 'plugin', plugin: 'crew' } as const
   const withList = (w: ReturnType<typeof world>) => w.inboxes().filter((s) => (s.body as { commands?: unknown }).commands !== undefined)
   const listOf = (s: Sent) => (s.body as { commands: unknown }).commands
 
@@ -361,7 +361,7 @@ describe('lista de comandos de barra', () => {
     await w.clock.advance(60_000)
     expect(withList(w).length).toBe(2)
     // Só nome, descrição e origem: o plugin de cada comando não vai.
-    expect(listOf(withList(w)[1]!)).toEqual([COMPACT, { name: 'habblaud', description: 'Resumo do escritório', source: 'plugin' }])
+    expect(listOf(withList(w)[1]!)).toEqual([COMPACT, { name: 'crew', description: 'Resumo do escritório', source: 'plugin' }])
     await w.clock.advance(120_000)
     expect(withList(w).length).toBe(2)
   })
@@ -458,7 +458,7 @@ describe('funções puras', () => {
   test('comando de barra: a barra no começo, o nome até o primeiro espaço e o resto como argumentos', () => {
     expect(parseCommand('/compact')).toEqual({ command: 'compact', args: '' })
     expect(parseCommand('/compact  guarda só o plano \n')).toEqual({ command: 'compact', args: 'guarda só o plano' })
-    expect(parseCommand('/habblaud:status')).toEqual({ command: 'habblaud:status', args: '' })
+    expect(parseCommand('/crew:status')).toEqual({ command: 'crew:status', args: '' })
     expect(parseCommand('/review\n123')).toEqual({ command: 'review', args: '123' })
     // texto comum, mesmo com barra no meio ou espaço antes dela, continua sendo um prompt
     expect(parseCommand('roda o /compact depois')).toBeUndefined()
@@ -468,7 +468,7 @@ describe('funções puras', () => {
     expect(parseCommand('')).toBeUndefined()
   })
 
-  test('conta e porta como o mod habblaud calcula (também no Windows)', () => {
+  test('conta e porta como o mod crew calcula (também no Windows)', () => {
     expect(normalizePath('/a//b/./c/../d/')).toBe('/a/b/d')
     expect(configDirOf(' ~/.claude-conta2 , /x', '/home/f')).toBe('/home/f/.claude-conta2')
     expect(configDirOf(undefined, '/home/f/')).toBe('/home/f/.claude')

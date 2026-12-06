@@ -5,14 +5,14 @@
 //
 // 1. Uso do plano: em `session.start` e a cada `session.measure`
 //    (depois de cada turno e quando um limite anda um ponto inteiro) grava
-//    <HABBLAUD_USAGE_DIR ou ~/.habblaud/usage>/<conta>.json com `"source": "mod"`
+//    <CREW_USAGE_DIR ou ~/.crew/usage>/<conta>.json com `"source": "mod"`
 //    ({accountId, configDir, fetchedAt, five_hour, seven_day}, `resets_at` em segundos) mais
 //    `source: "mod"`. O servidor lê esses arquivos em server/accounts/statusline.ts.
 // 2. Uma linha embaixo do prompt quando OUTRA sessão precisa de você: a cada 5 s pergunta ao Crew
 //    local (GET /api/mod/summary, que já tira da lista esta sessão e os subagentes dela). Fora do ar, a
 //    linha some e as perguntas passam a ser a cada 30 s até ele voltar. Só onde a sessão desenha
 //    (`$.session.surfaces()` vazia = `claude -p`/SDK: nada a mostrar, nada a perguntar).
-// 3. /habblaud: resumo do escritório, respondido pelo próprio mod (não chama o modelo, não gasta uso).
+// 3. /crew: resumo do escritório, respondido pelo próprio mod (não chama o modelo, não gasta uso).
 //
 // Regras: nenhum hook lança (um hook que lança é pulado, mas o que ele deixou pela metade fica): cada
 // passo tem seu try/catch e falha = silêncio. Nada de $.process, $.model, $.prompt, decisão de
@@ -78,13 +78,13 @@ interface ModEnv {
   /** Config dir da conta e o id dela (basename), como o tap calcula; sem HOME (ou USERPROFILE) nem CLAUDE_CONFIG_DIR, ausentes. */
   configDir?: string
   accountId?: string
-  /** Pasta do uso; ausente sem HOME (ou USERPROFILE) nem HABBLAUD_USAGE_DIR. */
+  /** Pasta do uso; ausente sem HOME (ou USERPROFILE) nem CREW_USAGE_DIR. */
   usageDir?: string
   port: number
 }
 
 // ---------------------------------------------------------------------------------------------
-// Funções puras (testadas em tests/habblaud.test.ts)
+// Funções puras (testadas em tests/crew.test.ts)
 // ---------------------------------------------------------------------------------------------
 
 /**
@@ -114,7 +114,7 @@ export function normalizePath(p: string): string {
   return drive + (abs ? `/${joined}` : joined || (drive ? '' : '.'))
 }
 
-/** `~` no começo vira o HOME (como o tap faz com CLAUDE_CONFIG_DIR e HABBLAUD_USAGE_DIR). */
+/** `~` no começo vira o HOME (como o tap faz com CLAUDE_CONFIG_DIR e CREW_USAGE_DIR). */
 function expandHome(p: string, home: string | undefined): string {
   return home && /^~(?=[\\/]|$)/.test(p) ? home + p.slice(1) : p
 }
@@ -132,10 +132,10 @@ export function accountIdOf(configDir: string): string | undefined {
   return name && name !== '.' && name !== '..' ? name : undefined
 }
 
-export function usageDirOf(habblaudUsageDir: string | undefined, home: string | undefined): string | undefined {
-  const d = (habblaudUsageDir ?? '').trim()
+export function usageDirOf(crewUsageDir: string | undefined, home: string | undefined): string | undefined {
+  const d = (crewUsageDir ?? '').trim()
   if (d) return normalizePath(expandHome(d, home))
-  return home ? normalizePath(`${home}/.habblaud/usage`) : undefined
+  return home ? normalizePath(`${home}/.crew/usage`) : undefined
 }
 
 export function portOf(raw: string | undefined): number {
@@ -226,7 +226,7 @@ export function statusText(waiting: readonly WaitingAgent[]): string | undefined
   return tr('🏢 {0} precisam de você: {1}{2}', [waiting.length, shown.join(', '), rest > 0 ? tr(' e mais {0}', [rest]) : ''])
 }
 
-/** A resposta do /habblaud com o Crew no ar. */
+/** A resposta do /crew com o Crew no ar. */
 export function summaryText(s: Summary, url: string): string {
   const agents = s.agents === 1 ? tr('1 agente') : tr('{0} agentes', [s.agents])
   const waiting = s.waiting.length === 0 ? tr('ninguém precisa de você') : s.waiting.length === 1 ? tr('1 precisa de você') : tr('{0} precisam de você', [s.waiting.length])
@@ -260,13 +260,13 @@ let polling = false
 /** O ambiente da sessão, lido uma vez por carga (cada nome escrito por extenso, como a análise exige). */
 async function readEnv($: EngineInterface): Promise<ModEnv> {
   if (env) return env
-  setLanguage(await $.env.get('HABBLAUD_LANG'))
+  setLanguage(await $.env.get('CREW_LANG'))
   // No Windows, HOME só existe se alguém o definir: vale o USERPROFILE (a mesma ordem do servidor, HOME e depois homedir()).
   const home = (await $.env.get('HOME'))?.trim() || (await $.env.get('USERPROFILE'))?.trim() || undefined
   const configDir = configDirOf(await $.env.get('CLAUDE_CONFIG_DIR'), home)
   const next: ModEnv = {
-    port: portOf(await $.env.get('HABBLAUD_PORT')),
-    usageDir: usageDirOf(await $.env.get('HABBLAUD_USAGE_DIR'), home),
+    port: portOf(await $.env.get('CREW_PORT')),
+    usageDir: usageDirOf(await $.env.get('CREW_USAGE_DIR'), home),
   }
   if (configDir) {
     next.configDir = configDir
@@ -360,8 +360,8 @@ async function poll($: EngineInterface): Promise<void> {
   }
 }
 
-/** O texto do /habblaud: o escritório inteiro (sem filtrar esta sessão, para os números baterem com a tela). */
-async function habblaudText($: EngineInterface): Promise<string> {
+/** O texto do /crew: o escritório inteiro (sem filtrar esta sessão, para os números baterem com a tela). */
+async function crewText($: EngineInterface): Promise<string> {
   const e = await readEnv($)
   const url = `http://localhost:${e.port}`
   const asked = await askCrew($, e.port, '')
@@ -374,7 +374,7 @@ export const register: Register = (on) => {
   on('session.start', async ($, e, next) => {
     try {
       await readEnv($)
-      await $.command.register({ name: 'habblaud', description: tr('Resumo do Crew: quantos agentes, quem trabalha e quem precisa de você') })
+      await $.command.register({ name: 'crew', description: tr('Resumo do Crew: quantos agentes, quem trabalha e quem precisa de você') })
     } catch {
       // sem o comando, o resto segue
     }
@@ -403,9 +403,9 @@ export const register: Register = (on) => {
     return next(e)
   })
 
-  on('command.run', { command: 'habblaud' }, async ($) => {
+  on('command.run', { command: 'crew' }, async ($) => {
     try {
-      return { text: await habblaudText($) }
+      return { text: await crewText($) }
     } catch {
       return { text: offlineText(`http://localhost:${env?.port ?? DEFAULT_PORT}`) }
     }
