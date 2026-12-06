@@ -2,8 +2,8 @@
 // saídas do módulo antigo (gravadas antes da mudança) para 20 sementes, sem look, com look 'f', com look 'm' de
 // subagente e com peças do editor por cima. Qualquer diferença muda a aparência de todos os personagens.
 import { describe, expect, it } from 'vitest';
-import { PART_KEYS, parseAppearanceParts } from '../appearance';
-import { hash32 } from '../hash';
+import { PART_KEYS, parseAppearanceParts } from './appearance';
+import { hash32 } from './hash';
 import { appearanceFromSeed, flattenAppearance, type SeedAppearance } from './appearance-flat';
 
 const SIG_KEYS = [
