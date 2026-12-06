@@ -57,13 +57,18 @@ export function layoutExterior(cols: number): ExteriorLayout {
     [-6, 5],
     [-10, 6],
     [-14, 8],
+    [-18, 8],
+    [-22, 8],
+    [-26, 8],
+    [-30, 8],
+    [-34, 8],
   ] as const) {
     for (let x = bounds.x + 2; x < bounds.x + bounds.w - 1; x += gap + Math.floor(rng() * 4)) {
       props.push({ kind: rng() < 0.3 ? 'pine' : 'tree', x: px(x) + Math.floor(rng() * 8), y: px(row) - Math.floor(rng() * 12), seed: Math.floor(rng() * 1e9) });
     }
   }
   for (const side of [-1, 1]) {
-    for (const band of [0, 7, 13]) {
+    for (const band of [0, 7, 13, 19, 25, 31, 37, 43, 49]) {
       const baseX = side < 0 ? -6 - band : w + 4 + band;
       for (let y = 1; y < BUILDING_H; y += 3 + Math.floor(rng() * 3)) {
         if (side < 0 && band === 0 && y >= CORRIDOR_Y - 1 && y <= south + 1) continue;
@@ -83,7 +88,7 @@ export function layoutExterior(cols: number): ExteriorLayout {
   for (let x = bounds.x + 4; x < bounds.x + bounds.w; x += 10) {
     props.push({ kind: 'lamp', x: px(x), y: px(south + 3) + 6, seed: x });
   }
-  for (const row of [13, 17, 21]) {
+  for (const row of [13, 17, 21, 25, 29, 33, 37, 41]) {
     for (let x = bounds.x + 3; x < bounds.x + bounds.w - 2; x += 6 + Math.floor(rng() * 5)) {
       props.push({ kind: rng() < 0.2 ? 'pine' : 'tree', x: px(x) + Math.floor(rng() * 10), y: px(south + row) + Math.floor(rng() * 10), seed: Math.floor(rng() * 1e9) });
       if (rng() < 0.3) props.push({ kind: 'bush', x: px(x + 3), y: px(south + row + 1), seed: Math.floor(rng() * 1e9) });

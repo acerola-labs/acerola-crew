@@ -10,6 +10,7 @@ import { createDebug, type WorldDebug } from './debug';
 import { BUILDING_H, COL_W } from './constants';
 import { RECEPTION_ID } from './layout/core';
 import { inRect } from './layout/geometry';
+import { layoutExterior } from './layout/exterior';
 import { attachInput, type Hit } from './input';
 import type { AgentInfo } from '../../../shared/types';
 import { rebaseSnapshot } from './playback';
@@ -132,9 +133,12 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
 
   const updateBounds = () => {
     const b = buildingRect();
-    camera.bounds = { x: b.x - 7 * TILE, y: b.y - 6 * TILE, w: b.w + 14 * TILE, h: b.h + 18 * TILE };
+    const ex = layoutExterior(sim.building.cols).bounds;
+    camera.bounds = { x: ex.x * TILE, y: ex.y * TILE, w: ex.w * TILE, h: ex.h * TILE };
     const fit = camera.fitZoom(b, 16);
-    camera.minZoom = Math.min(1, Math.max(0.25, fit));
+    // nunca mostra o que está além do mato: o zoom mínimo cobre a janela inteira com a área externa
+    const cover = Math.max(camera.viewW / camera.bounds.w, camera.viewH / camera.bounds.h);
+    camera.minZoom = Math.max(cover, Math.min(1, Math.max(0.25, fit)));
     camera.clamp();
   };
 
