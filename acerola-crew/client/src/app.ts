@@ -4,13 +4,12 @@ import { loadAccess } from './net/access';
 import { OfficeStore } from './net/store';
 import { createWorld } from './world';
 import { createUI } from './ui';
-import { loadPrefs, migrateLegacyKeys, safeLocalStorage } from './ui/prefs';
+import { loadPrefs, safeLocalStorage } from './ui/prefs';
 import { setCoreLayout } from './world/constants';
 import { getLocale, tr } from '../../shared/i18n';
 
 export function start(): void {
   // Antes de tudo: o mundo (carteiras) e a UI (preferências) leem o localStorage ao serem criados.
-  migrateLegacyKeys(safeLocalStorage());
   // O formato do núcleo define a coluna de cada sala: fica fixo até recarregar a página.
   setCoreLayout(loadPrefs(safeLocalStorage()).coreLayout);
 
