@@ -10,7 +10,6 @@ import { AccountsService } from './accounts/service';
 import { codexAppServerOffReason, isTruthy, loadConfig, messagesOffReason, terminalOffReason } from './config';
 import { createApiHandler, sendJson } from './http/app';
 import { createRequestGuard, isLoopbackHost } from './http/guard';
-import { createRemoteGate, isRemoteRequest, loadSecret, RemoteSessions, startRemoteListener, type RemoteListener } from './http/remote';
 import { Hub } from './http/sse';
 import { createBrandHandler } from './http/brand';
 import { createStaticHandler } from './http/static';
@@ -140,9 +139,9 @@ if (codex && !codexHookKey) {
 }
 late.office = office;
 late.agents = agents;
-// Página que pode responder pelo escritório: Host local na porta local; na remota, só com permissions liberado.
+// Página que pode responder pelo escritório: só com o Host local.
 const hub = new Hub(office, {
-  canAnswer: (req) => (isRemoteRequest(req) ? !!config.remote?.allow.has('permissions') : isLoopbackHost(req.headers.host)),
+  canAnswer: (req) => isLoopbackHost(req.headers.host),
 });
 // "Meu dia": amostra o escritório a cada segundo e persiste em <dataDir>/stats/ (ver history/daystats.ts).
 const stats = new DayStatsService({ dir: join(config.dataDir, 'stats'), snapshot: () => hub.current() });
@@ -218,7 +217,6 @@ const permissions = config.terminal
   ? new PermissionRegistry({
       office,
       viewers: () => hub.localSize,
-      answerLater: () => !!config.remote?.allow.has('permissions'),
       // Só o Claude Code: a busca da resposta dada no terminal lê o formato do transcript dele.
       transcriptPathOf: (id) => claude.transcriptPathOf(id),
       // Pedidos do hook do Codex: a conta pela pasta CODEX_HOME que ele manda.
@@ -396,7 +394,6 @@ const api = createApiHandler({
   },
   codexHookKey,
   stats,
-  remote: config.remote ? { is: isRemoteRequest, allows: (f) => config.remote!.allow.has(f) } : undefined,
 });
 
 const server = http.createServer();
@@ -450,50 +447,6 @@ server.on('error', (err: NodeJS.ErrnoException) => {
   else log.error(tr('Erro no servidor HTTP: {0}', [errMsg(err)]));
   process.exit(1);
 });
-
-/**
- * Porta remota (celular na rede local): o mesmo app, mas toda requisição passa pelo login (http/remote.ts) antes da
- * API. A porta principal segue só local; quem separa as duas é a porta em que a conexão chegou.
- */
-let remoteListener: RemoteListener | undefined;
-if (config.remote) {
-  const remote = config.remote;
-  const gate = createRemoteGate({
-    config: remote,
-    sessions: new RemoteSessions(loadSecret(join(config.dataDir, 'remote-secret')), remote, Date.now, join(config.dataDir, 'remote-revoked.json')),
-    secure: !!remote.tls,
-    trustProxy: remote.trustProxy,
-    caFile: remote.tls?.caFile,
-  });
-  remoteListener = startRemoteListener(
-    remote,
-    (req, res) => {
-      const url = parseUrl(req);
-      try {
-        if (guard(req, res)) return;
-        if (gate(req, res, url)) return;
-        if (!api(req, res, url) && !brand(req, res, url.pathname)) fallback(req, res, url);
-      } catch (err) {
-        log.warn(tr('Erro ao responder (remoto) {0} {1}: {2}', [req.method, url.pathname, errMsg(err)]));
-        if (!res.headersSent) sendJson(res, 500, { error: tr('erro interno') });
-        else res.destroy();
-      }
-    },
-    log,
-    config.allowedHosts,
-  );
-  remoteListener.server.once('listening', () => {
-    const allow = [...remote.allow].join(', ') || tr('só ver');
-    const where = config.inDocker ? tr('publicada pelo HABBLAUD_REMOTE_BIND') : remote.host;
-    const scheme = remote.tls ? 'HTTPS' : tr('HTTP SEM criptografia (HABBLAUD_REMOTE_INSECURE_HTTP)');
-    log.info(tr('   Acesso remoto: ligado na porta {0} ({1}), {2}, com login; libera: {3}.', [remote.port, where, scheme, allow]));
-    if (remote.trustProxy.size) log.info(tr('   Acesso remoto: confia em {0} como proxy (X-Forwarded-For e X-Forwarded-Proto).', [[...remote.trustProxy].join(', ')]));
-    for (const bad of remote.trustProxyInvalid) log.warn(tr('   Acesso remoto: HABBLAUD_REMOTE_TRUST_PROXY ignorou "{0}" (não é um endereço IP).', [bad]));
-    if (remote.allow.has('spawn') && !spawn) log.warn(tr('   Acesso remoto: "spawn" liberado, mas o Novo agente está desligado (ligue com HABBLAUD_PTY=1).'));
-  });
-} else if (config.remoteWarning) {
-  log.warn(`   ${config.remoteWarning}.`);
-}
 
 server.listen(config.port, config.host, () => {
   const host = config.host === '0.0.0.0' || config.host === '::' ? 'localhost' : config.host;
@@ -573,7 +526,6 @@ function shutdown(signal: string): void {
   ptys?.stopAll();
   names.flush();
   void closeVite?.();
-  remoteListener?.close();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1_500).unref();
 }

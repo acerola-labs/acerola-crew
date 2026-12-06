@@ -11,7 +11,6 @@ import type { Office } from '../model/office';
 import type { CodexLive } from '../sources/codex/live';
 import type { SessionLookup } from '../sources/source';
 import { isJsonContentType, isLoopbackHost } from './guard';
-import type { RemoteFeature } from './remote';
 import { handleSessionsRoute } from './sessions';
 import type { Hub } from './sse';
 import { handleStatsRoute } from './stats';
@@ -91,11 +90,6 @@ export interface ApiDeps {
   projects?: () => Promise<ProjectSize[]>;
   /** Estatísticas do "Meu dia" (GET /api/stats, http/stats.ts). */
   stats?: DayStatsService;
-  /**
-   * Porta remota com login (http/remote.ts): `is` diz se a requisição chegou por ela (já autenticada); `allows`, o que
-   * HABBLAUD_REMOTE_ALLOW libera. Requisição remota nunca vale pelo Host: só pelo que `allows` liberar.
-   */
-  remote?: { is(req: IncomingMessage): boolean; allows(feature: RemoteFeature): boolean };
 }
 
 /** GET /api/agents/:id/terminal (ids nunca contêm '/'). */
@@ -115,22 +109,6 @@ function isLoopbackAddress(addr: string | undefined): boolean {
 }
 
 /** Rotas das mensagens pelo escritório (server/messages/http.ts); /api/mod/summary fica de fora (sem trava). */
-/**
- * Rotas dos hooks, dos plugins e do auxiliar do host: registrar e esperar pedidos de permissão, buscar as mensagens de
- * uma sessão, as rodadas do auxiliar. Só valem pela porta local; pela remota, nem com login (o celular aprova e manda
- * mensagens pelas rotas da página).
- */
-function isLocalOnlyPath(path: string): boolean {
-  return (
-    path === '/api/permissions' ||
-    /^\/api\/permissions\/[^/]+\/wait$/.test(path) ||
-    path === '/api/mod/inbox' ||
-    path === '/api/mod/inbox/ack' ||
-    path.startsWith('/api/codex/') ||
-    path.startsWith('/api/host/')
-  );
-}
-
 function isMessagesPath(path: string): boolean {
   return (
     path === '/api/messages' ||
@@ -262,15 +240,8 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
   const terminals = deps.terminal ? deps.terminals : undefined;
   const codexHook: CodexHookAuth = { key: deps.codexHookKey, check: createProofChecker(deps.codexHookKey), inDocker: deps.inDocker };
 
-  const isRemote = (req: IncomingMessage): boolean => !!deps.remote?.is(req);
-  /**
-   * A trava "pelo próprio computador": na porta local, o Host precisa ser loopback (como antes); na porta remota, só o
-   * que HABBLAUD_REMOTE_ALLOW liberar (`feature` ausente = nunca pela porta remota).
-   */
-  const trusted = (req: IncomingMessage, feature?: RemoteFeature): boolean =>
-    isRemote(req) ? !!feature && !!deps.remote?.allows(feature) : isLoopbackHost(req.headers.host);
-  const denied = (req: IncomingMessage, localMessage: string): string =>
-    isRemote(req) ? tr('não liberado no acesso remoto (veja HABBLAUD_REMOTE_ALLOW)') : localMessage;
+  /** A trava "pelo próprio computador": o Host da requisição precisa ser loopback. */
+  const trusted = (req: IncomingMessage): boolean => isLoopbackHost(req.headers.host);
 
   const methodNotAllowed = (res: ServerResponse, allow: string) => {
     res.setHeader('Allow', allow);
@@ -331,11 +302,6 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
     const method = req.method ?? 'GET';
     const isRead = method === 'GET' || method === 'HEAD';
 
-    if (isRemote(req) && isLocalOnlyPath(path)) {
-      req.resume();
-      sendJson(res, 403, { error: tr('rota só do próprio computador (hooks, plugins e o auxiliar do host)') });
-      return true;
-    }
     if (path === '/api/stream') {
       if (method !== 'GET') methodNotAllowed(res, 'GET');
       else hub.attach(req, res);
@@ -349,18 +315,16 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
     if (path === '/api/health') {
       if (!isRead) methodNotAllowed(res, 'GET');
       else {
-        const remote = isRemote(req);
         sendJson(res, 200, {
           ok: true,
           version: deps.version,
           demo: office.isDemo(),
           docker: deps.inDocker,
-          remote,
-          terminal: !!terminals && (!remote || trusted(req, 'terminal')),
-          permissions: !!deps.permissions && (!remote || trusted(req, 'permissions')),
-          // O terminal interativo (pty) nunca vale pela porta remota.
-          pty: !!deps.pty && !remote,
-          messages: !!deps.messages && (!remote || trusted(req, 'messages')),
+          terminal: !!terminals,
+
+          permissions: !!deps.permissions,
+          pty: !!deps.pty,
+          messages: !!deps.messages,
           codexEvents: !!deps.codexLive,
           sources: deps.sources(),
           accounts: accounts.allEntries().map((a) =>
@@ -375,14 +339,12 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
     if (path === '/api/access') {
       if (!isRead) methodNotAllowed(res, 'GET');
       else {
-        const remote = isRemote(req);
         const access: AccessInfo = {
-          remote,
-          local: !remote && isLoopbackHost(req.headers.host),
-          permissions: !!deps.permissions && trusted(req, 'permissions'),
-          messages: !!deps.messages && trusted(req, 'messages'),
-          terminal: !!terminals && trusted(req, 'terminal'),
-          spawn: !!deps.spawn && trusted(req, 'spawn'),
+          local: isLoopbackHost(req.headers.host),
+          permissions: !!deps.permissions && trusted(req),
+          messages: !!deps.messages && trusted(req),
+          terminal: !!terminals && trusted(req),
+          spawn: !!deps.spawn && trusted(req),
         };
         sendJson(res, 200, access);
       }
@@ -402,8 +364,8 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       if (method !== 'GET') methodNotAllowed(res, 'GET');
       else if (!terminals) {
         sendJson(res, 403, { error: tr('terminal desligado: ele só funciona com o Habblaud acessível apenas pelo próprio computador') });
-      } else if (!trusted(req, 'terminal')) {
-        sendJson(res, 403, { error: denied(req, tr('o terminal só abre pelo próprio computador (http://localhost ou http://127.0.0.1)')) });
+      } else if (!trusted(req)) {
+        sendJson(res, 403, { error: tr('o terminal só abre pelo próprio computador (http://localhost ou http://127.0.0.1)') });
       } else {
         let id: string;
         try {
@@ -420,7 +382,6 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       handleSessionsRoute(req, res, path, {
         history: deps.terminal ? deps.sessions : undefined,
         terminals,
-        trusted: isRemote(req) ? trusted(req, 'terminal') : undefined,
       });
       return true;
     }
@@ -428,18 +389,16 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       // Responder pelo escritório age sobre as sessões: a mesma trava do terminal (bind local + Host local).
       if (!deps.permissions) {
         sendJson(res, 403, { error: tr('responder pelo escritório desligado: só funciona com o Habblaud acessível apenas pelo próprio computador') });
-      } else if (!trusted(req, 'permissions')) {
-        sendJson(res, 403, { error: denied(req, tr('pedidos de permissão só são respondidos pelo próprio computador (http://localhost ou http://127.0.0.1)')) });
+      } else if (!trusted(req)) {
+        sendJson(res, 403, { error: tr('pedidos de permissão só são respondidos pelo próprio computador (http://localhost ou http://127.0.0.1)') });
       } else {
         deps.permissions(req, res, path, codexHook);
       }
       return true;
     }
     if (path === '/api/pty' || path.startsWith('/api/pty/') || AGENT_ACTION_ROUTE.test(path)) {
-      // Executa comandos na máquina: nunca pela porta remota, nem com login (o Host e o endereço de quem conecta não
-      // bastam: o Tailscale chega pelo loopback e o Host se imita).
-      if (isRemote(req)) sendJson(res, 403, { error: tr('o terminal interativo só pode ser usado no próprio computador') });
-      else if (!deps.pty) sendJson(res, 403, { error: tr('terminal interativo desligado (veja o log do servidor)') });
+      // Executa comandos na máquina.
+      if (!deps.pty) sendJson(res, 403, { error: tr('terminal interativo desligado (veja o log do servidor)') });
       else deps.pty(req, res, path);
       return true;
     }
@@ -450,7 +409,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       else if (!deps.terminal) {
         sendJson(res, 403, { error: tr('editar o personagem desligado: só funciona com o Habblaud acessível apenas pelo próprio computador') });
       } else if (!trusted(req)) {
-        sendJson(res, 403, { error: denied(req, tr('o personagem só é editado pelo próprio computador (http://localhost ou http://127.0.0.1)')) });
+        sendJson(res, 403, { error: tr('o personagem só é editado pelo próprio computador (http://localhost ou http://127.0.0.1)') });
       } else {
         let id: string;
         try {
@@ -469,7 +428,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       // publicada, com o endereço do gateway, e só vale com nonce e prova da chave local do hook (verifyHookCall).
       if (method !== 'POST') methodNotAllowed(res, 'POST');
       else if (!trusted(req) || verifyHookCall(req, res, codexHook) === 'denied') {
-        sendJson(res, 403, { error: denied(req, tr('eventos do Codex só são aceitos pelo próprio computador (http://localhost ou http://127.0.0.1; no Docker, com a prova da chave do hook)')) });
+        sendJson(res, 403, { error: tr('eventos do Codex só são aceitos pelo próprio computador (http://localhost ou http://127.0.0.1; no Docker, com a prova da chave do hook)') });
       } else handleCodexEvent(req, res, { live: deps.codexLive, entries: () => accounts.entriesOf('codex') }).catch((err) => fail(res, err));
       return true;
     }
@@ -477,7 +436,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       // Abre uma sessão nova no app do Claude: roda código no computador, então a mesma trava das mensagens.
       const spawn = deps.spawn;
       if (!spawn) sendJson(res, 403, { error: tr('novo agente pelo escritório desligado') });
-      else if (!trusted(req, 'spawn')) sendJson(res, 403, { error: denied(req, tr('agentes novos só são abertos pelo próprio computador (http://localhost)')) });
+      else if (!trusted(req)) sendJson(res, 403, { error: tr('agentes novos só são abertos pelo próprio computador (http://localhost)') });
       else if (path === '/api/spawn' && isRead) sendJson(res, 200, { available: spawn.available(), mode: spawn.mode() });
       else if (path === '/api/spawn/folders') {
         if (!isRead) methodNotAllowed(res, 'GET');
@@ -517,8 +476,8 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       // ou uma mensagem, que continuam com a trava delas ao serem enviados).
       const dictation = deps.dictation;
       if (!dictation) sendJson(res, 403, { error: tr('ditado desligado') });
-      else if (!trusted(req, 'spawn') && !trusted(req, 'messages')) {
-        sendJson(res, 403, { error: denied(req, tr('o ditado só funciona pelo próprio computador (http://localhost)')) });
+      else if (!trusted(req) && !trusted(req)) {
+        sendJson(res, 403, { error: tr('o ditado só funciona pelo próprio computador (http://localhost)') });
       }
       else if (path === '/api/dictation' && isRead) sendJson(res, 200, { available: dictation.available() });
       else if (path === '/api/dictation' && method === 'POST') {
@@ -541,7 +500,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       const deliveries = deps.deliveries;
       if (!deliveries) sendJson(res, 403, { error: tr('entregas desligadas (precisam do terminal: acesso local)') });
       else if (!isRead) methodNotAllowed(res, 'GET');
-      else if (!trusted(req, 'terminal')) sendJson(res, 403, { error: denied(req, tr('as entregas só abrem pelo próprio computador (http://localhost)')) });
+      else if (!trusted(req)) sendJson(res, 403, { error: tr('as entregas só abrem pelo próprio computador (http://localhost)') });
       else if (path === '/api/deliveries') deliveries.list().then((list) => sendJson(res, 200, { deliveries: list }), (err) => fail(res, err));
       else if (path.startsWith('/api/deliveries/file/')) {
         const att = deliveries.attachment(decodeURIComponent(path.slice('/api/deliveries/file/'.length)));
@@ -562,7 +521,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       if (method !== 'POST') methodNotAllowed(res, 'POST');
       else if (!files) sendJson(res, 403, { error: tr('arquivos desligados') });
       else if (!trusted(req) || (!deps.inDocker && !isLoopbackAddress(req.socket.remoteAddress))) {
-        sendJson(res, 403, { error: denied(req, tr('só o auxiliar do próprio computador')) });
+        sendJson(res, 403, { error: tr('só o auxiliar do próprio computador') });
       } else if (path === '/api/host/files/poll') {
         req.resume();
         hostWait(res, url, (ms, signal) => files.pollWait(ms, signal)).then((list) => list && sendJson(res, 200, { files: list }), (err) => fail(res, err));
@@ -582,7 +541,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       if (method !== 'POST') methodNotAllowed(res, 'POST');
       else if (!dictation) sendJson(res, 403, { error: tr('ditado desligado') });
       else if (!trusted(req) || (!deps.inDocker && !isLoopbackAddress(req.socket.remoteAddress))) {
-        sendJson(res, 403, { error: denied(req, tr('só o auxiliar do próprio computador')) });
+        sendJson(res, 403, { error: tr('só o auxiliar do próprio computador') });
       } else if (path === '/api/host/dictation/poll') {
         req.resume();
         hostWait(res, url, (ms, signal) => dictation.pollWait(ms, signal)).then((list) => list && sendJson(res, 200, { dictations: list }), (err) => fail(res, err));
@@ -602,7 +561,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       if (method !== 'POST') methodNotAllowed(res, 'POST');
       else if (!spawn) sendJson(res, 403, { error: tr('novo agente pelo escritório desligado') });
       else if (!trusted(req) || (!deps.inDocker && !isLoopbackAddress(req.socket.remoteAddress))) {
-        sendJson(res, 403, { error: denied(req, tr('só o auxiliar do próprio computador')) });
+        sendJson(res, 403, { error: tr('só o auxiliar do próprio computador') });
       } else if (path === '/api/host/spawn/poll') {
         req.resume();
         sendJson(res, 200, { spawns: spawn.poll() });
@@ -622,8 +581,8 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
         sendJson(res, 403, {
           error: tr('mensagens pelo escritório desligadas: só funcionam com o Habblaud acessível apenas pelo próprio computador (e sem HABBLAUD_MENSAGENS=0)'),
         });
-      } else if (!trusted(req, 'messages')) {
-        sendJson(res, 403, { error: denied(req, tr('mensagens só são mandadas pelo próprio computador (http://localhost ou http://127.0.0.1)')) });
+      } else if (!trusted(req)) {
+        sendJson(res, 403, { error: tr('mensagens só são mandadas pelo próprio computador (http://localhost ou http://127.0.0.1)') });
       } else {
         deps.messages(req, res, path);
       }
@@ -650,7 +609,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       // Como o personagem: a mesma trava do terminal (bind local + Host local).
       if (method !== 'POST') methodNotAllowed(res, 'POST');
       else if (!deps.terminal) sendJson(res, 403, { error: tr('renomear salas desligado: só funciona com o Habblaud acessível apenas pelo próprio computador') });
-      else if (!trusted(req)) sendJson(res, 403, { error: denied(req, tr('renomear salas só pelo próprio computador (http://localhost)')) });
+      else if (!trusted(req)) sendJson(res, 403, { error: tr('renomear salas só pelo próprio computador (http://localhost)') });
       else
         readJson(req)
           .then((body) => {
@@ -674,9 +633,8 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       return true;
     }
     if (path === '/api/demo') {
-      // Liga o modo demonstração para todo mundo: só pelo computador (o celular com login só vê o que foi liberado).
+      // Liga o modo demonstração para todo mundo.
       if (method !== 'POST') methodNotAllowed(res, 'POST');
-      else if (isRemote(req)) sendJson(res, 403, { error: tr('não liberado no acesso remoto (veja HABBLAUD_REMOTE_ALLOW)') });
       else handleDemo(req, res).catch((err) => fail(res, err));
       return true;
     }
