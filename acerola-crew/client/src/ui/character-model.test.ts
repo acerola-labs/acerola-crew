@@ -77,6 +77,7 @@ class EditorElement {
   className = '';
   textContent = '';
   hidden = false;
+  open = false;
   disabled = false;
   value = '';
   private attrs = new Map<string, string>();
@@ -90,6 +91,8 @@ class EditorElement {
   getContext(): null { return null; }
   focus(): void { (document as unknown as { activeElement: EditorElement }).activeElement = this; }
   select(): void {}
+  showModal(): void { this.open = true; }
+  close(): void { this.open = false; }
   click(): void { if (!this.disabled) for (const listener of this.clicks) listener(); }
 }
 
@@ -141,7 +144,7 @@ describe('respostas assíncronas do editor de personagem', () => {
 
         await ui.settle(error);
 
-        expect(ui.editor.el.hidden).toBe(false);
+        expect(ui.editor.el.open).toBe(true);
         expect(ui.button.getAttribute('aria-expanded')).toBe('true');
         expect(ui.input.value).toBe('Rascunho novo');
         expect(ui.error.hidden).toBe(true);
@@ -158,7 +161,7 @@ describe('respostas assíncronas do editor de personagem', () => {
 
       await ui.settle();
 
-      expect(ui.editor.el.hidden).toBe(true);
+      expect(ui.editor.el.open).toBe(false);
       expect(ui.button.getAttribute('aria-expanded')).toBe('false');
       expect(document.activeElement).toBe(ui.button);
       expect(ui.announce).toHaveBeenCalledWith(operation === 'save' ? 'Personagem salvo: a.' : 'O personagem voltou ao sorteio.');

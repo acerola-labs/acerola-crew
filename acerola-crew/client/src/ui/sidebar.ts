@@ -389,10 +389,11 @@ export class Sidebar implements UiComponent {
     const subsCaption = h('span', { class: 'ui-subs__caption' });
     const subsList = h('ul', { class: 'ui-subs__list' });
     const subsWrap = h('div', { class: 'ui-subs', hidden: true }, subsCaption, subsList);
-    // Botão irmão da linha (não dentro dela: botão dentro de botão não vale), sobre o status à direita: aparece com
-    // o mouse em cima (ou foco) e fica aceso enquanto o terminal do agente estiver aberto.
+    // Faixa de baixo do card, irmã da linha (botão dentro de botão não vale): abre o terminal do agente e fica
+    // acesa enquanto ele estiver aberto.
     const term = h('button', { class: 'ui-node__term', type: 'button' });
     term.innerHTML = ICONS.terminal;
+    term.append(h('span', { class: 'ui-node__term-label' }));
     term.addEventListener('click', (e) => {
       e.stopPropagation();
       const id = row.dataset.id;
@@ -428,6 +429,7 @@ export class Sidebar implements UiComponent {
       r.term.classList.toggle('is-on', open);
       r.term.classList.toggle('is-live', live);
       const what = live ? tr('interativo') : tr('ao vivo');
+      setText(r.term.querySelector('.ui-node__term-label')!, open ? tr('Fechar terminal') : tr('Abrir terminal'));
       setTitle(r.term, open ? tr('Fechar o terminal') : tr('Abrir o terminal de {0} ({1})', [a.name, what]));
       setAttr(r.term, 'aria-label', open ? tr('Fechar o terminal de {0}', [a.name]) : tr('Abrir o terminal de {0}', [a.name]));
     }

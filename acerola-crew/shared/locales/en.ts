@@ -229,6 +229,8 @@ export const EN: Readonly<Record<string, string>> = {
   "Seguir": "Follow",
   "Levar a câmera até o agente": "Move the camera to the agent",
   "Centralizar": "Center",
+  "Anterior": "Previous",
+  "Próximo": "Next",
   "Abrir terminal": "Open terminal",
   "Com o plugin crew-permissoes (npm run mod:install), dá para responder as perguntas por aqui.": "With the crew-permissoes plugin (npm run mod:install), you can answer questions from here.",
   "Esta pergunta só se responde no terminal: são {0} perguntas e o escritório mostra {1}.": "This question can only be answered in the terminal: there are {0} questions and the office shows {1}.",
