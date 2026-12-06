@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 import { discoverObservedClaudeDirs } from './accounts/detect';
 import { parseAllowedHosts } from './http/guard';
 import { parseRemoteConfig, type RemoteConfig } from './http/remote';
-import { parseGithubRepo } from './updates/checker';
 import { tr } from '../shared/i18n';
 
 export interface ServerConfig {
@@ -49,9 +48,6 @@ export interface ServerConfig {
   rootDir: string;
   version: string;
   /** Repositório no GitHub ("dono/nome", do campo `repository` do package.json) onde saem as versões novas. */
-  repo?: string;
-  /** Consulta o GitHub atrás de versão nova (server/updates/checker.ts); HABBLAUD_UPDATE_CHECK=0 desliga. */
-  updateCheck: boolean;
   /** Observa as sessões do Codex (sources/codex/); HABBLAUD_CODEX=0 desliga. */
   codex: boolean;
   /** Servidor do OpenCode observado (sources/opencode/); ausente = desligada (sem HABBLAUD_OPENCODE_URL). */
@@ -136,10 +132,10 @@ export function findRoot(from: string): string {
 }
 
 /** Versão e repositório do package.json. */
-function readPackage(rootDir: string): { version: string; repo?: string } {
+function readPackage(rootDir: string): { version: string } {
   try {
     const pkg = JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf8')) as { version?: unknown; repository?: unknown };
-    return { version: typeof pkg.version === 'string' ? pkg.version : '0.0.0', repo: parseGithubRepo(pkg.repository) };
+    return { version: typeof pkg.version === 'string' ? pkg.version : '0.0.0' };
   } catch {
     return { version: '0.0.0' };
   }
@@ -243,8 +239,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     roomTitles: isTruthy(env.HABBLAUD_ROOM_TITLES),
     rootDir,
     version: pkg.version,
-    repo: pkg.repo,
-    updateCheck: !env.HABBLAUD_UPDATE_CHECK?.trim() || isTruthy(env.HABBLAUD_UPDATE_CHECK),
     codex: !env.HABBLAUD_CODEX?.trim() || isTruthy(env.HABBLAUD_CODEX),
     opencode: opencode.config,
     opencodeWarning: opencode.warning,

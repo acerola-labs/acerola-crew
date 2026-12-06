@@ -22,7 +22,6 @@ import type {
   ShellJob,
   SourceInfo,
   TaskItem,
-  UpdateStatus,
 } from '../../shared/types';
 import { SHELL_WAIT_TOOL, SPECIAL, type ShellOutcome } from '../../shared/activity';
 import { nameKey, type AppearanceParts } from '../../shared/appearance';
@@ -78,8 +77,6 @@ export interface OfficeDeps {
    * Ausente = mensagens pelo escritório desligadas (OfficeSnapshot.meta.messages).
    */
   messages?: () => ReadonlySet<string>;
-  /** Verificação de versão nova no GitHub (ver OfficeSnapshot.meta.updates). */
-  updates?: () => UpdateStatus;
   /** Terminais interativos (PtyManager): estado do recurso e os abertos. */
   ptys?: () => { status: PtyStatus; list: PtyInfo[] };
   now?: () => number;
@@ -1082,7 +1079,6 @@ export class Office {
         terminal: this.deps.terminal === true,
         messages: this.deps.messages !== undefined,
         ...(ptys ? { pty: ptys.status } : {}),
-        updates: this.deps.updates?.(),
       },
     };
   }

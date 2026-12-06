@@ -29,9 +29,6 @@ import { loadHeadlessScreen } from './pty/screen';
 import { openMainAgent, SessionHistory } from './sources/history';
 import { HistorySet, SourceSet } from './sources/source';
 import { createPermissionRoutes } from './permissions/http';
-import { NEEDS_YOU, noticePush } from './push/notices';
-import { createPushRoutes } from './push/routes';
-import { createPushService } from './push/service';
 import { PermissionRegistry } from './permissions/registry';
 import { codexAccountOf } from './codex/http';
 import { HOOK_KEY_FILE, loadHookKey } from './codex/key';
@@ -46,7 +43,6 @@ import { CodexHistory } from './sources/codex/history';
 import { CodexSource } from './sources/codex/source';
 import { OpenCodeSource } from './sources/opencode/source';
 import { createBuildReader } from './build';
-import { UpdateChecker } from './updates/checker';
 import { getLocale, tr } from '../shared/i18n';
 import type { PermissionRequestInfo, PlainExplanation } from '../shared/types';
 import { createCliRunner, createOpener, SpawnService } from './spawn/spawn';
@@ -84,15 +80,6 @@ roomAliases.load();
 
 // Office, contas e fontes de agentes se referenciam (avisos de mudança / fontes): ligação tardia.
 const late: { office?: Office; agents?: SourceSet; permissions?: PermissionRegistry; messages?: MessageRegistry; codexAppServer?: CodexAppServerService; ptys?: PtyManager; ptyOff?: string } = {};
-// Versão nova: consulta a release mais recente no GitHub a cada 6 h (HABBLAUD_UPDATE_CHECK=0 desliga).
-const updates = new UpdateChecker({
-  current: config.version,
-  repo: config.repo,
-  enabled: config.updateCheck,
-  file: join(config.dataDir, 'updates.json'),
-  onChange: () => late.office?.markDirty(),
-});
-updates.load();
 const accounts = new AccountsService({
   dirs: config.claudeDirs,
   home: config.home,
@@ -115,7 +102,6 @@ const office = new Office({
   permissions: () => late.permissions?.snapshot() ?? new Map(),
   messages: config.messages ? () => late.messages?.reachable() ?? new Set() : undefined,
   ptys: () => (late.ptys ? { status: late.ptys.status(), list: late.ptys.list() } : { status: { enabled: false, reason: late.ptyOff ?? tr('desligado') }, list: [] }),
-  updates: () => updates.status(),
 });
 // Fontes de agentes, uma por ferramenta (sources/source.ts): a do Claude Code e, depois dela, a do Codex (quando há
 // pastas do Codex; HABBLAUD_CODEX=0 desliga), com o histórico dela no HistorySet abaixo e as contas registradas por
@@ -361,7 +347,6 @@ permissions?.start();
 codexAppServer?.start();
 messages?.start();
 stats.start();
-updates.start();
 const ticker = setInterval(() => {
   try {
     office.tick();
@@ -371,23 +356,6 @@ const ticker = setInterval(() => {
 }, 250);
 
 const projectSizes = createProjectSizes();
-// Notificações push (server/push/): a identidade VAPID vem de HABBLAUD_PUSH_VAPID_PRIVATE ou de
-// <dataDir>/push-vapid.json, gerado na primeira vez a 600. HABBLAUD_PUSH=0 devolve undefined: nenhuma rota
-// /api/push/* existe e a página não mostra a seção.
-const push = createPushService({ dataDir: config.dataDir, env: process.env, log: (msg) => log.info(msg) });
-if (push) {
-  // Único tipo do Habblaud: alguém precisa de você. Extensões registram os seus com push.registerType.
-  push.registerType({ id: NEEDS_YOU, label: tr('Alguém precisa de você'), enabled: true, ttlS: 600, urgency: 'high' });
-  // Os avisos só saem do escritório pelo commit() que o Hub drena, então é no Hub que se escuta (http/sse.ts). O
-  // texto do aviso NÃO atravessa: push/notices.ts monta a notificação a partir do nome do agente e de mais nada.
-  hub.onNotice((n) => {
-    const text = noticePush(n, (id) => office.get(id)?.name);
-    // `.catch()` obrigatório: em Node 22 uma promessa rejeitada sem tratamento mata o processo, e um aviso de nível
-    // `alert` chega a cada agente que pede resposta.
-    if (text) push.notify(NEEDS_YOU, text).catch((err) => log.warn(tr('Falha ao enviar notificação: {0}', [errMsg(err)])));
-  });
-}
-
 const api = createApiHandler({
   renameRoom: (id, name) => {
     const path = office.roomPath(id);
@@ -428,9 +396,7 @@ const api = createApiHandler({
   },
   codexHookKey,
   stats,
-  updates,
   remote: config.remote ? { is: isRemoteRequest, allows: (f) => config.remote!.allow.has(f) } : undefined,
-  push: push ? createPushRoutes(push) : undefined,
 });
 
 const server = http.createServer();
@@ -587,11 +553,6 @@ server.listen(config.port, config.host, () => {
           : tr('   Mensagens ao Codex: sem o binário do Codex (codex no PATH ou HABBLAUD_CODEX_BIN); o auxiliar npm run codex:bridge também serve.'),
     );
   }
-  log.info(
-    updates.enabled
-      ? tr('   Versão nova: verificando as releases de github.com/{0} a cada 6 h.', [config.repo])
-      : tr('   Versão nova: verificação desligada ({0}).', [config.repo ? 'HABBLAUD_UPDATE_CHECK' : tr('package.json sem repositório no GitHub')]),
-  );
 });
 
 let shuttingDown = false;
@@ -610,7 +571,6 @@ function shutdown(signal: string): void {
   permissions?.stop();
   messages?.stop();
   ptys?.stopAll();
-  updates.stop();
   names.flush();
   void closeVite?.();
   remoteListener?.close();
