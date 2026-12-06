@@ -283,7 +283,7 @@
   height: 20px;
   padding: 0 5px;
   border-radius: 5px;
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   border-bottom-width: 2px;
   background: color-mix(in srgb, var(--foreground) 4%, transparent);
   font: 600 11px/1 var(--font-mono);
@@ -832,7 +832,7 @@
   padding: 3px;
   border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
-  border: 1px solid var(--ui-line);
+  border: 0;
 }
 
 .ui-counter {
@@ -938,7 +938,7 @@
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--acc) 14%, transparent), transparent 46%),
     var(--ui-bg-soft);
-  border: 1px solid var(--ui-line);
+  border: 0;
   outline-offset: 2px;
   cursor: default;
 }
@@ -1382,7 +1382,7 @@
   padding: 1px 5px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--scrim) 30%, transparent);
-  border: 1px solid var(--ui-line);
+  border: 0;
   font: 600 11px/1.4 var(--font-mono);
   color: var(--ui-text);
 }
@@ -1401,7 +1401,7 @@
   padding: 2px;
   border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
-  border: 1px solid var(--ui-line);
+  border: 0;
 }
 
 /* ------------------------------------------------------------------ barra lateral */
@@ -1431,9 +1431,8 @@
 .ui-side__head {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 10px 8px;
-  border-block-end: 1px solid var(--ui-line);
+  gap: 10px;
+  padding: 14px 14px 10px;
 }
 
 .ui-side__title {
@@ -1457,11 +1456,11 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 34px;
-  padding: 0 7px 0 10px;
-  border-radius: var(--radius-inner);
-  background: color-mix(in srgb, var(--scrim) 22%, transparent);
-  border: 1px solid var(--ui-line);
+  height: 38px;
+  padding: 0 10px 0 14px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  border: 0;
   color: var(--ui-faint);
   transition: border-color 0.15s;
   cursor: text;
@@ -1517,7 +1516,7 @@
   height: 26px;
   padding: 0 9px 0 5px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line);
+  border: 0;
   background: var(--ui-bg-soft);
   font-size: 12px;
   transition:
@@ -1546,7 +1545,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 8px 8px 10px;
+  padding: 4px 12px 14px;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--muted-foreground) 25%, transparent) transparent;
 }
@@ -1558,8 +1557,9 @@
 }
 
 .ui-room {
-  border-radius: var(--radius-tile);
-  background: var(--ui-bg-soft);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow: hidden;
 }
 
 .ui-room.is-empty {
@@ -1573,8 +1573,8 @@
   flex-direction: column;
   gap: 3px;
   width: 100%;
-  padding: 8px 10px 8px 14px;
-  border-radius: 8px 8px 0 0;
+  padding: 12px 14px 10px;
+  border-radius: 0;
   transition: background-color 0.15s;
 }
 
@@ -1598,16 +1598,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 650 13.5px/1.25 var(--font-ui);
+  font: 800 14px/1.25 var(--font-ui);
 }
 
 .ui-room__count {
   flex: none;
-  min-width: 18px;
-  height: 16px;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  min-width: 20px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
   color: var(--ui-muted);
   font: 700 10.5px/16px var(--font-ui);
   font-variant-numeric: tabular-nums;
@@ -2305,7 +2305,7 @@
   height: 30px;
   border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
-  border: 1px solid var(--ui-line);
+  border: 0;
   font-size: 15px;
 }
 
@@ -2349,7 +2349,7 @@
   overflow: auto;
   border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 28%, transparent);
-  border: 1px solid var(--ui-line);
+  border: 0;
   color: var(--foreground);
   white-space: pre-wrap;
   word-break: break-word;
@@ -2699,8 +2699,8 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  width: 340px;
-  max-height: calc(100vh - var(--top-h) - 24px);
+  width: min(440px, calc(100vw - 16px));
+  max-height: calc(100vh - var(--top-h) - 32px);
   overflow-y: auto;
   padding: 0 0 8px;
   border: 0;
@@ -3157,7 +3157,7 @@
   padding: 24px 24px 28px;
   border-radius: var(--radius-tile);
   background: var(--ui-bg-solid);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   box-shadow: 0 30px 70px color-mix(in srgb, var(--crust) 55%, transparent);
   text-align: center;
   transition:
@@ -3759,7 +3759,7 @@
   padding: 8px 10px;
   border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
-  border: 1px solid var(--ui-line);
+  border: 0;
 }
 
 .ui-shell__head {
@@ -3851,7 +3851,7 @@
   overflow: auto;
   border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 28%, transparent);
-  border: 1px solid var(--ui-line);
+  border: 0;
   color: var(--foreground);
   white-space: pre-wrap;
   word-break: break-word;
@@ -4446,7 +4446,7 @@
 .ui-social__name {
   padding: 1px 7px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line);
+  border: 0;
   background: var(--ui-bg-soft);
   color: var(--ui-text);
   font: 500 12px/1.4 var(--font-ui);
@@ -4587,7 +4587,7 @@
   /* Sem backdrop-filter: com o fundo quase opaco o desfoque não aparece, e ele refazia a tela inteira a cada quadro da
    * rolagem (no celular a conversa não rolava fluida). */
   background: color-mix(in srgb, var(--crust) 96%, transparent);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--scrim) 35%, transparent),
     0 28px 70px color-mix(in srgb, var(--crust) 62%, transparent),
@@ -4830,7 +4830,7 @@
   padding: 5px 9px;
   border-radius: 5px;
   background: color-mix(in srgb, var(--scrim) 30%, transparent);
-  border: 1px solid var(--ui-line);
+  border: 0;
   color: var(--muted-foreground);
 }
 
@@ -5261,7 +5261,7 @@ button.ui-term__think:hover,
   padding: 7px 6px 7px 10px;
   border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 25%, transparent);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   cursor: text;
   transition: border-color 0.15s;
 }
@@ -5330,7 +5330,7 @@ button.ui-term__think:hover,
   max-height: calc(12.5px * 1.4 * 6 + 16px);
   padding: 7px 9px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   background: color-mix(in srgb, var(--scrim) 32%, transparent);
   color: var(--ui-text);
   font: 12.5px/1.4 var(--font-ui);
@@ -5385,7 +5385,7 @@ button.ui-term__think:hover,
   height: 20px;
   padding: 0 5px;
   border-radius: 4px;
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   background: none;
   color: var(--ui-muted);
   font: 11px/1 var(--font-mono);
@@ -5407,7 +5407,7 @@ button.ui-term__think:hover,
   height: 20px;
   padding: 0 6px;
   border-radius: 4px;
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   font: 12px/1 var(--font-mono);
   color: var(--ui-muted);
 }
@@ -5480,7 +5480,7 @@ button.ui-term__think:hover,
 .ui-msg__opt-tag {
   flex: none;
   padding: 0 5px;
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   border-radius: 2px;
   font-size: 10.5px;
   color: var(--ui-faint);
@@ -5593,7 +5593,7 @@ a.ui-md__link:hover {
   position: relative;
   border-radius: 5px;
   background: color-mix(in srgb, var(--scrim) 30%, transparent);
-  border: 1px solid var(--ui-line);
+  border: 0;
 }
 
 .ui-md__lang {
@@ -5639,7 +5639,7 @@ a.ui-md__link:hover {
 .ui-md__tbl th,
 .ui-md__tbl td {
   padding: 3px 10px;
-  border: 1px solid var(--ui-line);
+  border: 0;
   text-align: left;
   vertical-align: top;
   /* Célula quebra a linha só nos espaços; a caixa rola na horizontal se não couber. */
@@ -5779,7 +5779,7 @@ a.ui-md__link:hover {
   padding: 0 2px 0 9px;
   border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 30%, transparent);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   color: var(--ui-faint);
   animation: ui-term-search-in 0.16s var(--ease);
 }
@@ -5903,7 +5903,7 @@ a.ui-md__link:hover {
   padding: 0 5px;
   border-radius: 5px;
   background: color-mix(in srgb, var(--background) 94%, transparent);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   font: 500 11px/1 var(--font-ui);
   color: var(--ui-muted);
   opacity: 0;
@@ -6095,7 +6095,7 @@ a.ui-md__link:hover {
   min-width: 0;
   margin: 0 10px 6px;
   padding: 4px 6px;
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   border-radius: var(--radius-inner);
   background: var(--ui-bg-soft);
   color: var(--ui-text);
@@ -6348,7 +6348,7 @@ html.is-replay #world {
   min-width: 0;
   padding: 0 8px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   background: var(--ui-bg-soft);
   color: var(--ui-text);
   font: 500 12px var(--font-ui);
@@ -6396,7 +6396,7 @@ html.is-replay #world {
   height: 38px;
   border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--scrim) 25%, transparent);
-  border: 1px solid var(--ui-line);
+  border: 0;
 }
 
 .ui-lapse.is-loading .ui-lapse__track {
@@ -6866,7 +6866,7 @@ html.is-replay #world {
   min-height: 52px;
   padding: 7px 9px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   background: color-mix(in srgb, var(--scrim) 32%, transparent);
   color: var(--ui-text);
   font: 12.5px/1.4 var(--font-ui);
@@ -7003,7 +7003,7 @@ html.is-replay #world {
   min-width: 0;
   padding: 5px 9px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   background: color-mix(in srgb, var(--scrim) 32%, transparent);
   color: var(--ui-text);
   font: 12.5px/1.4 var(--font-ui);
@@ -7100,14 +7100,14 @@ html.is-replay #world {
   height: 6px;
   border-radius: 3px;
   background: color-mix(in srgb, var(--scrim) 30%, transparent);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
 }
 
 .ui-snd__range::-moz-range-track {
   height: 6px;
   border-radius: 3px;
   background: color-mix(in srgb, var(--scrim) 30%, transparent);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
 }
 
 .ui-snd__range::-webkit-slider-thumb {
@@ -7150,7 +7150,7 @@ html.is-replay #world {
 .ui-snd__chip {
   height: 26px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line);
+  border: 0;
   background: color-mix(in srgb, var(--scrim) 20%, transparent);
   text-align: center;
   font-size: 12px;
@@ -7248,7 +7248,7 @@ html.is-replay #world {
   min-width: 132px;
   padding: 0 30px 0 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   background: color-mix(in srgb, var(--scrim) 25%, transparent)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cpath fill='%239aa4b8' d='M0 0h2v1H0zM6 0h2v1H6zM1 1h2v1H1zM5 1h2v1H5zM2 2h4v1H2zM3 3h2v1H3z'/%3E%3C/svg%3E")
     no-repeat right 10px center / 8px 5px;
@@ -7332,7 +7332,7 @@ html.is-replay #world {
   min-width: 0;
   padding: 12px 14px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line);
+  border: 0;
   background: var(--ui-bg-soft);
 }
 
@@ -7390,7 +7390,7 @@ html.is-replay #world {
   height: 26px;
   padding: 0 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--ui-line);
+  border: 0;
   background: var(--ui-bg-soft);
   font-size: 12px;
   transition:
@@ -7417,7 +7417,7 @@ html.is-replay #world {
   min-width: 0;
   padding: 14px 16px 16px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line);
+  border: 0;
   background: var(--ui-bg-soft);
 }
 
@@ -7713,9 +7713,8 @@ html.is-replay #world {
   min-width: 0;
   padding: 12px 14px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line);
+  border: 0;
   background: color-mix(in srgb, var(--scrim) 14%, transparent);
-  box-shadow: inset 0 3px 0 var(--acc);
 }
 
 .ui-day__account-head {
@@ -7815,7 +7814,7 @@ html.is-replay #world {
   max-width: 260px;
   padding: 8px 10px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   background: var(--crust);
   box-shadow: 0 10px 28px color-mix(in srgb, var(--crust) 55%, transparent);
   font-size: 12px;
@@ -7866,7 +7865,7 @@ html.is-replay #world {
   grid-column: 1 / -1;
   padding: 28px 16px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line);
+  border: 0;
   background: var(--ui-bg-soft);
   color: var(--ui-muted);
   text-align: center;
@@ -8201,7 +8200,7 @@ html.is-replay #world {
   padding: 10px 12px;
   border-radius: var(--radius-inner);
   background: var(--ui-bg-solid);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   box-shadow: 0 14px 40px color-mix(in srgb, var(--crust) 50%, transparent);
   color: var(--ui-text);
   font: 13px/1.4 var(--font-ui);
@@ -8219,7 +8218,7 @@ html.is-replay #world {
   box-sizing: border-box;
   padding: 6px 8px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   background: var(--ui-bg-soft);
   color: var(--ui-text);
   font: inherit;
@@ -8262,7 +8261,7 @@ html.is-replay #world {
   min-height: 44px;
   padding: 6px 10px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line);
+  border: 0;
   background: var(--ui-bg-soft);
   color: var(--ui-text);
   text-align: left;
@@ -8378,7 +8377,7 @@ html.is-replay #world {
   gap: 8px;
   padding: 4px 4px 4px 4px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line);
+  border: 0;
   background: var(--ui-bg-soft);
 }
 
@@ -8394,7 +8393,7 @@ html.is-replay #world {
   place-items: center;
   font: 600 9px/1 var(--font-ui);
   color: var(--ui-muted);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
 }
 
 .ui-spawn__file-name {
@@ -8500,7 +8499,7 @@ html.is-replay #world {
   height: 30px;
   padding: 0 8px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   background: color-mix(in srgb, var(--scrim) 25%, transparent);
   font: 600 14px/1 var(--font-ui);
   color: var(--ui-text);
@@ -9014,7 +9013,7 @@ html.is-replay #world {
   width: 100%;
   padding: 11px 12px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--ui-line);
+  border: 0;
   background: linear-gradient(180deg, color-mix(in srgb, var(--foreground) 4.5%, transparent), color-mix(in srgb, var(--foreground) 1.5%, transparent));
   color: var(--ui-text);
   text-align: left;
@@ -9117,7 +9116,7 @@ html.is-replay #world {
   border-radius: var(--radius-inner);
   object-fit: cover;
   background: color-mix(in srgb, var(--scrim) 30%, transparent);
-  border: 1px solid var(--ui-line);
+  border: 0;
 }
 
 .ui-deliv-thumb--doc,
@@ -9173,7 +9172,7 @@ html.is-replay #world {
   max-height: calc(100dvh - 48px);
   border-radius: var(--radius-tile);
   background: var(--ui-bg-solid);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   box-shadow: 0 24px 80px color-mix(in srgb, var(--scrim) 55%, transparent);
 }
 
@@ -9565,7 +9564,7 @@ html.is-replay #world {
 .ui-pcity__item {
   padding: 4px 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   background: var(--ui-bg-soft);
   color: var(--ui-text);
   font: 12px/1.3 var(--font-ui);
@@ -9588,7 +9587,7 @@ html.is-replay #world {
   margin: 0 16px 10px;
   overflow-x: auto;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--ui-line);
+  border: 0;
 }
 
 .ui-pcity__canvas {
@@ -9607,7 +9606,7 @@ html.is-replay #world {
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   background: var(--ui-bg-solid);
-  border: 1px solid var(--ui-line-strong);
+  border: 0;
   white-space: nowrap;
   pointer-events: none;
 }
