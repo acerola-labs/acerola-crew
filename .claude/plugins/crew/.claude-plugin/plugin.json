@@ -1,0 +1,11 @@
+{
+  "name": "crew",
+  "displayName": "Crew",
+  "version": "1.0.6",
+  "description": "Liga a sessão ao Crew: grava o uso do plano (5h e semanal) para o escritório, avisa embaixo do prompt quando outra sessão precisa de você e adiciona o comando /crew.",
+  "author": { "name": "Márcio Junior", "url": "https://github.com/marmottajr" },
+  "homepage": "https://github.com/acerola-labs/acerola-crew#readme",
+  "repository": "https://github.com/acerola-labs/acerola-crew",
+  "license": "MIT",
+  "keywords": ["crew", "escritorio", "uso", "rate-limits", "status"]
+}

@@ -40,9 +40,9 @@ describe('i18n', () => {
     expect(tr('{0} e {1}', ['um'])).toBe('um e {1}');
   });
 
-  it('servidor: HABBLAUD_LANG vale para qualquer idioma; do sistema, o inglês não conta', () => {
-    expect(serverLocale({ HABBLAUD_LANG: 'en' }, 'pt-BR')).toBe('en');
-    expect(serverLocale({ HABBLAUD_LANG: 'en-GB', LANG: 'pt_BR.UTF-8' })).toBe('en');
+  it('servidor: CREW_LANG vale para qualquer idioma; do sistema, o inglês não conta', () => {
+    expect(serverLocale({ CREW_LANG: 'en' }, 'pt-BR')).toBe('en');
+    expect(serverLocale({ CREW_LANG: 'en-GB', LANG: 'pt_BR.UTF-8' })).toBe('en');
     // Mac com LANG em inglês e o container sem LANG (Intl en-US): o escritório fica em português.
     expect(serverLocale({ LANG: 'en_US.UTF-8' }, 'en-US')).toBe('pt-BR');
     expect(serverLocale({}, 'en-US')).toBe('pt-BR');

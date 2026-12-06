@@ -16,14 +16,14 @@ export const QUOTA_THRESHOLDS = [80, 95] as const;
 /** Diferença de `resetsAt` até a qual duas leituras ainda são o mesmo ciclo. */
 export const CYCLE_TOLERANCE_MS = 10 * 60_000;
 /** Chave do `localStorage` com o estado dos ciclos. */
-export const QUOTA_KEY = 'habblaud:quota-alerts';
+export const QUOTA_KEY = 'crew:quota-alerts';
 
 /** Um ciclo gravado: o resetsAt que o identifica e os limiares já tratados (avisados ou só registrados). */
 export interface QuotaCycle {
   resetsAt: number;
   done: QuotaThreshold[];
 }
-/** `localStorage` `habblaud:quota-alerts`: chave `${accountId}|${window}`. No máximo 40 entradas. */
+/** `localStorage` `crew:quota-alerts`: chave `${accountId}|${window}`. No máximo 40 entradas. */
 export type QuotaState = Record<string, QuotaCycle>;
 /** Só em memória: último percentual válido visto por esta página, por `${accountId}|${window}`. */
 export type QuotaLast = Record<string, number>;

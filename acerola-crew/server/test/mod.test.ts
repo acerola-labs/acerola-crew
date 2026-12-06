@@ -1,6 +1,6 @@
 // Plugins do Claude Code no próprio repositório (.claude/.claude-plugin/marketplace.json + .claude/plugins/): versões alinhadas
 // com o package.json e estrutura que o Claude Code consegue carregar. O comportamento dos mods em si é
-// testado pelo Claude Code (`claude plugin test` em .claude/plugins/habblaud e .claude/plugins/habblaud-mensagens); aqui fica o que o
+// testado pelo Claude Code (`claude plugin test` em .claude/plugins/crew e .claude/plugins/crew-mensagens); aqui fica o que o
 // vitest consegue conferir sem o Claude Code: arquivos, versões, o hook de permissão do plugin rodando de verdade.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -13,7 +13,7 @@ const ROOT = resolve(__dirname, '../..');
 /** A .claude/ do repositório: a raiz do marketplace. */
 const CLAUDE = resolve(ROOT, '..', '.claude');
 const SH = posixShell();
-const PLUGINS = ['habblaud', 'habblaud-permissoes', 'habblaud-mensagens'];
+const PLUGINS = ['crew', 'crew-permissoes', 'crew-mensagens'];
 
 type Rec = Record<string, unknown>;
 
@@ -57,8 +57,8 @@ describe('marketplace e plugins do Claude Code', () => {
     }
   });
 
-  it('marketplace "habblaud" com os três plugins, cada um numa pasta que existe e com o mesmo nome', () => {
-    expect(market.name).toBe('habblaud');
+  it('marketplace "crew" com os três plugins, cada um numa pasta que existe e com o mesmo nome', () => {
+    expect(market.name).toBe('crew');
     expect(entries.map((e) => e.name)).toEqual(PLUGINS);
     for (const e of entries) {
       const source = String(e.source);
@@ -86,12 +86,12 @@ describe('marketplace e plugins do Claude Code', () => {
         expect(existsSync(join(dir, path!)), path).toBe(true);
       }
     }
-    expect(claudeJson('plugins/habblaud/hooks/hooks.json').modules).toEqual(['./register.ts']);
-    expect(claudeJson('plugins/habblaud-mensagens/hooks/hooks.json').modules).toEqual(['./register.ts']);
+    expect(claudeJson('plugins/crew/hooks/hooks.json').modules).toEqual(['./register.ts']);
+    expect(claudeJson('plugins/crew-mensagens/hooks/hooks.json').modules).toEqual(['./register.ts']);
   });
 
   it('os mods só importam arquivos deles mesmos e tipos de "claude-code" (regra do Claude Code)', () => {
-    for (const mod of ['habblaud', 'habblaud-mensagens']) {
+    for (const mod of ['crew', 'crew-mensagens']) {
       for (const spec of importsOf(join(CLAUDE, `plugins/${mod}/hooks/register.ts`))) {
         expect(spec === 'claude-code' || spec.startsWith('./') || spec.startsWith('../'), `${mod}: ${spec}`).toBe(true);
       }
@@ -99,11 +99,11 @@ describe('marketplace e plugins do Claude Code', () => {
   });
 });
 
-describe('plugin habblaud-permissoes', () => {
-  const dir = join(CLAUDE, 'plugins/habblaud-permissoes');
-  const hooks = settingsHooks(claudeJson('plugins/habblaud-permissoes/hooks/hooks.json'));
+describe('plugin crew-permissoes', () => {
+  const dir = join(CLAUDE, 'plugins/crew-permissoes');
+  const hooks = settingsHooks(claudeJson('plugins/crew-permissoes/hooks/hooks.json'));
 
-  // No plugin a espera vem do ambiente (HABBLAUD_PERMISSION_TIMEOUT), não do comando: o tempo limite do Claude Code
+  // No plugin a espera vem do ambiente (CREW_PERMISSION_TIMEOUT), não do comando: o tempo limite do Claude Code
   // precisa caber a maior espera que o hook aceita, senão ele mata o hook antes (era 330 s e cortava em 5 min; a espera vai até 24 h).
   it('hook PermissionRequest, matcher "*", mensagem de espera e tempo limite que cabe a espera máxima', () => {
     expect(hooks).toHaveLength(1);
@@ -132,7 +132,7 @@ describe('plugin habblaud-permissoes', () => {
     const r = spawnSync(SH!, ['-c', String(hooks[0]?.hook.command)], {
       input,
       encoding: 'utf8',
-      env: { PATH: `${dirname(process.execPath)}${delimiter}${process.env.PATH ?? ''}`, CLAUDE_PLUGIN_ROOT: dir, HABBLAUD_PORT: '1' },
+      env: { PATH: `${dirname(process.execPath)}${delimiter}${process.env.PATH ?? ''}`, CLAUDE_PLUGIN_ROOT: dir, CREW_PORT: '1' },
       timeout: 10_000,
     });
     expect(r.status).toBe(0);

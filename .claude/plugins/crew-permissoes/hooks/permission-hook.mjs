@@ -3,8 +3,8 @@
 // do Claude Code ("Do you want to…") e responder as perguntas do AskUserQuestion. Chega à sessão de um
 // destes jeitos (este arquivo é a fonte única dos dois):
 //
-// - plugin `habblaud-permissoes` do marketplace do repositório (Claude Code 2.1.287+): o hooks.json ao
-//   lado roda `node "${CLAUDE_PLUGIN_ROOT}/hooks/permission-hook.mjs"`, com a porta vinda de HABBLAUD_PORT.
+// - plugin `crew-permissoes` do marketplace do repositório (Claude Code 2.1.287+): o hooks.json ao
+//   lado roda `node "${CLAUDE_PLUGIN_ROOT}/hooks/permission-hook.mjs"`, com a porta vinda de CREW_PORT.
 //   O Claude Code copia SÓ a pasta do plugin para o cache de plugins: por isso nada de imports fora de
 //   `node:*` aqui.
 //
@@ -15,7 +15,7 @@
 //    (recurso desligado) ou disser que não há página aberta ou que não conhece a sessão, sai na hora,
 //    sem decidir: o terminal segue normal;
 // 3. senão, espera a decisão em GET /api/permissions/:id/wait (respostas de até 25 s, em laço) até o
-//    tempo limite (padrão 5 min: --timeout <s> ou HABBLAUD_PERMISSION_TIMEOUT);
+//    tempo limite (padrão 5 min: --timeout <s> ou CREW_PERMISSION_TIMEOUT);
 // 4. aprovado/recusado: imprime a decisão (hookSpecificOutput.decision). Pergunta respondida: aprova
 //    a chamada com a entrada ORIGINAL mais `answers` ({texto da pergunta: rótulos escolhidos}, como a
 //    documentação dos hooks manda responder o AskUserQuestion); a página escolhe por posição e os textos
@@ -23,7 +23,7 @@
 //    vale o que você responder no terminal.
 //
 // Regras: Node puro (22+), sem dependências; nunca trava nem quebra a sessão (todo erro = sair sem
-// decidir). Só fala com 127.0.0.1. HABBLAUD_HOOK_DEBUG=1 escreve o que acontece no stderr.
+// decidir). Só fala com 127.0.0.1. CREW_HOOK_DEBUG=1 escreve o que acontece no stderr.
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -44,16 +44,16 @@ const MAX_BODY = 200_000;
 /** Ferramenta das perguntas ao usuário: a resposta é uma escolha (decisão `answer`), não aprovar/recusar. */
 const ASK_TOOL = 'AskUserQuestion';
 
-const debug = process.env.HABBLAUD_HOOK_DEBUG === '1' ? (msg) => process.stderr.write(`[habblaud-hook] ${msg}\n`) : () => {};
+const debug = process.env.CREW_HOOK_DEBUG === '1' ? (msg) => process.stderr.write(`[crew-hook] ${msg}\n`) : () => {};
 
-/** Porta e tempo limite: argumentos (--port, --timeout) ou ambiente (HABBLAUD_PORT, HABBLAUD_PERMISSION_TIMEOUT). */
+/** Porta e tempo limite: argumentos (--port, --timeout) ou ambiente (CREW_PORT, CREW_PERMISSION_TIMEOUT). */
 export function parseOptions(argv, env = process.env) {
   const arg = (name) => {
     const i = argv.indexOf(`--${name}`);
     return i >= 0 ? argv[i + 1] : undefined;
   };
-  const port = Number.parseInt(arg('port') ?? env.HABBLAUD_PORT ?? '', 10);
-  const timeout = Number(arg('timeout') ?? env.HABBLAUD_PERMISSION_TIMEOUT ?? '');
+  const port = Number.parseInt(arg('port') ?? env.CREW_PORT ?? '', 10);
+  const timeout = Number(arg('timeout') ?? env.CREW_PERMISSION_TIMEOUT ?? '');
   return {
     port: Number.isInteger(port) && port > 0 && port < 65_536 ? port : DEFAULT_PORT,
     timeoutMs: (Number.isFinite(timeout) && timeout > 0 ? Math.min(MAX_TIMEOUT_S, Math.max(MIN_TIMEOUT_S, timeout)) : DEFAULT_TIMEOUT_S) * 1_000,

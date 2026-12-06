@@ -219,7 +219,7 @@ export interface AgentInfo {
    */
   permission?: PermissionRequestInfo;
   /**
-   * Dá para mandar mensagem a este agente pelo Crew (só principais): a sessão tem o plugin habblaud-mensagens
+   * Dá para mandar mensagem a este agente pelo Crew (só principais): a sessão tem o plugin crew-mensagens
    * e perguntou pela caixa de entrada há pouco. Ver POST /api/messages.
    */
   canMessage?: boolean;
@@ -303,8 +303,8 @@ export interface AccountUsage {
   sevenDaySonnet?: UsageWindow;
   /**
    * Origem dos números (todas são arquivos locais gravados pela própria ferramenta):
-   * - 'statusline': capturado ao vivo e gravado em ~/.habblaud/usage/<conta>.json pelo mod do Crew
-   *   (mod/habblaud, recomendado) (campo rate_limits do statusline);
+   * - 'statusline': capturado ao vivo e gravado em ~/.crew/usage/<conta>.json pelo mod do Crew
+   *   (mod/crew, recomendado) (campo rate_limits do statusline);
    * - 'cache': `cachedUsageUtilization` gravado pelo próprio Claude Code (atualiza quando alguém roda /usage);
    * - 'codex': `rate_limits` dos arquivos de sessão do Codex (só se renovam enquanto alguma sessão roda).
    */
@@ -376,7 +376,7 @@ export interface OfficeSnapshot {
      */
     terminal?: boolean;
     /**
-     * Mensagens pelo escritório ligadas (POST /api/messages): a mesma trava do terminal e HABBLAUD_MENSAGENS sem
+     * Mensagens pelo escritório ligadas (POST /api/messages): a mesma trava do terminal e CREW_MENSAGENS sem
      * desligar. Quem recebe agora diz AgentInfo.canMessage. Ausente/false = recurso desligado.
      */
     messages?: boolean;
@@ -443,8 +443,8 @@ export interface AgentDetail {
 // ------------------------------------------------------------------ mod do Claude Code
 
 /**
- * Resposta de GET /api/mod/summary: o mínimo que o mod do Claude Code (mod/habblaud) precisa para a linha
- * "precisa de você" embaixo do prompt e para o comando /habblaud. Só agentes reais (o demo fica de fora)
+ * Resposta de GET /api/mod/summary: o mínimo que o mod do Claude Code (mod/crew) precisa para a linha
+ * "precisa de você" embaixo do prompt e para o comando /crew. Só agentes reais (o demo fica de fora)
  * e presentes (sem quem já encerrou ou entregou); com `?session=` (e `?account=`), sem a própria sessão
  * de quem pergunta: o agente principal dela e os subagentes.
  */
@@ -629,7 +629,7 @@ export type PlainRisk = 'baixo' | 'medio' | 'alto';
 
 /**
  * Explicação em linguagem de leigo de um pedido de permissão (shared/explain.ts): o que o agente quer fazer e onde,
- * em palavras (nunca só o caminho cru), o risco de aprovar e por quê. Montada sem modelo de IA; HABBLAUD_EXPLICAR=claude
+ * em palavras (nunca só o caminho cru), o risco de aprovar e por quê. Montada sem modelo de IA; CREW_EXPLICAR=claude
  * refina o `what` com o Claude Code local (server/permissions/explain-claude.ts), sem mudar o risco.
  */
 export interface PlainExplanation {
@@ -640,13 +640,13 @@ export interface PlainExplanation {
   risk: PlainRisk;
   /** "Logo antes, o agente estava: rodando testes." */
   context?: string;
-  /** O `what` foi refinado pelo Claude Code local (HABBLAUD_EXPLICAR=claude). */
+  /** O `what` foi refinado pelo Claude Code local (CREW_EXPLICAR=claude). */
   refined?: boolean;
 }
 
 /**
  * Pedido de permissão pendente que dá para responder pelo Crew: o hook PermissionRequest do Claude Code
- * (mod/habblaud-permissoes/hooks/permission-hook.mjs) o registra e fica esperando a decisão. Só existe com bind local (a mesma
+ * (mod/crew-permissoes/hooks/permission-hook.mjs) o registra e fica esperando a decisão. Só existe com bind local (a mesma
  * trava do terminal) e com alguma página do Crew aberta.
  * No snapshot vai sem `input` (os argumentos completos só saem por GET /api/permissions/:id, com acesso
  * local); os pedidos fictícios do demo já vêm com ele.
@@ -766,7 +766,7 @@ export interface PtyInfo {
   exitCode?: number;
 }
 
-/** Mensagem entregue ao plugin habblaud-mensagens (POST /api/mod/inbox). */
+/** Mensagem entregue ao plugin crew-mensagens (POST /api/mod/inbox). */
 export interface InboxMessage {
   id: string;
   /** O texto como foi digitado: o plugin o manda à sessão como se você o tivesse digitado. */
@@ -774,7 +774,7 @@ export interface InboxMessage {
 }
 
 /**
- * Comando de barra que uma sessão do Claude Code tem (o plugin habblaud-mensagens manda a lista junto da pergunta
+ * Comando de barra que uma sessão do Claude Code tem (o plugin crew-mensagens manda a lista junto da pergunta
  * pela caixa de entrada; a página a busca em GET /api/messages/commands/:agentId para o menu da caixa de mensagem).
  */
 export interface SessionCommand {

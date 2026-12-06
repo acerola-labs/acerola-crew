@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { describeMessage, panelCommandReason, rankFiles, slashCommandOf } from './messages';
 
 describe('comandos de barra', () => {
-  it('lê o comando como o plugin habblaud-mensagens: barra no começo, nome até o primeiro espaço, resto como argumentos', () => {
+  it('lê o comando como o plugin crew-mensagens: barra no começo, nome até o primeiro espaço, resto como argumentos', () => {
     expect(slashCommandOf('/compact')).toEqual({ command: 'compact', args: '' });
     expect(slashCommandOf('/model  opus 4 \n')).toEqual({ command: 'model', args: 'opus 4' });
-    expect(slashCommandOf('/habblaud:status')).toEqual({ command: 'habblaud:status', args: '' });
+    expect(slashCommandOf('/crew:status')).toEqual({ command: 'crew:status', args: '' });
     expect(slashCommandOf('roda o /compact depois')).toBeUndefined();
     expect(slashCommandOf(' /compact')).toBeUndefined();
     expect(slashCommandOf('/ compact')).toBeUndefined();

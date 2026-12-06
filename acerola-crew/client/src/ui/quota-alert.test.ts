@@ -105,7 +105,7 @@ describe('decideQuota', () => {
     expect(a).toEqual(b);
     expect(a.notify).toBe(95);
     expect(cycle.done).toEqual([80]);
-    expect(QUOTA_KEY).toBe('habblaud:quota-alerts');
+    expect(QUOTA_KEY).toBe('crew:quota-alerts');
   });
 });
 

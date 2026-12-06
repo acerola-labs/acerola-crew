@@ -5,18 +5,18 @@
 //   npm run codex:status      # mostra, por pasta, se os grupos estão lá e se o Crew está respondendo
 //   (opções: --dry-run, --conta <id>, --port <n>, --espera <s>)
 //
-// O hook (.claude/plugins/habblaud-codex/hook.mjs) manda ao escritório o que as sessões do Codex fazem (SessionStart,
+// O hook (.claude/plugins/crew-codex/hook.mjs) manda ao escritório o que as sessões do Codex fazem (SessionStart,
 // UserPromptSubmit, PreToolUse, PostToolUse, Stop, SubagentStart, SubagentStop, SessionEnd) e deixa aprovar ou recusar
 // pelo escritório os pedidos de aprovação (PermissionRequest): o Codex espera o hook por até a espera configurada
 // (padrão 25 s) e, sem decisão, segue a aprovação normal no terminal.
 //
-// Pastas: as mesmas contas do Codex que o servidor acompanha: HABBLAUD_CODEX_DIRS (lista separada por vírgula;
+// Pastas: as mesmas contas do Codex que o servidor acompanha: CREW_CODEX_DIRS (lista separada por vírgula;
 // substitui tudo) ou CODEX_HOME e as pastas ~/.codex* do Codex (isCodexHome). Pasta do Claude Code nunca é tocada.
 //
 // Em <pasta>/hooks.json ({description?, hooks: {<Evento>: [{matcher?, hooks: [handler]}]}}) só mudam as listas dos
 // eventos acima: entra, no FIM da lista de cada um, um grupo sem matcher com o handler
-// {type: "command", command: 'node "<Crew>/.claude/plugins/habblaud-codex/hook.mjs"', ...}. O resto do arquivo fica como
-// está. Antes de gravar, uma cópia vai para hooks.json.habblaud-backup-<data>.
+// {type: "command", command: 'node "<Crew>/.claude/plugins/crew-codex/hook.mjs"', ...}. O resto do arquivo fica como
+// está. Antes de gravar, uma cópia vai para hooks.json.crew-backup-<data>.
 //
 // Windows: o Codex roda cada hook como `pwsh.exe -NoProfile -Command "<comando>"` (sem shell configurado, `cmd /C`).
 // O comando gravado é `node "<caminho com />"`, que roda no PowerShell, no cmd e no sh. Com um Node escolhido
@@ -30,7 +30,7 @@
 // - sempre ACRESCENTA no fim e, ao atualizar, troca o handler do Crew NO MESMO lugar: os grupos de outros apps
 //   (ex.: o Orca) nunca mudam de posição nem de conteúdo; uma cópia repetida do Crew só sai se isso não mudar a
 //   posição de nenhum handler de outro app (senão fica, com aviso);
-// - usa um comando sem opções e valores fixos (porta e espera ficam em ~/.habblaud/codex-hook.json, que o hook lê):
+// - usa um comando sem opções e valores fixos (porta e espera ficam em ~/.crew/codex-hook.json, que o hook lê):
 //   mudar a porta não pede aprovação nova; mudar a espera muda o timeout do PermissionRequest e pede.
 // Rodar de novo não duplica (o grupo do Crew é reconhecido pelo comando).
 import { execFileSync } from 'node:child_process';
@@ -44,9 +44,9 @@ import { quotePath, readSettings, tildify, writeSettings, type Settings } from '
 import { tr } from '../../shared/i18n';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const HOOK_SCRIPT = join(ROOT, '..', '.claude', 'plugins', 'habblaud-codex', 'hook.mjs');
+export const HOOK_SCRIPT = join(ROOT, '..', '.claude', 'plugins', 'crew-codex', 'hook.mjs');
 /** O hook do Crew é reconhecido pelo caminho do script no comando (em qualquer pasta do repositório). */
-const HOOK_MARK = /habblaud-codex[\\/]+hook\.mjs/;
+const HOOK_MARK = /crew-codex[\\/]+hook\.mjs/;
 export const DEFAULT_PORT = 4747;
 export const DEFAULT_WAIT_S = 25;
 export const MIN_WAIT_S = 5;
@@ -62,14 +62,14 @@ export const SESSION_END_TIMEOUT_S = 1;
 /** Folga do tempo limite do PermissionRequest sobre a espera (node subindo, evento e registro; o hook desiste antes). */
 export const PERMISSION_SLACK_S = 10;
 export const STATUS_MESSAGE = tr('Aguardando resposta no Crew…');
-/** Configuração lida pelo hook (porta e espera), em ~/.habblaud. */
+/** Configuração lida pelo hook (porta e espera), em ~/.crew. */
 export const CONFIG_NAME = 'codex-hook.json';
 
 /** Versão mínima do Node para o hook (o mesmo `engines` do Crew, na parte que importa: fetch e AbortSignal). */
 export const MIN_NODE_MAJOR = 22;
 
 const USAGE = tr(
-  'Uso: npm run codex:<install|uninstall|status> [-- opções]\n\n  install     acrescenta os hooks do Crew no hooks.json de cada pasta do Codex (faz backup antes)\n  uninstall   tira os hooks do Crew de cada pasta (os outros hooks ficam)\n  status      mostra se os hooks estão lá e se o Crew está respondendo\n\nOpções:\n  --dry-run        mostra o que mudaria, sem gravar nada\n  --conta <id>     só a pasta desta conta (o nome da pasta, ex.: .codex)\n  --port <n>       porta do Crew (padrão: HABBLAUD_PORT ou {0})\n  --espera <s>     quanto o Codex espera sua resposta no Crew antes de pedir a aprovação no terminal\n                   (padrão: {1} s; entre {2} e {3})\n  --node <caminho> o Node {4}+ que roda os hooks (padrão: o `node` que o Codex acha, se for {5}+: o do shell\n                   de login no macOS/Linux, o do PATH no Windows; senão o primeiro {6}+ entre /opt/homebrew/bin,\n                   /usr/local/bin e o deste comando; no Windows, o deste comando, na forma do PowerShell)\n  -h, --help       mostra esta ajuda\n\nPastas: HABBLAUD_CODEX_DIRS (lista separada por vírgula) ou CODEX_HOME e as pastas ~/.codex* do Codex.\nDepois de instalar, abra o Codex e aprove os hooks do Crew em /hooks.',
+  'Uso: npm run codex:<install|uninstall|status> [-- opções]\n\n  install     acrescenta os hooks do Crew no hooks.json de cada pasta do Codex (faz backup antes)\n  uninstall   tira os hooks do Crew de cada pasta (os outros hooks ficam)\n  status      mostra se os hooks estão lá e se o Crew está respondendo\n\nOpções:\n  --dry-run        mostra o que mudaria, sem gravar nada\n  --conta <id>     só a pasta desta conta (o nome da pasta, ex.: .codex)\n  --port <n>       porta do Crew (padrão: CREW_PORT ou {0})\n  --espera <s>     quanto o Codex espera sua resposta no Crew antes de pedir a aprovação no terminal\n                   (padrão: {1} s; entre {2} e {3})\n  --node <caminho> o Node {4}+ que roda os hooks (padrão: o `node` que o Codex acha, se for {5}+: o do shell\n                   de login no macOS/Linux, o do PATH no Windows; senão o primeiro {6}+ entre /opt/homebrew/bin,\n                   /usr/local/bin e o deste comando; no Windows, o deste comando, na forma do PowerShell)\n  -h, --help       mostra esta ajuda\n\nPastas: CREW_CODEX_DIRS (lista separada por vírgula) ou CODEX_HOME e as pastas ~/.codex* do Codex.\nDepois de instalar, abra o Codex e aprove os hooks do Crew em /hooks.',
   [DEFAULT_PORT, DEFAULT_WAIT_S, MIN_WAIT_S, MAX_WAIT_S, MIN_NODE_MAJOR, MIN_NODE_MAJOR, MIN_NODE_MAJOR],
 );
 
@@ -236,7 +236,7 @@ function canonical(v: unknown): string {
 
 /** Caminho do script num comando instalado (entre aspas duplas ou simples, ou sem aspas). */
 export function scriptPathOf(command: string): string | undefined {
-  const m = /("[^"]*habblaud-codex[\\/]+hook\.mjs"|'(?:[^']|'\\'')*habblaud-codex[\\/]+hook\.mjs'|\S*habblaud-codex[\\/]+hook\.mjs)/.exec(command);
+  const m = /("[^"]*crew-codex[\\/]+hook\.mjs"|'(?:[^']|'\\'')*crew-codex[\\/]+hook\.mjs'|\S*crew-codex[\\/]+hook\.mjs)/.exec(command);
   if (!m) return undefined;
   const q = m[1];
   if (q.startsWith('"')) return q.slice(1, -1);
@@ -448,7 +448,7 @@ function stuckDuplicates(events: string[]): string[] {
 }
 
 /**
- * Pastas do Codex: as MESMAS que o servidor acompanha (discoverCodexDirs da fonte do Codex: HABBLAUD_CODEX_DIRS, que
+ * Pastas do Codex: as MESMAS que o servidor acompanha (discoverCodexDirs da fonte do Codex: CREW_CODEX_DIRS, que
  * substitui tudo, ou CODEX_HOME e as pastas ~/.codex* com cara de Codex; ~/.codex primeiro). Pasta do Claude Code
  * listada por engano fica de fora (`refused`).
  */
@@ -507,7 +507,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
   let command: RunOptions['command'] | undefined;
   let dryRun = false;
   let account: string | undefined;
-  const envPort = Number.parseInt(env.HABBLAUD_PORT ?? '', 10);
+  const envPort = Number.parseInt(env.CREW_PORT ?? '', 10);
   let port = Number.isInteger(envPort) && envPort > 0 && envPort < 65_536 ? envPort : DEFAULT_PORT;
   let waitS = DEFAULT_WAIT_S;
   let node: string | undefined;
@@ -535,7 +535,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
 }
 
 export function configPath(home: string): string {
-  return join(home, '.habblaud', CONFIG_NAME);
+  return join(home, '.crew', CONFIG_NAME);
 }
 
 /** Configuração gravada para o hook (undefined = não existe ou ilegível). */
@@ -556,7 +556,7 @@ export function readHookConfig(home: string): Partial<HookConfig> | undefined {
 function writeHookConfig(home: string, cfg: HookConfig): boolean {
   const cur = readHookConfig(home);
   if (cur?.port === cfg.port && cur.permissionTimeoutS === cfg.permissionTimeoutS) return false;
-  mkdirSync(join(home, '.habblaud'), { recursive: true });
+  mkdirSync(join(home, '.crew'), { recursive: true });
   writeFileSync(configPath(home), `${JSON.stringify(cfg, null, 2)}\n`, { mode: 0o644 });
   return true;
 }
@@ -581,7 +581,7 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
     out(
       opts.account
         ? tr('Nenhuma pasta do Codex com o nome {0} (pastas encontradas: {1}).', [opts.account, found.dirs.map((d) => basename(d)).join(', ') || tr('nenhuma')])
-        : tr('Nenhuma pasta do Codex encontrada (~/.codex ou CODEX_HOME). Use HABBLAUD_CODEX_DIRS se ela estiver em outro lugar.'),
+        : tr('Nenhuma pasta do Codex encontrada (~/.codex ou CODEX_HOME). Use CREW_CODEX_DIRS se ela estiver em outro lugar.'),
     );
     return 1;
   }
@@ -720,14 +720,14 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
     out(
       cfg
         ? tr('Configuração do hook ({0}): porta {1}, espera {2} s.', [cfgFile, cfg.port ?? DEFAULT_PORT, cfg.permissionTimeoutS ?? DEFAULT_WAIT_S])
-        : tr('Configuração do hook ({0}): não existe (o hook usa HABBLAUD_PORT ou a porta {1} e espera {2} s).', [cfgFile, DEFAULT_PORT, DEFAULT_WAIT_S]),
+        : tr('Configuração do hook ({0}): não existe (o hook usa CREW_PORT ou a porta {1} e espera {2} s).', [cfgFile, DEFAULT_PORT, DEFAULT_WAIT_S]),
     );
     const port = cfg?.port ?? opts.port;
     const health = await (ctx.health ?? fetchHealth)(port);
     if (!health) out(tr('Crew em http://127.0.0.1:{0}: fora do ar (com ele parado, os hooks saem na hora e o Codex segue normal).', [port]));
     else {
       const events = health.codexEvents ? tr('recebendo os eventos do Codex') : tr('no ar, mas sem a fonte do Codex (os eventos são ignorados)');
-      const perms = health.permissions ? tr('aprovar pelo escritório ligado (com alguma página aberta)') : tr('aprovar pelo escritório desligado (porta exposta na rede ou HABBLAUD_TERMINAL=0)');
+      const perms = health.permissions ? tr('aprovar pelo escritório ligado (com alguma página aberta)') : tr('aprovar pelo escritório desligado (porta exposta na rede ou CREW_TERMINAL=0)');
       out(tr('Crew em http://127.0.0.1:{0}: {1}; {2}.', [port, events, perms]));
     }
     out(tr('Confiança: o Codex só roda um hook novo ou alterado depois que você o aprova; confira em /hooks dentro do Codex.'));
@@ -757,7 +757,7 @@ export async function run(opts: RunOptions, ctx: RunContext): Promise<number> {
     }
     out(tr('Para desfazer: npm run codex:uninstall'));
   }
-  if (opts.command === 'uninstall' && changed) out(tr('A configuração em ~/.habblaud/codex-hook.json fica (só o hook a lê).'));
+  if (opts.command === 'uninstall' && changed) out(tr('A configuração em ~/.crew/codex-hook.json fica (só o hook a lê).'));
   return failures ? 1 : 0;
 }
 

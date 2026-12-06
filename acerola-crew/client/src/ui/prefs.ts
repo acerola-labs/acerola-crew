@@ -1,11 +1,11 @@
-// Preferências da interface, persistidas em localStorage ('habblaud:prefs').
+// Preferências da interface, persistidas em localStorage ('crew:prefs').
 // Puro: o armazenamento é injetado (testável em node).
 import { DEFAULT_SOUND_SETTINGS, sanitizeSoundSettings, type SoundSettings } from '../audio/scheduler';
 import type { Dismissal } from './dismiss';
 import type { CoreLayout, DaylightMode, WorldOptions } from '../world/api';
 import { DEFAULT_WORLD_OPTIONS } from '../world/api';
 
-export const PREFS_KEY = 'habblaud:prefs';
+export const PREFS_KEY = 'crew:prefs';
 
 export interface UiPrefs {
   showNames: boolean;

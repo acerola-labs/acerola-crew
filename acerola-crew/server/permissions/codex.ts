@@ -1,4 +1,4 @@
-// Pedidos de aprovação do Codex (hook PermissionRequest de mod/habblaud-codex/hook.mjs): título, resumo e argumentos
+// Pedidos de aprovação do Codex (hook PermissionRequest de mod/crew-codex/hook.mjs): título, resumo e argumentos
 // pelos nomes de ferramenta que o Codex manda no hook (0.162):
 // - Bash: {command, description?}. O acesso à rede também chega como Bash, com description "network-access <alvo>";
 //   exec_command (pedido do canal paralelo, app-server: {command}) é tratado como o Bash;

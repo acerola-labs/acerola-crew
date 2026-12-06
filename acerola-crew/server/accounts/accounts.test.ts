@@ -76,9 +76,9 @@ describe('detecção de contas', () => {
     const linux = [join(home, '.claude'), join(home, '.claude-conta2')];
     const wsl = { WSL_DISTRO_NAME: 'Ubuntu' };
     expect(discoverObservedClaudeDirs(wsl, home, mounts)).toEqual([...linux, win]);
-    // Fora do WSL não olha os discos montados; HABBLAUD_CLAUDE_DIRS continua substituindo tudo.
+    // Fora do WSL não olha os discos montados; CREW_CLAUDE_DIRS continua substituindo tudo.
     expect(discoverObservedClaudeDirs({}, home, mounts)).toEqual(linux);
-    expect(discoverObservedClaudeDirs({ ...wsl, HABBLAUD_CLAUDE_DIRS: '/x/a' }, home, mounts)).toEqual([resolve('/x/a')]);
+    expect(discoverObservedClaudeDirs({ ...wsl, CREW_CLAUDE_DIRS: '/x/a' }, home, mounts)).toEqual([resolve('/x/a')]);
     // Os instaladores (hooks, mod, statusline) nunca mexem no Claude Code do Windows.
     expect(discoverClaudeDirs(wsl, home)).toEqual(linux);
   });
@@ -96,7 +96,7 @@ describe('detecção de contas', () => {
     const extra = join(home, 'outra');
     mkdirSync(extra);
     expect(discoverClaudeDirs({ CLAUDE_CONFIG_DIR: extra }, home)).toContain(extra);
-    expect(discoverClaudeDirs({ HABBLAUD_CLAUDE_DIRS: ' /x/a , ~/b ' }, home)).toEqual([resolve('/x/a'), join(home, 'b')]);
+    expect(discoverClaudeDirs({ CREW_CLAUDE_DIRS: ' /x/a , ~/b ' }, home)).toEqual([resolve('/x/a'), join(home, 'b')]);
   });
 
   it('pasta do Codex (CODEX_HOME) não vira conta do Claude Code, por nenhum caminho', () => {
@@ -130,12 +130,12 @@ describe('detecção de contas', () => {
 
     expect(discoverClaudeDirs({}, home)).toEqual([join(home, '.claude'), join(home, '.claude-conta2'), misto]);
     expect(codexDirsRefused({}, home)).toEqual([disfarcado]);
-    // CLAUDE_CONFIG_DIR e HABBLAUD_CLAUDE_DIRS apontando para o Codex: fora (o resto da lista segue igual).
+    // CLAUDE_CONFIG_DIR e CREW_CLAUDE_DIRS apontando para o Codex: fora (o resto da lista segue igual).
     expect(discoverClaudeDirs({ CLAUDE_CONFIG_DIR: codex }, home)).not.toContain(codex);
     expect(codexDirsRefused({ CLAUDE_CONFIG_DIR: codex }, home)).toEqual([disfarcado, codex]);
-    expect(discoverClaudeDirs({ HABBLAUD_CLAUDE_DIRS: `~/.claude,~/.codex,/x/a` }, home)).toEqual([join(home, '.claude'), resolve('/x/a')]);
-    expect(codexDirsRefused({ HABBLAUD_CLAUDE_DIRS: `~/.claude,~/.codex,/x/a` }, home)).toEqual([codex]);
-    const env = { HABBLAUD_ACCOUNTS: JSON.stringify([{ id: '.codex', mountDir: codex }]) };
+    expect(discoverClaudeDirs({ CREW_CLAUDE_DIRS: `~/.claude,~/.codex,/x/a` }, home)).toEqual([join(home, '.claude'), resolve('/x/a')]);
+    expect(codexDirsRefused({ CREW_CLAUDE_DIRS: `~/.claude,~/.codex,/x/a` }, home)).toEqual([codex]);
+    const env = { CREW_ACCOUNTS: JSON.stringify([{ id: '.codex', mountDir: codex }]) };
     expect(discoverClaudeDirs(env, home)).not.toContain(codex);
   });
 
@@ -178,16 +178,16 @@ describe('detecção de contas', () => {
       mkdirSync(join(home, '.claude', 'projects'), { recursive: true });
       const [only] = detectAccounts([join(home, '.claude')], { home, env: {} });
       expect(only).toMatchObject({ short: 'A', name: 'Claude Code' });
-      const named = detectAccounts([join(home, '.claude')], { home, env: { HABBLAUD_ACCOUNTS: JSON.stringify([{ id: '.claude', name: 'Trabalho' }]) } });
+      const named = detectAccounts([join(home, '.claude')], { home, env: { CREW_ACCOUNTS: JSON.stringify([{ id: '.claude', name: 'Trabalho' }]) } });
       expect(named[0].name).toBe('Trabalho');
     } finally {
       tmp.cleanup();
     }
   });
 
-  it('HABBLAUD_ACCOUNTS (Docker) sobrepõe metadados casando por id ou mountDir', () => {
+  it('CREW_ACCOUNTS (Docker) sobrepõe metadados casando por id ou mountDir', () => {
     const env = {
-      HABBLAUD_ACCOUNTS: JSON.stringify([
+      CREW_ACCOUNTS: JSON.stringify([
         { id: '.claude', configDir: '/Users/x/.claude', mountDir: join(home, '.claude'), short: 'C', email: 'host@x.com', plan: 'Max', color: '#000000' },
         { mountDir: join(home, '.claude-conta2'), configDir: '/Users/x/.claude-conta2', short: 'D', name: 'Pessoal', cachedUsage: { fetchedAtMs: 5 } },
       ]),

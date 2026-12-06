@@ -5,12 +5,12 @@
 //
 // 1. A cada 2 s, só onde a sessão desenha (`$.session.surfaces()` vazia = `claude -p`/SDK: nada a fazer) ou numa
 //    sessão do app desktop (CLAUDE_CODE_ENTRYPOINT=claude-desktop: SDK por baixo, sem superfície fora da tela), pergunta
-//    ao Crew local se há mensagens para ela: POST http://127.0.0.1:<HABBLAUD_PORT ou 4747>/api/mod/inbox com
+//    ao Crew local se há mensagens para ela: POST http://127.0.0.1:<CREW_PORT ou 4747>/api/mod/inbox com
 //    {session, account}. A pergunta também marca a presença da sessão: é ela que acende, no escritório, a caixa de
 //    mensagem deste agente. Fora do ar, ou respondendo qualquer coisa que não seja 2xx (403 = mensagens desligadas
 //    no Crew; 404 = uma versão sem a rota), passa a perguntar a cada 30 s até ele voltar.
 // 2. Cada mensagem, na ordem, vai para a sessão por `$.prompt.submit({ text, asUser: true })`: o modelo a lê como
-//    sua, sem o "The habblaud-mensagens plugin sent a message" (o registro da sessão ainda nomeia o plugin). O
+//    sua, sem o "The crew-mensagens plugin sent a message" (o registro da sessão ainda nomeia o plugin). O
 //    texto vai exatamente como chegou. `{drop}` (um hook recusou) ou exceção = falha, com o motivo.
 //    Mensagem que começa com `/` é um comando de barra (`/compact`, `/model opus`): o Claude Code recusa esse texto
 //    em `$.prompt.submit`, então ela vai por `$.command.run({ command, args })`, que roda o comando como se você o
@@ -26,8 +26,8 @@
 //    e só é mandada quando mudou ou quando o Crew a pede (`needCommands` na resposta: ele ainda não a tem, ou
 //    reiniciou). Se a leitura falhar, a pergunta segue sem a lista.
 //
-// Por que um plugin à parte do mod `habblaud`: aquele só observa (uso do plano, aviso embaixo do prompt,
-// /habblaud) e nunca muda o que a sessão faz. Este age: digita na sessão em seu nome. Separado, dá para ficar sem
+// Por que um plugin à parte do mod `crew`: aquele só observa (uso do plano, aviso embaixo do prompt,
+// /crew) e nunca muda o que a sessão faz. Este age: digita na sessão em seu nome. Separado, dá para ficar sem
 // ele (npm run mod:install -- --sem-mensagens) e a análise estática de cada um continua curta.
 //
 // Regras: nenhum hook lança (um hook que lança é pulado, mas o que ele deixou pela metade fica): cada passo tem seu
@@ -35,7 +35,7 @@
 // $.model, $.fs, leitura da conversa nem decisão de ferramenta; a rede é só 127.0.0.1. O estado fica em variáveis
 // do módulo: um hot reload recomeça do zero (uma mensagem buscada e não confirmada falha no servidor em 30 s).
 // O Claude Code pode carregar o plugin de uma cópia só dele: os ajudantes de caminho são cópias dos de
-// .claude/plugins/habblaud/hooks/register.ts, não importações.
+// .claude/plugins/crew/hooks/register.ts, não importações.
 //
 // Análise estática do Claude Code: cada chamada é escrita por extenso ($.noun.método), o nome do evento é
 // sempre uma string literal e `$` só é passado para funções declaradas no topo deste arquivo.
@@ -98,12 +98,12 @@ interface ModEnv {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Funções puras (testadas em tests/habblaud-mensagens.test.ts)
+// Funções puras (testadas em tests/crew-mensagens.test.ts)
 // ---------------------------------------------------------------------------------------------
 
 /**
  * Normaliza um caminho (barras repetidas, `.`, `..` e a barra do fim): o ambiente do mod não tem node:path. Cópia
- * de .claude/plugins/habblaud: caminhos do Windows (com drive ou UNC) saem com `/` e o drive conta como raiz; nos outros, `\`
+ * de .claude/plugins/crew: caminhos do Windows (com drive ou UNC) saem com `/` e o drive conta como raiz; nos outros, `\`
  * é parte do nome.
  */
 export function normalizePath(p: string): string {
@@ -249,11 +249,11 @@ let commandsWanted = false
 /** O ambiente da sessão, lido uma vez por carga (cada nome escrito por extenso, como a análise exige). */
 async function readEnv($: EngineInterface): Promise<ModEnv> {
   if (env) return env
-  // No Windows, HOME só existe se alguém o definir: vale o USERPROFILE (a mesma ordem do mod habblaud).
+  // No Windows, HOME só existe se alguém o definir: vale o USERPROFILE (a mesma ordem do mod crew).
   const home = (await $.env.get('HOME'))?.trim() || (await $.env.get('USERPROFILE'))?.trim() || undefined
   const configDir = configDirOf(await $.env.get('CLAUDE_CONFIG_DIR'), home)
   const next: ModEnv = {
-    port: portOf(await $.env.get('HABBLAUD_PORT')),
+    port: portOf(await $.env.get('CREW_PORT')),
     desktop: (await $.env.get('CLAUDE_CODE_ENTRYPOINT'))?.trim() === 'claude-desktop',
   }
   const accountId = configDir ? accountIdOf(configDir) : undefined
