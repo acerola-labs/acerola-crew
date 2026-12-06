@@ -40,7 +40,7 @@ import { basename, dirname, isAbsolute, join, resolve, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isClaudeDir } from '../../server/accounts/detect';
 import { discoverCodexDirs } from '../../server/sources/codex/accounts';
-import { quotePath, readSettings, tildify, writeSettings, type Settings } from './statusline-install';
+import { quotePath, readSettings, tildify, writeSettings, type Settings } from './settings-file';
 import { tr } from '../../shared/i18n';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
