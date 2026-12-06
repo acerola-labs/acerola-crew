@@ -3,10 +3,26 @@
 // vêm do protocolo; aqui ficam os rótulos (tr) e a validação da escolha do jogador. Puro: sem Node nem DOM.
 //
 // Os rótulos são substantivos ("Competição", "Vaidade"): não dependem do gênero de ninguém.
-import { tr } from '../i18n';
-import { PLAYER_TRAITS, TRAIT_CLASHES, TRAIT_IDS, type TraitId } from './protocol';
+import { tr } from './i18n';
 
-export { TRAIT_CLASHES, TRAIT_IDS, type TraitId };
+/** A ordem entra no sorteio de personaFor (client/src/world/social/persona.ts): não reordene. */
+export const TRAIT_IDS = [
+  'competicao', 'apostas', 'games', 'series', 'fofoca', 'vaidade', 'cafeina', 'piadas', 'esporte', 'timidez',
+  'economia', 'sonecas', 'calma', 'leitura',
+] as const;
+export type TraitId = (typeof TRAIT_IDS)[number];
+
+/** Pares de traços que não combinam na mesma pessoa. */
+export const TRAIT_CLASHES: readonly (readonly [TraitId, TraitId])[] = [
+  ['timidez', 'piadas'],
+  ['timidez', 'fofoca'],
+  ['apostas', 'economia'],
+  ['esporte', 'sonecas'],
+  ['calma', 'competicao'],
+];
+
+/** Quantos traços uma pessoa tem. */
+export const PLAYER_TRAITS = { min: 2, max: 3 } as const;
 
 export interface Trait {
   id: TraitId;
