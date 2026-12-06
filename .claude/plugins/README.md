@@ -8,9 +8,8 @@ As versões acompanham o `package.json` (o teste `server/test/mod.test.ts` falha
 
 Testado com o **Claude Code 2.1.293** (o `habblaud-mensagens`, por enquanto só pelo `claude plugin test` do
 2.1.295). Mods (hooks em TypeScript carregados pelo próprio Claude Code) existem a partir da 2.1.287; a API ainda é
-"early access" e pode mudar entre versões. Em versões anteriores, use os instaladores de sempre
-(`npm run usage:install` e `npm run hooks:install`); mandar mensagens pelo escritório só existe com o mod. A
-instalação está no README principal.
+"early access" e pode mudar entre versões. Sem o mod não há uso ao vivo, permissões nem mensagens pelo
+escritório. A instalação está no README principal.
 
 ## `habblaud` — o mod
 
@@ -18,8 +17,7 @@ instalação está no README principal.
 
 - **Uso do plano (5h e semanal):** no início da sessão e a cada `session.measure` (depois de cada turno e quando
   um limite anda um ponto) lê `$.session.usage().rateLimits` e grava `~/.habblaud/usage/<conta>.json` (ou em
-  `HABBLAUD_USAGE_DIR`) no mesmo formato do tap de statusline, mais `"source": "mod"`. Substitui o
-  `npm run usage:install`: o seu statusline fica intocado. A conta é a pasta de `CLAUDE_CONFIG_DIR` (o primeiro
+  `HABBLAUD_USAGE_DIR`) com `"source": "mod"`. O seu statusline fica intocado. A conta é a pasta de `CLAUDE_CONFIG_DIR` (o primeiro
   item) ou `~/.claude` (`~` é o `HOME`; no Windows sem ele, o `USERPROFILE`). Valores iguais gravados há menos de
   10 s não são regravados; falha ao gravar = silêncio.
 - **"Precisa de você" embaixo do prompt:** a cada 5 s pergunta ao Habblaud local
@@ -67,8 +65,8 @@ Um hook `PermissionRequest` comum (sem mod), em `habblaud-permissoes/hooks/hooks
 { "matcher": "*", "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/permission-hook.mjs\"", "timeout": 86430, "statusMessage": "Aguardando resposta no Habblaud" }] }
 ```
 
-O script `hooks/permission-hook.mjs` é o mesmo que o `npm run hooks:install` instala (fonte única; Node puro, só
-`node:*`, porque o Claude Code copia apenas a pasta do plugin para o cache). Ele manda o pedido ao Habblaud local
+O script `hooks/permission-hook.mjs` é Node puro (só `node:*`, porque o Claude Code copia apenas a pasta do plugin
+para o cache). Ele manda o pedido ao Habblaud local
 e espera a resposta por até 5 min; o diálogo continua no terminal e vale o que você responder primeiro. Sem o
 Habblaud no ar ou sem nenhuma página aberta, sai na hora. Porta: `HABBLAUD_PORT` (padrão 4747); espera:
 `HABBLAUD_PERMISSION_TIMEOUT` (padrão 300 s, até 86400 s = 24 h; o tempo limite do hook no plugin é 86430 s). Para aprovar
