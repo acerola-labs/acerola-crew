@@ -389,12 +389,10 @@ export interface OfficeSnapshot {
 }
 
 /**
- * O que ESTA página pode fazer (GET /api/access): a porta local libera tudo pelo Host local; a porta remota com login
- * (server/http/remote.ts) só o que HABBLAUD_REMOTE_ALLOW liberar. `local` = aberta pelo próprio computador (editar
- * personagem e renomear salas, que nunca valem pela porta remota).
+ * O que ESTA página pode fazer (GET /api/access): tudo vale só pelo Host local. `local` = aberta pelo próprio
+ * computador (editar personagem e renomear salas).
  */
 export interface AccessInfo {
-  remote: boolean;
   local: boolean;
   permissions: boolean;
   messages: boolean;
