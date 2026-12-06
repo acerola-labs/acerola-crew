@@ -3,10 +3,7 @@
 //
 // Fica no navegador (localStorage), por agente: cada navegador tem a sua economia (as apostas são
 // sorteadas na simulação local). Sem localStorage (testes, aba anônima bloqueada), só em memória.
-// Os agentes de um prédio do mundo visitado (ids `world:`, shared/world/office-from-world.ts) ficam numa chave à
-// parte (WORLD_STORAGE_KEY), apagada ao sair da visita: a visita não mexe na economia do escritório local.
 import { tr } from '../../../../shared/i18n';
-import { isWorldId } from '../../../../shared/world/office-from-world';
 
 /** Saldo de quem chega ao escritório. */
 export const START_COINS: Readonly<Record<'main' | 'sub', number>> = { main: 100, sub: 30 };
@@ -18,8 +15,6 @@ export const DELIVERY_REWARD = 15;
 export const TURN_REWARD = 5;
 
 const STORAGE_KEY = 'habblaud.wallets.v1';
-/** Carteiras da visita a um prédio do mundo (ids `world:`). */
-export const WORLD_STORAGE_KEY = 'habblaud:world-wallet';
 const LEDGER_MAX = 12;
 const PAID_MAX = 300;
 /** Carteiras de agentes que não aparecem há mais que isso são esquecidas. */
@@ -64,25 +59,11 @@ export interface StorageLike {
   removeItem?(key: string): void;
 }
 
-/** De que economia é a carteira: a do escritório local ou a da visita a um prédio do mundo. */
-type Part = 'office' | 'world';
-const PARTS: readonly Part[] = ['office', 'world'];
-const KEYS: Readonly<Record<Part, string>> = { office: STORAGE_KEY, world: WORLD_STORAGE_KEY };
-const partOf = (id: string): Part => (isWorldId(id) ? 'world' : 'office');
-
-/**
- * Apaga as carteiras da visita guardadas no navegador (ao sair do prédio). Chame depois de descartar o `Sim` da
- * visita: ele grava as carteiras ao ser trocado.
- */
-export function clearWorldWallets(storage: StorageLike | null): void {
-  if (!storage) return;
-  try {
-    if (storage.removeItem) storage.removeItem(WORLD_STORAGE_KEY);
-    else storage.setItem(WORLD_STORAGE_KEY, '');
-  } catch {
-    // bloqueado: o que ficou é esquecido pelo prune (FORGET_MS)
-  }
-}
+/** De que economia é a carteira (hoje só a do escritório local). */
+type Part = 'office';
+const PARTS: readonly Part[] = ['office'];
+const KEYS: Readonly<Record<Part, string>> = { office: STORAGE_KEY };
+const partOf = (_id: string): Part => 'office';
 
 /** localStorage, se existir e funcionar (aba anônima/bloqueada lança ao acessar). */
 export function browserStorage(): StorageLike | null {
@@ -103,7 +84,7 @@ function taskKey(t: { id: string; title: string }): string {
 export class Wallets {
   private map = new Map<string, WalletEntry>();
   /** O que mudou desde a última gravação, por economia: cada uma só regrava a própria chave. */
-  private dirty: Record<Part, boolean> = { office: false, world: false };
+  private dirty: Record<Part, boolean> = { office: false };
 
   constructor(private readonly storage: StorageLike | null) {
     this.load();
