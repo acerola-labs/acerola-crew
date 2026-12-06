@@ -1569,9 +1569,11 @@
 .ui-room__head {
   --room: var(--ui-accent);
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 3px;
   width: 100%;
   padding: 12px 14px 10px;
   border-radius: 0;
@@ -1586,7 +1588,21 @@
   background: var(--ui-accent-soft);
 }
 
+.ui-room__swatch {
+  grid-row: 1 / span 3;
+  grid-column: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-tile);
+  background: color-mix(in srgb, var(--room) 22%, transparent);
+  color: var(--room);
+  font: 900 16px/1 var(--font-ui);
+}
+
 .ui-room__line {
+  grid-column: 2;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1622,6 +1638,7 @@
 }
 
 .ui-room__path {
+  grid-column: 2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1630,6 +1647,7 @@
 }
 
 .ui-room__tasks {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -9537,106 +9555,4 @@ html.is-replay #world {
     border-block-start: 1px solid var(--ui-line);
     box-shadow: 0 -12px 24px color-mix(in srgb, var(--crust) 35%, transparent);
   }
-}
-
-/* ---------------------------------------------------------------- cidade dos projetos (ui/project-city.ts) */
-
-.ui-pcity {
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(1100px, calc(100vw - 24px));
-}
-
-.ui-pcity__hint {
-  padding: 0 16px 8px;
-  color: var(--ui-muted);
-}
-
-.ui-pcity__tabs,
-.ui-pcity__list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 16px 10px;
-}
-
-.ui-pcity__tab,
-.ui-pcity__item {
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  border: 0;
-  background: var(--ui-bg-soft);
-  color: var(--ui-text);
-  font: 12px/1.3 var(--font-ui);
-  cursor: pointer;
-}
-
-.ui-pcity__tab:hover,
-.ui-pcity__item:hover {
-  background: var(--ui-bg-hover);
-}
-
-.ui-pcity__tab[aria-pressed='true'],
-.ui-pcity__item[aria-pressed='true'] {
-  border-color: transparent;
-  background: var(--ui-accent-soft);
-}
-
-.ui-pcity__street {
-  position: relative;
-  margin: 0 16px 10px;
-  overflow-x: auto;
-  border-radius: var(--radius-sm);
-  border: 0;
-}
-
-.ui-pcity__canvas {
-  display: block;
-  height: min(52vh, 480px);
-  image-rendering: pixelated;
-}
-
-.ui-pcity__canvas.is-pointer {
-  cursor: pointer;
-}
-
-.ui-pcity__tip {
-  position: absolute;
-  transform: translate(-50%, calc(-100% - 6px));
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--ui-bg-solid);
-  border: 0;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.ui-pcity__empty {
-  padding: 8px 16px 12px;
-  color: var(--ui-muted);
-}
-
-.ui-pcity-chip {
-  --chip: var(--ui-accent);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 18px;
-  padding: 0 5px 0 7px;
-  border-radius: var(--radius-full);
-  border: 1px solid color-mix(in srgb, var(--chip) 32%, transparent);
-  background: color-mix(in srgb, var(--chip) 10%, transparent);
-  font: 600 10.5px/1 var(--font-ui);
-  color: color-mix(in srgb, var(--chip) 70%, var(--foreground));
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.ui-pcity-chip:hover {
-  background: color-mix(in srgb, var(--chip) 20%, transparent);
-}
-
-.ui-pcity-chip__x .ui-px-icon {
-  width: 10px;
-  height: 10px;
 }

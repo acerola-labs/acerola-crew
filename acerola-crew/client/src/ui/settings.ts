@@ -234,7 +234,8 @@ export class SettingsPopover implements UiComponent {
     this.anchor = anchor;
     if (this.isOpen) return this.hide();
     const r = anchor.getBoundingClientRect();
-    this.el.style.top = `${Math.round(r.bottom + 14)}px`;
+    const bar = document.querySelector('.ui-topbar')?.getBoundingClientRect().bottom ?? 0;
+    this.el.style.top = `${Math.round(Math.max(r.bottom, bar) + 16)}px`;
     this.el.style.right = `${Math.max(8, Math.round(innerWidth - r.right - 4))}px`;
     if (typeof this.el.showPopover === 'function') this.el.showPopover();
     else this.el.classList.add('is-open');
