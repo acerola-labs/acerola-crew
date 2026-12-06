@@ -7,6 +7,7 @@ import http from 'node:http';
 import { basename, dirname, join } from 'node:path';
 import { codexDirsRefused, isDefaultDir } from './accounts/detect';
 import { AccountsService } from './accounts/service';
+import { connectDatabase } from './db';
 import { codexAppServerOffReason, isTruthy, loadConfig, messagesOffReason, terminalOffReason } from './config';
 import { createApiHandler, sendJson } from './http/app';
 import { createRequestGuard, isLoopbackHost } from './http/guard';
@@ -56,6 +57,11 @@ import { FileFetcher } from './deliveries/fetcher';
 import type { AgentInfo } from '../shared/types';
 
 const config = loadConfig();
+// Postgres first: nothing else starts until the schema is up to date.
+const database = await connectDatabase(config.databaseUrl).catch((err: Error) => {
+  log.error(err.message);
+  process.exit(1);
+});
 const startedAt = Date.now();
 
 const names = new NameStore(join(config.dataDir, 'names.json'));
@@ -507,6 +513,7 @@ function shutdown(signal: string): void {
   messages?.stop();
   ptys?.stopAll();
   names.flush();
+  void database.close();
   void closeVite?.();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1_500).unref();
