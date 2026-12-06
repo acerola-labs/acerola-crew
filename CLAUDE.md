@@ -50,7 +50,7 @@ Antes de mexer, carregue a skill certa e siga-a:
 
 - O app mora em `acerola-crew/` (um pacote npm: `npm run typecheck`, `npm test`, `npm run build`).
   O Docker, em `acerola-crew/.config/docker/` (`dockerfile` e `compose.yml`, em minúsculo).
-- `.claude/` guarda tudo do Claude Code: `settings.json` (hooks de design), `skills/`, `hooks/`
+- `.claude/` guarda tudo do Claude Code: `settings.json` (hooks de design), `skills/`
   e `plugins/` (os três plugins do produto e o marketplace, em `.claude/.claude-plugin/`).
 - `scripts/` da raiz é o padrão (`git/`, `design/`); os scripts do app ficam em `acerola-crew/scripts/`
   (`build/`, `install/`, `i18n/`, `release/`).
