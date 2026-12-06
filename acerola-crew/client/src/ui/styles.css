@@ -1546,8 +1546,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px 12px 14px;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 25%, transparent) transparent;
 }
 
 .ui-rooms {
@@ -1956,8 +1954,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px 4px 6px;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 25%, transparent) transparent;
 }
 
 .ui-feed__empty {
@@ -2068,8 +2064,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 16px 16px 20px;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 25%, transparent) transparent;
 }
 
 .ui-drawer__view.is-gone .ui-hero,
@@ -4582,7 +4576,6 @@
 
 .ui-term-cta.is-disabled:hover {
   background: color-mix(in srgb, var(--crust) 42%, transparent);
-  border-color: var(--ui-line-strong);
 }
 
 /* Janela flutuante: centralizada na área livre (entre a barra lateral e a gaveta) quando cabe; o escritório
@@ -4748,8 +4741,6 @@
   overflow-anchor: none;
   padding: 14px 16px 18px;
   font: 12.5px/1.55 var(--font-mono);
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 25%, transparent) transparent;
 }
 
 .ui-root .ui-term__scroll:focus-visible {
@@ -5256,7 +5247,6 @@ button.ui-term__think:hover,
 
 .ui-reply .ui-btn.is-disabled:hover {
   background: var(--ui-bg-soft);
-  border-color: var(--ui-line-strong);
 }
 
 /* No terminal, separada da lista de tarefas e da caixa de mensagem pela mesma linha fina. */
@@ -5432,7 +5422,6 @@ button.ui-term__think:hover,
 
 .ui-msg--terminal .ui-msg__send:hover:not(:disabled) {
   color: var(--ui-text);
-  border-color: transparent;
 }
 
 /* Menu de comandos de barra: abre para cima da linha da caixa quando o texto começa com "/". */
@@ -5632,8 +5621,6 @@ a.ui-md__link:hover {
   white-space: pre;
   overflow-wrap: normal;
   font: inherit;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 25%, transparent) transparent;
 }
 
 .ui-md__pre {
@@ -5950,7 +5937,6 @@ a.ui-md__link:hover {
 
 .ui-term__copy:hover {
   color: var(--ui-text);
-  border-color: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
 }
 
 .ui-term__copy-icon {
@@ -6052,8 +6038,6 @@ a.ui-md__link:hover {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 6px 6px;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 25%, transparent) transparent;
 }
 
 .ui-hist__day-label {
@@ -6788,7 +6772,6 @@ html.is-replay #world {
   font: 12px/1.5 var(--font-mono);
   max-height: 280px;
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 
 .ui-perm__preview .ui-term__in {
@@ -6828,7 +6811,6 @@ html.is-replay #world {
 
 .ui-perm__btn--allow:hover:not(:disabled) {
   background: color-mix(in srgb, var(--success) 28%, transparent);
-  border-color: transparent;
 }
 
 .ui-perm__btn--deny {
@@ -6968,9 +6950,6 @@ html.is-replay #world {
   cursor: pointer;
 }
 
-.ui-perm-ask__opt:hover {
-  border-color: transparent;
-}
 
 .ui-perm-ask__opt:has(.ui-perm-ask__input:checked) {
   border-color: transparent;
@@ -7276,9 +7255,6 @@ html.is-replay #world {
   cursor: pointer;
 }
 
-.ui-day__select:hover {
-  border-color: color-mix(in srgb, var(--muted-foreground) 36%, transparent);
-}
 
 .ui-day__select:disabled {
   cursor: default;
@@ -8288,9 +8264,6 @@ html.is-replay #world {
   touch-action: manipulation;
 }
 
-.ui-spawn__folder:hover {
-  border-color: var(--ui-line-strong);
-}
 
 .ui-spawn__folder.is-on {
   border-color: transparent;
@@ -8790,7 +8763,6 @@ html.is-replay #world {
   overflow-x: auto;
   background: color-mix(in srgb, var(--foreground) 2%, transparent);
   border-block-end: 1px solid var(--ui-line);
-  scrollbar-width: thin;
 }
 
 .ui-ttab {
@@ -9041,9 +9013,6 @@ html.is-replay #world {
   transition: border-color 0.15s, transform 0.1s;
 }
 
-.ui-deliv-card:hover {
-  border-color: var(--ui-line-strong);
-}
 
 .ui-deliv-card:active {
   transform: scale(0.99);
@@ -9554,5 +9523,44 @@ html.is-replay #world {
     background: var(--ui-bg-solid);
     border-block-start: 1px solid var(--ui-line);
     box-shadow: 0 -12px 24px color-mix(in srgb, var(--crust) 35%, transparent);
+  }
+}
+
+/* ------------------------------------------------------------------ rolagem */
+
+/* Trilho transparente, polegar em pílula: mais claro no hover. Firefox usa a versão fina padrão. */
+.ui-root,
+.ui-root * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  .ui-root,
+  .ui-root * {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  .ui-root ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .ui-root ::-webkit-scrollbar-track,
+  .ui-root ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  .ui-root ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+    background-clip: content-box;
+  }
+
+  .ui-root ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--muted-foreground) 60%, transparent);
+    background-clip: content-box;
   }
 }
