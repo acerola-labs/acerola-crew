@@ -84,8 +84,6 @@ export interface RegistryOptions {
   office: OfficeLike;
   /** Páginas locais conectadas (Hub.localSize): sem nenhuma, o pedido não é desviado do terminal. */
   viewers: () => number;
-  /** Uma página que ainda não está aberta pode responder depois (celular com login e `permissions` liberado). */
-  answerLater?: () => boolean;
   /** Transcript de um agente presente (ClaudeWatcher.transcriptPathOf). */
   transcriptPathOf?: (agentId: string) => string | undefined;
   /**
@@ -267,9 +265,8 @@ export class PermissionRegistry {
     // Thread do Codex atendida pelo canal paralelo (a da chamada: o subagente tem a dele): o pedido chega pelo
     // app-server, o hook sai sem decidir.
     if (codex && this.sink?.owns(account ?? '', req.agentId ?? req.sessionId)) return { skip: 'parallel' };
-    // Ninguém a ver NÃO é motivo para recusar quando a resposta pode chegar depois (`answerLater`: a porta remota
-    // com `permissions` liberado). O pedido é registado e espera; é o `tick()` que decide quando o larga.
-    if (this.opts.viewers() <= 0 && !this.opts.answerLater?.()) return { skip: 'no-viewers' };
+    // Ninguém a ver: o pedido não é desviado do terminal.
+    if (this.opts.viewers() <= 0) return { skip: 'no-viewers' };
     const target = codex
       ? this.resolveCodexAgent(req.sessionId, req.agentId, req.agentType, account)
       : this.resolveAgent(req.sessionId, req.agentId, req.agentType);
@@ -510,7 +507,7 @@ export class PermissionRegistry {
   tick(): void {
     const now = this.now();
     this.unwatchedSince = this.opts.viewers() > 0 ? null : (this.unwatchedSince ?? now);
-    const unwatched = this.unwatchedSince !== null && now - this.unwatchedSince >= UNWATCHED_MS && !this.opts.answerLater?.();
+    const unwatched = this.unwatchedSince !== null && now - this.unwatchedSince >= UNWATCHED_MS;
     for (const [id, p] of this.pending) {
       if (p.outcome) {
         if (now - (p.resolvedAt ?? now) >= this.resolvedKeepMs) this.pending.delete(id);

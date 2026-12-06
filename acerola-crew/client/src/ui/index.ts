@@ -21,7 +21,6 @@ import { Drawer } from './drawer';
 import { FeedPanel } from './feed';
 import { HelpDialog } from './help';
 import { HistoryPopover } from './history';
-import { Deliveries } from './deliveries';
 import { HoverTip } from './hovertip';
 import { hasRunningShells } from './model';
 import { hasCodexPermission } from './provider';
@@ -214,17 +213,12 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
     },
   };
   ctx.terminals = router;
-  // Entregas: o que os agentes terminaram (primeiro botão do grupo: é o que mais se usa pelo celular).
-  const deliveries = new Deliveries(ctx, terminal);
-  topbar.panelGroup.prepend(deliveries.button);
-  // Links com ?agent= / ?delivery= (abrem o agente ou a entrega ao carregar).
+  // Links com ?agent= (abrem o agente ao carregar).
   const openLink = (url: URL) => {
     const agent = url.searchParams.get('agent');
-    const delivery = url.searchParams.get('delivery');
-    if (!agent && !delivery) return;
+    if (!agent) return;
     const go = () => {
-      if (delivery) void deliveries.openById(delivery);
-      else if (agent && ctx.agent(agent)) ctx.select({ type: 'agent', id: agent }, { focus: true });
+      if (ctx.agent(agent)) ctx.select({ type: 'agent', id: agent }, { focus: true });
     };
     if (store.snapshot) go();
     else {
@@ -266,7 +260,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
   const scrim = h('div', { class: 'ui-scrim', attrs: { 'aria-hidden': 'true' }, on: { click: () => ctx.togglePanel('sidebar', false) } });
 
   root.classList.add('ui-root');
-  root.append(topbar.el, sidebar.el, scrim, feed.el, drawer.el, terminal.el, pty.el, toasts.el, banner.el, update.el, empty.el, tip.el, settings.el, history.el, deliveries.el, projectCity.el, help.el, renamer.el, live, splash.el);
+  root.append(topbar.el, sidebar.el, scrim, feed.el, drawer.el, terminal.el, pty.el, toasts.el, banner.el, update.el, empty.el, tip.el, settings.el, history.el, projectCity.el, help.el, renamer.el, live, splash.el);
   area = new FreeArea(world, { root, topbar: topbar.el, sidebar: sidebar.el, drawer: drawer.el, feed: feed.el }, () => ({
     sidebar: panels.sidebar,
     feed: panels.feed,
@@ -275,7 +269,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
   }));
   drawer.onLayoutChange = () => applyLayout();
 
-  const components: UiComponent[] = [topbar, sidebar, drawer, terminal, pty, history, deliveries, feed, toasts, settings, empty, banner, tip, notifier, splash, timelapse, sound, day, projectCity, quotaToaster];
+  const components: UiComponent[] = [topbar, sidebar, drawer, terminal, pty, history, feed, toasts, settings, empty, banner, tip, notifier, splash, timelapse, sound, day, projectCity, quotaToaster];
 
   // ---------------------------------------------------------------- renderização agrupada por quadro
   let rafId = 0;

@@ -27,13 +27,12 @@ export function start(): void {
   const uiRoot = document.getElementById('ui') as HTMLElement;
   const world = createWorld(worldCanvas, store);
   createUI(uiRoot, store, world);
-  // O que esta página pode fazer (porta local ou remota com login) chega antes do primeiro snapshot (ou desiste em
+  // O que esta página pode fazer chega antes do primeiro snapshot (ou desiste em
   // poucos segundos e fica a regra de antes).
   if (store.mock) store.connect();
   else {
     void loadAccess().finally(() => store.connect());
-    // Reconexão (servidor reiniciado, celular de volta do bloqueio): o acesso pode ter mudado, e o login pode ter
-    // vencido (loadAccess leva à tela de entrada).
+    // Reconexão (servidor reiniciado): o acesso pode ter mudado.
     let opened = false;
     store.on('connection', (state) => {
       if (state === 'open') {

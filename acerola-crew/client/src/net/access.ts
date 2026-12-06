@@ -1,7 +1,6 @@
 // O que esta página pode fazer, segundo o servidor (GET /api/access, ver AccessInfo). Lido antes de conectar e de novo a
-// cada reconexão (app.ts): HABBLAUD_REMOTE_ALLOW pode mudar com o servidor reiniciado e a página do celular continua aberta.
-// Sem resposta (servidor antigo, rede), cai na regra de antes: só a página aberta pelo próprio computador age, e nunca
-// o Novo agente (opt-in no servidor). Login vencido na porta remota (401): volta à tela de entrada.
+// cada reconexão (app.ts). Sem resposta (servidor antigo, rede), só a página aberta pelo próprio computador age, e
+// nunca o Novo agente (opt-in no servidor).
 import type { AccessInfo } from '../../../shared/types';
 
 let current: AccessInfo | null = null;
@@ -25,7 +24,7 @@ export function isLoopbackHostname(hostname: string): boolean {
 
 export function fallbackAccess(hostname: string): AccessInfo {
   const local = isLoopbackHostname(hostname);
-  return { remote: false, local, permissions: local, messages: local, terminal: local, spawn: false };
+  return { local, permissions: local, messages: local, terminal: local, spawn: false };
 }
 
 /** Prazo do GET /api/access (a página não fica esperando para conectar). */
@@ -33,7 +32,7 @@ export const ACCESS_TIMEOUT_MS = 5_000;
 
 function isAccessInfo(v: unknown): v is AccessInfo {
   const a = v as Partial<AccessInfo> | null;
-  return !!a && ['remote', 'local', 'permissions', 'messages', 'terminal'].every((k) => typeof a[k as keyof AccessInfo] === 'boolean');
+  return !!a && ['local', 'permissions', 'messages', 'terminal'].every((k) => typeof a[k as keyof AccessInfo] === 'boolean');
 }
 
 /** Acesso desta página (o do servidor, quando já chegou). */
@@ -41,13 +40,9 @@ export function access(): AccessInfo {
   return current ?? fallbackAccess(typeof location === 'undefined' ? '' : location.hostname);
 }
 
-export async function loadAccess(fetchImpl: typeof fetch = fetch, go: (url: string) => void = (u) => location.assign(u)): Promise<AccessInfo> {
+export async function loadAccess(fetchImpl: typeof fetch = fetch): Promise<AccessInfo> {
   try {
     const res = await fetchImpl('/api/access', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(ACCESS_TIMEOUT_MS) });
-    if (res.status === 401) {
-      go('/login');
-      return access();
-    }
     if (res.ok) {
       const body: unknown = await res.json();
       if (isAccessInfo(body)) {
@@ -61,24 +56,6 @@ export async function loadAccess(fetchImpl: typeof fetch = fetch, go: (url: stri
     // fica a regra antiga (fallbackAccess)
   }
   return access();
-}
-
-/** Encerra o login deste aparelho (porta remota) e volta à tela de entrada. Devolve false se o servidor não respondeu. */
-export async function remoteLogout(fetchImpl: typeof fetch = fetch, go: (url: string) => void = (u) => location.assign(u)): Promise<boolean> {
-  try {
-    const res = await fetchImpl('/api/remote/logout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{}',
-      credentials: 'same-origin',
-      cache: 'no-store',
-    });
-    if (!res.ok) return false;
-  } catch {
-    return false;
-  }
-  go('/login');
-  return true;
 }
 
 /** Só para testes. */

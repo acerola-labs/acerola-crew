@@ -36,11 +36,6 @@
     "codex:install": "tsx scripts/install/codex-install.ts install",
     "codex:uninstall": "tsx scripts/install/codex-install.ts uninstall",
     "codex:status": "tsx scripts/install/codex-install.ts status",
-    "service:install": "tsx scripts/install/service-install.ts install",
-    "service:uninstall": "tsx scripts/install/service-install.ts uninstall",
-    "service:status": "tsx scripts/install/service-install.ts status",
-    "remote:setup": "tsx scripts/install/remote-setup.ts",
-    "remote:mdns": "tsx scripts/install/remote-mdns.ts",
     "release": "tsx scripts/release/release.ts"
   },
   "devDependencies": {

@@ -19,7 +19,6 @@ services:
     # (HABBLAUD_BIND=0.0.0.0 no .env libera a rede local; veja o README).
     ports:
       - "${HABBLAUD_BIND:-127.0.0.1}:${HABBLAUD_PORT:-4747}:4747"
-      # A porta do acesso pelo celular (com login) só é publicada junto, num compose.override.yml.
     volumes:
       - habblaud-data:/data
     # Opções que podem vir do .env (ou do ambiente) para dentro do container.
@@ -37,12 +36,6 @@ services:
       HABBLAUD_CODEX: ${HABBLAUD_CODEX:-}
       # 1 liga o Novo agente pelo escritório (o terminal interativo em si não roda no container).
       HABBLAUD_PTY: ${HABBLAUD_PTY:-}
-      # Acesso remoto com login (server/http/remote.ts).
-      HABBLAUD_REMOTE_USER: ${HABBLAUD_REMOTE_USER:-}
-      HABBLAUD_REMOTE_PASSWORD_HASH: ${HABBLAUD_REMOTE_PASSWORD_HASH:-}
-      HABBLAUD_REMOTE_ALLOW: ${HABBLAUD_REMOTE_ALLOW:-}
-      HABBLAUD_REMOTE_INSECURE_HTTP: ${HABBLAUD_REMOTE_INSECURE_HTTP:-}
-      HABBLAUD_REMOTE_TRUST_PROXY: ${HABBLAUD_REMOTE_TRUST_PROXY:-}
     # O host visto de dentro do container (ex.: o servidor do OpenCode no PC: HABBLAUD_OPENCODE_URL=http://host.docker.internal:4096).
     # No Docker Desktop o nome já existe; no Linux, host-gateway o aponta para o host.
     extra_hosts:

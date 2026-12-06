@@ -6,7 +6,6 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { discoverObservedClaudeDirs } from './accounts/detect';
 import { parseAllowedHosts } from './http/guard';
-import { parseRemoteConfig, type RemoteConfig } from './http/remote';
 import { tr } from '../shared/i18n';
 
 export interface ServerConfig {
@@ -60,10 +59,6 @@ export interface ServerConfig {
    * codexAppServerOffReason).
    */
   codexAppServer: boolean;
-  /** Segunda porta, com login, para o celular na rede local (http/remote.ts); ausente = desligada. */
-  remote?: RemoteConfig;
-  /** Por que o acesso remoto ficou desligado quando as variáveis estão incompletas. */
-  remoteWarning?: string;
 }
 
 export interface OpenCodeConfig {
@@ -220,7 +215,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
   const rootDir = findRoot(dirname(fileURLToPath(import.meta.url)));
   const host = env.HABBLAUD_HOST?.trim() || '127.0.0.1';
   const pkg = readPackage(rootDir);
-  const remote = parseRemoteConfig(env, inDocker);
   const opencode = parseOpenCodeConfig(env);
   return {
     port: Number.isFinite(port) && port > 0 && port < 65536 ? port : 4747,
@@ -243,7 +237,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     opencode: opencode.config,
     opencodeWarning: opencode.warning,
     codexAppServer: codexAppServerOffReason(env, host, inDocker) === undefined,
-    remote: remote.config,
-    remoteWarning: remote.warning,
   };
 }

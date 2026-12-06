@@ -754,9 +754,7 @@ class AgentView {
         : !available
           ? this.ctx.store.replaying
             ? tr('Sem terminal no timelapse: a conversa é a de agora, não a do momento reproduzido.')
-            : this.ctx.store.snapshot?.meta.terminal && access().remote
-              ? tr('O terminal não está liberado no acesso remoto (HABBLAUD_REMOTE_ALLOW).')
-              : TERMINAL_UNAVAILABLE_HINT
+            : TERMINAL_UNAVAILABLE_HINT
           : !live
             ? tr('O agente já saiu do escritório.')
             : kind === 'ao vivo'

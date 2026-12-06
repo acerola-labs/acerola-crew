@@ -21,7 +21,7 @@ export class Hub {
   private noticeCbs = new Set<(notice: Notice) => void>();
   private readonly throttleMs: number;
   private readonly pingMs: number;
-  /** Quem pode responder pelo escritório; padrão: Host local. A porta remota (http/remote.ts) troca a regra. */
+  /** Quem pode responder pelo escritório; padrão: Host local. */
   private readonly canAnswer: (req: IncomingMessage) => boolean;
 
   constructor(
