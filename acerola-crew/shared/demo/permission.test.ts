@@ -54,7 +54,7 @@ describe('DemoSimulator: pedidos de permissão', () => {
     a = sim.snapshot(start + 1).agents.find((x) => x.id === id)!;
     expect(a.status).toBe('working');
     expect(a.permission).toBeUndefined();
-    expect(a.recent.map((r) => r.text)).toContain('Aprovado no Habblaud (sempre permitir)');
+    expect(a.recent.map((r) => r.text)).toContain('Aprovado no Crew (sempre permitir)');
     expect(sim.decidePermission(p.id, { behavior: 'allow' }, start + 2)).toBe(false);
   });
 
@@ -65,7 +65,7 @@ describe('DemoSimulator: pedidos de permissão', () => {
     sim.decidePermission(p1.id, { behavior: 'deny', message: 'agora não' }, start + 1);
     const after = sim.snapshot(start + 1).agents.find((x) => x.id === a1)!;
     expect(after.status).toBe('working');
-    expect(after.recent.at(-1)).toMatchObject({ icon: '🚫', text: 'Recusado no Habblaud' });
+    expect(after.recent.at(-1)).toMatchObject({ icon: '🚫', text: 'Recusado no Crew' });
 
     const sim2 = new DemoSimulator({ seed: 6 }, start);
     const a2 = sim2.forcePermission(start, 'permission')!;
@@ -100,7 +100,7 @@ describe('DemoSimulator: pedidos de permissão', () => {
     expect(after.status).toBe('working');
     expect(after.permission).toBeUndefined();
     const act = after.recent.at(-1)!;
-    expect(act).toMatchObject({ icon: '💬', text: 'Respondido no Habblaud' });
+    expect(act).toMatchObject({ icon: '💬', text: 'Respondido no Crew' });
     expect(act.detail).toBe(`${single!.header}: ${single!.options[1]!.label} · ${multi!.header}: ${multi!.options[0]!.label}, ${multi!.options[2]!.label}, “lint também”`);
   });
 
@@ -109,7 +109,7 @@ describe('DemoSimulator: pedidos de permissão', () => {
     const id = sim.forcePermission(start, 'question')!;
     const p = sim.snapshot(start).agents.find((x) => x.id === id)!.permission!;
     expect(sim.decidePermission(p.id, { behavior: 'deny', message: 'decida você' }, start + 1)).toBe(true);
-    expect(sim.snapshot(start + 1).agents.find((x) => x.id === id)!.recent.at(-1)).toMatchObject({ icon: '🚫', text: 'Recusado no Habblaud' });
+    expect(sim.snapshot(start + 1).agents.find((x) => x.id === id)!.recent.at(-1)).toMatchObject({ icon: '🚫', text: 'Recusado no Crew' });
   });
 
   it('com o tempo, as esperas por permissão trazem pedido e ele some quando a espera acaba', () => {
@@ -201,7 +201,7 @@ describe('pedidos do Codex (demo)', () => {
     expect(sim.decidePermission(p.id, { behavior: 'deny', message: 'não', interrupt: true }, start + 1)).toBe(false);
     expect(sim.decidePermission(p.id, { behavior: 'answer', answers: [] }, start + 1)).toBe(false);
     expect(sim.decidePermission(p.id, { behavior: 'deny', message: 'use pnpm' }, start + 1)).toBe(true);
-    expect(sim.snapshot(start + 1).agents.find((x) => x.id === id)!.recent.at(-1)).toMatchObject({ text: 'Recusado no Habblaud' });
+    expect(sim.snapshot(start + 1).agents.find((x) => x.id === id)!.recent.at(-1)).toMatchObject({ text: 'Recusado no Crew' });
   });
 
   it('o prazo do Codex acaba: o pedido sai do escritório e o agente segue esperando no terminal', () => {
@@ -248,7 +248,7 @@ describe('pedidos do Codex no canal paralelo (demo)', () => {
         expect(par.decisions).toEqual(['accept', 'acceptForSession', 'decline', 'cancel']);
       } else {
         // Comando (o acesso à rede também chega como o comando pelo app-server): a emenda de execpolicy, que o
-        // Habblaud não oferece, fica no lugar do "nesta sessão".
+        // Crew não oferece, fica no lugar do "nesta sessão".
         expect(par.tool).toBe('exec_command');
         expect(par.title).toMatch(/^Bash\(/);
         expect(par.inputKind).toBe('command');
@@ -273,12 +273,12 @@ describe('pedidos do Codex no canal paralelo (demo)', () => {
       expect(sim.decidePermission(p.id, { behavior: 'deny', interrupt: true }, start + 1)).toBe(false);
       if (p.decisions!.includes('acceptForSession')) {
         expect(sim.decidePermission(p.id, { behavior: 'allow', forSession: true }, start + 1)).toBe(true);
-        expect(agentOf(sim, id, start + 1).recent.at(-1)).toMatchObject({ icon: '✅', text: 'Aprovado no Habblaud (nesta sessão)', detail: p.title });
+        expect(agentOf(sim, id, start + 1).recent.at(-1)).toMatchObject({ icon: '✅', text: 'Aprovado no Crew (nesta sessão)', detail: p.title });
       } else {
         expect(sim.decidePermission(p.id, { behavior: 'allow', forSession: true }, start + 1)).toBe(false);
         // O cartão recusa direto: o app-server não leva motivo.
         expect(sim.decidePermission(p.id, { behavior: 'deny' }, start + 1)).toBe(true);
-        expect(agentOf(sim, id, start + 1).recent.at(-1)).toMatchObject({ icon: '🚫', text: 'Recusado no Habblaud', detail: p.title });
+        expect(agentOf(sim, id, start + 1).recent.at(-1)).toMatchObject({ icon: '🚫', text: 'Recusado no Crew', detail: p.title });
       }
       const after = agentOf(sim, id, start + 1);
       expect(after.status).toBe('working');
@@ -297,7 +297,7 @@ describe('pedidos do Codex no canal paralelo (demo)', () => {
       if (!p.decisions!.includes('decline')) continue;
       expect(sim.decidePermission(p.id, { behavior: 'deny', message: 'motivo que não chega' }, start + 1)).toBe(true);
       const last = agentOf(sim, id, start + 1).recent.at(-1)!;
-      expect(last).toMatchObject({ icon: '🚫', text: 'Recusado no Habblaud', detail: p.title });
+      expect(last).toMatchObject({ icon: '🚫', text: 'Recusado no Crew', detail: p.title });
       expect(JSON.stringify(last)).not.toContain('motivo que não chega');
       checked++;
     }
@@ -326,7 +326,7 @@ describe('pedidos do Codex no canal paralelo (demo)', () => {
     const p = agentOf(sim, id).permission!;
     expect(p.mode).toBe('parallel');
     expect(sim.decidePermission(p.id, { behavior: 'allow' }, start + 1)).toBe(true);
-    expect(agentOf(sim, id, start + 1).recent.at(-1)).toMatchObject({ icon: '✅', text: 'Aprovado no Habblaud', detail: p.title });
+    expect(agentOf(sim, id, start + 1).recent.at(-1)).toMatchObject({ icon: '✅', text: 'Aprovado no Crew', detail: p.title });
 
     const sim2 = new DemoSimulator({ seed: 7 }, start);
     const id2 = sim2.forcePermission(start, 'permission', 'codex', 'parallel')!;

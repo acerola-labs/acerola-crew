@@ -12,11 +12,11 @@ describe('describePlace: caminhos em palavras, nunca só o caminho cru', () => {
     expect(describePlace('docs/notas.md', ctx)).toMatchObject({ zone: 'project', label: 'na pasta docs do projeto salesshark' });
   });
 
-  it('cadernos internos: Claude Code, Codex e Habblaud', () => {
+  it('cadernos internos: Claude Code, Codex e Crew', () => {
     expect(describePlace('/Users/adriano/.claude/estado.json', ctx)).toMatchObject({ zone: 'claude', label: 'no caderno interno do Claude Code (~/.claude)' });
     expect(describePlace('~/.claude-trabalho/projects/x.jsonl', ctx).zone).toBe('claude');
     expect(describePlace('/Users/adriano/.codex/config.toml', ctx).zone).toBe('codex');
-    expect(describePlace('/Users/adriano/.habblaud/timeline/a.jsonl', ctx)).toMatchObject({ zone: 'habblaud', label: 'nas anotações do Habblaud (~/.habblaud)' });
+    expect(describePlace('/Users/adriano/.habblaud/timeline/a.jsonl', ctx)).toMatchObject({ zone: 'habblaud', label: 'nas anotações do Crew (~/.habblaud)' });
   });
 
   it('chaves e senhas, pastas do sistema, temporárias e da conta', () => {

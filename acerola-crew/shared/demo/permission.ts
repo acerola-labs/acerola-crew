@@ -166,7 +166,7 @@ export function demoPatchText(file: string, lines: readonly string[], add = fals
 /** Canal paralelo: as decisões que o app-server oferece num apply_patch (fileChange). */
 const DEMO_PATCH_DECISIONS: readonly CodexDecision[] = ['accept', 'acceptForSession', 'decline', 'cancel'];
 /**
- * Canal paralelo: num comando, o Codex oferece a emenda de execpolicy no lugar do "nesta sessão", e o Habblaud só
+ * Canal paralelo: num comando, o Codex oferece a emenda de execpolicy no lugar do "nesta sessão", e o Crew só
  * conhece as quatro decisões (a emenda fica de fora).
  */
 const DEMO_COMMAND_DECISIONS: readonly CodexDecision[] = ['accept', 'decline', 'cancel'];
