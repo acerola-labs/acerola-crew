@@ -32,7 +32,7 @@ describe('novo agente: pedido e link', () => {
     const url = spawnUrl({ folder: '/Users/a/meu proj', prompt: 'rode os testes & conte' });
     expect(url.startsWith('claude://code/new?')).toBe(true);
     const q = new URL(url).searchParams;
-    expect([q.get('folder'), q.get('q'), q.get('source')]).toEqual(['/Users/a/meu proj', 'rode os testes & conte', 'habblaud']);
+    expect([q.get('folder'), q.get('q'), q.get('source')]).toEqual(['/Users/a/meu proj', 'rode os testes & conte', 'crew']);
     expect(url).not.toContain('+');
     expect(new URL(spawnUrl({ folder: '/a', prompt: '  ' })).searchParams.has('q')).toBe(false);
   });
@@ -178,7 +178,7 @@ console.log('backgrounded · 7eacc670 · nome');
     chmodSync(bin, 0o755);
     writeFileSync(join(dir, 'trusted'), '');
     expect(runnableClaudeBin({ PATH: `/nao/existe${delimiter}${dir}` })).toBe(bin);
-    expect(runnableClaudeBin({ HABBLAUD_CLAUDE_BIN: join(dir, 'nada'), PATH: dir })).toBeUndefined();
+    expect(runnableClaudeBin({ CREW_CLAUDE_BIN: join(dir, 'nada'), PATH: dir })).toBeUndefined();
     const prompt = 'faça $(rm -rf x) && y "oi" | 100%PATH% !x!\nsegunda linha';
     const ran = async (b: string) => {
       expect(await createCliRunner(b)({ folder: dir, prompt })).toEqual({ ok: true, id: '7eacc670' });

@@ -22,7 +22,7 @@ const dictionaries: Record<string, Readonly<Record<string, string>>> = {
 
 let locale = 'pt'
 
-/** HABBLAUD_LANG explícito; sem configuração, preserva o português. */
+/** CREW_LANG explícito; sem configuração, preserva o português. */
 export function setLanguage(value: string | undefined): void {
   locale = (value ?? '').trim().toLowerCase().split(/[-_.]/)[0]
 }

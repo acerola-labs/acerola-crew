@@ -62,7 +62,7 @@ describe('caixa de mensagem (peças puras)', () => {
     for (const status of ['working', 'waiting', 'shell'] as const) expect(composerMode(agent({ status }), ON).kind).toBe('ready');
     // Recurso ligado, mas a sessão sem o plugin: a dica de instalação.
     expect(composerMode(agent({ canMessage: undefined }), ON)).toEqual({ kind: 'hint', text: PLUGIN_HINT });
-    expect(PLUGIN_HINT).toBe('Para mandar mensagens daqui: npm run mod:install (plugin habblaud-mensagens)');
+    expect(PLUGIN_HINT).toBe('Para mandar mensagens daqui: npm run mod:install (plugin crew-mensagens)');
   });
 
   it('composerMode: quando não dá, diz por quê (a gaveta esconde, o terminal mostra o motivo)', () => {
@@ -148,7 +148,7 @@ describe('menu de comandos de barra', () => {
     { name: 'compact', description: 'Compacta a conversa', source: 'builtin' },
     { name: 'config', description: 'Abre as configurações', source: 'builtin' },
     { name: 'model', description: 'Troca o modelo', source: 'builtin' },
-    { name: 'habblaud:revisão', description: 'Revisa o que mudou', source: 'plugin' },
+    { name: 'crew:revisão', description: 'Revisa o que mudou', source: 'plugin' },
     { name: 'recompilar', description: 'Compila tudo de novo', source: 'user' },
   ];
   const names = (q: string) => commandOptions(LIST, q).map((c) => c.name);
@@ -170,12 +170,12 @@ describe('menu de comandos de barra', () => {
     expect(names('COM')).toEqual(['compact', 'recompilar']);
     expect(names('co')).toEqual(['compact', 'config', 'recompilar']);
     // A parte depois de `:` conta como começo; a descrição vem por último.
-    expect(names('revisao')).toEqual(['habblaud:revisão']);
+    expect(names('revisao')).toEqual(['crew:revisão']);
     expect(names('mod')).toEqual(['model']);
     expect(names('troca')).toEqual(['model']);
     // Duas letras não buscam na descrição ("re" está em "Revisa", mas só o nome conta).
-    expect(names('re')).toEqual(['habblaud:revisão', 'recompilar']);
-    expect(names('rev')).toEqual(['habblaud:revisão']);
+    expect(names('re')).toEqual(['crew:revisão', 'recompilar']);
+    expect(names('rev')).toEqual(['crew:revisão']);
     expect(names('zzz')).toEqual([]);
   });
 
@@ -187,7 +187,7 @@ describe('menu de comandos de barra', () => {
   it('escolher troca o que foi digitado pelo nome, com um espaço, e mantém o que vinha depois', () => {
     expect(applyCommand('/com', 'compact')).toEqual({ value: '/compact ', caret: 9 });
     expect(applyCommand('/mo opus', 'model')).toEqual({ value: '/model opus', caret: 7 });
-    expect(applyCommand('/', 'habblaud:revisão')).toEqual({ value: '/habblaud:revisão ', caret: 18 });
+    expect(applyCommand('/', 'crew:revisão')).toEqual({ value: '/crew:revisão ', caret: 14 });
   });
 
   it('teclas: setas andam, Tab e Enter completam, Esc fecha; com o nome inteiro digitado, Enter manda', () => {

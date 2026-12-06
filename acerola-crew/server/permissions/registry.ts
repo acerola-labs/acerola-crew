@@ -1,7 +1,7 @@
 // Responder pelo escritório: registro dos pedidos de permissão pendentes.
 //
-// O hook PermissionRequest do Claude Code (mod/habblaud-permissoes/hooks/permission-hook.mjs, pelo plugin
-// habblaud-permissoes) manda cada pedido para POST /api/permissions e fica esperando a decisão em GET /api/permissions/:id/wait (long-poll).
+// O hook PermissionRequest do Claude Code (mod/crew-permissoes/hooks/permission-hook.mjs, pelo plugin
+// crew-permissoes) manda cada pedido para POST /api/permissions e fica esperando a decisão em GET /api/permissions/:id/wait (long-poll).
 // A página responde em POST /api/permissions/:id/decision. O registro:
 // - só aceita o pedido se alguma página local estiver aberta e a sessão for conhecida (senão o hook sai
 //   na hora e o terminal segue normal);
@@ -11,7 +11,7 @@
 // - descarta pedidos órfãos: tempo limite do hook, hook que morreu (sem ninguém esperando), agente que
 //   saiu e pedido respondido no próprio terminal (o tool_result aparece no transcript).
 //
-// O Codex usa as mesmas rotas (hook PermissionRequest de mod/habblaud-codex/hook.mjs, com `provider: "codex"` e a
+// O Codex usa as mesmas rotas (hook PermissionRequest de mod/crew-codex/hook.mjs, com `provider: "codex"` e a
 // conta no corpo). Diferenças: o agente casa pelo thread (agent_id ?? session_id) entre os agentes do Codex; sem
 // sugestões nem perguntas; recusar só com motivo (sem interromper); sem a busca da resposta no transcript (no Codex o
 // terminal só pede a aprovação depois que o hook termina, então ela nunca é respondida lá enquanto ele espera).
@@ -51,7 +51,7 @@ export const SCAN_EVERY_MS = 1_000;
 export const LEFT_WAITING_MS = 3_000;
 export const MAX_PENDING = 32;
 /**
- * Espera longa (HABBLAUD_PERMISSION_TIMEOUT acima do padrão) sem nenhuma página que responda há este tempo, e sem
+ * Espera longa (CREW_PERMISSION_TIMEOUT acima do padrão) sem nenhuma página que responda há este tempo, e sem
  * celular que possa entrar depois: o pedido volta ao terminal (senão ficaria até 24 h onde ninguém o vê; nos
  * subagentes em segundo plano o terminal só mostra o diálogo quando o hook termina).
  */
@@ -98,7 +98,7 @@ export interface RegistryOptions {
   /** Pasta pessoal do usuário, para dizer "no caderno interno do Claude Code" em vez do caminho (padrão: os.homedir()). */
   home?: () => string | undefined;
   /**
-   * Refina a explicação em linguagem de leigo (HABBLAUD_EXPLICAR=claude, permissions/explain-claude.ts): devolve o
+   * Refina a explicação em linguagem de leigo (CREW_EXPLICAR=claude, permissions/explain-claude.ts): devolve o
    * `what` novo ou undefined para ficar com o heurístico. Roda depois do registro; o risco nunca muda.
    */
   refine?: (info: PermissionRequestInfo, plain: PlainExplanation) => Promise<string | undefined>;

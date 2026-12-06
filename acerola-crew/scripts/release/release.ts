@@ -116,7 +116,7 @@ function main(argv: string[]): void {
     return;
   }
 
-  const dir = mkdtempSync(join(tmpdir(), 'habblaud-release-'));
+  const dir = mkdtempSync(join(tmpdir(), 'crew-release-'));
   try {
     const file = join(dir, 'notas.md');
     writeFileSync(file, `${notes}\n`);

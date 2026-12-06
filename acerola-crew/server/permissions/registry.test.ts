@@ -145,7 +145,7 @@ describe('PermissionRegistry: registro', () => {
     expect(registry.detail(q)!.plain).toBeUndefined();
   });
 
-  it('refino (HABBLAUD_EXPLICAR=claude): troca só o texto quando chega, se o pedido ainda está em aberto', async () => {
+  it('refino (CREW_EXPLICAR=claude): troca só o texto quando chega, se o pedido ainda está em aberto', async () => {
     let resolveIt: (s: string | undefined) => void = () => {};
     const refine = () => new Promise<string | undefined>((r) => (resolveIt = r));
     let now = 1_000_000;

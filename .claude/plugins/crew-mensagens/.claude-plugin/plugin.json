@@ -1,0 +1,11 @@
+{
+  "name": "crew-mensagens",
+  "displayName": "Crew: mensagens pelo escritório",
+  "version": "1.0.6",
+  "description": "Leva para a sessão do Claude Code as mensagens que você digita no Crew (painel do agente ou terminal), como se você as tivesse digitado no terminal.",
+  "author": { "name": "Márcio Junior", "url": "https://github.com/marmottajr" },
+  "homepage": "https://github.com/acerola-labs/acerola-crew#readme",
+  "repository": "https://github.com/acerola-labs/acerola-crew",
+  "license": "MIT",
+  "keywords": ["crew", "escritorio", "mensagens", "prompt"]
+}

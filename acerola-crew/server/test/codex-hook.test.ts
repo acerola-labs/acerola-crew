@@ -1,7 +1,7 @@
-// Hook do Codex (mod/habblaud-codex/hook.mjs) rodado como processo de verdade contra o servidor de teste (rotas de
+// Hook do Codex (mod/crew-codex/hook.mjs) rodado como processo de verdade contra o servidor de teste (rotas de
 // verdade e uma fonte do Codex falsa): eventos de observação (sem saída), a conta pelo CODEX_HOME, pelo
-// transcript_path ou ~/.codex, a configuração em ~/.habblaud/codex-hook.json, e o PermissionRequest (aprovar, recusar,
-// terminal, tempo esgotado, Crew fora do ar). A chave local do hook (~/.habblaud/codex-hook.key, server/codex/key.ts):
+// transcript_path ou ~/.codex, a configuração em ~/.crew/codex-hook.json, e o PermissionRequest (aprovar, recusar,
+// terminal, tempo esgotado, Crew fora do ar). A chave local do hook (~/.crew/codex-hook.key, server/codex/key.ts):
 // cada chamada leva nonce e prova, e só vale um 201 ou uma decisão com a prova do servidor; servidores falsos ("porta
 // ocupada", prova errada) nunca decidem, e sem chave o hook sai sem decidir. Também as rotas de permissão com a guarda
 // do hook do Codex (no Docker, de fora do loopback, só com prova). HOME e CODEX_HOME sempre em pastas temporárias;
@@ -21,7 +21,7 @@ import { CODEX_MAIN, CODEX_THREAD, hookJson, servePermissions, type PermissionSe
 
 setQuiet(true);
 
-const HOOK = resolve(__dirname, '../../../.claude/plugins/habblaud-codex/hook.mjs');
+const HOOK = resolve(__dirname, '../../../.claude/plugins/crew-codex/hook.mjs');
 /** Chave local do hook (sintética) e uma outra, de quem não é o Crew desta máquina. */
 const KEY = Buffer.alloc(32, 7);
 const OTHER_KEY = Buffer.alloc(32, 8);
@@ -85,16 +85,16 @@ afterEach(async () => {
   tmp.cleanup();
 });
 
-/** ~/.habblaud/codex-hook.json no HOME falso. */
+/** ~/.crew/codex-hook.json no HOME falso. */
 function writeConfig(cfg: Record<string, unknown>): void {
-  mkdirSync(join(home, '.habblaud'), { recursive: true });
-  writeFileSync(join(home, '.habblaud', 'codex-hook.json'), JSON.stringify(cfg));
+  mkdirSync(join(home, '.crew'), { recursive: true });
+  writeFileSync(join(home, '.crew', 'codex-hook.json'), JSON.stringify(cfg));
 }
 
-/** ~/.habblaud/codex-hook.key no HOME falso (o servidor de verdade cria; aqui, sintética). */
+/** ~/.crew/codex-hook.key no HOME falso (o servidor de verdade cria; aqui, sintética). */
 function writeKey(key: Buffer): void {
-  mkdirSync(join(home, '.habblaud'), { recursive: true });
-  writeFileSync(join(home, '.habblaud', 'codex-hook.key'), key);
+  mkdirSync(join(home, '.crew'), { recursive: true });
+  writeFileSync(join(home, '.crew', 'codex-hook.key'), key);
 }
 
 /** Servidor de teste com o agente do Codex, a fonte falsa e a mesma chave do HOME falso. */
@@ -222,7 +222,7 @@ async function fakeCrew(mode: ProofMode, opts: { proveOn?: FakeRoute[]; waitResu
   };
 }
 
-/** Requisição crua que devolve também a prova do servidor (x-habblaud-proof) da resposta. */
+/** Requisição crua que devolve também a prova do servidor (x-crew-proof) da resposta. */
 function hit(
   base: string,
   method: string,
@@ -329,9 +329,9 @@ describe('hook.mjs do Codex (processo)', () => {
     expect(r).toMatchObject({ code: 0, stdout: '' });
   });
 
-  it('HABBLAUD_PORT vale como reserva quando o arquivo não tem a porta', async () => {
+  it('CREW_PORT vale como reserva quando o arquivo não tem a porta', async () => {
     srv = await serve();
-    const run = runHook(JSON.stringify(permission()), { CODEX_HOME: codexHome, HABBLAUD_PORT: String(srv.port) });
+    const run = runHook(JSON.stringify(permission()), { CODEX_HOME: codexHome, CREW_PORT: String(srv.port) });
     srv.registry!.decide(await pendingId(srv), { behavior: 'allow' });
     expect(JSON.parse((await run).stdout).hookSpecificOutput.decision).toEqual({ behavior: 'allow' });
   });
@@ -372,7 +372,7 @@ describe('hook.mjs do Codex (processo)', () => {
 });
 
 describe('hook.mjs do Codex: a prova do servidor (chave local do hook)', () => {
-  const env = (port: number): NodeJS.ProcessEnv => ({ HOME: home, CODEX_HOME: codexHome, HABBLAUD_PORT: String(port) });
+  const env = (port: number): NodeJS.ProcessEnv => ({ HOME: home, CODEX_HOME: codexHome, CREW_PORT: String(port) });
 
   it('cada chamada leva um nonce novo e a prova do hook, que o conferente do servidor aceita; com a prova do servidor em tudo, a decisão vale', async () => {
     fake = await fakeCrew('right');
@@ -419,7 +419,7 @@ describe('hook.mjs do Codex: a prova do servidor (chave local do hook)', () => {
 
   it('sem a chave, com chave de tamanho errado ou ilegível: o evento vai sem nonce nem prova, e o hook sai sem decidir em menos de 1 s', async () => {
     fake = await fakeCrew('right');
-    const keyFile = join(home, '.habblaud', 'codex-hook.key');
+    const keyFile = join(home, '.crew', 'codex-hook.key');
     const cases: Array<[string, () => void]> = [
       ['ausente', () => rmSync(keyFile)],
       ['16 bytes', () => writeFileSync(keyFile, randomBytes(16))],
@@ -510,16 +510,16 @@ describe('rotas de permissão: guarda do hook do Codex', () => {
 });
 
 describe('hook.mjs do Codex (funções)', () => {
-  it('readConfig: arquivo, reserva HABBLAUD_PORT, padrões e limites da espera', () => {
+  it('readConfig: arquivo, reserva CREW_PORT, padrões e limites da espera', () => {
     expect(hook.readConfig({ HOME: home })).toEqual({ port: 4747, waitMs: 25_000 });
-    expect(hook.readConfig({ HOME: home, HABBLAUD_PORT: '4851' })).toEqual({ port: 4851, waitMs: 25_000 });
+    expect(hook.readConfig({ HOME: home, CREW_PORT: '4851' })).toEqual({ port: 4851, waitMs: 25_000 });
     writeConfig({ port: 4900, permissionTimeoutS: 60 });
-    expect(hook.readConfig({ HOME: home, HABBLAUD_PORT: '4851' })).toEqual({ port: 4900, waitMs: 60_000 });
+    expect(hook.readConfig({ HOME: home, CREW_PORT: '4851' })).toEqual({ port: 4900, waitMs: 60_000 });
     writeConfig({ port: 'x', permissionTimeoutS: 1 });
     expect(hook.readConfig({ HOME: home })).toEqual({ port: 4747, waitMs: 5_000 });
     writeConfig({ permissionTimeoutS: 999 });
     expect(hook.readConfig({ HOME: home })).toEqual({ port: 4747, waitMs: 120_000 });
-    writeFileSync(join(home, '.habblaud', 'codex-hook.json'), '{ quebrado');
+    writeFileSync(join(home, '.crew', 'codex-hook.json'), '{ quebrado');
     expect(hook.readConfig({ HOME: home })).toEqual({ port: 4747, waitMs: 25_000 });
   });
 
@@ -527,7 +527,7 @@ describe('hook.mjs do Codex (funções)', () => {
     expect(hook.readKey({ HOME: home })).toEqual(KEY);
     writeKey(randomBytes(31));
     expect(hook.readKey({ HOME: home })).toBeUndefined();
-    expect(hook.readKey({ HOME: join(tmp.dir, 'sem-habblaud') })).toBeUndefined();
+    expect(hook.readKey({ HOME: join(tmp.dir, 'sem-crew') })).toBeUndefined();
     const n = nonceAt();
     expect(hook.keyProof(KEY, 'hook', n)).toBe(keyProof(KEY, 'hook', n));
     expect(hook.keyProof(KEY, 'server', n)).toBe(keyProof(KEY, 'server', n));

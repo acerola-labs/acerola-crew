@@ -27,8 +27,8 @@ export interface SlashCommand {
 }
 
 /**
- * Mensagem que é um comando de barra (`/compact`, `/model opus`), lida como o plugin habblaud-mensagens a lê
- * (mod/habblaud-mensagens/hooks/register.ts, parseCommand): a barra é o primeiro caractere, o nome vai até o primeiro
+ * Mensagem que é um comando de barra (`/compact`, `/model opus`), lida como o plugin crew-mensagens a lê
+ * (mod/crew-mensagens/hooks/register.ts, parseCommand): a barra é o primeiro caractere, o nome vai até o primeiro
  * espaço e o resto são os argumentos.
  */
 export function slashCommandOf(text: string): SlashCommand | undefined {

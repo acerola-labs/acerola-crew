@@ -206,7 +206,7 @@ export class CodexAppServerService implements ParallelSink {
   start(): void {
     if (this.timer || this.stopped) return;
     if (!this.opts.codexBin) {
-      this.say(tr('Codex: sem o binário do Codex (codex no PATH ou HABBLAUD_CODEX_BIN): os pedidos do codex no terminal ficam só com o hook.'));
+      this.say(tr('Codex: sem o binário do Codex (codex no PATH ou CREW_CODEX_BIN): os pedidos do codex no terminal ficam só com o hook.'));
       return;
     }
     this.timer = setInterval(() => this.tick(), this.opts.tickMs ?? TICK_MS);
@@ -329,7 +329,7 @@ export class CodexAppServerService implements ParallelSink {
       this.backoff(st);
       return;
     }
-    const client = new CodexAppServerClient({ input: proxy.stdout, output: proxy.stdin, clientName: 'habblaud', version: this.opts.version ?? '0.0.0' });
+    const client = new CodexAppServerClient({ input: proxy.stdout, output: proxy.stdin, clientName: 'crew', version: this.opts.version ?? '0.0.0' });
     const conn: Conn = {
       client,
       proxy,

@@ -14,7 +14,7 @@ import { ORPHAN_MS, parseDecision, PermissionRegistry, RESOLVED_KEEP_MS, WAIT_MA
 setQuiet(true);
 
 /** decisionOutput do hook do Codex (o que ele imprime para uma resposta da espera; undefined = sai sem decidir). */
-const hook = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/plugins/habblaud-codex/hook.mjs')).href)) as { decisionOutput(result: unknown): unknown };
+const hook = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/plugins/crew-codex/hook.mjs')).href)) as { decisionOutput(result: unknown): unknown };
 
 const THREAD = '0199b0c0-1234-7abc-8def-0123456789ab';
 const CHILD = '0199b0c0-5678-7abc-8def-0123456789ab';
@@ -78,7 +78,7 @@ function opened(r: ReturnType<PermissionRegistry['registerParallel']>): string {
   return r.id;
 }
 
-/** JSON do hook PermissionRequest do Codex (mod/habblaud-codex/hook.mjs). */
+/** JSON do hook PermissionRequest do Codex (mod/crew-codex/hook.mjs). */
 function codexHook(over: Record<string, unknown> = {}) {
   return { provider: 'codex', account: '.codex', codexHome: '/u/.codex', session_id: THREAD, cwd: '/p/loja', tool_name: 'Bash', tool_input: { command: 'rm -rf build' }, timeout_ms: 25_000, ...over };
 }

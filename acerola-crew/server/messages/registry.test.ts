@@ -130,7 +130,7 @@ describe('MessageRegistry: mandar', () => {
   it('agente desconhecido (not-found), sem o plugin conectado ou que saiu (unavailable, com o motivo)', () => {
     const { office, registry } = setup();
     expect(registry.send({ agentId: 'nao-existe', text: 'oi' })).toEqual({ error: 'not-found' });
-    expect(registry.send({ agentId: MAIN, text: 'oi' })).toEqual({ error: 'unavailable', reason: expect.stringMatching(/habblaud-mensagens/) });
+    expect(registry.send({ agentId: MAIN, text: 'oi' })).toEqual({ error: 'unavailable', reason: expect.stringMatching(/crew-mensagens/) });
     registry.inbox({ session: SESSION });
     office.closeMain(MAIN);
     expect(registry.send({ agentId: MAIN, text: 'oi' })).toEqual({ error: 'unavailable', reason: expect.stringMatching(/saiu/) });
@@ -425,9 +425,9 @@ describe('MessageRegistry: anexos', () => {
     // Gravando: continua na fila e a sessão ainda não a recebe.
     expect(t.registry.get(id)).toMatchObject({ status: 'queued' });
     expect(t.registry.inbox({ session: SESSION })).toEqual([]);
-    t.settle(['/home/u/.habblaud/attachments/20261013-120000-m-abc/tela.png']);
+    t.settle(['/home/u/.crew/attachments/20261013-120000-m-abc/tela.png']);
     await flush();
-    expect(t.registry.inbox({ session: SESSION })).toEqual([{ id, text: 'olha esta tela\n\nAnexo enviado pelo Crew:\n- /home/u/.habblaud/attachments/20261013-120000-m-abc/tela.png' }]);
+    expect(t.registry.inbox({ session: SESSION })).toEqual([{ id, text: 'olha esta tela\n\nAnexo enviado pelo Crew:\n- /home/u/.crew/attachments/20261013-120000-m-abc/tela.png' }]);
   });
 
   it('só anexos, sem texto: vale; sem anexos, o texto vazio continua recusado', async () => {

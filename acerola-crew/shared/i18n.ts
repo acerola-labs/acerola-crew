@@ -4,7 +4,7 @@
 //
 // Escolha do idioma (uma vez, ao carregar este módulo):
 // - navegador: preferência salva (Configurações > Idioma), senão os idiomas do navegador;
-// - servidor: HABBLAUD_LANG, senão o idioma do sistema (LC_ALL / LC_MESSAGES / LANG / Intl), menos o inglês (ver
+// - servidor: CREW_LANG, senão o idioma do sistema (LC_ALL / LC_MESSAGES / LANG / Intl), menos o inglês (ver
 //   serverLocale).
 // Os textos de atividade são montados pelo servidor, então seguem o idioma do servidor.
 import { DICTIONARIES } from './locales/all';
@@ -18,7 +18,7 @@ export const LOCALES: { id: Locale; name: string }[] = [
 ];
 
 /** Chave da preferência salva no navegador. */
-export const LOCALE_STORAGE_KEY = 'habblaud:locale';
+export const LOCALE_STORAGE_KEY = 'crew:locale';
 
 /** Dicionários disponíveis (o PT não tem: é a língua de origem). No navegador começa vazio: ver registerDictionary. */
 const DICTS: Partial<Record<Locale, Readonly<Record<string, string>>>> = { ...DICTIONARIES };
@@ -38,13 +38,13 @@ export function normalizeLocale(v: string | null | undefined): Locale | undefine
 }
 
 /**
- * Idioma do servidor (atividades, avisos, logs). HABBLAUD_LANG vale para qualquer idioma. Do sistema (LC_ALL,
+ * Idioma do servidor (atividades, avisos, logs). CREW_LANG vale para qualquer idioma. Do sistema (LC_ALL,
  * LC_MESSAGES, LANG e, por último, o Intl) só vale o português, não o inglês: muitas máquinas e
  * containers vêm em inglês por padrão (en_US, ou o en-US do Node sem LANG), mesmo para quem usa outra língua, e o
- * escritório mudaria de idioma sozinho. Para o servidor em inglês: HABBLAUD_LANG=en.
+ * escritório mudaria de idioma sozinho. Para o servidor em inglês: CREW_LANG=en.
  */
 export function serverLocale(env: Record<string, string | undefined>, intl?: string): Locale {
-  const own = normalizeLocale(env.HABBLAUD_LANG);
+  const own = normalizeLocale(env.CREW_LANG);
   if (own) return own;
   for (const v of [env.LC_ALL, env.LC_MESSAGES, env.LANG, intl]) {
     const n = normalizeLocale(v);
@@ -75,7 +75,7 @@ function detect(): Locale {
   }
   const env = g.process?.env ?? {};
   // Os testes comparam textos em PT: ficam em PT mesmo numa máquina em outro idioma.
-  if (env.VITEST) return normalizeLocale(env.HABBLAUD_LANG_TEST) ?? 'pt-BR';
+  if (env.VITEST) return normalizeLocale(env.CREW_LANG_TEST) ?? 'pt-BR';
   let intl: string | undefined;
   try {
     intl = Intl.DateTimeFormat().resolvedOptions().locale;

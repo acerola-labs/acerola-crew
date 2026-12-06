@@ -4,7 +4,7 @@
 import type { AgentInfo, RecentSession, RoomInfo } from '../../../shared/types';
 import { parseRecentSessions } from './recent-sessions';
 
-export const FAVORITES_KEY = 'habblaud.history.favorites';
+export const FAVORITES_KEY = 'crew.history.favorites';
 export const MAX_FAVORITES = 100;
 
 export function sessionKey(s: Pick<RecentSession, 'account' | 'sessionId'>): string {

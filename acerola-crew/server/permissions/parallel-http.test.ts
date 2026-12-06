@@ -1,7 +1,7 @@
 // Rotas de /api/permissions com o canal paralelo do Codex (contrato C4): o hook do Codex numa thread atendida pelo
 // canal recebe 200 {skip: "parallel"} (sem 201) e o hook.mjs sai sem decidir; a página vê o pedido 'parallel' no
 // snapshot e a decisão vai ao ParallelSink (200, 409, 400, 503 e 404). HOME e CODEX_HOME em pastas temporárias, e a
-// chave do hook (~/.habblaud/codex-hook.key, server/codex/key.ts) sintética, no HOME temporário e no servidor de teste.
+// chave do hook (~/.crew/codex-hook.key, server/codex/key.ts) sintética, no HOME temporário e no servidor de teste.
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -17,7 +17,7 @@ import type { ParallelSink } from './registry';
 setQuiet(true);
 
 /** run() do hook do Codex: manda o evento e decide (ou não) o PermissionRequest; devolve a saída a imprimir. */
-const hook = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/plugins/habblaud-codex/hook.mjs')).href)) as { run(env: NodeJS.ProcessEnv, stdinText: string): Promise<unknown> };
+const hook = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/plugins/crew-codex/hook.mjs')).href)) as { run(env: NodeJS.ProcessEnv, stdinText: string): Promise<unknown> };
 
 type DecideReply = Awaited<ReturnType<ParallelSink['decide']>>;
 
@@ -90,8 +90,8 @@ describe('/api/permissions com o canal paralelo', () => {
     const home = join(tmp.dir, 'home');
     const codexHome = join(home, '.codex');
     mkdirSync(codexHome, { recursive: true });
-    mkdirSync(join(home, '.habblaud'), { recursive: true });
-    writeFileSync(join(home, '.habblaud', 'codex-hook.key'), key);
+    mkdirSync(join(home, '.crew'), { recursive: true });
+    writeFileSync(join(home, '.crew', 'codex-hook.key'), key);
     const events: Array<Record<string, unknown>> = [];
     const { s, owned, asked } = await serve({ codexHookKey: key, codexLive: { applyHookEvent: (_account, input) => (events.push(input), true) } });
     owned.add(`.codex|${CODEX_THREAD}`);
@@ -115,7 +115,7 @@ describe('/api/permissions com o canal paralelo', () => {
     const t0 = Date.now();
     let out: unknown;
     try {
-      out = await hook.run({ HOME: home, CODEX_HOME: codexHome, HABBLAUD_PORT: String(s.port) }, stdin);
+      out = await hook.run({ HOME: home, CODEX_HOME: codexHome, CREW_PORT: String(s.port) }, stdin);
     } finally {
       spy.mockRestore();
     }
