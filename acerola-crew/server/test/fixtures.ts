@@ -1,9 +1,8 @@
 // Construtores de linhas JSONL SINTÉTICAS no formato dos transcripts do Claude Code (para testes).
 // Nada aqui vem de conversas reais.
-import { mkdirSync, mkdtempSync, writeFileSync, appendFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, statSync, writeFileSync, appendFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { delimiter, isAbsolute, join, resolve } from 'node:path';
 
 let n = 0;
 const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
@@ -126,12 +125,31 @@ export const L = {
 /** O sistema guarda os bits de permissão do POSIX? No Windows, o stat devolve 0o666 (ou 0o444, se só leitura). */
 export const HAS_POSIX_MODES = process.platform !== 'win32';
 
-/** Funções do tap de statusline (JavaScript puro, sem tipos). */
-const { originalShell } = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/hooks/statusline-tap.mjs')).href)) as { originalShell: () => string | true };
+const isFile = (p: string): boolean => {
+  try {
+    return statSync(p).isFile();
+  } catch {
+    return false;
+  }
+};
+
+/** O Git Bash do Windows (o shell em que o Claude Code roda os comandos de hook): CLAUDE_CODE_GIT_BASH_PATH ou o do git do PATH. */
+function originalShell(env = process.env): string | true {
+  if (process.platform !== 'win32') return true;
+  const explicit = (env.CLAUDE_CODE_GIT_BASH_PATH ?? '').trim();
+  if (explicit && isFile(explicit)) return explicit;
+  for (const dir of (env.PATH ?? '').split(delimiter)) {
+    if (!dir || !isAbsolute(dir) || !isFile(join(dir, 'git.exe'))) continue;
+    // git.exe em <Git>cmd (o do PATH do Windows) ou em <Git>mingw64in (o do PATH do Git Bash).
+    const bash = [resolve(dir, '..', 'bin', 'bash.exe'), resolve(dir, '..', '..', 'bin', 'bash.exe')].find(isFile);
+    if (bash) return bash;
+  }
+  return true;
+}
 
 /**
  * Shell em que o Claude Code roda os comandos de hooks e de statusline, para rodar o comando instalado de verdade:
- * /bin/sh; no Windows, o Git Bash (o mesmo que o tap acha). undefined = Windows sem Git Bash (o teste é pulado).
+ * /bin/sh; no Windows, o Git Bash. undefined = Windows sem Git Bash (o teste é pulado).
  */
 export function posixShell(): string | undefined {
   if (process.platform !== 'win32') return '/bin/sh';

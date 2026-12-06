@@ -17,7 +17,6 @@ import { TerminalStreams } from './http/terminal';
 import { createTimelineHandler } from './http/timeline';
 import { TIMELINE_DIR, TimelineRecorder } from './history/timeline';
 import { DayStatsService } from './history/daystats';
-import { describeStateMigration, legacyEnvWarning, migrateLegacyStateDir } from './legacy';
 import { errMsg, log } from './log';
 import { NameStore } from './model/names';
 import { Office } from './model/office';
@@ -60,16 +59,6 @@ import { groupProjects } from '../shared/projects';
 
 const config = loadConfig();
 const startedAt = Date.now();
-
-// Nome antigo (CodeTown, até a 0.3.2): leva ~/.codetown para ~/.habblaud antes de ler qualquer estado e avisa
-// das variáveis CODETOWN_* que não valem mais. No Docker, quem migra é o docker:up.
-if (!config.inDocker) {
-  const r = migrateLegacyStateDir(config.home);
-  const msg = describeStateMigration(r);
-  if (msg) (r.error ? log.warn : log.info)(msg);
-}
-const legacyEnv = legacyEnvWarning(Object.keys(process.env));
-if (legacyEnv) log.warn(legacyEnv);
 
 const names = new NameStore(join(config.dataDir, 'names.json'));
 names.load();
@@ -122,7 +111,7 @@ if (opencode) agents.add(opencode);
 const codexLive: CodexLive | undefined = codex;
 // Chave local do hook do Codex (codex/key.ts), só com o Codex no escritório: a prova das chamadas do hook que não vêm
 // pelo loopback (no Docker, todas). Fora do Docker, ~/.habblaud/codex-hook.key (a pasta do codex-hook.json que o hook lê),
-// criada se faltar, depois da migração do ~/.codetown lá em cima; no Docker, só lida do arquivo que o docker:up monta
+// criada se faltar, no Docker, só lida do arquivo que o docker:up monta
 // (HABBLAUD_CODEX_HOOK_KEY, terminado em codex-hook.key).
 function loadCodexHookKey(): Buffer | undefined {
   if (!config.inDocker) return loadHookKey(join(config.home, '.habblaud'), { create: true });
@@ -491,7 +480,7 @@ server.listen(config.port, config.host, () => {
           : tr('   Novo agente: ligado, só pelo app do Claude (claude não encontrado no PATH).'),
   );
   log.info(timeline ? tr('   Linha do tempo (timelapse): gravando em {0}.', [timelineDir]) : tr('   Linha do tempo (timelapse): gravação desligada (HABBLAUD_TIMELINE).'));
-  log.info(tr('   Responder pelo escritório: {0}.', [config.terminal ? tr('ligado (precisa do mod: npm run mod:install; ou do hook antigo: npm run hooks:install)') : tr('desligado (mesma trava do terminal)')]));
+  log.info(tr('   Responder pelo escritório: {0}.', [config.terminal ? tr('ligado (precisa do mod: npm run mod:install)') : tr('desligado (mesma trava do terminal)')]));
   log.info(
     config.messages
       ? tr('   Mensagens pelo escritório: ligadas (precisa do plugin habblaud-mensagens: npm run mod:install).')

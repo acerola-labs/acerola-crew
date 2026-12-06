@@ -24,7 +24,7 @@ function record(over: Record<string, unknown> = {}): Record<string, unknown> {
   };
 }
 
-describe('arquivo do tap de statusline', () => {
+describe('arquivo de uso do mod', () => {
   it('resets_at em segundos vira ms; fetchedAt no futuro é limitado a agora', () => {
     const p = parseStatuslineFile(JSON.stringify(record()), 'x.json', NOW)!;
     expect(p).toEqual({

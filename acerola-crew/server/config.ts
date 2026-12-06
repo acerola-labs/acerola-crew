@@ -23,7 +23,7 @@ export interface ServerConfig {
   /** Onde o Habblaud guarda o próprio estado (nomes persistidos). */
   dataDir: string;
   /**
-   * Pasta com o uso capturado pelo statusline do Claude Code (.claude/hooks/statusline-tap.mjs):
+   * Pasta com o uso capturado pelo statusline do Claude Code (o mod do Habblaud):
    * HABBLAUD_USAGE_DIR ou ~/.habblaud/usage. No Docker, o docker-up monta essa pasta em /usage.
    */
   usageDir: string;
