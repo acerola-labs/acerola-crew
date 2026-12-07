@@ -1,16 +1,18 @@
-// Estilos salvos do editor de personagem: a coluna "Estilos salvos" (miniaturas que se aplicam com um clique) e o campo
-// para guardar a aparência em edição como um estilo novo. A lista vem do servidor (net/styles.ts); aplicar um estilo é
-// com quem usa (character-editor.ts), que sabe o corpo do agente e o rascunho.
+// Estilos salvos do editor de personagem: o campo para guardar a aparência em edição como um estilo novo (a estrela) e o
+// "armário", um painel que expande o diálogo à direita e mostra todos os estilos salvos, que se aplicam com um clique. A lista
+// vem do servidor (net/styles.ts); aplicar um estilo é com quem usa (character-editor.ts), que sabe o corpo do agente e o
+// rascunho.
 import { PART_KEYS } from '../../../shared/appearance';
 import { tr } from '../../../shared/i18n';
 import { appearanceFromSeed, fitToOptions } from '../art';
 import type { Appearance } from '../art/api';
 import { deleteStyle, listStyles, saveStyle, type SavedStyle, type StyleBody } from '../net/styles';
 import { createAvatar } from './avatar';
-import { h, iconButton, setHidden, setText } from './dom';
+import { h, iconButton, setAttr, setHidden, setText } from './dom';
 import { ICONS } from './icons';
 
 const STYLE_NAME_MAX = 24;
+let wardrobeSeq = 0;
 
 /**
  * O estilo `s` aplicado a um agente de corpo `look`: as peças e cores do estilo sobre a aparência que a seed dele sorteia
@@ -25,27 +27,51 @@ export function applyStyle(s: SavedStyle, look: 'f' | 'm'): { seed: number; base
 }
 
 export class CharacterStyles {
+  /** Seção do editor: o botão que abre o armário e o campo de salvar. */
   readonly el: HTMLElement;
-  private list: HTMLElement;
+  /** O armário: painel com todos os estilos. O editor o põe ao lado das peças e alarga o diálogo quando abre. */
+  readonly wardrobe: HTMLElement;
+  private grid: HTMLElement;
   private empty: HTMLElement;
+  private openBtn: HTMLButtonElement;
+  private openLabel: HTMLElement;
   private input: HTMLInputElement;
   private saveBtn: HTMLButtonElement;
   private message: HTMLElement;
   private styles: SavedStyle[] = [];
+  private opened = false;
 
   /**
    * `current()` dá o que guardar (null = nada em edição); `onApply` aplica um estilo ao rascunho; `announce` fala com os
-   * leitores de tela.
+   * leitores de tela; `onToggle` avisa que o armário abriu ou fechou (o diálogo muda de largura).
    */
   constructor(
     private readonly current: () => Omit<StyleBody, 'name'> | null,
     private readonly onApply: (s: SavedStyle) => void,
     private readonly announce: (text: string) => void,
+    private readonly onToggle: (open: boolean) => void,
   ) {
-    this.list = h('div', { class: 'ui-char__styles', role: 'list', attrs: { 'aria-label': tr('Estilos salvos') } });
-    this.empty = h('p', { class: 'ui-muted ui-small', text: tr('Nenhum estilo salvo ainda.') });
+    const id = `ui-char-wardrobe-${++wardrobeSeq}`;
+    this.grid = h('div', { class: 'ui-char__styles', role: 'list', attrs: { 'aria-label': tr('Estilos salvos') } });
+    this.empty = h('p', { class: 'ui-muted ui-small', text: tr('Nenhum estilo salvo ainda. Monte um visual e toque na estrela.') });
+    const close = iconButton(ICONS.close, tr('Fechar estilos salvos'), () => this.setOpen(false), 'ui-icon-btn--sm');
+    this.wardrobe = h(
+      'aside',
+      { class: 'ui-char__wardrobe', hidden: true, attrs: { id, 'aria-label': tr('Estilos salvos') } },
+      h('div', { class: 'ui-char__wardrobe-head' }, h('h3', { text: tr('Estilos salvos') }), close),
+      this.empty,
+      this.grid,
+    );
+
+    this.openLabel = h('span');
+    const chevron = h('span');
+    chevron.innerHTML = ICONS.chevronRight;
+    this.openBtn = h('button', { class: 'ui-btn ui-char__open', type: 'button', attrs: { 'aria-expanded': 'false', 'aria-controls': id }, on: { click: () => this.setOpen(!this.opened) } }, this.openLabel, chevron);
+
     this.input = h('input', { class: 'ui-char__name', type: 'text', attrs: { maxlength: STYLE_NAME_MAX, autocomplete: 'off', spellcheck: 'false', placeholder: tr('Nome do estilo'), 'aria-label': tr('Nome do estilo') } });
-    this.saveBtn = h('button', { class: 'ui-btn ui-btn--sm', type: 'button', text: tr('Salvar estilo'), title: tr('Guarda este visual para usar em outros agentes'), on: { click: () => void this.save() } });
+    // Só a estrela em pixel (a ação é guardar o visual como favorito); o nome da ação fica no rótulo e na dica.
+    this.saveBtn = iconButton(ICONS.starFilled, tr('Salvar estilo'), () => void this.save(), 'ui-char__style-btn');
+    this.saveBtn.title = tr('Salvar estilo: guarda este visual para usar em outros agentes');
     this.message = h('p', { class: 'ui-char__error', role: 'status', hidden: true });
     this.input.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Enter') return;
@@ -58,11 +84,11 @@ export class CharacterStyles {
       'fieldset',
       { class: 'ui-char__group ui-char__styles-box' },
       h('legend', { text: tr('Estilos salvos') }),
-      this.list,
-      this.empty,
+      this.openBtn,
       h('div', { class: 'ui-char__style-save' }, this.input, this.saveBtn),
       this.message,
     );
+    this.renderLabel();
   }
 
   /** Busca a lista no servidor (ao abrir o editor). */
@@ -74,9 +100,30 @@ export class CharacterStyles {
     this.render();
   }
 
+  /** Fecha o armário (ao abrir o editor de novo ou sair dele). */
+  close(): void {
+    this.setOpen(false);
+  }
+
+  private setOpen(open: boolean): void {
+    if (open === this.opened) return;
+    this.opened = open;
+    setHidden(this.wardrobe, !open);
+    setAttr(this.openBtn, 'aria-expanded', String(open));
+    this.openBtn.classList.toggle('is-open', open);
+    this.renderLabel();
+    this.onToggle(open);
+  }
+
+  private renderLabel(): void {
+    const n = this.styles.length;
+    setText(this.openLabel, `${this.opened ? tr('Fechar estilos salvos') : tr('Abrir estilos salvos')}${n ? ` (${n})` : ''}`);
+  }
+
   private render(): void {
     setHidden(this.empty, this.styles.length > 0);
-    this.list.replaceChildren(
+    this.renderLabel();
+    this.grid.replaceChildren(
       ...this.styles.map((s) => {
         const apply = h(
           'button',
@@ -103,6 +150,8 @@ export class CharacterStyles {
     this.input.value = '';
     this.styles.push(res);
     this.render();
+    // O estilo novo aparece no armário: abre para mostrar onde ele foi parar.
+    this.setOpen(true);
     this.announce(tr('Estilo salvo: {0}.', [res.name]));
   }
 

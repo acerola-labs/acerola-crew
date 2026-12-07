@@ -8555,6 +8555,30 @@ html.is-replay #world {
 /* Editor do personagem: dialog modal em duas colunas (prévia e nome à esquerda, peças à direita) e rodapé fixo. */
 .ui-char-dialog {
   width: min(760px, calc(100vw - 32px));
+  transition: width 0.25s var(--ease);
+}
+
+/* Armário aberto: o diálogo cresce para a direita e ganha uma terceira coluna com todos os estilos salvos. */
+.ui-char-dialog.is-wardrobe {
+  width: min(1100px, calc(100vw - 32px));
+}
+
+.ui-char-dialog.is-wardrobe .ui-char {
+  grid-template-columns: 200px minmax(0, 1fr) 300px;
+}
+
+/* Divisor entre as peças e o armário: no meio do vão de 28px entre as duas colunas, na altura toda do corpo. */
+.ui-char-dialog.is-wardrobe .ui-char__main {
+  position: relative;
+}
+
+.ui-char-dialog.is-wardrobe .ui-char__main::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: -14px;
+  border-inline-start: 1px solid var(--border);
+  pointer-events: none;
 }
 
 .ui-char {
@@ -8724,9 +8748,58 @@ html.is-replay #world {
 }
 
 .ui-char__styles {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+
+/* O armário: um painel ao lado, que fica parado enquanto as peças rolam e rola por dentro quando há muitos estilos. */
+.ui-char__wardrobe {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: min(560px, 70vh);
+  padding: 16px;
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ui-char__wardrobe[hidden] {
+  display: none;
+}
+
+.ui-char__wardrobe-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ui-char__wardrobe-head h3 {
+  margin: 0;
+  font: 800 15px/1.2 var(--font-ui);
+}
+
+/* Botão que abre o armário: largura toda, seta que vira ao abrir. */
+.ui-char__open {
+  justify-content: space-between;
+  width: 100%;
+  height: 40px;
+  padding: 0 16px;
+}
+
+.ui-char__open .ui-px-icon {
+  flex: none;
+  transition: transform 0.2s var(--ease);
+}
+
+.ui-char__open.is-open .ui-px-icon {
+  transform: rotate(180deg);
 }
 
 .ui-char__style-save {
@@ -8739,9 +8812,31 @@ html.is-replay #world {
   min-width: 0;
 }
 
+/* Botão só com a estrela amarela: do tamanho do campo ao lado, o ícone centrado nele. */
+.ui-char__style-save {
+  align-items: center;
+}
+
+.ui-char__style-btn {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  background: var(--surface);
+  color: var(--warning);
+}
+
+.ui-char__style-btn:hover {
+  background: var(--muted);
+}
+
+.ui-char__style-btn .ui-px-icon {
+  width: 14px;
+  height: 14px;
+}
+
 .ui-char__style-item {
   position: relative;
-  width: 84px;
+  min-width: 0;
 }
 
 .ui-char__style {
@@ -8753,7 +8848,7 @@ html.is-replay #world {
   padding: 8px 4px 6px;
   border: 0;
   border-radius: var(--radius-inner);
-  background: var(--surface);
+  background: var(--card);
   color: var(--muted-foreground);
   transition: background-color 0.15s;
 }
