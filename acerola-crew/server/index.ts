@@ -11,6 +11,8 @@ import { connectDatabase } from './db';
 import { importLegacyFiles } from './db/import-legacy';
 import { PgAccountNameStorage, PgEngineStorage } from './db/repositories/engines';
 import { PgNamesStorage, PgRoomAliasStorage } from './db/repositories/names';
+import { PgStyleStorage } from './db/repositories/styles';
+import { StyleStore } from './model/styles';
 import { AccountNames } from './accounts/names';
 import { EngineStore } from './model/engines';
 import { codexAppServerOffReason, isTruthy, loadConfig, messagesOffReason, terminalOffReason } from './config';
@@ -81,6 +83,8 @@ const accountNames = new AccountNames(new PgAccountNameStorage(database.db));
 await accountNames.load();
 const engines = new EngineStore(new PgEngineStorage(database.db));
 await engines.load();
+const styles = new StyleStore(new PgStyleStorage(database.db));
+await styles.load();
 
 // Office, contas e fontes de agentes se referenciam (avisos de mudança / fontes): ligação tardia.
 const late: { office?: Office; agents?: SourceSet; permissions?: PermissionRegistry; messages?: MessageRegistry; codexAppServer?: CodexAppServerService; ptys?: PtyManager; ptyOff?: string } = {};
@@ -361,6 +365,7 @@ const ticker = setInterval(() => {
 }, 250);
 
 const api = createApiHandler({
+  styles: { list: () => styles.list(), add: (body) => styles.add(body), remove: (id) => styles.remove(id) },
   renameAccount: (id, name) => accounts.rename(id, name),
   updateEngine: (id, patch) => {
     const engine = engines.update(id, patch);
@@ -533,7 +538,7 @@ function shutdown(signal: string): void {
   messages?.stop();
   ptys?.stopAll();
   // Pending writes go out before the connections close.
-  void Promise.all([names.flush(), roomAliases.flush(), accountNames.flush(), engines.flush()]).finally(() => database.close());
+  void Promise.all([names.flush(), roomAliases.flush(), accountNames.flush(), engines.flush(), styles.flush()]).finally(() => database.close());
   void closeVite?.();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1_500).unref();

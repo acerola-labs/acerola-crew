@@ -1,6 +1,7 @@
 // Rotas da API (/api/*). Respostas JSON; rotas desconhecidas -> 404 JSON.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NAME_MAX, parseAppearanceParts, parseCharacterName, parseSeed } from '../../shared/appearance';
+import { StyleLimitError, type CharacterStyle } from '../model/styles';
 import type { AccessInfo, AgentInfo, EngineInfo, ModSummary, OfficeSnapshot, SourceInfo } from '../../shared/types';
 import type { AccountsService } from '../accounts/service';
 import { type CodexHookAuth, handleCodexEvent, verifyHookCall } from '../codex/http';
@@ -89,6 +90,11 @@ export interface ApiDeps {
   renameAccount?: (id: string, name: string) => string | undefined;
   /** Changes the name and/or color of an engine (POST /api/engines/update {id, name?, color?}). Returns the engine, or undefined if it does not exist; throws RangeError on a bad value. */
   updateEngine?: (id: string, patch: { name?: unknown; color?: unknown }) => EngineInfo | undefined;
+  /**
+   * Saved character styles (GET/POST /api/styles, DELETE /api/styles/:id). `add` throws RangeError for a bad body and
+   * StyleLimitError at the limit; `remove` returns false for an unknown id.
+   */
+  styles?: { list: () => CharacterStyle[]; add: (body: unknown) => CharacterStyle; remove: (id: string) => boolean };
   /** Estatísticas do "Meu dia" (GET /api/stats, http/stats.ts). */
   stats?: DayStatsService;
 }
@@ -619,6 +625,40 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
             const name = deps.renameRoom?.(b.id, b.name);
             if (name === undefined) throw new HttpError(404, tr('sala não encontrada'));
             sendJson(res, 200, { name });
+          })
+          .catch((err) => fail(res, err));
+      return true;
+    }
+    if (path === '/api/styles' || path.startsWith('/api/styles/')) {
+      const styles = deps.styles;
+      if (!styles) sendJson(res, 404, { error: tr('estilos desligados') });
+      else if (path === '/api/styles' && isRead) sendJson(res, 200, { styles: styles.list() });
+      else if (path !== '/api/styles' && method === 'GET') methodNotAllowed(res, 'DELETE');
+      else if (path === '/api/styles' && method !== 'POST') methodNotAllowed(res, 'GET, POST');
+      else if (path !== '/api/styles' && method !== 'DELETE') methodNotAllowed(res, 'DELETE');
+      // Saving and deleting change what the editor offers: the same lock as editing a character.
+      else if (!deps.terminal) sendJson(res, 403, { error: tr('estilos desligados: só funcionam com o Crew acessível apenas pelo próprio computador') });
+      else if (!trusted(req)) sendJson(res, 403, { error: tr('os estilos só são editados pelo próprio computador (http://localhost)') });
+      else if (method === 'DELETE') {
+        let id: string;
+        try {
+          id = decodeURIComponent(path.slice('/api/styles/'.length));
+        } catch {
+          sendJson(res, 400, { error: tr('id inválido') });
+          return true;
+        }
+        if (styles.remove(id)) sendJson(res, 200, { ok: true });
+        else sendJson(res, 404, { error: tr('estilo não encontrado') });
+      } else
+        readJson(req)
+          .then((body) => {
+            try {
+              sendJson(res, 200, styles.add(body));
+            } catch (err) {
+              if (err instanceof StyleLimitError) throw new HttpError(409, tr('limite de estilos salvos atingido: apague algum'));
+              if (err instanceof RangeError) throw new HttpError(400, tr('estilo inválido: nome de 1 a 24 caracteres, corpo, seed e peças do editor'));
+              throw err;
+            }
           })
           .catch((err) => fail(res, err));
       return true;

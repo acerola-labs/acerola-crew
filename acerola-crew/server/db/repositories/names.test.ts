@@ -1,44 +1,23 @@
 // Integration tests of the Postgres repositories and the importer. Skipped without CREW_TEST_DATABASE_URL (see the
 // database test next to this folder); each run uses its own throwaway database.
-import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import pg from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { AccountNames } from '../../accounts/names';
 import { DEFAULT_ENGINES, EngineStore } from '../../model/engines';
 import { NameStore } from '../../model/names';
 import { RoomAliases } from '../../model/room-aliases';
-import { createDatabase, type Database } from '../client';
 import { importLegacyFiles } from '../import-legacy';
-import { runMigrations } from '../migrate';
 import { PgAccountNameStorage, PgEngineStorage } from './engines';
+import { adminUrl, throwawayDatabase } from '../test-database';
 import { PgNamesStorage, PgRoomAliasStorage } from './names';
 import { readParts } from './parts';
 
-const adminUrl = process.env.CREW_TEST_DATABASE_URL;
 const API = String.raw`D:\p\api`;
 
 describe.skipIf(!adminUrl)('names and rooms in Postgres', () => {
-  const name = `crew_test_${randomBytes(4).toString('hex')}`;
-  let admin: pg.Pool;
-  let database: Database;
-
-  beforeAll(async () => {
-    admin = new pg.Pool({ connectionString: adminUrl, max: 1 });
-    await admin.query(`create database ${name}`);
-    const url = new URL(adminUrl!);
-    url.pathname = `/${name}`;
-    database = createDatabase(url.toString());
-    await runMigrations(database.pool);
-  });
-
-  afterAll(async () => {
-    await database?.close();
-    await admin?.query(`drop database if exists ${name} with (force)`);
-    await admin?.end();
-  });
+  const database = throwawayDatabase();
 
   beforeEach(async () => {
     await database.pool.query('truncate app.characters, app.agent_names, app.rooms cascade');
@@ -161,24 +140,7 @@ describe.skipIf(!adminUrl)('names and rooms in Postgres', () => {
 });
 
 describe.skipIf(!adminUrl)('engines and account names in Postgres', () => {
-  const name = `crew_test_${randomBytes(4).toString('hex')}`;
-  let admin: pg.Pool;
-  let database: Database;
-
-  beforeAll(async () => {
-    admin = new pg.Pool({ connectionString: adminUrl, max: 1 });
-    await admin.query(`create database ${name}`);
-    const url = new URL(adminUrl!);
-    url.pathname = `/${name}`;
-    database = createDatabase(url.toString());
-    await runMigrations(database.pool);
-  });
-
-  afterAll(async () => {
-    await database?.close();
-    await admin?.query(`drop database if exists ${name} with (force)`);
-    await admin?.end();
-  });
+  const database = throwawayDatabase();
 
   it('keeps the name and color of an engine across a restart, and the built-in list matches the migration', async () => {
     expect((await new PgEngineStorage(database.db).load()).map((e) => e.id)).toEqual(DEFAULT_ENGINES.map((e) => e.id));

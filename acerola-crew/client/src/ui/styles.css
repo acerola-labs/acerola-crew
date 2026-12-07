@@ -8693,6 +8693,74 @@ html.is-replay #world {
   image-rendering: pixelated;
 }
 
+/* Estilos salvos: miniaturas do busto em grade; o x de apagar só aparece com o mouse ou o foco. */
+.ui-char__main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.ui-char__styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ui-char__style-save {
+  display: flex;
+  gap: 8px;
+}
+
+.ui-char__style-save .ui-char__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-char__style-item {
+  position: relative;
+  width: 84px;
+}
+
+.ui-char__style {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 8px 4px 6px;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: var(--surface);
+  color: var(--muted-foreground);
+  transition: background-color 0.15s;
+}
+
+.ui-char__style:hover {
+  background: var(--muted);
+}
+
+.ui-char__style-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ui-char__style-del {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  opacity: 0;
+}
+
+.ui-char__style-item:hover .ui-char__style-del,
+.ui-char__style-item:focus-within .ui-char__style-del {
+  opacity: 1;
+}
+
 .ui-char__tile-label {
   max-width: 100%;
   overflow: hidden;
