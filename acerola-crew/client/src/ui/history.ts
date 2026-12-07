@@ -17,6 +17,7 @@ import { resumeCommand } from './resume';
 import { sessionProjectName, TERMINAL_UNAVAILABLE_HINT, type TerminalControl } from './terminal';
 import { createAccountChip, updateAccountChip } from './widgets';
 import { intlLocale, tr } from '../../../shared/i18n';
+import { engineName } from '../../../shared/engines';
 
 export const HISTORY_URL = '/api/sessions/recent';
 /** Fechou (clique fora) há tão pouco que o mesmo clique no botão não deve reabrir. */
@@ -35,7 +36,7 @@ export function filterSessions(list: readonly RecentSession[], query: string, ac
   const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return list.slice();
   return list.filter((s) => {
-    const hay = normalizeSearch([s.title ?? '', s.project ?? '', s.projectDir, accountLabel(s.account), isCodex(s) ? 'Codex' : ''].join(' '));
+    const hay = normalizeSearch([s.title ?? '', s.project ?? '', s.projectDir, accountLabel(s.account), isCodex(s) ? `Codex ${engineName('codex')}` : ''].join(' '));
     return terms.every((t) => hay.includes(t));
   });
 }
@@ -322,7 +323,7 @@ export class HistoryPopover implements UiComponent {
     const meta = h(
       'span',
       { class: 'ui-hist__meta' },
-      codex ? h('span', { class: 'ui-prov ui-prov--xs', text: 'Codex' }) : null,
+      codex ? h('span', { class: 'ui-prov ui-prov--xs', text: engineName('codex') }) : null,
       h('span', { class: 'ui-hist__project', text: project }),
       h('span', { class: 'ui-hist__time', text: fav && calendarDayDiff(s.lastAt, now) !== 0 ? `${dayLabel(s.lastAt, now)}, ${formatClock(s.lastAt, false)}` : formatClock(s.lastAt, false) }),
     );

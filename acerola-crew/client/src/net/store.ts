@@ -9,6 +9,7 @@ import type { Activity, AgentDetail, AgentInfo, FeedItem, Notice, OfficeSnapshot
 import { DEMO_COMMANDS, DEMO_FILES } from '../../../shared/demo/composer';
 import { rankFiles } from '../../../shared/messages';
 import { DemoSimulator } from '../../../shared/demo/simulator';
+import { setEngines } from '../../../shared/engines';
 import { tr } from '../../../shared/i18n';
 
 export type ConnectionState = 'connecting' | 'open' | 'closed' | 'mock';
@@ -427,6 +428,7 @@ export class OfficeStore {
   }
 
   private setSnapshot(snap: OfficeSnapshot): void {
+    setEngines(snap.engines);
     this.snapshot = snap;
     this.agentIndex = new Map(snap.agents.map((a) => [a.id, a]));
     this.roomIndex = new Map(snap.rooms.map((r) => [r.id, r]));

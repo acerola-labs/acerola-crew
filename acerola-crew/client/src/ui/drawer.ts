@@ -45,7 +45,7 @@ import { access } from '../net/access';
 import { canDismiss } from './dismiss';
 import { PermissionCard } from './permission';
 import { ReplyCard } from './reply';
-import { canRenameRoom } from './roomrename';
+import { canRenameRoom } from './rename';
 import { accountChipLabel, accountProvider, CODEX_LIVE_HINT, codexApprovalLabel, providerOf } from './provider';
 import { ptyControllable } from './ptyapi';
 import { favorites } from './favorites';
@@ -68,6 +68,7 @@ import {
   updateStatusDot,
   updateTaskItem,
 } from './widgets';
+import { engineName } from '../../../shared/engines';
 import { tr } from '../../../shared/i18n';
 
 /** Itens da linha do tempo mostrados de início; "Mostrar mais" acrescenta outro tanto. */
@@ -759,7 +760,7 @@ class AgentView {
             ? tr('O agente já saiu do escritório.')
             : kind === 'ao vivo'
               ? tr('Ver a conversa desta sessão como no {0}, ao vivo{1} (T)', [
-                  provider === 'codex' ? 'Codex' : tr('terminal do Claude Code'),
+                  provider === 'codex' ? engineName('codex') : tr('terminal do Claude Code'),
                   this.pty.enabled && ptyControllable(this.last) ? tr('; "Assumir daqui" continua nela aqui') : '',
                 ])
               : kind === 'interativo'
@@ -866,7 +867,7 @@ class RoomView {
     this.newMsg = h('p', { class: 'ui-actions__msg is-error', role: 'status', hidden: true });
     this.swatch = h('span', { class: 'ui-room-hero__swatch', attrs: { 'aria-hidden': 'true' } });
     this.name = h('h2', { class: 'ui-hero__name' });
-    // Lápis: o mesmo campo do botão direito na sala (ui/roomrename.ts), aberto embaixo do nome.
+    // Lápis: o mesmo campo do botão direito na sala (ui/rename.ts), aberto embaixo do nome.
     this.renameBtn = iconButton(
       ICONS.pencil,
       tr('Renomear sala'),

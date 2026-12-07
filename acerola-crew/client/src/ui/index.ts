@@ -15,7 +15,7 @@ import type { OfficeStore } from '../net/store';
 import type { Selection, WorldApi } from '../world/api';
 import type { PanelName, TerminalRouter, UiComponent, UiContext } from './context';
 import { DayLauncher } from './daystats-launcher';
-import { RoomRenamer } from './roomrename';
+import { Renamer } from './rename';
 import { h } from './dom';
 import { Drawer } from './drawer';
 import { FeedPanel } from './feed';
@@ -239,9 +239,10 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
   const day = new DayLauncher(ctx, (el) => root.append(el));
   topbar.addPanelButton(day.button);
   // Botão direito numa sala (lista lateral ou escritório): renomear.
-  const renamer = new RoomRenamer(ctx);
-  ctx.renameRoom = (id, at) => renamer.open(id, at);
-  world.onRoomContextMenu?.((id, at) => renamer.open(id, at));
+  const renamer = new Renamer(ctx);
+  ctx.renameRoom = (id, at) => renamer.openRoom(id, at);
+  ctx.renameAccount = (id, at) => renamer.openAccount(id, at);
+  world.onRoomContextMenu?.((id, at) => renamer.openRoom(id, at));
   const empty = new EmptyState(ctx);
   const banner = new ConnectionBanner(ctx);
   const update = new UpdateBanner(store);

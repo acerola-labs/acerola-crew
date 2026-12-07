@@ -6,11 +6,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AccountNames } from '../../accounts/names';
+import { DEFAULT_ENGINES, EngineStore } from '../../model/engines';
 import { NameStore } from '../../model/names';
 import { RoomAliases } from '../../model/room-aliases';
 import { createDatabase, type Database } from '../client';
 import { importLegacyFiles } from '../import-legacy';
 import { runMigrations } from '../migrate';
+import { PgAccountNameStorage, PgEngineStorage } from './engines';
 import { PgNamesStorage, PgRoomAliasStorage } from './names';
 import { readParts } from './parts';
 
@@ -154,6 +157,63 @@ describe.skipIf(!adminUrl)('names and rooms in Postgres', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe.skipIf(!adminUrl)('engines and account names in Postgres', () => {
+  const name = `crew_test_${randomBytes(4).toString('hex')}`;
+  let admin: pg.Pool;
+  let database: Database;
+
+  beforeAll(async () => {
+    admin = new pg.Pool({ connectionString: adminUrl, max: 1 });
+    await admin.query(`create database ${name}`);
+    const url = new URL(adminUrl!);
+    url.pathname = `/${name}`;
+    database = createDatabase(url.toString());
+    await runMigrations(database.pool);
+  });
+
+  afterAll(async () => {
+    await database?.close();
+    await admin?.query(`drop database if exists ${name} with (force)`);
+    await admin?.end();
+  });
+
+  it('keeps the name and color of an engine across a restart, and the built-in list matches the migration', async () => {
+    expect((await new PgEngineStorage(database.db).load()).map((e) => e.id)).toEqual(DEFAULT_ENGINES.map((e) => e.id));
+    expect(await new PgEngineStorage(database.db).load()).toEqual(DEFAULT_ENGINES);
+
+    const a = new EngineStore(new PgEngineStorage(database.db));
+    a.update('codex', { name: 'Codex CLI', color: '#112233' });
+    await a.flush();
+    const b = new EngineStore(new PgEngineStorage(database.db));
+    await b.load();
+    expect(b.get('codex')).toEqual({ id: 'codex', name: 'Codex CLI', color: '#112233' });
+    expect(b.get('claude')?.name).toBe('Claude Code');
+  });
+
+  it('keeps the name chosen for an account, and clearing it goes back to the detected one', async () => {
+    const a = new AccountNames(new PgAccountNameStorage(database.db));
+    a.set('.claude', 'claude', 'Conta do trabalho');
+    a.set('.codex', 'codex', 'Codex pessoal');
+    await a.flush();
+    const b = new AccountNames(new PgAccountNameStorage(database.db));
+    await b.load();
+    expect(b.get('.claude')).toBe('Conta do trabalho');
+    expect(b.get('.codex')).toBe('Codex pessoal');
+
+    b.set('.claude', 'claude', '');
+    await b.flush();
+    const c = new AccountNames(new PgAccountNameStorage(database.db));
+    await c.load();
+    expect(c.get('.claude')).toBeUndefined();
+    expect(c.get('.codex')).toBe('Codex pessoal');
+    const { rows } = await database.pool.query('select engine_id, external_key from app.accounts order by external_key');
+    expect(rows).toEqual([
+      { engine_id: 'claude', external_key: '.claude' },
+      { engine_id: 'codex', external_key: '.codex' },
+    ]);
   });
 });
 

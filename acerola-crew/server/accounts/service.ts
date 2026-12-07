@@ -8,6 +8,7 @@ import { basename, resolve } from 'node:path';
 import type { AccountInfo, AccountUsage, Provider } from '../../shared/types';
 import { log } from '../log';
 import { detectAccounts, type DetectedAccount } from './detect';
+import type { AccountNames } from './names';
 import { StatuslineUsageReader, type StatuslineUsage } from './statusline';
 import { usageFromCache, UsageStore, type UsageSource, type UsageView } from './usage';
 import { tr } from '../../shared/i18n';
@@ -33,6 +34,8 @@ export interface ProviderAccountInput {
 }
 
 export interface AccountsServiceOptions {
+  /** Names the user chose for the accounts; without it every account shows the name detected from its config dir. */
+  names?: AccountNames;
   dirs: string[];
   home: string;
   env: NodeJS.ProcessEnv;
@@ -219,6 +222,20 @@ export class AccountsService {
     return this.allEntries().find((e) => e.id === id);
   }
 
+  /** Name shown for the account: the one the user chose, or the detected one. */
+  displayName(id: string): string | undefined {
+    return this.opts.names?.get(id) ?? this.find(id)?.detected.name;
+  }
+
+  /** Sets the name of the account (empty goes back to the detected name). Returns the name now shown, or undefined if there is no such account. */
+  rename(id: string, name: string): string | undefined {
+    const entry = this.find(id);
+    if (!entry || !this.opts.names) return undefined;
+    this.opts.names.set(id, entry.provider, name);
+    this.opts.onChange();
+    return this.displayName(id);
+  }
+
   usageView(id: string): UsageView {
     return this.usage.view(id, this.now());
   }
@@ -232,7 +249,7 @@ export class AccountsService {
       const info: AccountInfo = {
         id: e.id,
         short: d.short,
-        name: d.name,
+        name: this.opts.names?.get(e.id) ?? d.name,
         color: d.color,
         configDir: d.configDir,
         sessions: sessions.get(e.id) ?? 0,

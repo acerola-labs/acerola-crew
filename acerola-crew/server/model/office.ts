@@ -8,6 +8,7 @@ import type {
   AgentInfo,
   AgentStats,
   AgentStatus,
+  EngineInfo,
   FeedItem,
   Notice,
   NoticeLevel,
@@ -65,6 +66,8 @@ export interface OfficeDeps {
   startedAt: number;
   /** Contas reais, com o nº de sessões abertas de cada uma. */
   accounts: (sessions: ReadonlyMap<string, number>) => AccountInfo[];
+  /** Engines with the names the user chose; without it the snapshot carries none and the client uses the built-in names. */
+  engines?: () => EngineInfo[];
   sources: () => SourceInfo[];
   /** Nome amigável da conta (ex.: "Conta D") para os avisos. */
   accountName: (id: string) => string | undefined;
@@ -1070,6 +1073,7 @@ export class Office {
       agents: [...real, ...demoAgents].map(trim),
       accounts: [...this.deps.accounts(sessions), ...(this.demoSnap?.accounts ?? [])],
       ...(ptys ? { ptys: ptys.list } : {}),
+      ...(this.deps.engines ? { engines: this.deps.engines() } : {}),
       meta: {
         demo: this.isDemo(),
         sources: this.deps.sources(),

@@ -11,12 +11,14 @@
 // só semanal, nada de "5h —". Sem `windows` (Claude Code), 5 h e semana.
 import type { AccountInfo } from '../../../shared/types';
 import type { UiContext } from './context';
-import { h, KeyedList, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom';
+import { h, iconButton, KeyedList, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom';
 import { compactDuration, FIVE_HOURS_MS, formatDuration, relativeTime, usageLevel, usageWindowView, WEEK_MS, type UsageWindowView } from './format';
 import { ICONS } from './icons';
 import { isCodex } from './provider';
+import { canRenameAccount } from './rename';
 import { usageRowFits } from './usage-row';
 import { createAccountChip, createProviderTag, updateAccountChip, updateProviderTag } from './widgets';
+import { engineName } from '../../../shared/engines';
 import { tr } from '../../../shared/i18n';
 
 export const SOURCE_LABEL: Record<NonNullable<AccountInfo['usage']>['source'], string> = {
@@ -63,6 +65,7 @@ interface CardRefs {
   chip: HTMLElement;
   flag: HTMLElement;
   name: HTMLElement;
+  rename: HTMLButtonElement;
   prov: HTMLElement;
   email: HTMLElement;
   state: HTMLElement;
@@ -240,7 +243,7 @@ export function showsUsageAge(a: Pick<AccountInfo, 'usage' | 'usageStatus' | 'pr
 /** Linha embaixo do nome: e-mail; no Codex (sem e-mail), o plano; nas outras, a pasta. */
 export function usageSubtitle(a: Pick<AccountInfo, 'email' | 'plan' | 'configDir' | 'provider'>): string {
   if (a.email) return a.email;
-  if (isCodex(a)) return a.plan ? tr('plano {0}', [a.plan]) : 'Codex';
+  if (isCodex(a)) return a.plan ? tr('plano {0}', [a.plan]) : engineName('codex');
   return a.configDir;
 }
 
@@ -337,6 +340,20 @@ export class UsageCards {
     const flag = h('span', { class: 'ui-usage-card__flag', hidden: true, attrs: { 'aria-hidden': 'true' } });
     flag.innerHTML = ICONS.clock;
     const name = h('span', { class: 'ui-usage-card__name' });
+    // Lápis: o nome da conta é o que você escolher (ui/rename.ts); aparece com o mouse ou o foco no card.
+    const rename = iconButton(
+      ICONS.pencil,
+      tr('Nome da conta'),
+      (ev) => {
+        ev.stopPropagation();
+        const id = rename.dataset.account;
+        if (!id) return;
+        const r = name.getBoundingClientRect();
+        this.ctx.renameAccount?.(id, { x: r.left, y: r.bottom + 8 });
+      },
+      'ui-icon-btn--sm ui-usage-card__rename',
+    );
+    rename.hidden = true;
     const prov = createProviderTag('ui-prov--xs');
     const email = h('span', { class: 'ui-usage-card__email' });
     const stateIcon = h('span', { class: 'ui-usage-card__state-icon', attrs: { 'aria-hidden': 'true' } });
@@ -372,13 +389,14 @@ export class UsageCards {
       { class: 'ui-usage-card', tabIndex: 0, attrs: { 'aria-describedby': tipId } },
       chip,
       flag,
-      h('div', { class: 'ui-usage-card__body' }, h('div', { class: 'ui-usage-card__head' }, name, prov, email, state), meters, msg),
+      h('div', { class: 'ui-usage-card__body' }, h('div', { class: 'ui-usage-card__head' }, name, rename, prov, email, state), meters, msg),
       tip,
     );
     this.refs.set(card, {
       chip,
       flag,
       name,
+      rename,
       prov,
       email,
       state,
@@ -407,6 +425,8 @@ export class UsageCards {
     updateAccountChip(r.chip, a);
     setStyleVar(card, '--acc', a.color);
     setText(r.name, a.name);
+    r.rename.dataset.account = a.id;
+    setHidden(r.rename, !canRenameAccount(this.ctx, a.id));
     updateProviderTag(r.prov, codex ? 'codex' : 'claude', a.name);
     setText(r.email, usageSubtitle(a));
     setAttr(card, 'aria-label', tr('{0}{1}: uso do plano', [a.name, codex ? ' (Codex)' : '']));
@@ -459,7 +479,7 @@ export class UsageCards {
     const codex = isCodex(a);
     setText(r.tipTitle, `${a.name}${codex && !/codex/i.test(a.name) ? ' · Codex' : ''}${a.plan ? tr(' · plano {0}', [a.plan]) : ''}`);
     const rows: [string, string][] = [];
-    if (codex) rows.push([tr('Ferramenta'), 'Codex']);
+    if (codex) rows.push([tr('Ferramenta'), engineName('codex')]);
     if (a.email) rows.push(['E-mail', a.email]);
     if (a.organization) rows.push([tr('Organização'), a.organization]);
     if (a.plan) rows.push([tr('Plano'), a.plan]);

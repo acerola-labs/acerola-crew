@@ -9,7 +9,10 @@ import { codexDirsRefused, isDefaultDir } from './accounts/detect';
 import { AccountsService } from './accounts/service';
 import { connectDatabase } from './db';
 import { importLegacyFiles } from './db/import-legacy';
+import { PgAccountNameStorage, PgEngineStorage } from './db/repositories/engines';
 import { PgNamesStorage, PgRoomAliasStorage } from './db/repositories/names';
+import { AccountNames } from './accounts/names';
+import { EngineStore } from './model/engines';
 import { codexAppServerOffReason, isTruthy, loadConfig, messagesOffReason, terminalOffReason } from './config';
 import { createApiHandler, sendJson } from './http/app';
 import { createRequestGuard, isLoopbackHost } from './http/guard';
@@ -73,10 +76,16 @@ await names.load();
 // Nomes de sala escolhidos pelo usuário (botão direito > Renomear).
 const roomAliases = new RoomAliases(new PgRoomAliasStorage(database.db));
 await roomAliases.load();
+// Names the user chose for the accounts and the engines.
+const accountNames = new AccountNames(new PgAccountNameStorage(database.db));
+await accountNames.load();
+const engines = new EngineStore(new PgEngineStorage(database.db));
+await engines.load();
 
 // Office, contas e fontes de agentes se referenciam (avisos de mudança / fontes): ligação tardia.
 const late: { office?: Office; agents?: SourceSet; permissions?: PermissionRegistry; messages?: MessageRegistry; codexAppServer?: CodexAppServerService; ptys?: PtyManager; ptyOff?: string } = {};
 const accounts = new AccountsService({
+  names: accountNames,
   dirs: config.claudeDirs,
   home: config.home,
   env: process.env,
@@ -93,7 +102,8 @@ const office = new Office({
   startedAt,
   accounts: (sessions) => accounts.list(sessions),
   sources: () => late.agents?.sources() ?? [],
-  accountName: (id) => accounts.find(id)?.detected.name,
+  accountName: (id) => accounts.displayName(id),
+  engines: () => engines.list(),
   terminal: config.terminal,
   permissions: () => late.permissions?.snapshot() ?? new Map(),
   messages: config.messages ? () => late.messages?.reachable() ?? new Set() : undefined,
@@ -351,6 +361,12 @@ const ticker = setInterval(() => {
 }, 250);
 
 const api = createApiHandler({
+  renameAccount: (id, name) => accounts.rename(id, name),
+  updateEngine: (id, patch) => {
+    const engine = engines.update(id, patch);
+    if (engine) office.markDirty();
+    return engine;
+  },
   renameRoom: (id, name) => {
     const path = office.roomPath(id);
     if (!path) return undefined;
@@ -517,7 +533,7 @@ function shutdown(signal: string): void {
   messages?.stop();
   ptys?.stopAll();
   // Pending writes go out before the connections close.
-  void Promise.all([names.flush(), roomAliases.flush()]).finally(() => database.close());
+  void Promise.all([names.flush(), roomAliases.flush(), accountNames.flush(), engines.flush()]).finally(() => database.close());
   void closeVite?.();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1_500).unref();

@@ -7,7 +7,7 @@ import { dayLabel, hourTicks, TimelapsePlayer } from './timelapse';
 
 // Só o contexto e o player reais: os outros painéis não participam do relógio.
 vi.mock('./daystats-launcher');
-vi.mock('./roomrename');
+vi.mock('./rename');
 vi.mock('./drawer');
 vi.mock('./feed');
 vi.mock('./help');

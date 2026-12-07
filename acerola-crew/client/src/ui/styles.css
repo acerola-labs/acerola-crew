@@ -1302,6 +1302,13 @@
   transition-delay: 0.12s, 0.12s, 0s;
 }
 
+/* Com o campo de nome aberto, a dica do card sai da frente dele. */
+.ui-root.is-renaming .ui-usage-card .ui-usage-tip {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .ui-usage-tip__title {
   margin-bottom: 8px;
   font: 700 13.5px/1.25 var(--font-ui);
@@ -2561,6 +2568,17 @@
 
 .ui-room-hero__rename {
   flex: none;
+}
+
+/* Lápis do nome da conta: só aparece com o mouse ou o foco dentro do card. */
+.ui-usage-card__rename {
+  flex: none;
+  opacity: 0;
+}
+
+.ui-usage-card:hover .ui-usage-card__rename,
+.ui-usage-card:focus-within .ui-usage-card__rename {
+  opacity: 1;
 }
 
 .ui-room-hero__path {
@@ -8225,6 +8243,62 @@ html.is-replay #world {
   background: var(--ui-bg-soft);
   color: var(--ui-text);
   font: inherit;
+}
+
+/* Configurações > Ferramentas: uma cor e um nome por engine. */
+.ui-engines {
+  display: grid;
+  gap: 8px;
+}
+
+.ui-engine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ui-engine__color {
+  flex: none;
+  appearance: none;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  cursor: pointer;
+}
+
+.ui-engine__color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.ui-engine__color::-webkit-color-swatch {
+  border: 0;
+  border-radius: var(--radius-inner);
+}
+
+.ui-engine__color::-moz-color-swatch {
+  border: 0;
+  border-radius: var(--radius-inner);
+}
+
+.ui-engine__name {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: var(--ui-bg-soft);
+  color: var(--ui-text);
+  font: inherit;
+}
+
+.ui-engine__name:disabled,
+.ui-engine__color:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .ui-spawn__label {
