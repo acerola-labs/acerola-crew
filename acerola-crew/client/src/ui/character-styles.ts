@@ -64,8 +64,9 @@ export class CharacterStyles {
     );
 
     this.openLabel = h('span');
-    this.openBtn = h('button', { class: 'ui-btn ui-char__open', type: 'button', attrs: { 'aria-expanded': 'false', 'aria-controls': id }, on: { click: () => this.setOpen(!this.opened) } }, this.openLabel);
-    this.openBtn.insertAdjacentHTML('beforeend', ICONS.chevronRight);
+    const chevron = h('span');
+    chevron.innerHTML = ICONS.chevronRight;
+    this.openBtn = h('button', { class: 'ui-btn ui-char__open', type: 'button', attrs: { 'aria-expanded': 'false', 'aria-controls': id }, on: { click: () => this.setOpen(!this.opened) } }, this.openLabel, chevron);
 
     this.input = h('input', { class: 'ui-char__name', type: 'text', attrs: { maxlength: STYLE_NAME_MAX, autocomplete: 'off', spellcheck: 'false', placeholder: tr('Nome do estilo'), 'aria-label': tr('Nome do estilo') } });
     // Só a estrela em pixel (a ação é guardar o visual como favorito); o nome da ação fica no rótulo e na dica.
