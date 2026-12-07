@@ -276,8 +276,8 @@ programa da própria máquina possa digitar nas sessões que têm o plugin.
 ## Personagem do projeto
 
 `PUT /api/agents/:id/character` (`http/app.ts`, regras em `Office.setCharacter`) escolhe o nome e a aparência do agente
-principal `:id` e grava como o personagem da sala dele (o cwd normalizado), em `names.json` › `rooms`:
-`{name, look, seed, parts?, owner?, at}`.
+principal `:id` e grava como o personagem da sala dele (o cwd normalizado), no Postgres (tabela `app.characters`, ligada a
+`app.rooms`): nome, `look`, `seed`, `parts` (JSON versionado por `parts_version`), dono (`owner_session`) e último uso.
 
 O corpo tem três campos:
 
@@ -477,7 +477,8 @@ Ligado só com `CREW_OPENCODE_URL`. A fonte (`sources/opencode/`, `provider: 'op
 | `CREW_CODEX_HOOK_KEY` | — (Docker: `/keys/codex-hook.key`) | só Docker: caminho da chave do hook do Codex montada pelo `docker:up` (precisa terminar em `codex-hook.key`); fora do Docker vale `~/.crew/codex-hook.key`, criada se faltar |
 | `CREW_MENSAGENS` | ligado (com o terminal) | `0`, `false`, `off` ou `no` desligam só as mensagens pelo escritório |
 | `CREW_CLAUDE_DIRS` | — | config dirs separados por vírgula; substitui a detecção (`~/.claude*` com `projects/` ou `sessions/` + `CLAUDE_CONFIG_DIR`) |
-| `CREW_DATA_DIR` | `~/.crew` (Docker: `/data`) | estado do Crew (nomes e personagens dos projetos persistidos em `names.json`, linha do tempo em `timeline/`, estatísticas do Meu dia em `stats/`, última verificação de versão em `updates.json`) |
+| `CREW_DATA_DIR` | `~/.crew` (Docker: `/data`) | estado do Crew em arquivos (linha do tempo em `timeline/`, estatísticas do Meu dia em `stats/`, última verificação de versão em `updates.json`) |
+| `CREW_DATABASE_URL` | `postgres://crew:crew@127.0.0.1:5432/crew` | Postgres 19 onde ficam nomes, personagens, salas, contas e engines; o servidor não sobe sem ele e aplica as migrações no boot. Um `names.json` ou `rooms.json` antigo na `CREW_DATA_DIR` é importado uma vez e renomeado para `.imported` |
 | `CREW_TIMELINE` | ligado | `0` desliga a gravação da linha do tempo do timelapse |
 | `CREW_LANG` | idioma do sistema (`LC_ALL`/`LANG`/Intl) | idioma dos textos montados pelo servidor: `pt-BR` ou `fr` (shared/i18n.ts) |
 | `CREW_DEMO` | desligado | `1` liga o modo demonstração ao iniciar |
