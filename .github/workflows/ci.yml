@@ -36,11 +36,12 @@ jobs:
         run: node scripts/design/check-design.mjs
         working-directory: .
 
+      - run: npm ci
+
       - name: Qualidade de código (guarda de TypeScript)
         run: node scripts/quality/check-quality.mjs
         working-directory: .
 
-      - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
