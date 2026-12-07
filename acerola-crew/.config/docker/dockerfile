@@ -3,6 +3,7 @@
 # Crew em container: escritório virtual dos agentes do Claude Code.
 #
 # Suba com o compose (.config/docker/compose.yml). Este dockerfile sozinho não monta nada do host.
+# Publicada como ghcr.io/acerola-labs/acerola-crew pelo .github/workflows/image.yml a cada tag de versão (vX.Y.Z).
 
 # ---------------------------------------------------------------------------------------------
 # Estágio 1: compila o cliente (Vite) e empacota o servidor (esbuild) em dist/.
@@ -20,8 +21,8 @@ COPY . .
 RUN npm run build
 
 # ---------------------------------------------------------------------------------------------
-# Estágio 2: runtime enxuto. O servidor não tem dependências de runtime (só módulos node:*),
-# então basta o dist/ e o package.json (nome, versão e "type": "module").
+# Estágio 2: runtime enxuto. O bundle do servidor já leva as dependências (pg, drizzle-orm) e as
+# migrações, então basta o dist/ e o package.json (nome, versão e "type": "module").
 # ---------------------------------------------------------------------------------------------
 FROM node:24-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS runtime
 
