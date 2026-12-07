@@ -59,7 +59,7 @@ describe('GET /api/stats', () => {
     late.office = office;
     const hub = new Hub(office, { throttleMs: 10 });
     hub.start();
-    stats = new DayStatsService({ dir: null, tz: 'UTC', snapshot: () => hub.current() });
+    stats = new DayStatsService({ storage: null, tz: 'UTC', snapshot: () => hub.current() });
     stats.load();
     const api = createApiHandler({ office, hub, accounts, sources: () => [], version: '9.9.9', inDocker: false, stats });
     const guard = createRequestGuard();

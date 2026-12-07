@@ -179,9 +179,13 @@ esperando" une os intervalos de todos os agentes.
 - **Baldes de 1 hora alinhados em UTC** (por sala, por conta e quem esteve presente: sessões e subagentes), guardados
   por dia de arquivo no fuso do servidor. O dia pedido é montado na consulta, no fuso `tz` do navegador: no Docker
   (UTC) o dia do painel continua começando à meia-noite do usuário.
-- **Arquivos:** `<dataDir>/stats/AAAA-MM-DD.json` (`StatsDayFile`, versão 1), gravados a cada 30 s e ao encerrar
-  (temporário + `rename`); no boot carrega ontem e hoje, indexa os demais e apaga os de mais de 30 dias (de novo a
-  cada virada do dia). Arquivo ilegível vira `.corrupt` e o dia recomeça; erros de disco só geram aviso no log.
+- **Armazenamento:** Postgres, schema `history`: `day_stats` (um por dia), `day_stats_hours` (uma linha por hora, com o tempo de
+  cada estado e as contagens), `day_stats_parts` (o mesmo por sala e por conta), `day_stats_presence` (quem esteve presente),
+  `day_stats_labels` (nomes de salas e contas naquele dia) e `day_stats_waits` (as esperas por você). Cada dia é gravado inteiro
+  (as linhas antigas dele são trocadas numa transação) a cada 30 s, se mudou, e ao encerrar; no boot carrega todos os dias
+  guardados, apaga os de mais de 30 dias (de novo a cada virada do dia) e indexa as horas com dados. Os `stats/AAAA-MM-DD.json`
+  de versões anteriores são importados uma vez e renomeados para `.imported`; banco fora do ar só gera aviso no log e o
+  dia continua na memória até gravar.
 - **Demo:** agentes com id `demo:` nunca entram nos dados reais. Com o demo ligado há um balde separado, só em
   memória, semeado com um histórico fictício de ontem até agora (`shared/demo/daystats.ts`) e alimentado ao vivo.
 - **Exposição:** só números agregados e nomes de projeto, conta e agente (o mesmo que o `/api/snapshot`), então a rota
@@ -480,7 +484,7 @@ Ligado só com `CREW_OPENCODE_URL`. A fonte (`sources/opencode/`, `provider: 'op
 | `CREW_CODEX_HOOK_KEY` | — (Docker: `/keys/codex-hook.key`) | só Docker: caminho da chave do hook do Codex montada pelo `docker:up` (precisa terminar em `codex-hook.key`); fora do Docker vale `~/.crew/codex-hook.key`, criada se faltar |
 | `CREW_MENSAGENS` | ligado (com o terminal) | `0`, `false`, `off` ou `no` desligam só as mensagens pelo escritório |
 | `CREW_CLAUDE_DIRS` | — | config dirs separados por vírgula; substitui a detecção (`~/.claude*` com `projects/` ou `sessions/` + `CLAUDE_CONFIG_DIR`) |
-| `CREW_DATA_DIR` | `~/.crew` (Docker: `/data`) | estado do Crew em arquivos (linha do tempo em `timeline/`, estatísticas do Meu dia em `stats/`, última verificação de versão em `updates.json`) |
+| `CREW_DATA_DIR` | `~/.crew` (Docker: `/data`) | estado do Crew em arquivos (linha do tempo em `timeline/`, última verificação de versão em `updates.json`); as estatísticas do Meu dia ficam no banco (um `stats/` antigo é importado no boot) |
 | `CREW_DATABASE_URL` | `postgres://crew:crew@127.0.0.1:5432/crew` | Postgres 19 onde ficam nomes, personagens, salas, contas e engines; o servidor não sobe sem ele e aplica as migrações no boot. Um `names.json` ou `rooms.json` antigo na `CREW_DATA_DIR` é importado uma vez e renomeado para `.imported` |
 | `CREW_TIMELINE` | ligado | `0` desliga a gravação da linha do tempo do timelapse |
 | `CREW_LANG` | idioma do sistema (`LC_ALL`/`LANG`/Intl) | idioma dos textos montados pelo servidor: `pt-BR` ou `fr` (shared/i18n.ts) |

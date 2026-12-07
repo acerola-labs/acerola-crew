@@ -15,6 +15,13 @@
       "when": 1796651749349,
       "tag": "0001_create_app_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796659761437,
+      "tag": "0002_create_day_stats",
+      "breakpoints": true
     }
   ]
 }
