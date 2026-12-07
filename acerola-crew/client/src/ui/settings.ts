@@ -5,6 +5,7 @@ import { h, iconButton, setAttr, setHidden, setText } from './dom';
 import { ICONS } from './icons';
 import { notificationState, type Notifier } from './notify';
 import type { UiPrefs } from './prefs';
+import { EnginesSettingsGroup } from './settings-engines';
 import { SoundSettingsGroup } from './settings-sound';
 import type { SoundControl } from './sound';
 import { AboutGroup } from './version';
@@ -90,6 +91,7 @@ export class SettingsPopover implements UiComponent {
   private coreLayout: ReturnType<typeof segmented<UiPrefs['coreLayout']>>;
   private language: ReturnType<typeof segmented<LanguageChoice>>;
   private soundGroup: SoundSettingsGroup;
+  private enginesGroup: EnginesSettingsGroup;
   private demoGroup: HTMLElement;
   private about: AboutGroup;
   private demoBusy = false;
@@ -160,6 +162,7 @@ export class SettingsPopover implements UiComponent {
       h('span', { class: 'ui-set__hint', text: tr('Compactas: só a recepção e um lounge com copa, sem banheiros, deixando mais espaço para as salas de projeto. A página recarrega.') }),
     );
     this.soundGroup = new SoundSettingsGroup(ctx, sound);
+    this.enginesGroup = new EnginesSettingsGroup(ctx);
 
     // Nomes dos idiomas sempre na própria língua, para quem não entende o idioma atual achar o seu.
     this.language = segmented<LanguageChoice>(
@@ -211,6 +214,7 @@ export class SettingsPopover implements UiComponent {
         sw('quotaAlerts', tr('Avisos de limite de uso'), tr('Avisa uma vez quando uma janela de 5 h ou da semana chega a 80% e a 95% (por conta, até reiniciar).'), flip('quotaAlerts')),
       ),
       this.soundGroup.el,
+      this.enginesGroup.el,
       h('div', { class: 'ui-set-group' }, h('h3', { text: tr('Idioma') }), this.language.row),
       this.demoGroup,
       this.about.el,
@@ -278,6 +282,7 @@ export class SettingsPopover implements UiComponent {
     this.coreLayout.set(p.coreLayout);
     this.language.set(savedLanguage());
     this.soundGroup.render();
+    this.enginesGroup.render();
     setHidden(this.demoGroup, this.ctx.store.mock);
     this.about.render();
 

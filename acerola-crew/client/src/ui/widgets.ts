@@ -4,6 +4,7 @@ import type { AccountInfo, Activity, AgentInfo, AgentStatus, Provider, TaskItem 
 import { h, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom';
 import { shellDoneKind, shellLine, shellStage, statusLabel, type ShellWait } from './model';
 import { accountChipLabel, accountProvider, fallbackShort, showsProviderTag } from './provider';
+import { engineName } from '../../../shared/engines';
 import { tr } from '../../../shared/i18n';
 
 /**
@@ -27,11 +28,12 @@ export function updateAccountChip(chip: HTMLElement, account: AccountInfo | unde
 
 /** Selo de texto "Codex" ao lado do nome da conta (onde há espaço: gaveta, terminal, cartão de uso, dica). */
 export function createProviderTag(extra = ''): HTMLElement {
-  return h('span', { class: `ui-prov${extra ? ` ${extra}` : ''}`, text: 'Codex', hidden: true, title: tr('Agente do Codex (OpenAI)') });
+  return h('span', { class: `ui-prov${extra ? ` ${extra}` : ''}`, text: engineName('codex'), hidden: true, title: tr('Agente do Codex (OpenAI)') });
 }
 
 /** Mostra o selo só para o Codex (e não repete quando o nome da conta já diz "Codex"). */
 export function updateProviderTag(tag: HTMLElement, provider: Provider, accountName = ''): void {
+  setText(tag, engineName(provider));
   setHidden(tag, !showsProviderTag(provider, accountName));
 }
 

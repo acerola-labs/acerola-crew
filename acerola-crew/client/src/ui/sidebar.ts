@@ -239,7 +239,7 @@ export class Sidebar implements UiComponent {
     );
     head.addEventListener('click', () => this.ctx.select({ type: 'room', id: g.room.id }, { focus: true }));
     this.wireRoomDrag(head, g.room.id);
-    // Botão direito: renomear a sala (ui/roomrename.ts).
+    // Botão direito: renomear a sala (ui/rename.ts).
     head.addEventListener('contextmenu', (e) => {
       if (!this.ctx.renameRoom) return;
       e.preventDefault();

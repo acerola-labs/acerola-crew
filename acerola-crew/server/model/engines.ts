@@ -1,19 +1,16 @@
 // The engines the office shows (Claude Code, Codex, OpenCode): the user can rename them and pick their color. Kept in
 // memory and saved through `EngineStorage` (Postgres). Without storage the built-in list is used (tests).
+import { DEFAULT_ENGINES } from '../../shared/engines';
 import type { EngineInfo, Provider } from '../../shared/types';
 import { errMsg, log } from '../log';
+
+// The built-in list lives in shared/ (the page needs it too); the store and its tests start from it.
+export { DEFAULT_ENGINES };
 
 export const ENGINE_NAME_MAX = 24;
 const COLOR = /^#[0-9a-f]{6}$/i;
 // eslint-disable-next-line no-control-regex -- control characters are exactly what a display name must not have
 const CONTROL = /[\u0000-\u001f\u007f]/;
-
-/** The three engines the app knows, in the order they are listed. Mirrors the rows the migration inserts. */
-export const DEFAULT_ENGINES: readonly EngineInfo[] = [
-  { id: 'claude', name: 'Claude Code', color: '#e07a5f' },
-  { id: 'codex', name: 'Codex', color: '#4f8fe0' },
-  { id: 'opencode', name: 'OpenCode', color: '#8a7fd8' },
-];
 
 export type EnginePatch = { name?: string; color?: string };
 

@@ -2,6 +2,7 @@
 // Funções puras (sem DOM), testadas em ui/model.test.ts.
 import type { AccountInfo, Activity, AgentInfo, AgentStatus, OfficeSnapshot, RoomInfo, ShellJob, TaskItem } from '../../../shared/types';
 import { formatElapsed, normalizeSearch } from './format';
+import { engineName } from '../../../shared/engines';
 import { tr } from '../../../shared/i18n';
 
 export const STATUS_LABEL: Record<AgentStatus, string> = {
@@ -325,7 +326,7 @@ export interface RoomGroup {
 function accountText(account: AccountInfo | undefined): string {
   if (!account) return '';
   // A ferramenta entra na busca: "codex" acha os agentes do Codex.
-  return [account.short, account.name, account.email ?? '', account.id, account.provider === 'codex' ? 'Codex' : ''].join(' ');
+  return [account.short, account.name, account.email ?? '', account.id, account.provider === 'codex' ? `Codex ${engineName('codex')}` : ''].join(' ');
 }
 
 /** Verdadeiro se o agente bate com a busca textual (sem acentos, sem diferenciar maiúsculas). */
