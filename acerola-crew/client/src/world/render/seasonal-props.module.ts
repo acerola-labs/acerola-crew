@@ -2,8 +2,8 @@
 // flowerbeds, hedges, rocks), so the map keeps its shape and its collisions: only what stands there changes. Christmas buries
 // everything in snow and hangs lights on the pines; Halloween turns the forest into an autumn graveyard.
 import { mulberry32 } from '../../../../shared/hash';
-import type { SeasonalTheme } from '../api';
-import type { ExteriorProp } from '../layout/types';
+import type { SeasonalTheme } from '../api.module';
+import type { ExteriorProp } from '../layout/types.type';
 import { canopy, makeCanvas, Painter, shadowEllipse, type PropSprite } from './prop-kit.util';
 
 type PropKind = ExteriorProp['kind'];

@@ -19,25 +19,25 @@ import {
   type RoomTheme,
   type Sprite,
   type WallStyle,
-} from './api';
-import { appearanceFromSeed as appearanceFromSeedPure, appearanceKey } from './character/appearance';
+} from './api.type';
+import { appearanceFromSeed as appearanceFromSeedPure, appearanceKey } from './character/appearance.util';
 import { CHAR_H, CHAR_W, POSE_DURATION, POSE_FRAMES, isSeated, renderCharacter } from './character/render.module';
-import { Cache } from './core/cache';
-import { shade } from './core/color';
-import { PixelBuf } from './core/pixbuf';
-import type { BufSprite } from './core/sprite';
-import { drawBoard, drawClock, drawScreen, drawWindowView, footballLance } from './dynamic';
+import { Cache } from './core/cache.module';
+import { shade } from './core/color.module';
+import { PixelBuf } from './core/pixbuf.module';
+import type { BufSprite } from './core/sprite.util';
+import { drawBoard, drawClock, drawScreen, drawWindowView, footballLance } from './dynamic.component';
 import { normalizeFurniture, renderFurniture } from './furniture/render-furniture.module';
-import { renderIcon } from './icons';
-import { CHUNK_PX, floorChunk } from './surfaces/floor';
-import { WALL_CAP_H, WALL_FACE_H, capColor, southWallTile, wallFaceTile } from './surfaces/walls';
-import { renderRug } from './surfaces/rug';
-import { roomTheme as roomThemePure } from './theme';
+import { renderIcon } from './icons.module';
+import { CHUNK_PX, floorChunk } from './surfaces/floor.module';
+import { WALL_CAP_H, WALL_FACE_H, capColor, southWallTile, wallFaceTile } from './surfaces/walls.module';
+import { renderRug } from './surfaces/rug.util';
+import { roomTheme as roomThemePure } from './theme.module';
 
-export * from './api';
+export * from './api.type';
 export { hash32 };
 export { drawBoard, drawClock, drawScreen, drawWindowView, footballLance };
-export { editorConflict, editorOptions, fitToOptions, type EditorOptions } from './character/appearance';
+export { editorConflict, editorOptions, fitToOptions, type EditorOptions } from './character/appearance.util';
 
 // ------------------------------------------------------------------ canvas e cache
 

@@ -1,8 +1,8 @@
 // The face: the base head template, with the eye and mouth colors of the current expression, plus the extra pixels that
 // expressions need (laughing eyes, a frown, a roaring laugh).
-import { luminance, mix, shade } from '../../../core/color';
-import type { Palette } from '../../../core/pixbuf';
-import { HEAD_BASE, type HeadView } from '../../hair';
+import { luminance, mix, shade } from '../../../core/color.module';
+import type { Palette } from '../../../core/pixbuf.module';
+import { HEAD_BASE, type HeadView } from '../../hair.data';
 import { HEAD_X, HEAD_Y } from '../geometry.data';
 import type { CharacterPalette } from '../palette.util';
 import type { EyeState, MouthState } from '../rig/rig.module';

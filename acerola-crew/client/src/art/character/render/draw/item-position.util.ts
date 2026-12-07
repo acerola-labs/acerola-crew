@@ -1,5 +1,5 @@
 // Where the held item goes: relative to the hand that carries it, or at a fixed spot in front of the chest when both hands hold it.
-import type { HeldItem } from '../../../api';
+import type { HeldItem } from '../../../api.type';
 import { HAND_GESTURES } from '../held-items.data';
 import { handOf, type Point } from '../rig/rig.module';
 import { type DrawContext, torsoTop } from './draw-context.util';

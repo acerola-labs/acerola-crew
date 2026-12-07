@@ -1,7 +1,7 @@
 // Legs and shoes. What is drawn depends on the side we see the character from and on whether they are seated: each of those
 // five situations has its own painter, picked from a table.
-import { ramp, type Ramp } from '../../../core/color';
-import type { PixelBuf } from '../../../core/pixbuf';
+import { ramp, type Ramp } from '../../../core/color.module';
+import type { PixelBuf } from '../../../core/pixbuf.module';
 import { HIPS_TOP } from '../geometry.data';
 import type { LegOffset } from '../rig/rig.module';
 import type { DrawContext } from './draw-context.util';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountInfo } from '../../../shared/types';
-import { cardState, codexUsageNote, showsUsageAge, sourceLabel, usageCardAccounts, usageMessage, usageMeters, usageSubtitle, windowLabel } from './usage';
+import { cardState, codexUsageNote, showsUsageAge, sourceLabel, usageCardAccounts, usageMessage, usageMeters, usageSubtitle, windowLabel } from './usage.component';
 
 const MIN = 60_000;
 type Acc = Pick<AccountInfo, 'usage' | 'usageStatus' | 'provider' | 'email' | 'plan' | 'configDir'>;

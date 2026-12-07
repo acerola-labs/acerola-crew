@@ -1,10 +1,10 @@
 // Despacho dos móveis por kind (puro). Cada combinação (kind, variant, state, variação) é gerada uma
 // vez e guardada em cache por quem chama (ver art/art.module.ts).
-import { FURNITURE, type FurnitureKind } from '../api';
-import { trim, type BufFurniture } from '../core/sprite';
-import * as C from './common';
-import * as O from './office';
-import * as W from './wall';
+import { FURNITURE, type FurnitureKind } from '../api.type';
+import { trim, type BufFurniture } from '../core/sprite.util';
+import * as C from './common.util';
+import * as O from './office.util';
+import * as W from './wall.util';
 
 /** Quantas variações de detalhes (seed) cada kind tem; os demais ignoram a seed. */
 export const SEED_VARIATIONS: Partial<Record<FurnitureKind, number>> = {

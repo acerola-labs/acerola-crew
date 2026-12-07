@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seasonalThemeFor } from './api';
+import { seasonalThemeFor } from './api.module';
 
 describe('tema do escritório', () => {
   const at = (month: number, day: number, hour = 12) => new Date(2026, month - 1, day, hour);

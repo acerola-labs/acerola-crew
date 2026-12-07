@@ -1,6 +1,6 @@
 // Pixel art of the small held items that are stamped from rows of cells (see PixelBuf.stamp): each sprite is a list of rows and
 // a palette that maps the cell letters to colors. Items drawn with a few rectangles live in held-item.ts.
-import type { Palette } from '../../../core/pixbuf';
+import type { Palette } from '../../../core/pixbuf.module';
 
 /** A stampable sprite: rows of cells and what each cell letter stands for. */
 export interface ItemSprite {

@@ -1,6 +1,6 @@
 // The order in which the parts of a character are painted, back to front. It changes with the side we see the character from and
 // with what they are doing: a hand holding a cup goes over the shirt, an arm resting on the keyboard goes behind the head.
-import type { CharacterFrameRequest, Pose } from '../../../api';
+import type { CharacterFrameRequest, Pose } from '../../../api.type';
 import { POPCORN } from './item-sprites.data';
 import { drawAccessory } from './accessories.component';
 import { type Sleeve, drawArm, drawCrossedArms, sleeveOf } from './arms.component';

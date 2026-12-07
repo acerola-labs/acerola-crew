@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Pose } from '../../api';
+import type { Pose } from '../../api.type';
 import { frameInLoop, isSeated, POSE_DURATION, POSE_FRAMES } from './poses.module';
 
 const POSES = Object.keys(POSE_FRAMES) as Pose[];

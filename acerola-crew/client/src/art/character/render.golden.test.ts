@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { BufSprite } from '../core/sprite';
+import type { BufSprite } from '../core/sprite.util';
 import { goldenCases } from './golden-cases.util';
 import { renderCharacter } from './render.module';
 

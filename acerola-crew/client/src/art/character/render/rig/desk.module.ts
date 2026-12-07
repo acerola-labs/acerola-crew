@@ -1,5 +1,5 @@
 // Poses of a person at work: typing, dozing, operating a machine, reading, and waiting for a shell to finish.
-import type { HeldItem } from '../../../api';
+import type { HeldItem } from '../../../api.type';
 import { armPath, SHOULDER, type Rig } from './rig.module';
 
 /** Typing at a desk (usually seen from the back): the hands alternate, one rising while the other falls. */

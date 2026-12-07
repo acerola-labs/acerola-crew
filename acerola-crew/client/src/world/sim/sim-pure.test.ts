@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../../../shared/hash';
-import type { SpotDef } from '../layout/types';
+import type { SpotDef } from '../layout/types.type';
 import {
   canDismantle,
   chooseSeat,
@@ -15,15 +15,15 @@ import {
   roomActivity,
   screenModeFor,
   shouldRun,
-} from './behavior';
-import { RoomState } from './room-state';
+} from './behavior.module';
+import { RoomState } from './room-state.module';
 import type { RoomInfo } from '../../../../shared/types';
-import type { RoomTheme } from '../../art/api';
-import type { AreaLayout } from '../layout/types';
-import { SpotRegistry } from './spots';
-import { Elevator } from './elevator';
-import { buildAnim, furnitureScale, sweepDelay } from '../render/anim';
-import { ambientAt } from '../render/daylight';
+import type { RoomTheme } from '../../art/api.type';
+import type { AreaLayout } from '../layout/types.type';
+import { SpotRegistry } from './spots.module';
+import { Elevator } from './elevator.module';
+import { buildAnim, furnitureScale, sweepDelay } from '../render/anim.module';
+import { ambientAt } from '../render/daylight.module';
 
 function spot(id: string, kind: SpotDef['kind'], extra: Partial<SpotDef> = {}): SpotDef {
   return { id, kind, areaId: 'a', tx: 0, ty: 0, x: 0, y: 0, dir: 'up', ...extra };

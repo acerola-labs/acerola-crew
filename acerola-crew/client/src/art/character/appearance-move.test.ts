@@ -2,7 +2,7 @@
 // sementes fica em shared/appearance-flat.test.ts).
 import { describe, expect, it } from 'vitest';
 import * as shared from '../../../../shared/appearance-flat';
-import { appearanceFromSeed, SKINS } from './appearance';
+import { appearanceFromSeed, SKINS } from './appearance.util';
 
 describe('client/src/art/character/appearance', () => {
   it('re-exporta o sorteio e as cores de pele de shared/appearance-flat', () => {
