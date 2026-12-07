@@ -8,8 +8,13 @@ import { AccountNames } from '../../accounts/names';
 import { DEFAULT_ENGINES, EngineStore } from '../../model/engines';
 import { NameStore } from '../../model/names';
 import { RoomAliases } from '../../model/room-aliases';
+import { EngineIcons } from '../../storage/engine-icons';
+import { FileStore } from '../../storage/file-store';
+import { MemoryObjectStore } from '../../storage/object-store';
+import { PNG_1X1 } from '../../test/png';
 import { importLegacyFiles } from '../import-legacy';
 import { PgAccountNameStorage, PgEngineStorage } from './engines';
+import { PgFileRegistry } from './files';
 import { adminUrl, throwawayDatabase } from '../test-database';
 import { PgNamesStorage, PgRoomAliasStorage } from './names';
 import { readParts } from './parts';
@@ -173,6 +178,42 @@ describe.skipIf(!adminUrl)('engines and account names in Postgres', () => {
     await b.load();
     expect(b.get('codex')).toEqual({ id: 'codex', name: 'Codex CLI', color: '#112233' });
     expect(b.get('claude')?.name).toBe('Claude Code');
+  });
+
+  it('keeps the icon of an engine across a restart (a file in storage.files), and removing it goes back to the built-in one', async () => {
+    const objects = new MemoryObjectStore();
+    const files = new FileStore(objects, new PgFileRegistry(database.db));
+    const a = new EngineStore(new PgEngineStorage(database.db));
+    await a.load();
+    const icons = new EngineIcons(files, a, () => {});
+    const info = await icons.set('opencode', PNG_1X1);
+    await a.flush();
+    expect(info?.icon).toMatch(/^\/api\/engines\/opencode\/icon\?v=[0-9a-f]{12}$/);
+
+    const b = new EngineStore(new PgEngineStorage(database.db));
+    await b.load();
+    expect(b.get('opencode')?.icon).toBe(info?.icon);
+    expect((await new EngineIcons(files, b, () => {}).read('opencode'))?.body).toEqual(PNG_1X1);
+    expect(b.get('claude')?.icon).toBeUndefined();
+
+    await new EngineIcons(files, b, () => {}).remove('opencode');
+    await b.flush();
+    const c = new EngineStore(new PgEngineStorage(database.db));
+    await c.load();
+    expect(c.get('opencode')?.icon).toBeUndefined();
+    expect((await database.pool.query('select 1 from storage.files')).rowCount).toBe(0);
+  });
+
+  it('deleting a file the engine points to leaves the engine on the built-in icon (ON DELETE SET NULL)', async () => {
+    const files = new FileStore(new MemoryObjectStore(), new PgFileRegistry(database.db));
+    const a = new EngineStore(new PgEngineStorage(database.db));
+    await a.load();
+    await new EngineIcons(files, a, () => {}).set('claude', PNG_1X1);
+    await a.flush();
+    await database.pool.query('delete from storage.files');
+    const b = new EngineStore(new PgEngineStorage(database.db));
+    await b.load();
+    expect(b.get('claude')?.icon).toBeUndefined();
   });
 
   it('keeps the name chosen for an account, and clearing it goes back to the detected one', async () => {

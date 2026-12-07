@@ -23,6 +23,12 @@ import { createApiHandler, sendJson } from './http/app';
 import { createRequestGuard, isLoopbackHost } from './http/guard';
 import { Hub } from './http/sse';
 import { createBrandHandler } from './http/brand';
+import { PgFileRegistry } from './db/repositories/files';
+import { BrandStore } from './storage/brand';
+import { EngineIcons } from './storage/engine-icons';
+import { FileStore } from './storage/file-store';
+import { importBrandFiles } from './storage/import-brand';
+import { S3ObjectStore } from './storage/object-store';
 import { createStaticHandler } from './http/static';
 import { TerminalStreams } from './http/terminal';
 import { createTimelineHandler } from './http/timeline';
@@ -88,6 +94,26 @@ const engines = new EngineStore(new PgEngineStorage(database.db));
 await engines.load();
 const styles = new StyleStore(new PgStyleStorage(database.db));
 await styles.load();
+// The files the app owns (the brand, the engine icons) live in an S3-compatible bucket. Optional: without it, or while it is
+// down, those features are off and the app runs with the default brand.
+let objectStore: S3ObjectStore | undefined;
+let fileStore: FileStore | undefined;
+if (config.s3) {
+  const candidate = new S3ObjectStore(config.s3);
+  try {
+    await candidate.check();
+    objectStore = candidate;
+    fileStore = new FileStore(candidate, new PgFileRegistry(database.db));
+  } catch (err) {
+    candidate.close();
+    log.warn(`the file store (${config.s3.endpoint}, bucket ${config.s3.bucket}) is not reachable (${errMsg(err)}); the custom brand and the engine icons stay off.`);
+  }
+} else if (config.s3Warning) {
+  log.warn(config.s3Warning);
+}
+const brandStore = fileStore ? new BrandStore(fileStore) : undefined;
+await brandStore?.load();
+if (brandStore) await importBrandFiles([config.dataDir, ...config.legacyDirs], brandStore);
 
 // Office, contas e fontes de agentes se referenciam (avisos de mudança / fontes): ligação tardia.
 const late: { office?: Office; agents?: SourceSet; permissions?: PermissionRegistry; messages?: MessageRegistry; codexAppServer?: CodexAppServerService; ptys?: PtyManager; ptyOff?: string } = {};
@@ -111,6 +137,7 @@ const office = new Office({
   sources: () => late.agents?.sources() ?? [],
   accountName: (id) => accounts.displayName(id),
   engines: () => engines.list(),
+  files: !!fileStore,
   terminal: config.terminal,
   permissions: () => late.permissions?.snapshot() ?? new Map(),
   messages: config.messages ? () => late.messages?.reachable() ?? new Set() : undefined,
@@ -369,7 +396,10 @@ const ticker = setInterval(() => {
 }, 250);
 
 const search = new PgSearch(database.db);
+const engineIcons = fileStore ? new EngineIcons(fileStore, engines, () => office.markDirty()) : undefined;
 const api = createApiHandler({
+  brand: brandStore ? { set: (name, png) => brandStore.set(name, png), remove: (name) => brandStore.remove(name) } : undefined,
+  engineIcons,
   search: (text, limit) => search.search(text, limit),
   styles: { list: () => styles.list(), add: (body) => styles.add(body), remove: (id) => styles.remove(id) },
   renameAccount: (id, name) => accounts.rename(id, name),
@@ -444,7 +474,7 @@ if (config.dev) {
 }
 
 // Marca customizada (<pasta de dados>/brand/) vem antes do cliente padrão, no dev, na produção e na porta remota.
-const brand = createBrandHandler(config.dataDir);
+const brand = createBrandHandler(config.dataDir, brandStore);
 
 // Host/Origin/Content-Type: barra DNS rebinding e CSRF antes de qualquer rota (inclusive o Vite).
 const guard = createRequestGuard({ allowedHosts: config.allowedHosts, looseLoopbackOrigin: config.dev });
@@ -544,7 +574,10 @@ function shutdown(signal: string): void {
   messages?.stop();
   ptys?.stopAll();
   // Pending writes go out before the connections close.
-  void Promise.all([statsStopped, timelineStopped, names.flush(), roomAliases.flush(), accountNames.flush(), engines.flush(), styles.flush()]).finally(() => database.close());
+  void Promise.all([statsStopped, timelineStopped, names.flush(), roomAliases.flush(), accountNames.flush(), engines.flush(), styles.flush()]).finally(() => {
+    objectStore?.close();
+    return database.close();
+  });
   void closeVite?.();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1_500).unref();

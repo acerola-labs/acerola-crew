@@ -1,0 +1,8 @@
+# Image of the one-shot `garage-init` service: Alpine (for `sh`) with the `garage` binary of the same version as the node
+# (the Garage image has no shell, only /garage). The tag is the one in compose.yml; keep them in step.
+FROM dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013 AS garage
+
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+COPY --from=garage /garage /usr/local/bin/garage
+COPY init.sh /init.sh
+ENTRYPOINT ["/bin/sh", "/init.sh"]

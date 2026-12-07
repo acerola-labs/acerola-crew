@@ -36,6 +36,13 @@
       "when": 1796662550272,
       "tag": "0004_add_full_text_search",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796665936442,
+      "tag": "0005_create_storage_files",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Local development: publishes Postgres on the loopback interface only, so `npm run dev` and the tests can reach it.
 #
-#   docker compose -f acerola-crew/.config/docker/compose.yml -f acerola-crew/.config/docker/compose.dev.yml up -d postgres
+#   docker compose -f acerola-crew/.config/docker/compose.yml -f acerola-crew/.config/docker/compose.dev.yml up -d postgres garage garage-init
 #
 # Then: CREW_DATABASE_URL=postgres://crew:crew@127.0.0.1:5432/crew (the default) and, for the integration tests,
 # CREW_TEST_DATABASE_URL=postgres://crew:crew@127.0.0.1:5432/postgres
@@ -8,3 +8,7 @@ services:
   postgres:
     ports:
       - "127.0.0.1:5432:5432"
+  # The object store for `npm run dev` (also start garage-init once: docker compose ... up -d garage garage-init).
+  garage:
+    ports:
+      - "127.0.0.1:3900:3900"

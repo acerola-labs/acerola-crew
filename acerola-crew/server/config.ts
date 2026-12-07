@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { discoverObservedClaudeDirs } from './accounts/detect';
 import { parseAllowedHosts } from './http/guard';
+import { parseS3Config, type S3Config } from './storage/object-store';
 import { tr } from '../shared/i18n';
 
 export interface ServerConfig {
@@ -29,6 +30,10 @@ export interface ServerConfig {
   legacyDirs: string[];
   /** Postgres connection string (CREW_DATABASE_URL). The app does not start without the database. */
   databaseUrl: string;
+  /** S3-compatible object store for the files the app owns (CREW_S3_*); absent = those features are off. */
+  s3?: S3Config;
+  /** Why the object store ended up off with a half-filled configuration (goes to the log at start). */
+  s3Warning?: string;
   /**
    * Pasta com o uso capturado pelo statusline do Claude Code (o mod do Crew):
    * CREW_USAGE_DIR ou ~/.crew/usage. No Docker, o docker-up monta essa pasta em /usage.
@@ -218,6 +223,11 @@ export function codexAppServerOffReason(env: NodeJS.ProcessEnv, host: string, in
   return terminal ? tr('mesma trava do terminal: {0}', [terminal]) : undefined;
 }
 
+function s3Settings(env: NodeJS.ProcessEnv): { s3?: S3Config; s3Warning?: string } {
+  const { config, warning } = parseS3Config(env);
+  return { ...(config ? { s3: config } : {}), ...(warning ? { s3Warning: warning } : {}) };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] = process.argv): ServerConfig {
   const home = env.HOME || homedir();
   const inDocker = detectDocker(env);
@@ -235,6 +245,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     home,
     claudeDirs: discoverObservedClaudeDirs(env, home),
     databaseUrl: env.CREW_DATABASE_URL?.trim() || 'postgres://crew:crew@127.0.0.1:5432/crew',
+    ...s3Settings(env),
     dataDir: resolve(env.CREW_DATA_DIR?.trim() || (inDocker ? '/data' : join(rootDir, '..', 'data', 'app'))),
     legacyDirs: inDocker ? [] : [join(home, '.crew')],
     usageDir: resolve(env.CREW_USAGE_DIR?.trim() || join(home, '.crew', 'usage')),

@@ -1,17 +1,25 @@
 // Postgres implementation of the engine list and of the account names chosen by the user.
 import { asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { AccountNames, type AccountNameStorage } from '../../accounts/names';
-import type { EnginePatch, EngineStorage } from '../../model/engines';
-import type { EngineInfo, Provider } from '../../../shared/types';
+import type { EnginePatch, EngineRecord, EngineStorage } from '../../model/engines';
+import type { Provider } from '../../../shared/types';
 import type { Db } from '../client';
-import { accounts, engines } from '../schema';
+import { accounts, engines, files } from '../schema';
 
 export class PgEngineStorage implements EngineStorage {
   constructor(private readonly db: Db) {}
 
-  async load(): Promise<EngineInfo[]> {
-    const rows = await this.db.select().from(engines).orderBy(asc(engines.position));
-    return rows.map((r) => ({ id: r.id as Provider, name: r.name, color: r.color }));
+  async load(): Promise<EngineRecord[]> {
+    const rows = await this.db
+      .select({ e: engines, sha: files.sha256 })
+      .from(engines)
+      .leftJoin(files, eq(files.id, engines.iconFileId))
+      .orderBy(asc(engines.position));
+    return rows.map(({ e, sha }) => ({ id: e.id as Provider, name: e.name, color: e.color, ...(e.iconFileId && sha ? { icon: { fileId: e.iconFileId, sha256: sha } } : {}) }));
+  }
+
+  async setIcon(id: Provider, fileId: string | null): Promise<void> {
+    await this.db.update(engines).set({ iconFileId: fileId, updatedAt: sql`now()` }).where(eq(engines.id, id));
   }
 
   async update(id: Provider, patch: EnginePatch): Promise<void> {

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { bigint, check, customType, index, jsonb, primaryKey, smallint, text, timestamp, unique, uuid, integer } from 'drizzle-orm/pg-core';
 import type { AppearanceParts } from '../../../shared/appearance';
 import { app } from './namespaces';
+import { files } from './storage';
 
 /**
  * Full-text search document of a row, kept by Postgres itself (a generated column): the words of what the user named,
@@ -19,8 +20,8 @@ export const engines = app.table('engines', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   color: text('color').notNull(),
-  /** Set once the object store exists (storage.files); until then the built-in icon of the engine is used. */
-  iconFileId: uuid('icon_file_id'),
+  /** Icon the user uploaded (storage.files); null: the built-in icon of the engine is used. */
+  iconFileId: uuid('icon_file_id').references(() => files.id, { onDelete: 'set null' }),
   position: integer('position').notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

@@ -22,6 +22,8 @@ export interface EngineInfo {
   id: Provider;
   name: string;
   color: string;
+  /** URL of the icon the user uploaded (GET /api/engines/:id/icon, with a version so a new icon refreshes caches). Absent: the built-in one. */
+  icon?: string;
 }
 
 /**
@@ -389,6 +391,8 @@ export interface OfficeSnapshot {
      * desligar. Quem recebe agora diz AgentInfo.canMessage. Ausente/false = recurso desligado.
      */
     messages?: boolean;
+    /** The file store (S3 bucket) is on: the custom brand and the engine icons work. Absent/false = off. */
+    files?: boolean;
     /**
      * Terminal interativo (abrir/assumir sessões e encerrar agentes pelo escritório): só fora do Docker, com
      * node-pty e acesso local. Ausente = recurso desligado.

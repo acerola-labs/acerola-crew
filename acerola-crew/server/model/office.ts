@@ -66,6 +66,8 @@ export interface OfficeDeps {
   startedAt: number;
   /** Contas reais, com o nº de sessões abertas de cada uma. */
   accounts: (sessions: ReadonlyMap<string, number>) => AccountInfo[];
+  /** The file store is on (see meta.files). */
+  files?: boolean;
   /** Engines with the names the user chose; without it the snapshot carries none and the client uses the built-in names. */
   engines?: () => EngineInfo[];
   sources: () => SourceInfo[];
@@ -1082,6 +1084,7 @@ export class Office {
         build: this.deps.build?.(),
         terminal: this.deps.terminal === true,
         messages: this.deps.messages !== undefined,
+        ...(this.deps.files ? { files: true } : {}),
         ...(ptys ? { pty: ptys.status } : {}),
       },
     };
