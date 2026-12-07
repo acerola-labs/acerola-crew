@@ -444,7 +444,7 @@ export const EN: Readonly<Record<string, string>> = {
   // client/src/ui/hovertip.ts
   "há {0}": "{0} ago",
 
-  // client/src/ui/create-ui.ts
+  // client/src/ui/create-ui.module.ts
   "Selecione um agente para seguir.": "Select an agent to follow.",
   "Nenhum pedido de permissão ou pergunta para responder agora.": "No permission requests or questions to answer right now.",
   "Selecione um agente para abrir o terminal.": "Select an agent to open the terminal.",

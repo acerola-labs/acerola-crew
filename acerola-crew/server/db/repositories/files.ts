@@ -2,7 +2,7 @@
 import { eq, sql } from 'drizzle-orm';
 import type { FilePurpose, FileRecord, FileRegistry } from '../../storage/file-store';
 import type { Db } from '../client';
-import { files } from '../schema/all-tables';
+import { files } from '../schema/all-tables.module';
 
 const toRecord = (r: typeof files.$inferSelect): FileRecord => ({ id: r.id, objectKey: r.objectKey, purpose: r.purpose as FilePurpose, contentType: r.contentType, sizeBytes: r.sizeBytes, sha256: r.sha256 });
 

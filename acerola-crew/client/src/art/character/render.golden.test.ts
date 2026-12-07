@@ -9,8 +9,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { BufSprite } from '../core/sprite';
-import { goldenCases } from './golden-cases';
-import { renderCharacter } from './render';
+import { goldenCases } from './golden-cases.util';
+import { renderCharacter } from './render.module';
 
 const GOLDEN_FILE = join(dirname(fileURLToPath(import.meta.url)), 'render.golden.json');
 /** Hex digits per fingerprint (a 32-bit hash). */

@@ -5,7 +5,7 @@ import { eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { NamesChange, NamesSnapshot, NamesStorage, StoredCharacter, StoredName } from '../../model/names';
 import { pathKey, type RoomAliasStorage } from '../../model/room-aliases';
 import type { Db } from '../client';
-import { agentNames, characters, rooms } from '../schema/all-tables';
+import { agentNames, characters, rooms } from '../schema/all-tables.module';
 import { PARTS_VERSION, readParts } from './parts';
 
 const asLook = (v: string): 'f' | 'm' => (v === 'm' ? 'm' : 'f');

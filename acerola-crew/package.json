@@ -30,7 +30,10 @@
     "codex:install": "tsx scripts/install/codex-install.ts install",
     "codex:uninstall": "tsx scripts/install/codex-install.ts uninstall",
     "codex:status": "tsx scripts/install/codex-install.ts status",
-    "release": "tsx scripts/release/release.ts"
+    "release": "tsx scripts/release/release.ts",
+    "format": "prettier --config ../.prettierrc.json --write client/src/art/character/render client/src/art/character/render.module.ts",
+    "format:check": "prettier --config ../.prettierrc.json --check client/src/art/character/render client/src/art/character/render.module.ts",
+    "quality": "node ../scripts/quality/check-quality.mjs"
   },
   "devDependencies": {
     "@babel/parser": "^7.29.17",

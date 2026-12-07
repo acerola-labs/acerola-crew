@@ -7,7 +7,7 @@ import http from 'node:http';
 import { basename, dirname, join } from 'node:path';
 import { codexDirsRefused, isDefaultDir } from './accounts/detect';
 import { AccountsService } from './accounts/service';
-import { connectDatabase } from './db/connect-database';
+import { connectDatabase } from './db/connect-database.module';
 import { importLegacyFiles } from './db/import-legacy';
 import { PgAccountNameStorage, PgEngineStorage } from './db/repositories/engines';
 import { PgDayStatsStorage } from './db/repositories/daystats';

@@ -1,6 +1,6 @@
 // CONTRATO do módulo de arte (pixel art procedural).
 //
-// - Implementação: client/src/art/art-module.ts (+ arquivos internos de art/).
+// - Implementação: client/src/art/art.module.ts (+ arquivos internos de art/).
 // - Consumidores: client/src/world/** (render do escritório) e client/src/ui/** (avatares).
 // - Regra: mudanças aqui devem ser ADITIVAS. Não renomeie/remova tipos, kinds ou funções.
 //
@@ -334,7 +334,7 @@ export type IconName = 'alert' | 'question' | 'zzz' | 'check' | 'heart' | 'coffe
   | 'hand_paper' // gesto de papel (mão aberta) (~10px)
   | 'hand_scissors'; // gesto de tesoura (V) (~10px)
 
-/** Assinatura que art/art-module.ts deve exportar (o mundo e a UI dependem disto). */
+/** Assinatura que art/art.module.ts deve exportar (o mundo e a UI dependem disto). */
 export interface ArtModule {
   appearanceFromSeed(seed: number, opts?: { look?: 'f' | 'm'; sub?: boolean; parts?: AppearanceParts }): Appearance;
   /** Ancoragem: (ax, ay) = centro dos pés (ponto no chão). Personagem ocupa ~14–18px de largura e ~24–28px de altura. */

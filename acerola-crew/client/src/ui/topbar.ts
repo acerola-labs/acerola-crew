@@ -34,7 +34,7 @@ export class TopBar implements UiComponent {
   private pill: HTMLElement;
   private pillText: HTMLElement;
   private demoBadge: HTMLElement;
-  /** Linha de baixo da marca (conexão, versão, selos): o chip do Crew World entra aqui (ui/create-ui.ts). */
+  /** Linha de baixo da marca (conexão, versão, selos): o chip do Crew World entra aqui (ui/create-ui.module.ts). */
   private status: HTMLElement;
   private counters = new Map<keyof Counters, CounterRefs>();
   private shellsBtn: HTMLButtonElement;
@@ -50,7 +50,7 @@ export class TopBar implements UiComponent {
   /** Abre a janela do Crew World (ao lado de Configurações); a janela decide quando ele aparece. */
   private readonly spawnBtn: HTMLButtonElement;
   private readonly spawnPanel: SpawnPanel;
-  /** Grupo dos botões de painéis (feed, Crew World, configurações, ajuda); o histórico entra aqui (ui/create-ui.ts). */
+  /** Grupo dos botões de painéis (feed, Crew World, configurações, ajuda); o histórico entra aqui (ui/create-ui.module.ts). */
   readonly panelGroup: HTMLElement;
 
   constructor(private ctx: UiContext) {

@@ -3,7 +3,7 @@
 // sala) no servidor; as regras puras (quando aparece, rótulos, o que vai em `parts`) estão em character-model.ts.
 import { NAME_MAX } from '../../../shared/appearance';
 import type { AgentInfo } from '../../../shared/types';
-import { appearanceFromSeed } from '../art/art-module';
+import { appearanceFromSeed } from '../art/art.module';
 import type { Appearance } from '../art/api';
 import { AppearanceFields } from './appearance-fields';
 import { canEditCharacter, changedParts } from './character-model';

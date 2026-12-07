@@ -1,5 +1,5 @@
 // Texturas de parede (puras): cada função gera UMA coluna/tile em PixelBuf; o desenho por quadro
-// (art/art-module.ts) só copia esses tiles já convertidos em canvas.
+// (art/art.module.ts) só copia esses tiles já convertidos em canvas.
 import { TILE, type WallPattern, type WallStyle } from '../api';
 import { mix, ramp, shade } from '../core/color';
 import { PixelBuf } from '../core/pixbuf';

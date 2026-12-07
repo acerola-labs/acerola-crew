@@ -36,10 +36,19 @@
 		"app": "acerola-crew",
 		"scan": [
 			"acerola-crew/client/src/art/character/render",
-			"acerola-crew/client/src/art/character/render.ts"
+			"acerola-crew/client/src/art/character/render.module.ts"
 		],
 		"extensions": [
 			".ts"
+		],
+		"suffixes": [
+			"component",
+			"module",
+			"util",
+			"data",
+			"type",
+			"config",
+			"service"
 		],
 		"exempt": [
 			".test.ts$",

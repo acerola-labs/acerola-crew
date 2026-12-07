@@ -2,7 +2,7 @@
 // Agente dispensado (ui/dismiss.ts) sai da lista e das contagens da sala; no fim da lista fica quantos são e o
 // botão de trazer todos de volta.
 import type { AccountInfo, AgentInfo } from '../../../shared/types';
-import { roomTheme } from '../art/art-module';
+import { roomTheme } from '../art/art.module';
 import type { UiComponent, UiContext } from './context';
 import { moveAgent, orderAgents } from './agentorder';
 import { moveRoom, orderRooms } from './roomorder';

@@ -30,6 +30,9 @@ const SCAN = (quality.scan ?? []).map((path) => join(ROOT, path));
 const EXTENSIONS = quality.extensions ?? ['.ts'];
 const EXEMPT = (quality.exempt ?? ['\\.test\\.ts$', '\\.d\\.ts$']).map((pattern) => new RegExp(pattern));
 const LIMITS = { fileLines: 300, functionLines: 40, parameters: 4, complexity: 10, nesting: 3, ...quality.limits };
+// File kinds, as in the other Acerola projects (`<name>.<kind>.ts`): the suffix says what the file is.
+const SUFFIXES = quality.suffixes ?? ['component', 'module', 'util', 'data', 'type', 'config', 'service'];
+const FILE_NAME = new RegExp('^[a-z0-9]+(-[a-z0-9]+)*\.(' + SUFFIXES.join('|') + ')\.ts$');
 const SHORT_NAMES_ALLOWED = new Set(quality.shortNames ?? ['i', 'j', 'k', 'x', 'y', 'w', 'h', 'dx', 'dy', 'cx', 'cy', 'id']);
 
 // The parser lives in the app's node_modules (the repository root has no package.json of its own).
@@ -40,6 +43,7 @@ const { parse } = appRequire('@babel/parser');
 export const RULES = {
   'no-switch': 'switch não: troque por uma tabela (Record) de função por caso, ou por polimorfismo',
   'no-index-file': 'arquivo index.ts não: dê ao módulo um nome que diga o que ele é',
+  'file-suffix': () => `nome sem sufixo de tipo: <nome>.<tipo>.ts, com tipo ${SUFFIXES.join(' | ')}`,
   'file-too-long': (n) => `arquivo com ${n} linhas (máximo ${LIMITS.fileLines}): divida por responsabilidade`,
   'function-too-long': (n) => `função com ${n} linhas (máximo ${LIMITS.functionLines}): extraia partes com nome`,
   'too-many-parameters': (n) => `${n} parâmetros (máximo ${LIMITS.parameters}): agrupe num objeto com nome`,
@@ -164,6 +168,7 @@ export function checkSource(source, file = 'source.ts') {
   };
 
   if (basename(file) === 'index.ts') report(1, 'no-index-file');
+  else if (!FILE_NAME.test(basename(file))) report(1, 'file-suffix', undefined, basename(file));
   if (lines.length > LIMITS.fileLines) report(1, 'file-too-long', lines.length);
 
   let ast;
@@ -255,7 +260,7 @@ async function readStdin() {
 }
 
 const SUMMARY = `Qualidade de código Acerola (skill acerola-quality) — regras que o hook confere nas pastas de quality.scan:
-- Sem switch (tabela de função por caso) e sem arquivo index.ts.
+- Sem switch (tabela de função por caso) e sem arquivo index.ts. Arquivo <nome>.<tipo>.ts, com tipo ${SUFFIXES.join(' | ')}.
 - Arquivo até ${LIMITS.fileLines} linhas; função até ${LIMITS.functionLines} linhas, ${LIMITS.parameters} parâmetros, complexidade ${LIMITS.complexity} e aninhamento ${LIMITS.nesting}.
 - Tudo que é exportado tem comentário /** */. Nomes que dizem o que são (nada de "dc", "ub", "sr").
 - Sem any e sem @ts-ignore. Comentários em inglês.

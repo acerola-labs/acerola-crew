@@ -35,6 +35,7 @@ Antes de mexer, carregue a skill certa e siga-a:
 |---|---|
 | tela, componente, cor, fonte, ícone, peça de marca | `acerola-design` |
 | estrutura de pasta, camada, módulo, licença, projeto novo | `acerola-project` |
+| qualquer arquivo `.ts`: nome, tamanho, `switch`, documentação, refatoração | `acerola-quality` |
 | commit, branch, PR, issue, workflow, release | `acerola-git` |
 
 - Commit `[tipo](local): Mensagem`; locais em `acerola.config.json` (`commit.scopes`).
@@ -42,6 +43,10 @@ Antes de mexer, carregue a skill certa e siga-a:
   Outra branch só fica se quem administra pedir de forma específica.
 - **Tudo que o usuário não vê é em inglês** (pastas, arquivos, identificadores, logs e comentários
   de código). Código novo já nasce assim; o herdado está em "Desvios do padrão".
+- **Qualidade de código**: `node scripts/quality/check-quality.mjs` precisa passar (hook do Claude, `pre-commit` do lefthook, CI): sem
+  `switch`, sem `index.ts`, arquivo `<nome>.<tipo>.ts` (`component`, `module`, `util`, `data`, `type`, `config`, `service`), limites de
+  tamanho e complexidade, tudo que é exportado documentado. Vale nas pastas de `quality.scan` (catraca: o resto converte aos poucos).
+  Exceção só com `quality-allow: <motivo>`. Formato: `npm run format` (Prettier).
 - **Cor só por token**: `node scripts/design/check-design.mjs` precisa passar (hook do Claude,
   `pre-commit` do lefthook). Exceção só com `design-allow: <motivo>` na linha.
 - Licença MPL-2.0 para o que é nosso; o que veio do Habblaud segue a MIT original.
@@ -68,6 +73,9 @@ Antes de mexer, carregue a skill certa e siga-a:
   padrão não está no `lefthook.yml`. A troca depende da escolha de framework do cliente.
 - **Design**: a arte em pixel art (`client/src/art/`, `client/src/world/`) usa cores próprias: é a identidade do app, não interface, e fica em `design.exempt`. A interface usa os tokens do padrão (`ui/theme/tokens.css`, tema escuro); as poucas cores literais que sobram em `.ts` (tema do xterm, canvas, ícones em pixel) estão marcadas com `design-allow: <motivo>` na linha. Fontes do padrão, servidas pelo próprio app: DM Sans na interface e Titan One só no letreiro da marca; a Pixelify Sans fica só na arte em pixel.
 - **Indentação**: 2 espaços (herdada), não tab; o `.editorconfig` segue o código.
+- **Qualidade**: o guarda de TypeScript só vigia as pastas já convertidas (`quality.scan` em `acerola.config.json`, hoje o renderizador de
+  personagens, `client/src/art/character/render*`); o resto do código herdado entra na lista conforme for refatorado. Não há ESLint: o
+  guarda cobre as regras que importam aqui e o `tsc` (`strict`) o resto.
 - **Estrutura**: `client/`, `server/` e `shared/` em vez das camadas do padrão; a reorganização por camadas
   vem depois, junto com a escolha de linguagem do servidor e do framework do cliente.
 - **Licença**: o código vindo do Habblaud é MIT (copyright de Márcio Junior, no `LICENSE`); o novo é MPL-2.0.
