@@ -2,7 +2,7 @@
 // CREW_TEST_S3_ENDPOINT, CREW_TEST_S3_ACCESS_KEY and CREW_TEST_S3_SECRET_KEY (bucket: CREW_TEST_S3_BUCKET, default "crew").
 // Every object the test writes goes under a prefix of its own and is deleted at the end.
 import { randomBytes } from 'node:crypto';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PgFileRegistry } from '../db/repositories/files';
 import { adminUrl, throwawayDatabase } from '../db/test-database';
 import { setQuiet } from '../log';
@@ -20,7 +20,11 @@ const config: S3Config | null = endpoint && accessKey && secretKey ? { endpoint,
 const prefix = `test-${randomBytes(4).toString('hex')}`;
 
 describe.skipIf(!config)('S3ObjectStore against a real store', () => {
-  const store = new S3ObjectStore(config!);
+  // The body of a skipped describe still runs while the file is collected: nothing here may need the configuration yet.
+  let store: S3ObjectStore;
+  beforeAll(() => {
+    store = new S3ObjectStore(config!);
+  });
   const written: string[] = [];
   const key = (name: string) => {
     const k = `${prefix}/${name}`;
@@ -73,7 +77,10 @@ describe.skipIf(!config)('S3ObjectStore against a real store', () => {
 
 describe.skipIf(!config || !adminUrl)('the brand through the real store and Postgres', () => {
   const database = throwawayDatabase();
-  const objects = new S3ObjectStore(config!);
+  let objects: S3ObjectStore;
+  beforeAll(() => {
+    objects = new S3ObjectStore(config!);
+  });
   afterAll(async () => {
     await objects.delete('brand/logo.png');
     await objects.delete('brand/signage.png');
