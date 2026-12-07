@@ -2845,4 +2845,5 @@ export const EN: Readonly<Record<string, string>> = {
   "estilo inválido: nome de 1 a 24 caracteres, corpo, seed e peças do editor": "invalid style: a name of 1 to 24 characters, a body, a seed and the editor's parts",
   "não foi possível ler a linha do tempo": "could not read the timeline",
   "   Linha do tempo (timelapse): gravando no banco.": "   Timeline (timelapse): recording to the database.",
+  "busca desligada": "search is off",
 };

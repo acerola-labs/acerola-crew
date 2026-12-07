@@ -13,6 +13,7 @@ import { PgAccountNameStorage, PgEngineStorage } from './db/repositories/engines
 import { PgDayStatsStorage } from './db/repositories/daystats';
 import { PgTimelineStorage } from './db/repositories/timeline';
 import { PgNamesStorage, PgRoomAliasStorage } from './db/repositories/names';
+import { PgSearch } from './db/repositories/search';
 import { PgStyleStorage } from './db/repositories/styles';
 import { StyleStore } from './model/styles';
 import { AccountNames } from './accounts/names';
@@ -367,7 +368,9 @@ const ticker = setInterval(() => {
   }
 }, 250);
 
+const search = new PgSearch(database.db);
 const api = createApiHandler({
+  search: (text, limit) => search.search(text, limit),
   styles: { list: () => styles.list(), add: (body) => styles.add(body), remove: (id) => styles.remove(id) },
   renameAccount: (id, name) => accounts.rename(id, name),
   updateEngine: (id, patch) => {

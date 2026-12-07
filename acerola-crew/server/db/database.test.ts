@@ -1,34 +1,12 @@
 // Integration test against a real Postgres, the same major version as production. Skipped when CREW_TEST_DATABASE_URL
 // is not set (see .config/docker/compose.dev.yml); CI always sets it. It also enforces the rule that every database
 // object is documented: a table or column added without a COMMENT fails here.
-import { randomBytes } from 'node:crypto';
-import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client';
+import { describe, expect, it } from 'vitest';
 import { runMigrations } from './migrate';
-
-const adminUrl = process.env.CREW_TEST_DATABASE_URL;
+import { adminUrl, throwawayDatabase } from './test-database';
 
 describe.skipIf(!adminUrl)('database', () => {
-  // Each run gets its own throwaway database, so tests never touch real data and can run in parallel.
-  const name = `crew_test_${randomBytes(4).toString('hex')}`;
-  let admin: pg.Pool;
-  let database: Database;
-
-  beforeAll(async () => {
-    admin = new pg.Pool({ connectionString: adminUrl, max: 1 });
-    await admin.query(`create database ${name}`);
-    const url = new URL(adminUrl!);
-    url.pathname = `/${name}`;
-    database = createDatabase(url.toString());
-    await runMigrations(database.pool);
-  });
-
-  afterAll(async () => {
-    await database?.close();
-    await admin?.query(`drop database if exists ${name} with (force)`);
-    await admin?.end();
-  });
+  const database = throwawayDatabase();
 
   const rows = async (sql: string): Promise<string[]> => (await database.pool.query<{ item: string }>(sql)).rows.map((r) => r.item);
 

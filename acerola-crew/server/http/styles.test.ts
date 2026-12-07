@@ -1,58 +1,20 @@
 // GET/POST /api/styles and DELETE /api/styles/:id: the local lock, validation, the limit and the round trip.
-import http from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AccountsService } from '../accounts/service';
-import { NameStore } from '../model/names';
-import { Office } from '../model/office';
 import { StyleStore } from '../model/styles';
-import { tempDir } from '../test/fixtures';
-import { createApiHandler } from './app';
-import { Hub } from './sse';
+import { closeAll, startApi } from '../test/api-harness';
 
-let cleanups: Array<() => Promise<void> | void> = [];
-afterEach(async () => {
-  for (const c of cleanups.reverse()) await c();
-  cleanups = [];
-});
+afterEach(closeAll);
 
 const style = { name: 'Ana', look: 'f', seed: 42, parts: { hairStyle: 'bob' } };
 
 async function start(opts: { terminal?: boolean; styles?: boolean } = {}) {
-  const tmp = tempDir();
   const styles = new StyleStore();
-  const late: { office?: Office } = {};
-  const accounts = new AccountsService({ dirs: [`${tmp.dir}/.claude`], home: tmp.dir, env: {}, onChange: () => late.office?.markDirty() });
-  const office = new Office({ names: new NameStore(null), version: 't', startedAt: Date.now(), accounts: (s) => accounts.list(s), sources: () => [], accountName: () => undefined });
-  late.office = office;
-  const hub = new Hub(office, { throttleMs: 10 });
-  hub.start();
-  const api = createApiHandler({
-    office,
-    hub,
-    accounts,
-    sources: () => [],
-    version: 't',
-    inDocker: false,
-    terminal: opts.terminal ?? true,
-    ...(opts.styles === false ? {} : { styles: { list: () => styles.list(), add: (b: unknown) => styles.add(b), remove: (id: string) => styles.remove(id) } }),
+  const { send } = await startApi({
+    api: {
+      terminal: opts.terminal ?? true,
+      ...(opts.styles === false ? {} : { styles: { list: () => styles.list(), add: (b: unknown) => styles.add(b), remove: (id: string) => styles.remove(id) } }),
+    },
   });
-  const server = http.createServer((req, res) => {
-    if (!api(req, res, new URL(req.url ?? '/', 'http://x'))) res.writeHead(404).end();
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  cleanups.push(
-    () =>
-      new Promise<void>((ok) => {
-        hub.stop();
-        server.closeAllConnections();
-        server.close(() => ok());
-      }),
-    tmp.cleanup,
-  );
-  const send = (method: string, path: string, body?: unknown) =>
-    fetch(base + path, { method, headers: { 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { send };
 }
 
