@@ -20,8 +20,13 @@ export interface ServerConfig {
   home: string;
   /** Config dirs do Claude Code observados (um por conta). */
   claudeDirs: string[];
-  /** Onde o Crew guarda o próprio estado (nomes persistidos). */
+  /**
+   * Pasta de arquivos do Crew (CREW_DATA_DIR): hoje só a marca customizada (brand/) e, no primeiro boot depois de atualizar, os
+   * JSON antigos que o importador lê. Tudo o mais fica no Postgres. Padrão: <repo>/data/app (Docker: /data).
+   */
   dataDir: string;
+  /** Outras pastas onde ficaram arquivos de versões anteriores (~/.crew): o importador as lê também. Vazio no Docker. */
+  legacyDirs: string[];
   /** Postgres connection string (CREW_DATABASE_URL). The app does not start without the database. */
   databaseUrl: string;
   /**
@@ -41,7 +46,7 @@ export interface ServerConfig {
    * trava do terminal e CREW_MENSAGENS sem desligar (ver messagesOffReason).
    */
   messages: boolean;
-  /** Grava a linha do tempo do escritório para o timelapse (<dataDir>/timeline); CREW_TIMELINE=0 desliga. */
+  /** Grava a linha do tempo do escritório para o timelapse (no banco); CREW_TIMELINE=0 desliga. */
   timeline: boolean;
   /** Nomeia cada sala com o título da sessão do agente principal, em vez do nome da pasta; CREW_ROOM_TITLES=1 liga. */
   roomTitles: boolean;
@@ -108,6 +113,9 @@ export function isTruthy(v: string | undefined): boolean {
   return !!v && /^(1|true|yes|sim|on)$/i.test(v.trim());
 }
 
+/** Nomes que o package.json do projeto já teve ('crew' até o rename para acerola-crew). */
+const PACKAGE_NAMES = ['acerola-crew', 'crew'];
+
 /** Sobe a partir de `from` até achar o package.json do projeto. */
 export function findRoot(from: string): string {
   let dir = from;
@@ -116,7 +124,7 @@ export function findRoot(from: string): string {
     if (existsSync(pkg)) {
       try {
         const name = (JSON.parse(readFileSync(pkg, 'utf8')) as { name?: unknown }).name;
-        if (name === 'crew') return dir;
+        if (name && PACKAGE_NAMES.includes(name as string)) return dir;
       } catch {
         // package.json ilegível: continua subindo
       }
@@ -227,7 +235,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     home,
     claudeDirs: discoverObservedClaudeDirs(env, home),
     databaseUrl: env.CREW_DATABASE_URL?.trim() || 'postgres://crew:crew@127.0.0.1:5432/crew',
-    dataDir: resolve(env.CREW_DATA_DIR?.trim() || (inDocker ? '/data' : join(home, '.crew'))),
+    dataDir: resolve(env.CREW_DATA_DIR?.trim() || (inDocker ? '/data' : join(rootDir, '..', 'data', 'app'))),
+    legacyDirs: inDocker ? [] : [join(home, '.crew')],
     usageDir: resolve(env.CREW_USAGE_DIR?.trim() || join(home, '.crew', 'usage')),
     allowedHosts: parseAllowedHosts(env.CREW_ALLOWED_HOSTS),
     terminal: terminalOffReason(env, host, inDocker) === undefined,
