@@ -1,7 +1,7 @@
 // The hand itself as the item: rock, paper or scissors, drawn in skin tones next to the arm's hand, with an outline of its own
 // where it passes over clothes (the general outline only catches the outside of the sprite).
-import { mix } from '../../../core/color';
-import type { PixelBuf, Palette } from '../../../core/pixbuf';
+import { mix } from '../../../core/color.module';
+import type { PixelBuf, Palette } from '../../../core/pixbuf.module';
 import type { Point } from '../rig/rig.module';
 import type { DrawContext } from './draw-context.util';
 

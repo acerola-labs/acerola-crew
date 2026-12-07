@@ -6,10 +6,10 @@
 //   2. the pose                  -> rig/ (where the limbs, head and held item are for this pose, frame and side)
 //   3. the painting              -> draw/ (every part of the body, in back-to-front order)
 // This file only joins the three and adds the final outline and ground shadow.
-import type { CharacterFrameRequest } from '../api';
-import { PixelBuf } from '../core/pixbuf';
-import type { BufSprite } from '../core/sprite';
-import type { HeadView } from './hair';
+import type { CharacterFrameRequest } from '../api.type';
+import { PixelBuf } from '../core/pixbuf.module';
+import type { BufSprite } from '../core/sprite.util';
+import type { HeadView } from './hair.data';
 import { drawCharacter } from './render/draw/character-scene.module';
 import { CHAR_AX, CHAR_AY, CHAR_H, CHAR_W, SEAT_DROP } from './render/geometry.data';
 import { paletteFor } from './render/palette.util';

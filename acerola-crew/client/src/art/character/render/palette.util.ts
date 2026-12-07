@@ -1,8 +1,8 @@
 // The colors of one character, derived from its look. Every body part gets a "ramp" (base, light, highlight, dark, darkest) so
 // shading is consistent, and the face gets its few single colors (eyes, blush, mouth, stubble).
-import type { Appearance } from '../../api';
-import { luminance, mix, ramp, shade, type Ramp } from '../../core/color';
-import type { Palette } from '../../core/pixbuf';
+import type { Appearance } from '../../api.type';
+import { luminance, mix, ramp, shade, type Ramp } from '../../core/color.module';
+import type { Palette } from '../../core/pixbuf.module';
 
 /** Skin tones darker than this get light eye highlights instead of dark ones (the eye has to stand out against the skin). */
 const DARK_SKIN_LUMINANCE = 0.38;

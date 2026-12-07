@@ -1,5 +1,5 @@
 // Beards, mustaches and the like, painted over the face in head coordinates (see draw-context.ts#headOrigin).
-import { shade } from '../../../core/color';
+import { shade } from '../../../core/color.module';
 import { type Brush, across, brushAt, type DrawContext, headOrigin } from './draw-context.util';
 
 type FacialHairStyle = NonNullable<DrawContext['look']['facialHair']>;

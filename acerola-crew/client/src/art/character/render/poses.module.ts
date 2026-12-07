@@ -1,6 +1,6 @@
 // Facts about each pose that do not depend on how it is drawn: how many animation frames it has, how long a frame lasts and
 // whether the character sits for it.
-import type { Pose } from '../../api';
+import type { Pose } from '../../api.type';
 
 /** Number of animation frames of each pose. */
 export const POSE_FRAMES: Readonly<Record<Pose, number>> = {

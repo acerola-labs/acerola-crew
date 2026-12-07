@@ -1,6 +1,6 @@
 // What every drawing function of a character frame shares: the pixel buffer, the look, the colors and the rig.
-import type { Appearance } from '../../../api';
-import type { PixelBuf } from '../../../core/pixbuf';
+import type { Appearance } from '../../../api.type';
+import type { PixelBuf } from '../../../core/pixbuf.module';
 import { HEAD_X, HEAD_Y, TORSO_TOP } from '../geometry.data';
 import type { CharacterPalette } from '../palette.util';
 import type { Point, Rig } from '../rig/rig.module';

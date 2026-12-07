@@ -1,7 +1,7 @@
 // Builds the rig of a character frame: starts from a resting body and lets the pose adjust it, then applies the generic rule for
 // held items. Each pose lives in its own file, grouped by theme; this table is the only place that connects a pose to its code.
-import type { CharacterFrameRequest, HeldItem, Pose } from '../../../api';
-import type { HeadView } from '../../hair';
+import type { CharacterFrameRequest, HeldItem, Pose } from '../../../api.type';
+import type { HeadView } from '../../hair.data';
 import { frameInLoop, isSeated } from '../poses.module';
 import { drink, playPingPong, raiseHand, stretch, talk } from './actions.module';
 import { dozeOff, operateMachine, reading, typing, waitForShell } from './desk.module';

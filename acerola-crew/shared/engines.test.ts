@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { accountChipLabel, showsProviderTag } from '../client/src/ui/provider';
+import { accountChipLabel, showsProviderTag } from '../client/src/ui/provider.module';
 import { DEFAULT_ENGINES, engine, engineName, setEngines } from './engines';
 
 afterEach(() => setEngines(undefined));

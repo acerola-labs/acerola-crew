@@ -1,8 +1,8 @@
 // Teclado do seletor de velocidade do timelapse (PR #63). Fica fora de timelapse.test.ts, que troca vários módulos
 // por mocks para testar o relógio dos painéis.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { UiContext } from './context';
-import { TimelapsePlayer } from './timelapse';
+import type { UiContext } from './context.type';
+import { TimelapsePlayer } from './timelapse.component';
 
 /** DOM mínimo para montar o player e disparar o keydown dos rádios (a suíte roda em node). */
 class FakeEl {

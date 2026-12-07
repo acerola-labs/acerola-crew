@@ -1,6 +1,6 @@
 // Seasonal costumes (Santa hat, witch hat, pumpkin head, vampire cape). They follow the head's own offsets, so they bounce, doze
 // off and sit down with the character.
-import type { CharacterFrameRequest } from '../../../api';
+import type { CharacterFrameRequest } from '../../../api.type';
 import { type Brush, brushAt, type DrawContext, headOrigin } from './draw-context.util';
 
 /** A seasonal costume a frame can ask for. */

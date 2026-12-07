@@ -1,5 +1,5 @@
 // Poses of one single action: raising a hand, talking, stretching, table tennis and drinking.
-import type { HeldItem } from '../../../api';
+import type { HeldItem } from '../../../api.type';
 import { armPath, SHOULDER, type Rig } from './rig.module';
 
 /** Raising a hand to ask for attention: the arm goes up and waves 1px on the second frame. */

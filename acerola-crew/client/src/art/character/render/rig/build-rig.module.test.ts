@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { CharacterFrameRequest, Pose } from '../../../api';
-import type { HeadView } from '../../hair';
-import { appearanceFromSeed } from '../../appearance';
+import type { CharacterFrameRequest, Pose } from '../../../api.type';
+import type { HeadView } from '../../hair.data';
+import { appearanceFromSeed } from '../../appearance.util';
 import { isSeated, POSE_FRAMES } from '../poses.module';
 import { buildRig } from './build-rig.module';
 

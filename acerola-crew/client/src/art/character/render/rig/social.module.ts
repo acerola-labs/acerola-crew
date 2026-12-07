@@ -1,5 +1,5 @@
 // Poses of the lounge and the office banter: cheering, laughing, video games, rock-paper-scissors, grooming and sulking.
-import type { HeldItem } from '../../../api';
+import type { HeldItem } from '../../../api.type';
 import { HAND_GESTURES } from '../held-items.data';
 import { armPath, SHOULDER, type ArmPath, type Rig } from './rig.module';
 

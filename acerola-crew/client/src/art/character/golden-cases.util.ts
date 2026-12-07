@@ -3,8 +3,8 @@
 // facial-hair style; each seasonal costume; the lanyard; and a spread of randomly drawn looks. The order of this list is part of
 // the golden file: changing it invalidates the file (the test says so), so add new cases at the end of a group's loop.
 import { ACCESSORIES, BOTTOM_STYLES, FACIAL_HAIR, HAIR_STYLES, TOP_STYLES } from '../../../../shared/appearance';
-import type { Appearance, CharacterFrameRequest, Dir, HeldItem, Pose } from '../api';
-import { appearanceFromSeed } from './appearance';
+import type { Appearance, CharacterFrameRequest, Dir, HeldItem, Pose } from '../api.type';
+import { appearanceFromSeed } from './appearance.util';
 import { POSE_FRAMES } from './render.module';
 
 export interface GoldenCase {

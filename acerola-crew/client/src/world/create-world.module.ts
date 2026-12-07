@@ -1,29 +1,29 @@
 // Mundo do escritório: liga a simulação (sim/), o desenho (render/), a câmera e a entrada,
 // e implementa o contrato WorldApi consumido pela UI.
 import * as artModule from '../art/art.module';
-import { TILE, type ArtModule } from '../art/api';
-import type { OfficeStore } from '../net/store';
-import { DEFAULT_WORLD_OPTIONS, seasonalThemeFor, type Selection, type SocialEvent, type SoundCue, type WorldApi, type WorldOptions, type WorldPlayback } from './api';
-import { loadWorldAssets, type WorldAssets } from './assets';
-import { Camera, overviewFrame, renderDpr } from './camera';
-import { createDebug, type WorldDebug } from './debug';
-import { BUILDING_H, COL_W } from './constants';
-import { RECEPTION_ID } from './layout/core';
-import { inRect } from './layout/geometry';
-import { layoutExterior } from './layout/exterior';
-import { attachInput, type Hit } from './input';
+import { TILE, type ArtModule } from '../art/api.type';
+import type { OfficeStore } from '../net/store.component';
+import { DEFAULT_WORLD_OPTIONS, seasonalThemeFor, type Selection, type SocialEvent, type SoundCue, type WorldApi, type WorldOptions, type WorldPlayback } from './api.module';
+import { loadWorldAssets, type WorldAssets } from './assets.util';
+import { Camera, overviewFrame, renderDpr } from './camera.module';
+import { createDebug, type WorldDebug } from './debug.util';
+import { BUILDING_H, COL_W } from './constants.data';
+import { RECEPTION_ID } from './layout/core.module';
+import { inRect } from './layout/geometry.util';
+import { layoutExterior } from './layout/exterior.module';
+import { attachInput, type Hit } from './input.component';
 import type { AgentInfo } from '../../../shared/types';
-import { rebaseSnapshot } from './playback';
+import { rebaseSnapshot } from './playback.util';
 import { onlyProject } from '../../../shared/projects';
-import { Overlay } from './render/overlay';
-import { Renderer } from './render/renderer';
-import { Sim, type VisitLight } from './sim/sim';
-import { NO_INTENT, VISITOR_ID, visitorInfo, type VisitorIntent } from './sim/visitor';
-import { SoundCues } from './sound-cues';
-import { ACTIVE_GRACE_MS, frameCapFor, sleepsBetweenFrames } from './pacing';
+import { Overlay } from './render/overlay.component';
+import { Renderer } from './render/renderer.component';
+import { Sim, type VisitLight } from './sim/sim.module';
+import { NO_INTENT, VISITOR_ID, visitorInfo, type VisitorIntent } from './sim/visitor.module';
+import { SoundCues } from './sound-cues.module';
+import { ACTIVE_GRACE_MS, frameCapFor, sleepsBetweenFrames } from './pacing.module';
 
-export * from './api';
-export type { WorldDebug } from './debug';
+export * from './api.module';
+export type { WorldDebug } from './debug.util';
 
 const art: ArtModule = artModule;
 

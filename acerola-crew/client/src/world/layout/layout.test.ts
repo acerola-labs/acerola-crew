@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FURNITURE, TILE, type FurnitureKind, type RoomTheme } from '../../art/api';
-import { BUILDING_H, COL_W, CORRIDOR_Y, setCoreLayout, SOUTH_Y } from '../constants';
-import { assembleBuilding, coreAreas } from './building';
-import { columnsFor, slotAt, slotColumn, slotRect, slotSide } from './geometry';
-import { layoutProjectRoom, roomVariant } from './room';
-import { layoutExterior, slotShell } from './exterior';
-import { LOUNGE_ID, RECEPTION_ID } from './core';
-import type { AreaLayout } from './types';
+import { FURNITURE, TILE, type FurnitureKind, type RoomTheme } from '../../art/api.type';
+import { BUILDING_H, COL_W, CORRIDOR_Y, setCoreLayout, SOUTH_Y } from '../constants.data';
+import { assembleBuilding, coreAreas } from './building.util';
+import { columnsFor, slotAt, slotColumn, slotRect, slotSide } from './geometry.util';
+import { layoutProjectRoom, roomVariant } from './room.util';
+import { layoutExterior, slotShell } from './exterior.module';
+import { LOUNGE_ID, RECEPTION_ID } from './core.module';
+import type { AreaLayout } from './types.type';
 
 const theme: RoomTheme = {
   carpet: '#4f6d8f',

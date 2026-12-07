@@ -1,10 +1,10 @@
 // Regras puras da vida social: personalidades, falas, carteiras e regras das rodas.
 import { describe, expect, it } from 'vitest';
-import { IDLE_WEIGHTS } from '../sim/behavior';
-import { betFor, kindWeight, pickKind, rpsResult, winChance, type Gesture } from './gathering';
-import { fill, pick, timeLine } from './lines';
-import { bondBetween, personaFor, soloWeights, TRAIT_IDS, TRAITS, type Persona } from './persona';
-import { DELIVERY_REWARD, START_COINS, TASK_REWARD, Wallets, type StorageLike } from './wallet';
+import { IDLE_WEIGHTS } from '../sim/behavior.module';
+import { betFor, kindWeight, pickKind, rpsResult, winChance, type Gesture } from './gathering.module';
+import { fill, pick, timeLine } from './lines.module';
+import { bondBetween, personaFor, soloWeights, TRAIT_IDS, TRAITS, type Persona } from './persona.module';
+import { DELIVERY_REWARD, START_COINS, TASK_REWARD, Wallets, type StorageLike } from './wallet.module';
 
 const T0 = 1_700_000_000_000;
 

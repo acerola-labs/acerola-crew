@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seasonalGroundTint } from './seasonal';
+import { seasonalGroundTint } from './seasonal.component';
 
 describe('seasonalGroundTint', () => {
   it('keeps the plain grass outside the events', () => {

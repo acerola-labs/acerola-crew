@@ -2,7 +2,7 @@
 // Recebe o OfficeStore (dados) e o WorldApi (canvas) e monta: barra superior com uso por conta,
 // barra lateral, gaveta de detalhes, feed, avisos, configurações, ajuda e estados de carregamento/vazio.
 // DOM incremental: os snapshots (até ~5/s) só marcam a UI como "suja"; tudo é reconciliado uma vez por quadro.
-import { access, onAccessChange } from '../net/access';
+import { access, onAccessChange } from '../net/access.module';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/500.css';
 import '@fontsource/pixelify-sans/600.css';
@@ -11,35 +11,35 @@ import './theme/tokens.css';
 import './theme/fonts.css';
 import './styles.css';
 
-import type { OfficeStore } from '../net/store';
-import type { Selection, WorldApi } from '../world/api';
-import type { PanelName, TerminalRouter, UiComponent, UiContext } from './context';
-import { DayLauncher } from './daystats-launcher';
-import { Renamer } from './rename';
-import { h } from './dom';
-import { Drawer } from './drawer';
-import { FeedPanel } from './feed';
-import { HelpDialog } from './help';
-import { HistoryPopover } from './history';
-import { HoverTip } from './hovertip';
-import { hasRunningShells } from './model';
-import { hasCodexPermission } from './provider';
-import { Notifier } from './notify';
-import { QuotaToaster } from './quota-watch';
-import { ConnectionBanner, EmptyState, Splash } from './overlays';
-import { focusPermission, nextPermissionAgent } from './permission';
-import { activeDismissals, expandDismissed } from './dismiss';
-import { loadPrefs, safeLocalStorage, savePrefs, worldOptionsFrom, type UiPrefs } from './prefs';
-import { SettingsPopover } from './settings';
-import { Sidebar } from './sidebar';
-import { SoundControl } from './sound';
-import { TERMINAL_UNAVAILABLE_HINT, TerminalPanel } from './terminal';
-import { PtyPanel } from './pty';
-import { TimelapseLauncher } from './timelapse-launcher';
-import { Toasts } from './toasts';
-import { TopBar } from './topbar';
-import { UpdateBanner } from './update';
-import { FreeArea } from './viewport';
+import type { OfficeStore } from '../net/store.component';
+import type { Selection, WorldApi } from '../world/api.module';
+import type { PanelName, TerminalRouter, UiComponent, UiContext } from './context.type';
+import { DayLauncher } from './daystats-launcher.component';
+import { Renamer } from './rename.component';
+import { h } from './dom.component';
+import { Drawer } from './drawer.component';
+import { FeedPanel } from './feed.component';
+import { HelpDialog } from './help.component';
+import { HistoryPopover } from './history.component';
+import { HoverTip } from './hovertip.component';
+import { hasRunningShells } from './model.module';
+import { hasCodexPermission } from './provider.module';
+import { Notifier } from './notify.component';
+import { QuotaToaster } from './quota-watch.module';
+import { ConnectionBanner, EmptyState, Splash } from './overlays.component';
+import { focusPermission, nextPermissionAgent } from './permission.component';
+import { activeDismissals, expandDismissed } from './dismiss.util';
+import { loadPrefs, safeLocalStorage, savePrefs, worldOptionsFrom, type UiPrefs } from './prefs.module';
+import { SettingsPopover } from './settings.component';
+import { Sidebar } from './sidebar.component';
+import { SoundControl } from './sound.component';
+import { TERMINAL_UNAVAILABLE_HINT, TerminalPanel } from './terminal.component';
+import { PtyPanel } from './pty.component';
+import { TimelapseLauncher } from './timelapse-launcher.module';
+import { Toasts } from './toasts.component';
+import { TopBar } from './topbar.component';
+import { UpdateBanner } from './update.component';
+import { FreeArea } from './viewport.component';
 import { tr } from '../../../shared/i18n';
 
 /** Relógio dos tempos relativos ("há 5 s"). */

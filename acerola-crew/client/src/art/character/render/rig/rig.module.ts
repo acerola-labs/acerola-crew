@@ -1,8 +1,8 @@
 // The "rig" of a character frame: where the limbs, head and held item are for one pose, frame and viewing direction. Poses fill
 // a rig in (rig/*.ts); the drawing code (draw/*.ts) only reads it. All positions are in standing coordinates (see geometry.ts):
 // the offsets in the rig (`bodyDy`, `leanX`...) are added on top when drawing.
-import type { HeldItem } from '../../../api';
-import type { HeadView } from '../../hair';
+import type { HeldItem } from '../../../api.type';
+import type { HeadView } from '../../hair.data';
 import { SEAT_DROP, TORSO_TOP } from '../geometry.data';
 
 /** A position on the sheet: [x, y]. */

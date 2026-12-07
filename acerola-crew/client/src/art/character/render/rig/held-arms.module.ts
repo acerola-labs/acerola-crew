@@ -1,7 +1,7 @@
 // The generic rule for how the arms hold an item, applied after the pose has had its say. Poses that already place the hand
 // (drinking, cheering...) are left alone; for the rest, big items go in both hands in front of the chest and small ones in the
 // right hand with the elbow bent.
-import type { Pose } from '../../../api';
+import type { Pose } from '../../../api.type';
 import { TWO_HANDED_ITEMS } from '../held-items.data';
 import { armPath, SHOULDER, type Rig } from './rig.module';
 
