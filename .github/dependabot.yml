@@ -29,7 +29,7 @@ updates:
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
 
-  # Actions usadas em .github/workflows/ci.yml (actions/checkout, actions/setup-node)
+  # Actions usadas em .github/workflows/ (ci.yml e image.yml: actions/checkout, actions/setup-node)
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

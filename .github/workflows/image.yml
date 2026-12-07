@@ -1,0 +1,92 @@
+name: Image acerola-crew
+run-name: Imagem acerola-crew ${{ inputs.tag || github.ref_name }}
+
+# Publica ghcr.io/acerola-labs/acerola-crew a cada tag de release (vX.Y.Z, a mesma do `npm run release`): uma imagem
+# por arquitetura, cada uma no runner nativo, e um manifest com as duas sob a tag X.Y.Z. Só actions do GitHub fixadas
+# por SHA (acerola-labs recusa as outras), então o build e o push são docker por shell.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag de release (vX.Y.Z)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: image-acerola-crew-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/acerola-labs/acerola-crew
+  CONTEXT: acerola-crew
+  DOCKERFILE: acerola-crew/.config/docker/dockerfile
+  REF: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+
+      - name: Versão da tag
+        run: |
+          VERSION="${REF##*/}"
+          VERSION="${VERSION#v}"
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Tag fora do padrão: $REF"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Login no GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build e push
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker build --pull -f "$DOCKERFILE" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            -t "$IMAGE:$VERSION-$ARCH" "$CONTEXT"
+          docker push "$IMAGE:$VERSION-$ARCH"
+
+  manifest:
+    name: Manifest
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Versão da tag
+        run: |
+          VERSION="${REF##*/}"
+          echo "VERSION=${VERSION#v}" >> "$GITHUB_ENV"
+
+      - name: Login no GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Juntar amd64 e arm64 em X.Y.Z
+        run: |
+          docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
