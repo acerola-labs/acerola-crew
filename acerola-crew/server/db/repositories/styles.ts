@@ -2,7 +2,7 @@
 import { asc, eq } from 'drizzle-orm';
 import type { CharacterStyle, StyleStorage } from '../../model/styles';
 import type { Db } from '../client';
-import { characterStyles } from '../schema';
+import { characterStyles } from '../schema/all-tables';
 import { PARTS_VERSION, readParts } from './parts';
 
 export class PgStyleStorage implements StyleStorage {

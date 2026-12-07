@@ -4,8 +4,8 @@ import { cpSync } from 'node:fs';
 import { build } from 'esbuild';
 
 await build({
-  entryPoints: ['server/index.ts'],
-  outfile: 'dist/server/index.js',
+  entryPoints: ['server/main.ts'],
+  outfile: 'dist/server/main.js',
   bundle: true,
   platform: 'node',
   target: 'node22',

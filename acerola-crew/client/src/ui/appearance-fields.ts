@@ -2,7 +2,7 @@
 // inteiro: o miolo do editor de personagem, usado na gaveta do agente (character-editor.ts) e no personagem do Crew
 // World (world/settings-world.ts). Quem usa guarda o nome, salva e decide o que mandar; aqui só se escolhe a aparência.
 import type { PartKey } from '../../../shared/appearance';
-import { characterSprite, editorConflict, editorOptions, fitToOptions } from '../art';
+import { characterSprite, editorConflict, editorOptions, fitToOptions } from '../art/art-module';
 import type { Appearance } from '../art/api';
 import { EDITOR_GROUPS, rowVisible, styleLabel, type EditorRow } from './character-model';
 import { h, iconButton } from './dom';

@@ -1,13 +1,13 @@
 // Servidor do Crew: observa as sessões abertas do Claude Code (todas as contas),
 // mantém o modelo do escritório e transmite via SSE. Sem dependências de runtime.
-//   npm run dev    -> tsx server/index.ts --dev (Vite em middleware mode, HMR no mesmo servidor)
+//   npm run dev    -> tsx server/main.ts --dev (Vite em middleware mode, HMR no mesmo servidor)
 //   npm run demo   -> idem, com --demo (simulador ligado, como CREW_DEMO=1)
-//   npm start      -> node dist/server/index.js (serve dist/client)
+//   npm start      -> node dist/server/main.js (serve dist/client)
 import http from 'node:http';
 import { basename, dirname, join } from 'node:path';
 import { codexDirsRefused, isDefaultDir } from './accounts/detect';
 import { AccountsService } from './accounts/service';
-import { connectDatabase } from './db';
+import { connectDatabase } from './db/connect-database';
 import { importLegacyFiles } from './db/import-legacy';
 import { PgAccountNameStorage, PgEngineStorage } from './db/repositories/engines';
 import { PgDayStatsStorage } from './db/repositories/daystats';

@@ -4,7 +4,7 @@ import { AccountNames, type AccountNameStorage } from '../../accounts/names';
 import type { EnginePatch, EngineRecord, EngineStorage } from '../../model/engines';
 import type { Provider } from '../../../shared/types';
 import type { Db } from '../client';
-import { accounts, engines, files } from '../schema';
+import { accounts, engines, files } from '../schema/all-tables';
 
 export class PgEngineStorage implements EngineStorage {
   constructor(private readonly db: Db) {}

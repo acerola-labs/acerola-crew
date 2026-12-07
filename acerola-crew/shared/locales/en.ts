@@ -444,7 +444,7 @@ export const EN: Readonly<Record<string, string>> = {
   // client/src/ui/hovertip.ts
   "há {0}": "{0} ago",
 
-  // client/src/ui/index.ts
+  // client/src/ui/create-ui.ts
   "Selecione um agente para seguir.": "Select an agent to follow.",
   "Nenhum pedido de permissão ou pergunta para responder agora.": "No permission requests or questions to answer right now.",
   "Selecione um agente para abrir o terminal.": "Select an agent to open the terminal.",
@@ -1992,7 +1992,7 @@ export const EN: Readonly<Record<string, string>> = {
   "dia inválido: use AAAA-MM-DD": "invalid day: use YYYY-MM-DD",
   "nada gravado neste dia": "nothing recorded on this day",
 
-  // server/index.ts
+  // server/main.ts
   "desligado": "off",
   "desligado por CREW_PTY={0}": "off via CREW_PTY={0}",
   "desligado (ligue com CREW_PTY=1)": "off (turn it on with CREW_PTY=1)",
@@ -2508,7 +2508,7 @@ export const EN: Readonly<Record<string, string>> = {
 
   // server/http/remote.ts
 
-  // server/index.ts
+  // server/main.ts
   "   Novo agente: desligado ({0}).": "   New agent: off ({0}).",
   "ligue com CREW_PTY=1": "turn it on with CREW_PTY=1",
   "mesma trava das mensagens": "same lock as messages",
@@ -2560,7 +2560,7 @@ export const EN: Readonly<Record<string, string>> = {
   // client/src/ui/permission.ts
   "✓ Aprovar nesta sessão": "✓ Approve for this session",
 
-  // server/index.ts
+  // server/main.ts
   "   Aprovação do codex no terminal pelo escritório: desligada ({0}).": "   Codex approval in the terminal from the office: off ({0}).",
   "   Aprovação do codex no terminal pelo escritório: pelo daemon do app-server, quando o codex o deixar no ar ({0}).": "   Codex approval in the terminal from the office: through the app-server daemon, whenever codex keeps it running ({0}).",
 
@@ -2577,7 +2577,7 @@ export const EN: Readonly<Record<string, string>> = {
 
   // shared/world/intro.ts
 
-  // server/config.ts, server/index.ts, server/http/app.ts e server/world/ (Crew World)
+  // server/config.ts, server/main.ts, server/http/app.ts e server/world/ (Crew World)
   // client/src/ui/world/world-popups.ts
   "Agora não": "Not now",
 

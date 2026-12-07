@@ -13,7 +13,7 @@ export type PanelName = 'sidebar' | 'feed';
 
 /**
  * Uma janela de terminal só, por agente: o interativo quando a sessão roda dentro do Crew (pty); senão o
- * de leitura (com "Assumir daqui" para passar a ser interativo). Montado em ui/index.ts.
+ * de leitura (com "Assumir daqui" para passar a ser interativo). Montado em ui/create-ui.ts.
  */
 export interface TerminalRouter {
   /** Agente com o terminal aberto (qualquer um dos dois), ou null. */

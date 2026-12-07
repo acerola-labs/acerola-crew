@@ -2,7 +2,7 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { errMsg, log } from '../log';
-import * as schema from './schema';
+import * as schema from './schema/all-tables';
 
 export type Db = NodePgDatabase<typeof schema>;
 
