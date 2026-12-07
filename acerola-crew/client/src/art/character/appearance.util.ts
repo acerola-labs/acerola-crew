@@ -1,6 +1,6 @@
-// Geração determinística de aparência a partir de uma semente (puro, sem DOM). O sorteio e as paletas moraram aqui e
-// foram para shared/appearance-flat.ts (o sorteio das peças do personagem); este módulo
-// re-exporta e guarda o que é só do editor do personagem.
+// Deterministic appearance generation from a seed (pure, no DOM). The draw and the palettes used to live here and
+// moved to shared/appearance-flat.ts (the draw of the character parts); this module
+// re-exports them and keeps what only the character editor needs.
 import { ACCESSORIES, BOTTOM_STYLES, FACIAL_HAIR, HAIR_STYLES, TOP_STYLES, type PartKey } from '../../../../shared/appearance';
 import {
   ACC_COLORS,
@@ -23,42 +23,62 @@ import { tr } from '../../../../shared/i18n';
 export { appearanceFromSeed, SKINS } from '../../../../shared/appearance-flat';
 export type { BottomStyle, FacialHair } from '../../../../shared/appearance-flat';
 
-// O formato de shared/appearance-flat.ts e o da arte (art/api.ts) não podem se separar.
+// The format of shared/appearance-flat.ts and the art one (art/api.type.ts) must not drift apart.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const _sameAppearance: Same<SeedAppearance, Appearance> = true;
 void _sameAppearance;
 
-/** Chave estável de uma aparência (para cache de sprites). */
-export function appearanceKey(a: Appearance): string {
+/** Stable key of an appearance (for sprite caching). */
+export function appearanceKey(appearance: Appearance): string {
+  const { skin, hair, hairStyle, eyes, top, topAccent, topStyle, bottom, shoes, accessory, accessoryColor, lanyard, look } = appearance;
   return [
-    a.skin, a.hair, a.hairStyle, a.eyes, a.top, a.topAccent, a.topStyle, a.bottom, a.shoes, a.accessory,
-    a.accessoryColor, a.lanyard ?? '-', a.look, a.facialHair ?? '-', a.bottomStyle ?? '-',
+    skin,
+    hair,
+    hairStyle,
+    eyes,
+    top,
+    topAccent,
+    topStyle,
+    bottom,
+    shoes,
+    accessory,
+    accessoryColor,
+    lanyard ?? '-',
+    look,
+    appearance.facialHair ?? '-',
+    appearance.bottomStyle ?? '-',
   ].join('|');
 }
 
-// ------------------------------------------------------------------ editor do personagem
+// ------------------------------------------------------------------ character editor
 
 const uniq = (list: readonly string[]): readonly string[] => [...new Set(list)];
-const colorsOf = (pairs: readonly (readonly [string, number])[]): string[] => pairs.map(([c]) => c);
+const colorsOf = (pairs: readonly (readonly [string, number])[]): string[] => pairs.map(([color]) => color);
 const ACCENTS = uniq([...LIGHT_ACCENTS, ...TOP_COLORS]);
 
-/** Cores da parte de cima e do detalhe para cada estilo: as mesmas que o sorteio usa. */
-function topPalettes(style: TopStyle): { top: readonly string[]; topAccent: readonly string[] } {
-  switch (style) {
-    case 'shirt_tie':
-      return { top: SHIRT_COLORS, topAccent: TIE_COLORS };
-    case 'jacket':
-      return { top: JACKET_COLORS, topAccent: ACCENTS };
-    default:
-      return { top: TOP_COLORS, topAccent: ACCENTS };
-  }
+interface TopPalettes {
+  top: readonly string[];
+  topAccent: readonly string[];
 }
 
+/** Top and accent colors for the styles that have their own palette; every other style uses DEFAULT_TOP_PALETTES. */
+const STYLE_TOP_PALETTES: Readonly<Partial<Record<TopStyle, TopPalettes>>> = {
+  shirt_tie: { top: SHIRT_COLORS, topAccent: TIE_COLORS },
+  jacket: { top: JACKET_COLORS, topAccent: ACCENTS },
+};
+const DEFAULT_TOP_PALETTES: TopPalettes = { top: TOP_COLORS, topAccent: ACCENTS };
+
+/** Colors of the top and of its detail for each style: the same ones the draw uses. */
+function topPalettes(style: TopStyle): TopPalettes {
+  return STYLE_TOP_PALETTES[style] ?? DEFAULT_TOP_PALETTES;
+}
+
+/** Options the character editor offers for each part key. */
 export type EditorOptions = Readonly<Record<PartKey, readonly string[]>>;
 
-/** Opções de cada peça no editor do personagem, conforme a aparência atual (as cores da roupa dependem do estilo). */
-export function editorOptions(a: Appearance): EditorOptions {
-  const top = topPalettes(a.topStyle);
+/** Options of each part in the character editor, given the current appearance (clothing colors depend on the style). */
+export function editorOptions(appearance: Appearance): EditorOptions {
+  const top = topPalettes(appearance.topStyle);
   return {
     skin: SKINS,
     hair: [...colorsOf(HAIR_NATURAL), ...HAIR_FUN],
@@ -71,7 +91,7 @@ export function editorOptions(a: Appearance): EditorOptions {
     bottomStyle: BOTTOM_STYLES,
     shoes: colorsOf(SHOES),
     accessory: ACCESSORIES,
-    accessoryColor: ACC_COLORS[a.accessory],
+    accessoryColor: ACC_COLORS[appearance.accessory],
     facialHair: FACIAL_HAIR,
   };
 }
@@ -79,22 +99,51 @@ export function editorOptions(a: Appearance): EditorOptions {
 const TALL_HAIR: readonly string[] = ['afro', 'bun', 'mohawk', 'pigtails'];
 const SHORT_HAIR: readonly string[] = ['bald', 'buzz'];
 
-/** Combinação que o sorteio evita (o editor desabilita a opção): devolve o motivo, ou undefined se pode. */
-export function editorConflict(a: Appearance, key: PartKey, value: string): string | undefined {
-  if (key === 'accessory') {
-    if ((value === 'cap' || value === 'beanie') && TALL_HAIR.includes(a.hairStyle)) return tr('Não combina com este cabelo');
-    if (value === 'bow' && SHORT_HAIR.includes(a.hairStyle)) return tr('Não combina com este cabelo');
-  }
-  if (key === 'hairStyle') {
-    if ((a.accessory === 'cap' || a.accessory === 'beanie') && TALL_HAIR.includes(value)) return tr('Não combina com o boné ou o gorro');
-    if (a.accessory === 'bow' && SHORT_HAIR.includes(value)) return tr('Não combina com o laço');
+/**
+ * A combination the draw avoids: any of these accessories with any of these hair styles. The messages are
+ * functions so tr() runs at call time (the language may change) and stays a literal the i18n check can read.
+ */
+interface ConflictRule {
+  accessories: readonly string[];
+  hairStyles: readonly string[];
+  whenPickingAccessory: () => string;
+  whenPickingHairStyle: () => string;
+}
+
+const CONFLICT_RULES: readonly ConflictRule[] = [
+  {
+    accessories: ['cap', 'beanie'],
+    hairStyles: TALL_HAIR,
+    whenPickingAccessory: () => tr('Não combina com este cabelo'),
+    whenPickingHairStyle: () => tr('Não combina com o boné ou o gorro'),
+  },
+  {
+    accessories: ['bow'],
+    hairStyles: SHORT_HAIR,
+    whenPickingAccessory: () => tr('Não combina com este cabelo'),
+    whenPickingHairStyle: () => tr('Não combina com o laço'),
+  },
+];
+
+/** The reason a combination the draw avoids is disabled in the editor, or undefined when the choice is allowed. */
+export function editorConflict(appearance: Appearance, key: PartKey, value: string): string | undefined {
+  for (const rule of CONFLICT_RULES) {
+    if (key === 'accessory' && rule.accessories.includes(value) && rule.hairStyles.includes(appearance.hairStyle))
+      return rule.whenPickingAccessory();
+    if (key === 'hairStyle' && rule.accessories.includes(appearance.accessory) && rule.hairStyles.includes(value))
+      return rule.whenPickingHairStyle();
   }
   return undefined;
 }
 
-/** Depois de trocar um estilo: cores que não existem na paleta nova caem na primeira dela. */
-export function fitToOptions(a: Appearance): Appearance {
-  const o = editorOptions(a);
-  const fit = (v: string, list: readonly string[]): string => (list.includes(v) ? v : list[0]);
-  return { ...a, top: fit(a.top, o.top), topAccent: fit(a.topAccent, o.topAccent), accessoryColor: fit(a.accessoryColor, o.accessoryColor) };
+/** After switching a style: colors that do not exist in the new palette fall back to its first one. */
+export function fitToOptions(appearance: Appearance): Appearance {
+  const options = editorOptions(appearance);
+  const fit = (value: string, list: readonly string[]): string => (list.includes(value) ? value : list[0]);
+  return {
+    ...appearance,
+    top: fit(appearance.top, options.top),
+    topAccent: fit(appearance.topAccent, options.topAccent),
+    accessoryColor: fit(appearance.accessoryColor, options.accessoryColor),
+  };
 }

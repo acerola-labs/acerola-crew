@@ -51,8 +51,14 @@ describe('character renderer: golden fingerprints', () => {
     const golden = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as GoldenFile;
     expect(cases.length, 'the list of cases changed: regenerate the golden file (see the top of this test)').toBe(golden.count);
     const changed = cases.filter((_, i) => golden.hashes.slice(i * HASH_WIDTH, (i + 1) * HASH_WIDTH) !== current[i]);
-    const shown = changed.slice(0, 15).map((c) => `  ${c.label}`).join('\n');
-    expect(changed.length, `${changed.length} of ${cases.length} sprites changed, for example:\n${shown}\n(if intended: UPDATE_GOLDEN=1, see the top of this test)`).toBe(0);
+    const shown = changed
+      .slice(0, 15)
+      .map((c) => `  ${c.label}`)
+      .join('\n');
+    expect(
+      changed.length,
+      `${changed.length} of ${cases.length} sprites changed, for example:\n${shown}\n(if intended: UPDATE_GOLDEN=1, see the top of this test)`,
+    ).toBe(0);
   });
 
   it('covers a real spread of sprites: no case is empty and the fingerprints are varied', () => {
@@ -60,10 +66,15 @@ describe('character renderer: golden fingerprints', () => {
     expect(new Set(current).size).toBeGreaterThan(5_000);
     const blank = fingerprint({ buf: renderCharacter(cases[0].request).buf, ax: 0, ay: 0 });
     expect(blank).toMatch(/^[0-9a-f]{8}$/);
-    for (const c of cases.slice(0, 50)) expect(renderCharacter(c.request).buf.data.some((byte) => byte !== 0), c.label).toBe(true);
+    for (const c of cases.slice(0, 50))
+      expect(
+        renderCharacter(c.request).buf.data.some((byte) => byte !== 0),
+        c.label,
+      ).toBe(true);
   });
 
   it('is deterministic: drawing the same request twice gives the same pixels', () => {
-    for (const c of cases.filter((_, i) => i % 997 === 0)) expect(fingerprint(renderCharacter(c.request)), c.label).toBe(fingerprint(renderCharacter(c.request)));
+    for (const c of cases.filter((_, i) => i % 997 === 0))
+      expect(fingerprint(renderCharacter(c.request)), c.label).toBe(fingerprint(renderCharacter(c.request)));
   });
 });

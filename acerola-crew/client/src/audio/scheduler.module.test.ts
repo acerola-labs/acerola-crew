@@ -1,6 +1,15 @@
 // Agendador dos sons (puro): preferência geral, categorias, volume, aba oculta e limites de frequência.
 import { describe, expect, it } from 'vitest';
-import { CATEGORY_OF, DEFAULT_SOUND_SETTINGS, masterGain, MAX_PER_SECOND, MIN_GAP_MS, sanitizeSoundSettings, SoundScheduler, type SoundKind } from './scheduler.module';
+import {
+  CATEGORY_OF,
+  DEFAULT_SOUND_SETTINGS,
+  masterGain,
+  MAX_PER_SECOND,
+  MIN_GAP_MS,
+  sanitizeSoundSettings,
+  SoundScheduler,
+  type SoundKind,
+} from './scheduler.module';
 
 const on = (patch: Partial<typeof DEFAULT_SOUND_SETTINGS> = {}) => {
   const s = new SoundScheduler();

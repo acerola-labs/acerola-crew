@@ -1,12 +1,13 @@
-// Módulo de arte (pixel art procedural) do Crew — implementação do contrato ArtModule (./api.ts).
-//
-// Tudo é desenhado em código: a geração acontece em PixelBuf (puro, testável em Node) e só no fim
-// vira canvas, uma única vez por combinação de parâmetros (cache). As funções draw* chamadas a cada
-// quadro (telas, quadro, janela, relógio, pisos, paredes) só fazem fillRect/drawImage de tiles prontos.
+/**
+ * Art module (procedural pixel art) of Crew: implementation of the ArtModule contract (./api.type.ts).
+ *
+ * Everything is drawn in code: generation happens in PixelBuf (pure, testable in Node) and only at the end
+ * becomes a canvas, once per parameter combination (cache). The draw* functions called on every
+ * frame (screens, board, window, clock, floors, walls) only do fillRect/drawImage of ready-made tiles.
+ */
 import { partsKey, type AppearanceParts } from '../../../shared/appearance';
 import { hash32 } from '../../../shared/hash';
 import {
-  TILE,
   type Appearance,
   type ArtModule,
   type CharacterFrameRequest,
@@ -22,16 +23,12 @@ import {
 } from './api.type';
 import { appearanceFromSeed as appearanceFromSeedPure, appearanceKey } from './character/appearance.util';
 import { CHAR_H, CHAR_W, POSE_DURATION, POSE_FRAMES, isSeated, renderCharacter } from './character/render.module';
+import { scalePixels, toCanvas, toSprite } from './canvas.util';
 import { Cache } from './core/cache.module';
-import { shade } from './core/color.module';
-import { PixelBuf } from './core/pixbuf.module';
-import type { BufSprite } from './core/sprite.util';
 import { drawBoard, drawClock, drawScreen, drawWindowView, footballLance } from './dynamic.component';
 import { normalizeFurniture, renderFurniture } from './furniture/render-furniture.module';
 import { renderIcon } from './icons.module';
-import { CHUNK_PX, floorChunk } from './surfaces/floor.module';
-import { WALL_CAP_H, WALL_FACE_H, capColor, southWallTile, wallFaceTile } from './surfaces/walls.module';
-import { renderRug } from './surfaces/rug.util';
+import { drawFloorArea, drawRugArea, drawSouthWallStrip, drawWallCap, drawWallFaceStrip, type FloorOptions } from './surface-draw.module';
 import { roomTheme as roomThemePure } from './theme.module';
 
 export * from './api.type';
@@ -39,114 +36,96 @@ export { hash32 };
 export { drawBoard, drawClock, drawScreen, drawWindowView, footballLance };
 export { editorConflict, editorOptions, fitToOptions, type EditorOptions } from './character/appearance.util';
 
-// ------------------------------------------------------------------ canvas e cache
-
-function toCanvas(buf: PixelBuf): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, buf.w);
-  c.height = Math.max(1, buf.h);
-  const ctx = c.getContext('2d');
-  if (ctx && buf.w > 0 && buf.h > 0) ctx.putImageData(new ImageData(buf.data, buf.w, buf.h), 0, 0);
-  return c;
-}
-
-function toSprite(s: BufSprite): Sprite {
-  return { canvas: toCanvas(s.buf), ax: s.ax, ay: s.ay, rects: s.rects };
-}
+// ------------------------------------------------------------------ caches
 
 const charCache = new Cache<Sprite>(30000);
 const furnCache = new Cache<FurnitureSprites>(4000);
-const tileCache = new Cache<HTMLCanvasElement>(2000);
-const floorCache = new Cache<HTMLCanvasElement>(1500);
 const iconCache = new Cache<Sprite>(64);
 const avatarCache = new Cache<HTMLCanvasElement>(2000);
-const rugCache = new Cache<HTMLCanvasElement>(512);
 
 const appearanceKeys = new WeakMap<Appearance, string>();
-function keyOf(a: Appearance): string {
-  let k = appearanceKeys.get(a);
-  if (!k) {
-    k = appearanceKey(a);
-    appearanceKeys.set(a, k);
+function keyOf(appearance: Appearance): string {
+  let key = appearanceKeys.get(appearance);
+  if (!key) {
+    key = appearanceKey(appearance);
+    appearanceKeys.set(appearance, key);
   }
-  return k;
+  return key;
 }
 
-// ------------------------------------------------------------------ personagens
+// ------------------------------------------------------------------ characters
 
-export function appearanceFromSeed(seed: number, opts: { look?: 'f' | 'm'; sub?: boolean; parts?: AppearanceParts } = {}): Appearance {
+/** Options of the deterministic appearance generator: look, subagent flag and editor-chosen parts. */
+type AppearanceOptions = { look?: 'f' | 'm'; sub?: boolean; parts?: AppearanceParts };
+
+/** Deterministic appearance for a seed, optionally overridden by the parts picked in the character editor. */
+export function appearanceFromSeed(seed: number, opts: AppearanceOptions = {}): Appearance {
   return appearanceFromSeedPure(seed, opts);
 }
 
+/** Number of animation frames of a pose (1 when the pose has no table entry). */
 export function poseFrameCount(pose: Pose): number {
   return POSE_FRAMES[pose] ?? 1;
 }
 
+/** Duration in ms of each animation frame of a pose (500 when the pose has no table entry). */
 export function poseFrameDuration(pose: Pose): number {
   return POSE_DURATION[pose] ?? 500;
 }
 
+/** Cached sprite of one character frame; the frame number wraps around the pose length. */
 export function characterSprite(req: CharacterFrameRequest): Sprite {
-  const n = poseFrameCount(req.pose);
-  const frame = ((Math.floor(req.frame) % n) + n) % n;
+  const frameCount = poseFrameCount(req.pose);
+  const frame = ((Math.floor(req.frame) % frameCount) + frameCount) % frameCount;
   const seated = isSeated(req.pose, req.seated);
   const key = `${keyOf(req.appearance)}|${req.dir}|${req.pose}|${frame}|${req.held ?? 'none'}|${seated ? 1 : 0}|${req.costume ?? 'none'}`;
   return charCache.get(key, () => toSprite(renderCharacter({ ...req, frame, seated })));
 }
 
-export function avatarCanvas(seed: number, opts: { look?: 'f' | 'm'; sub?: boolean; scale?: number; parts?: AppearanceParts } = {}): HTMLCanvasElement {
+/** Top of the character crop used for avatars, and its height: head plus shoulders. */
+const AVATAR_CROP_Y = 2;
+const AVATAR_CROP_H = 20;
+
+/** Cached head-and-shoulders avatar of a seed, enlarged by an integer scale for the UI. */
+export function avatarCanvas(seed: number, opts: AppearanceOptions & { scale?: number } = {}): HTMLCanvasElement {
   const scale = Math.max(1, Math.round(opts.scale ?? 3));
   const key = `${seed}|${opts.look ?? '-'}|${opts.sub ? 1 : 0}|${scale}|${partsKey(opts.parts)}`;
   return avatarCache.get(key, () => {
-    const s = renderCharacter({ appearance: appearanceFromSeedPure(seed, opts), dir: 'down', pose: 'stand', frame: 0 });
-    // Busto: cabeça + ombros (20x20 a partir do topo do cabelo).
-    const crop = s.buf.crop(2, 2, CHAR_W - 4, 20);
-    const out = new PixelBuf(crop.w * scale, crop.h * scale);
-    for (let y = 0; y < out.h; y++) {
-      for (let x = 0; x < out.w; x++) {
-        const si = (Math.floor(y / scale) * crop.w + Math.floor(x / scale)) * 4;
-        const di = (y * out.w + x) * 4;
-        out.data[di] = crop.data[si];
-        out.data[di + 1] = crop.data[si + 1];
-        out.data[di + 2] = crop.data[si + 2];
-        out.data[di + 3] = crop.data[si + 3];
-      }
-    }
-    return toCanvas(out);
+    const sprite = renderCharacter({ appearance: appearanceFromSeedPure(seed, opts), dir: 'down', pose: 'stand', frame: 0 });
+    // Bust: head + shoulders (20x20 from the top of the hair).
+    const crop = sprite.buf.crop(2, AVATAR_CROP_Y, CHAR_W - 4, AVATAR_CROP_H);
+    return toCanvas(scalePixels(crop, scale));
   });
 }
 
+// ------------------------------------------------------------------ furniture and icons
 
-// ------------------------------------------------------------------ móveis e ícones
-
+/** Cached sprites of a furniture piece; equivalent seeds and variants share the same canvas. */
 export function furnitureSprites(kind: FurnitureKind, variant?: string, state?: number, opts: { seed?: number } = {}): FurnitureSprites {
-  // Chave normalizada: sementes/variantes equivalentes compartilham o mesmo canvas.
-  const n = normalizeFurniture(kind, variant, state, opts.seed);
-  const key = `${kind}|${n.variant ?? '-'}|${n.state}|${n.vseed}`;
+  const normalized = normalizeFurniture(kind, variant, state, opts.seed);
+  const key = `${kind}|${normalized.variant ?? '-'}|${normalized.state}|${normalized.vseed}`;
   return furnCache.get(key, () => {
-    const f = renderFurniture(kind, n.variant, n.state, n.vseed);
-    return { base: toSprite(f.base), front: f.front ? toSprite(f.front) : undefined };
+    const rendered = renderFurniture(kind, normalized.variant, normalized.state, normalized.vseed);
+    return { base: toSprite(rendered.base), front: rendered.front ? toSprite(rendered.front) : undefined };
   });
 }
 
+/** Cached sprite of a small status icon. */
 export function iconSprite(name: IconName): Sprite {
   return iconCache.get(name, () => toSprite(renderIcon(name)));
 }
 
+/** Colors and variants of the project room that a seed maps to. */
 export function roomTheme(seed: number): RoomTheme {
   return roomThemePure(seed);
 }
 
-// ------------------------------------------------------------------ pisos, tapetes e paredes
+// ------------------------------------------------------------------ floors, rugs and walls
+// The positional signatures below are the public ArtModule contract used by world/; each one only
+// packs its arguments into a named request for surface-draw.module.ts.
 
-function tileHash(seed: number, tx: number, ty: number): number {
-  let h = Math.imul(tx | 0, 0x9e3779b1) ^ Math.imul(ty | 0, 0x85ebca77) ^ Math.imul(seed | 0, 0xc2b2ae3d);
-  h ^= h >>> 15;
-  h = Math.imul(h, 0x2c1b3c6d);
-  h ^= h >>> 12;
-  return h >>> 0;
-}
-
+/** Draws a floor area (world px, multiples of TILE); `opts.seed` varies the details per tile. */
+// quality-allow: positional signature fixed by the ArtModule contract
 export function drawFloor(
   ctx: CanvasRenderingContext2D,
   kind: FloorKind,
@@ -154,148 +133,56 @@ export function drawFloor(
   y: number,
   w: number,
   h: number,
-  opts: { seed: number; tint?: string; tint2?: string },
+  opts: FloorOptions,
 ): void {
-  // Blocos de 8x8 tiles alinhados à grade do mundo, recortados à área pedida.
-  const cx0 = Math.floor(x / CHUNK_PX);
-  const cy0 = Math.floor(y / CHUNK_PX);
-  const cx1 = Math.ceil((x + w) / CHUNK_PX);
-  const cy1 = Math.ceil((y + h) / CHUNK_PX);
-  for (let cy = cy0; cy < cy1; cy++) {
-    for (let cx = cx0; cx < cx1; cx++) {
-      const key = `f|${kind}|${opts.seed}|${opts.tint ?? ''}|${opts.tint2 ?? ''}|${cx}|${cy}`;
-      const chunk = floorCache.get(key, () => toCanvas(floorChunk(kind, cx, cy, opts)));
-      const px = cx * CHUNK_PX;
-      const py = cy * CHUNK_PX;
-      const sx = Math.max(0, x - px);
-      const sy = Math.max(0, y - py);
-      const ex = Math.min(CHUNK_PX, x + w - px);
-      const ey = Math.min(CHUNK_PX, y + h - py);
-      if (ex <= sx || ey <= sy) continue;
-      ctx.drawImage(chunk, sx, sy, ex - sx, ey - sy, px + sx, py + sy, ex - sx, ey - sy);
-    }
-  }
+  drawFloorArea({ ctx, kind, area: { x, y, w, h }, opts });
 }
 
+/** Draws a decorative rug over the floor. */
+// quality-allow: positional signature fixed by the ArtModule contract
 export function drawRug(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string, seed: number): void {
-  const rw = Math.max(4, Math.round(w));
-  const rh = Math.max(4, Math.round(h));
-  const key = `${rw}|${rh}|${color}|${seed}`;
-  const c = rugCache.get(key, () => toCanvas(renderRug(rw, rh, color, seed)));
-  ctx.drawImage(c, Math.round(x), Math.round(y));
+  drawRugArea({ ctx, area: { x, y, w, h }, color, seed });
 }
 
-function styleKey(s: WallStyle): string {
-  return `${s.base}|${s.trim ?? ''}|${s.pattern ?? 'plain'}|${s.exterior ? 1 : 0}`;
-}
-
-/** Trechos [x0, x1) da parede que não estão em passagens. */
-function solidSegments(x: number, w: number, doorways: readonly Doorway[] | undefined): [number, number][] {
-  let segs: [number, number][] = [[x, x + w]];
-  for (const d of doorways ?? []) {
-    const next: [number, number][] = [];
-    for (const [a, b] of segs) {
-      const da = d.x;
-      const db = d.x + d.w;
-      if (db <= a || da >= b) {
-        next.push([a, b]);
-        continue;
-      }
-      if (da > a) next.push([a, da]);
-      if (db < b) next.push([db, b]);
-    }
-    segs = next;
-  }
-  return segs;
-}
-
-function drawTiled(
+/** Draws a north wall face (2 tiles high) with optional doorways left open. */
+// quality-allow: positional signature fixed by the ArtModule contract
+export function drawWallFace(
   ctx: CanvasRenderingContext2D,
-  x0: number,
-  x1: number,
+  x: number,
   y: number,
-  h: number,
-  tileFor: (tx: number) => HTMLCanvasElement,
+  w: number,
+  style: WallStyle,
+  opts: { doorways?: Doorway[] } = {},
 ): void {
-  for (let tx = Math.floor(x0 / TILE); tx * TILE < x1; tx++) {
-    const px = tx * TILE;
-    const sx = Math.max(0, x0 - px);
-    const ex = Math.min(TILE, x1 - px);
-    if (ex <= sx) continue;
-    ctx.drawImage(tileFor(tx), sx, 0, ex - sx, h, px + sx, y, ex - sx, h);
-  }
+  drawWallFaceStrip({ ctx, x, y, w, style, doorways: opts.doorways });
 }
 
-export function drawWallFace(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, style: WallStyle, opts: { doorways?: Doorway[] } = {}): void {
-  const sk = styleKey(style);
-  const tileFor = (tx: number) => {
-    const variant = tileHash(7, tx, 0) % 4;
-    const col = tx & 1;
-    return tileCache.get(`w|${sk}|${variant}|${col}`, () => toCanvas(wallFaceTile(style, variant, col)));
-  };
-  const segs = solidSegments(x, w, opts.doorways);
-  const jamb = shade(style.base, -0.14);
-  const jambLight = shade(style.base, 0.04);
-  const cap = capColor(style);
-  for (const [a, b] of segs) {
-    drawTiled(ctx, a, b, y, WALL_FACE_H, tileFor);
-    // Batentes sombreados nas bordas que encostam numa passagem.
-    if (b < x + w) {
-      ctx.fillStyle = jamb;
-      ctx.fillRect(b - 2, y + WALL_CAP_H, 2, WALL_FACE_H - WALL_CAP_H);
-      ctx.fillStyle = shade(cap, -0.08);
-      ctx.fillRect(b - 1, y, 1, WALL_CAP_H);
-    }
-    if (a > x) {
-      ctx.fillStyle = jambLight;
-      ctx.fillRect(a, y + WALL_CAP_H, 1, WALL_FACE_H - WALL_CAP_H);
-      ctx.fillStyle = jamb;
-      ctx.fillRect(a + 1, y + WALL_CAP_H, 1, WALL_FACE_H - WALL_CAP_H);
-      ctx.fillStyle = shade(cap, 0.06);
-      ctx.fillRect(a, y, 1, WALL_CAP_H);
-    }
-  }
-}
-
+/** Draws a wall cap (sides and stretches without a face) over an arbitrary rectangle. */
+// quality-allow: positional signature fixed by the ArtModule contract
 export function drawWallTop(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, style: WallStyle): void {
-  const cap = capColor(style);
-  ctx.fillStyle = cap;
-  ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = shade(cap, 0.08);
-  ctx.fillRect(x, y, w, 1);
-  if (w > 2) ctx.fillRect(x, y, 1, h);
-  ctx.fillStyle = shade(cap, -0.06);
-  if (h > 2) ctx.fillRect(x, y + h - 1, w, 1);
-  if (w > 2) ctx.fillRect(x + w - 1, y, 1, h);
+  drawWallCap(ctx, { x, y, w, h }, style);
 }
 
-export function drawSouthWall(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, style: WallStyle, opts: { doorways?: Doorway[] } = {}): void {
-  const sk = styleKey(style);
-  const tileFor = (tx: number) => {
-    const col = tx & 3;
-    return tileCache.get(`s|${sk}|${col}`, () => toCanvas(southWallTile(style, col)));
-  };
-  const cap = capColor(style);
-  for (const [a, b] of solidSegments(x, w, opts.doorways)) {
-    drawTiled(ctx, a, b, y, TILE, tileFor);
-    if (b < x + w) {
-      ctx.fillStyle = shade(cap, -0.08);
-      ctx.fillRect(b - 1, y, 1, TILE);
-    }
-    if (a > x) {
-      ctx.fillStyle = shade(cap, 0.08);
-      ctx.fillRect(a, y, 1, TILE);
-    }
-  }
+/** Draws a south wall (1 tile high) with optional doorways left open. */
+// quality-allow: positional signature fixed by the ArtModule contract
+export function drawSouthWall(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  style: WallStyle,
+  opts: { doorways?: Doorway[] } = {},
+): void {
+  drawSouthWallStrip({ ctx, x, y, w, style, doorways: opts.doorways });
 }
 
-// ------------------------------------------------------------------ telas e afins (por quadro)
-// drawScreen, drawBoard, drawWindowView e drawClock vêm de ./dynamic (reexportados acima).
+// ------------------------------------------------------------------ per-frame screens
+// drawScreen, drawBoard, drawWindowView and drawClock come from ./dynamic.component (re-exported above).
 
-/** Para depuração/prévia: tamanho e âncora padrão dos personagens. */
+/** For debugging/preview: default size of the character sprites. */
 export const CHARACTER_SHEET = { w: CHAR_W, h: CHAR_H } as const;
 
-// Garantia em tempo de compilação de que este módulo cumpre o contrato ArtModule.
+// Compile-time guarantee that this module fulfills the ArtModule contract.
 const _contract: ArtModule = {
   appearanceFromSeed,
   characterSprite,
@@ -316,4 +203,3 @@ const _contract: ArtModule = {
   avatarCanvas,
 };
 void _contract;
-

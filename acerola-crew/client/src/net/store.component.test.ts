@@ -194,10 +194,26 @@ describe('OfficeStore: reconexão', () => {
     store.on('notice', (n) => notices.push(n));
     store.connect();
     last().open();
-    const snap = { rev: 1, serverTime: 0, rooms: [], agents: [], accounts: [], meta: { demo: false, sources: [], startedAt: 1, version: 't' } };
+    const snap = {
+      rev: 1,
+      serverTime: 0,
+      rooms: [],
+      agents: [],
+      accounts: [],
+      meta: { demo: false, sources: [], startedAt: 1, version: 't' },
+    };
     last().fire('snapshot', snap);
     expect(store.snapshot?.rev).toBe(1);
-    last().fire('feed', [{ id: 'f1', agentId: 'a', roomId: 'r', agentName: 'Ana', roomName: 'x', activity: { id: 'x', at: 0, kind: 'tool', icon: '·', text: 't' } }]);
+    last().fire('feed', [
+      {
+        id: 'f1',
+        agentId: 'a',
+        roomId: 'r',
+        agentName: 'Ana',
+        roomName: 'x',
+        activity: { id: 'x', at: 0, kind: 'tool', icon: '·', text: 't' },
+      },
+    ]);
     expect(store.feed).toHaveLength(1);
     last().fire('notice', { id: 'n', level: 'info', text: 'oi', at: 0 });
     expect(notices).toHaveLength(1);
@@ -214,7 +230,14 @@ describe('OfficeStore: reconexão', () => {
     store.on('feedUpdate', (f) => updates.push(f));
     store.connect();
     last().open();
-    const item = (id: string, text: string) => ({ id, agentId: 'a', roomId: 'r', agentName: 'Ana', roomName: 'x', activity: { id, at: 0, kind: 'done', icon: '✅', text } });
+    const item = (id: string, text: string) => ({
+      id,
+      agentId: 'a',
+      roomId: 'r',
+      agentName: 'Ana',
+      roomName: 'x',
+      activity: { id, at: 0, kind: 'done', icon: '✅', text },
+    });
     last().fire('feed', [item('d1', 'Concluiu em 1min 36s'), item('d2', 'Lendo x')]);
     last().fire('feed', [item('d1', 'Concluiu em 1min 41s')]);
     expect(store.feed.map((f) => [f.id, f.activity.text])).toEqual([
@@ -338,7 +361,11 @@ describe('personagem do projeto (store)', () => {
     const fetchMock = vi.fn(async () => new Response('{"ok":true}', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     expect(await new OfficeStore().resetCharacter('a')).toBeUndefined();
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/agents/a/character', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/agents/a/character', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
     fetchMock.mockRejectedValueOnce(new TypeError('failed to fetch'));
     expect(await new OfficeStore().resetCharacter('a')).toBe('Sem conexão com o Crew.');
     const calls = fetchMock.mock.calls.length;
