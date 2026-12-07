@@ -8295,6 +8295,28 @@ html.is-replay #world {
   font: inherit;
 }
 
+.ui-engine__icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-inner);
+  background: var(--ui-bg-soft);
+  overflow: hidden;
+}
+
+.ui-engine__img {
+  max-inline-size: 24px;
+  max-block-size: 24px;
+  object-fit: contain;
+}
+
+.ui-engine__icon.is-empty,
+.ui-engine__remove.is-empty {
+  visibility: hidden;
+}
+
 .ui-engine__name:disabled,
 .ui-engine__color:disabled {
   opacity: 0.5;

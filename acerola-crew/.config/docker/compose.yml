@@ -30,6 +30,52 @@ services:
       - no-new-privileges:true
     init: true
 
+  # Object store (S3 API) for the files the app owns: the brand logo and the icon of each engine. Not published to the host
+  # (see compose.dev.yml for local work). One node, no replication; the data is <repo>/data/garage.
+  garage:
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    container_name: crew-garage
+    restart: unless-stopped
+    environment:
+      # Only the compose network reaches Garage. Set strong values in .env when anything else can.
+      GARAGE_RPC_SECRET: ${CREW_S3_RPC_SECRET:-319f7232a33245cd9f3f11b2d8276dde11ea69ff1be37637823f9a4a4ebc6bcf}
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+      - ${CREW_DATA_HOST_DIR:-../../../data}/garage/meta:/var/lib/garage/meta
+      - ${CREW_DATA_HOST_DIR:-../../../data}/garage/data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
+  # One-shot: gives the node its role, imports the key the app uses and creates the bucket (idempotent, so it is safe on every up).
+  garage-init:
+    build:
+      context: ./garage
+      dockerfile: dockerfile
+    image: crew-garage-init:local
+    container_name: crew-garage-init
+    restart: "no"
+    depends_on:
+      garage:
+        condition: service_healthy
+    environment:
+      GARAGE_RPC_SECRET: ${CREW_S3_RPC_SECRET:-319f7232a33245cd9f3f11b2d8276dde11ea69ff1be37637823f9a4a4ebc6bcf}
+      CREW_S3_ACCESS_KEY: ${CREW_S3_ACCESS_KEY:-GK88d755023a78eb15ab49d9fb}
+      CREW_S3_SECRET_KEY: ${CREW_S3_SECRET_KEY:-721a6fbae9202b8bd6b83b92288576d9528ec0880c4adf86dcade0fe71b14bce}
+      CREW_S3_BUCKET: ${CREW_S3_BUCKET:-crew}
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+      # The CLI finds the node to talk to by its key, which Garage keeps in the metadata folder (read only here).
+      - ${CREW_DATA_HOST_DIR:-../../../data}/garage/meta:/var/lib/garage/meta:ro
+    security_opt:
+      - no-new-privileges:true
+
   crew:
     build:
       # A pasta do app (acerola-crew/), onde estão o package.json e o .dockerignore.
@@ -41,6 +87,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
     # Os transcripts são sensíveis: por padrão a porta é publicada SÓ na interface local do host
     # (CREW_BIND=0.0.0.0 no .env libera a rede local; veja o README).
     ports:
@@ -50,6 +98,11 @@ services:
     # Opções que podem vir do .env (ou do ambiente) para dentro do container.
     environment:
       CREW_DATABASE_URL: postgres://crew:${CREW_DB_PASSWORD:-crew}@postgres:5432/crew
+      CREW_S3_ENDPOINT: http://garage:3900
+      CREW_S3_REGION: garage
+      CREW_S3_BUCKET: ${CREW_S3_BUCKET:-crew}
+      CREW_S3_ACCESS_KEY: ${CREW_S3_ACCESS_KEY:-GK88d755023a78eb15ab49d9fb}
+      CREW_S3_SECRET_KEY: ${CREW_S3_SECRET_KEY:-721a6fbae9202b8bd6b83b92288576d9528ec0880c4adf86dcade0fe71b14bce}
       CREW_ALLOWED_HOSTS: ${CREW_ALLOWED_HOSTS:-}
       CREW_DEMO: ${CREW_DEMO:-}
       CREW_ROOM_TITLES: ${CREW_ROOM_TITLES:-}

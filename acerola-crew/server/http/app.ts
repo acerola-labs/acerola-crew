@@ -2,6 +2,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NAME_MAX, parseAppearanceParts, parseCharacterName, parseSeed } from '../../shared/appearance';
 import type { SearchHit } from '../db/repositories/search';
+import { BRAND_MAX_BYTES, isBrandName, type BrandName } from '../storage/brand';
+import { ENGINE_ICON_MAX_BYTES, type EngineIconImage } from '../storage/engine-icons';
+import { parsePngUpload, uploadBodyLimit } from '../storage/images';
 import { StyleLimitError, type CharacterStyle } from '../model/styles';
 import type { AccessInfo, AgentInfo, EngineInfo, ModSummary, OfficeSnapshot, SourceInfo } from '../../shared/types';
 import type { AccountsService } from '../accounts/service';
@@ -95,6 +98,14 @@ export interface ApiDeps {
    * Saved character styles (GET/POST /api/styles, DELETE /api/styles/:id). `add` throws RangeError for a bad body and
    * StyleLimitError at the limit; `remove` returns false for an unknown id.
    */
+  /** Custom brand PNGs in the file store (PUT/DELETE /api/brand/logo|signage). Absent: the file store is off. */
+  brand?: { set: (name: BrandName, png: Buffer) => Promise<void>; remove: (name: BrandName) => Promise<boolean> };
+  /** Engine icons in the file store (PUT/DELETE/GET /api/engines/:id/icon). Absent: the file store is off. */
+  engineIcons?: {
+    set: (id: string, png: Buffer) => Promise<EngineInfo | undefined>;
+    remove: (id: string) => Promise<EngineInfo | undefined>;
+    read: (id: string) => Promise<EngineIconImage | null>;
+  };
   /** Full-text search over what the user named (GET /api/search?q=&limit=; db/repositories/search.ts). */
   search?: (text: string, limit: number) => Promise<SearchHit[]>;
   styles?: { list: () => CharacterStyle[]; add: (body: unknown) => CharacterStyle; remove: (id: string) => boolean };
@@ -628,6 +639,71 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
             const name = deps.renameRoom?.(b.id, b.name);
             if (name === undefined) throw new HttpError(404, tr('sala não encontrada'));
             sendJson(res, 200, { name });
+          })
+          .catch((err) => fail(res, err));
+      return true;
+    }
+    const brandMatch = /^\/api\/brand\/([^/]+)$/.exec(path);
+    if (brandMatch) {
+      // The brand shows to everyone, so changing it takes the same local lock as the other settings.
+      const name = decodeURIComponent(brandMatch[1]);
+      if (method !== 'PUT' && method !== 'DELETE') methodNotAllowed(res, 'PUT, DELETE');
+      else if (!deps.brand) sendJson(res, 404, { error: tr('armazenamento de arquivos desligado') });
+      else if (!deps.terminal) sendJson(res, 403, { error: tr('trocar a marca desligado: só funciona com o Crew acessível apenas pelo próprio computador') });
+      else if (!trusted(req)) sendJson(res, 403, { error: tr('a marca só é trocada pelo próprio computador (http://localhost)') });
+      else if (!isBrandName(name)) sendJson(res, 404, { error: tr('marca desconhecida: use logo ou signage') });
+      else if (method === 'DELETE') deps.brand.remove(name).then((removed) => sendJson(res, 200, { removed }), (err) => fail(res, err));
+      else
+        readJson(req, uploadBodyLimit(BRAND_MAX_BYTES))
+          .then(async (body) => {
+            const up = parsePngUpload(body, BRAND_MAX_BYTES);
+            if ('error' in up) throw new HttpError(400, up.error);
+            await deps.brand!.set(name, up.png);
+            sendJson(res, 200, { name, bytes: up.png.length, width: up.width, height: up.height });
+          })
+          .catch((err) => fail(res, err));
+      return true;
+    }
+    const iconMatch = /^\/api\/engines\/([^/]+)\/icon$/.exec(path);
+    if (iconMatch) {
+      const id = decodeURIComponent(iconMatch[1]);
+      const icons = deps.engineIcons;
+      if (method === 'GET' || method === 'HEAD') {
+        // The icon is a picture the page shows: no lock, like the rest of what the snapshot exposes.
+        if (!icons) sendJson(res, 404, { error: tr('armazenamento de arquivos desligado') });
+        else
+          icons.read(id).then(
+            (image) => {
+              if (!image) return sendJson(res, 404, { error: tr('esta engine não tem ícone') });
+              const etag = `"${image.sha256}"`;
+              const headers = { 'Cache-Control': 'no-cache', ETag: etag, 'X-Content-Type-Options': 'nosniff', 'Content-Type': 'image/png', 'Content-Length': image.body.length };
+              const inm = req.headers['if-none-match'];
+              if (typeof inm === 'string' && inm.split(',').some((t) => t.trim() === '*' || t.trim().replace(/^W\//, '') === etag)) {
+                res.writeHead(304, headers);
+                return void res.end();
+              }
+              res.writeHead(200, headers);
+              res.end(method === 'HEAD' ? undefined : image.body);
+            },
+            (err) => fail(res, err),
+          );
+      } else if (method !== 'PUT' && method !== 'DELETE') methodNotAllowed(res, 'GET, PUT, DELETE');
+      else if (!icons) sendJson(res, 404, { error: tr('armazenamento de arquivos desligado') });
+      else if (!deps.terminal) sendJson(res, 403, { error: tr('editar engines desligado: só funciona com o Crew acessível apenas pelo próprio computador') });
+      else if (!trusted(req)) sendJson(res, 403, { error: tr('editar engines só pelo próprio computador (http://localhost)') });
+      else if (method === 'DELETE')
+        icons.remove(id).then(
+          (engine) => (engine ? sendJson(res, 200, engine) : sendJson(res, 404, { error: tr('engine não encontrada') })),
+          (err) => fail(res, err),
+        );
+      else
+        readJson(req, uploadBodyLimit(ENGINE_ICON_MAX_BYTES))
+          .then(async (body) => {
+            const up = parsePngUpload(body, ENGINE_ICON_MAX_BYTES);
+            if ('error' in up) throw new HttpError(400, up.error);
+            const engine = await icons.set(id, up.png);
+            if (!engine) throw new HttpError(404, tr('engine não encontrada'));
+            sendJson(res, 200, engine);
           })
           .catch((err) => fail(res, err));
       return true;

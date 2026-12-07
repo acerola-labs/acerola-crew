@@ -74,6 +74,9 @@ festa) ou 10 min. Push só avisa. O mesmo CI visto de novo em 2 min não repete 
 | `GET /api/sessions/recent` | `RecentSessionsResponse`: sessões dos últimos 7 dias de todas as contas (até 150); mesma trava do terminal |
 | `GET /api/sessions/:conta/:sessionId/terminal` | SSE da conversa de uma sessão do histórico (mesmo protocolo do terminal); mesma trava |
 | `GET /api/stats?day=AAAA-MM-DD&tz=<IANA>&source=real\|demo` | `DayStatsResponse` do "Meu dia" (ver abaixo); padrões: hoje, fuso do servidor, demo se ligado e o dia é hoje |
+| `PUT /api/brand/logo\|signage {data}` | troca a logo (ícone, favicons e ícones do app) ou a placa da recepção por um PNG (`data` em base64, até 1 MB, até 4096 px de lado); `DELETE` volta ao padrão. Exige acesso local; 404 com o armazenamento de arquivos desligado |
+| `GET /api/engines/:id/icon` | o ícone que você enviou para a engine (PNG, `ETag` pelo hash; 404 sem ícone). Sem trava: é uma imagem que a página mostra |
+| `PUT /api/engines/:id/icon {data}`, `DELETE /api/engines/:id/icon` | envia (PNG em base64, até 256 KB) ou tira o ícone da engine; devolve a engine, que passa a ter `icon` no snapshot. Exige acesso local |
 | `GET /api/search?q=<texto>&limit=<1-50>` | busca de texto completo no que você nomeou (salas e a pasta delas, personagens, nomes de agentes, estilos salvos e contas): `{hits:[{kind, id, label, detail, rank}]}`, do mais para o menos relevante. Português, sem diferenciar acento nem maiúscula, com prefixo ("proj" acha "projetos") e todos os termos exigidos; texto sem letra nem número devolve `{hits:[]}`. Vale com qualquer bind (os mesmos nomes e pastas do snapshot) |
 | `GET /api/styles`, `POST /api/styles {name, look, seed, parts}`, `DELETE /api/styles/:id` | estilos de personagem salvos no editor (`app.character_styles`): `{styles:[{id, name, look, seed, parts}]}`; escrever exige acesso local e `Content-Type: application/json` (também no DELETE); 400 para estilo inválido, 409 no limite de 60, 404 para id desconhecido |
 | `POST /api/accounts/rename {id, name}` | nome que você escolhe para a conta (até 40 caracteres; vazio volta ao nome detectado); devolve `{name}`; mesma trava do terminal (acesso local); 404 se a conta não existe. Grava em `app.accounts` |
@@ -161,6 +164,30 @@ por isso as rotas valem com qualquer bind.
 - `CREW_TIMELINE=0` desliga a gravação (as rotas continuam servindo os dias gravados).
 
 O dia na URL só é aceito como `AAAA-MM-DD` de uma data válida (nada de `..`, barras codificadas ou bytes nulos chega ao banco).
+
+## Arquivos (Garage, S3)
+
+Os arquivos que o Crew guarda são poucos: a **marca customizada** (`logo` e `signage`) e o **ícone de cada engine**. Os bytes ficam
+num bucket de um armazenamento com API S3 (no Docker, o **Garage**; qualquer S3 serve) e a tabela `storage.files` registra cada
+um (chave, finalidade, tipo, tamanho e SHA-256); `app.engines.icon_file_id` aponta para o ícone. O código fala com a interface
+`ObjectStore` (`storage/object-store.ts`), nunca com o SDK, e com o `FileStore` (`storage/file-store.ts`), que mantém objeto e linha
+em sintonia (o objeto vai primeiro: sobrar um objeto sem linha é inofensivo, linha sem objeto não).
+
+- **Opcional.** Sem `CREW_S3_ENDPOINT` (ou com o armazenamento fora do ar no boot) o app sobe do mesmo jeito: a marca é a padrão, a pasta
+  `brand/` da pasta de dados continua valendo, e a tela não oferece enviar ícone (`meta.files` ausente no snapshot). Configuração pela
+  metade (só o endereço, ou só as chaves) vira um aviso no log.
+- **Marca:** o PNG do bucket fica em memória depois do boot e vale para o ícone, os favicons e os ícones do app, com `ETag` pelo hash
+  do conteúdo. Ordem: bucket, depois `<pasta de dados>/brand/*.png`, depois a marca do Crew. No primeiro boot com o armazenamento
+  ligado, os PNG de `brand/` são movidos para o bucket e renomeados para `.imported`.
+- **Docker:** o compose sobe o `garage` (nó único, dados em `data/garage`) e o `garage-init`, que roda uma vez e é idempotente (dá papel
+  ao nó, importa a chave do app e cria o bucket); o app só sobe depois dele terminar. Em desenvolvimento,
+  `docker compose -f .config/docker/compose.yml -f .config/docker/compose.dev.yml up -d postgres garage garage-init` publica o S3 em
+  `127.0.0.1:3900`; para o `npm run dev` usar o Garage, exporte `CREW_S3_*` (os valores padrão estão no `compose.yml`).
+- **Segredos:** a chave e o segredo do app e o segredo do RPC do Garage têm valores padrão no `compose.yml`, bons para quem só alcança a
+  rede interna do compose, como a senha padrão do Postgres. Troque-os no `.env` (`CREW_S3_ACCESS_KEY` no formato `GK` + 24 hex,
+  `CREW_S3_SECRET_KEY` e `CREW_S3_RPC_SECRET` com 64 hex) quando algo mais alcançar o Garage.
+- **Teste real:** `server/storage/s3.test.ts` roda contra um S3 de verdade quando `CREW_TEST_S3_ENDPOINT`, `CREW_TEST_S3_ACCESS_KEY` e
+  `CREW_TEST_S3_SECRET_KEY` estão definidas (o CI não sobe o Garage: ele precisa do `garage-init`).
 
 ## Meu dia (estatísticas do dia)
 
@@ -488,6 +515,9 @@ Ligado só com `CREW_OPENCODE_URL`. A fonte (`sources/opencode/`, `provider: 'op
 | `CREW_CLAUDE_DIRS` | — | config dirs separados por vírgula; substitui a detecção (`~/.claude*` com `projects/` ou `sessions/` + `CLAUDE_CONFIG_DIR`) |
 | `CREW_DATA_DIR` | `<repo>/data/app` (Docker: `/data`) | pasta de arquivos do Crew: hoje só a marca customizada (`brand/logo.png`, `brand/signage.png`) e, no primeiro boot depois de atualizar, os JSON de versões anteriores (`names.json`, `rooms.json`, `stats/`, `timeline/`), que são importados para o banco e renomeados para `.imported`. Fora do Docker, o `~/.crew` (onde essas versões gravavam) também é lido na importação. O resto (nomes, estatísticas, linha do tempo) fica no Postgres |
 | `CREW_DATABASE_URL` | `postgres://crew:crew@127.0.0.1:5432/crew` | Postgres 19 onde ficam nomes, personagens, salas, contas e engines; o servidor não sobe sem ele e aplica as migrações no boot. Um `names.json` ou `rooms.json` antigo na `CREW_DATA_DIR` é importado uma vez e renomeado para `.imported` |
+| `CREW_S3_ENDPOINT`, `CREW_S3_ACCESS_KEY`, `CREW_S3_SECRET_KEY` | — (Docker: o Garage do compose) | armazenamento de arquivos com API S3 (a marca e o ícone das engines); os três juntos ligam, sem eles o recurso fica desligado (veja "Arquivos") |
+| `CREW_S3_BUCKET`, `CREW_S3_REGION` | `crew`, `garage` | bucket e região do armazenamento de arquivos |
+| `CREW_S3_RPC_SECRET` | valor padrão no `compose.yml` | só Docker: segredo do RPC do Garage (64 hex); troque no `.env` quando algo mais alcançar o Garage |
 | `CREW_TIMELINE` | ligado | `0` desliga a gravação da linha do tempo do timelapse |
 | `CREW_LANG` | idioma do sistema (`LC_ALL`/`LANG`/Intl) | idioma dos textos montados pelo servidor: `pt-BR` ou `fr` (shared/i18n.ts) |
 | `CREW_DEMO` | desligado | `1` liga o modo demonstração ao iniciar |

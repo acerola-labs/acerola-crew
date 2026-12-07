@@ -14,23 +14,42 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 
 export type EnginePatch = { name?: string; color?: string };
 
+/** An engine as the storage keeps it: the icon is a file registered in storage.files. */
+export interface EngineRecord {
+  id: Provider;
+  name: string;
+  color: string;
+  /** The uploaded icon (storage.files), if any. `sha256` versions the icon's URL. */
+  icon?: { fileId: string; sha256: string };
+}
+
 export interface EngineStorage {
   /** Every engine, in display order. */
-  load(): Promise<EngineInfo[]>;
+  load(): Promise<EngineRecord[]>;
   update(id: Provider, patch: EnginePatch): Promise<void>;
+  /** Points the engine at an icon file; null goes back to the built-in icon. */
+  setIcon(id: Provider, fileId: string | null): Promise<void>;
 }
 
 /** Storage that lives only in this process: tests. */
 export class MemoryEngineStorage implements EngineStorage {
-  readonly data = new Map<Provider, EngineInfo>(DEFAULT_ENGINES.map((e) => [e.id, { ...e }]));
+  readonly data = new Map<Provider, EngineRecord>(DEFAULT_ENGINES.map((e): [Provider, EngineRecord] => [e.id, { id: e.id, name: e.name, color: e.color }]));
 
-  async load(): Promise<EngineInfo[]> {
+  async load(): Promise<EngineRecord[]> {
     return [...this.data.values()].map((e) => ({ ...e }));
   }
 
   async update(id: Provider, patch: EnginePatch): Promise<void> {
     const e = this.data.get(id);
     if (e) this.data.set(id, { ...e, ...patch });
+  }
+
+  /** The tests set the icon through the store, which hands the sha along; here only the id is kept. */
+  async setIcon(id: Provider, fileId: string | null): Promise<void> {
+    const e = this.data.get(id);
+    if (!e) return;
+    if (fileId) this.data.set(id, { ...e, icon: { fileId, sha256: e.icon?.sha256 ?? '' } });
+    else this.data.set(id, { id: e.id, name: e.name, color: e.color });
   }
 }
 
@@ -42,8 +61,15 @@ export function parseEngineName(raw: unknown): string | null {
   return name;
 }
 
+/** What the page gets: the record without the file id, with the icon as a URL that changes when the icon does. */
+function toInfo(e: EngineRecord): EngineInfo {
+  const info: EngineInfo = { id: e.id, name: e.name, color: e.color };
+  if (e.icon?.sha256) info.icon = `/api/engines/${e.id}/icon?v=${e.icon.sha256.slice(0, 12)}`;
+  return info;
+}
+
 export class EngineStore {
-  private engines = new Map<Provider, EngineInfo>(DEFAULT_ENGINES.map((e) => [e.id, { ...e }]));
+  private engines = new Map<Provider, EngineRecord>(DEFAULT_ENGINES.map((e): [Provider, EngineRecord] => [e.id, { id: e.id, name: e.name, color: e.color }]));
   private queue: Promise<void> = Promise.resolve();
 
   /** `storage` null = memory only (tests). */
@@ -61,12 +87,28 @@ export class EngineStore {
   }
 
   list(): EngineInfo[] {
-    return [...this.engines.values()].map((e) => ({ ...e }));
+    return [...this.engines.values()].map(toInfo);
   }
 
   get(id: string): EngineInfo | undefined {
     const e = this.engines.get(id as Provider);
-    return e ? { ...e } : undefined;
+    return e ? toInfo(e) : undefined;
+  }
+
+  /** The file the icon of an engine is stored as, if the user uploaded one. */
+  iconFile(id: string): { fileId: string; sha256: string } | undefined {
+    return this.engines.get(id as Provider)?.icon;
+  }
+
+  /** Points the engine at an icon file (null: back to the built-in one). Returns the engine, or undefined if it does not exist. */
+  setIcon(id: string, file: { fileId: string; sha256: string } | null): EngineInfo | undefined {
+    const current = this.engines.get(id as Provider);
+    if (!current) return undefined;
+    const next: EngineRecord = file ? { ...current, icon: file } : { id: current.id, name: current.name, color: current.color };
+    this.engines.set(current.id, next);
+    const storage = this.storage;
+    if (storage) this.queue = this.queue.then(() => storage.setIcon(current.id, file?.fileId ?? null)).catch((err) => log.warn(`could not save the engine icon (${errMsg(err)}).`));
+    return toInfo(next);
   }
 
   /** Changes the name and/or color. Returns the engine after the change, or undefined if it does not exist; throws on a bad value. */
@@ -83,11 +125,11 @@ export class EngineStore {
       if (typeof patch.color !== 'string' || !COLOR.test(patch.color)) throw new RangeError('color must be #rrggbb');
       next.color = patch.color.toLowerCase();
     }
-    const updated = { ...current, ...next };
+    const updated: EngineRecord = { ...current, ...next };
     this.engines.set(current.id, updated);
     const storage = this.storage;
     if (storage) this.queue = this.queue.then(() => storage.update(current.id, next)).catch((err) => log.warn(`could not save the engine (${errMsg(err)}).`));
-    return { ...updated };
+    return toInfo(updated);
   }
 
   /** Resolves when every write made so far has finished (shutdown, tests). */
