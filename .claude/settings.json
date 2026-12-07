@@ -7,6 +7,11 @@
 						"type": "command",
 						"command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/design/check-design.mjs --summary",
 						"timeout": 10
+					},
+					{
+						"type": "command",
+						"command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/quality/check-quality.mjs --summary",
+						"timeout": 10
 					}
 				]
 			}
@@ -20,6 +25,12 @@
 						"command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/design/check-design.mjs --hook",
 						"timeout": 20,
 						"statusMessage": "Conferindo o design Acerola…"
+					},
+					{
+						"type": "command",
+						"command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/quality/check-quality.mjs --hook",
+						"timeout": 20,
+						"statusMessage": "Conferindo a qualidade do código…"
 					}
 				]
 			}

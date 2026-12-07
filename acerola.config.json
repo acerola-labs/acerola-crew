@@ -31,5 +31,40 @@
 			"/client/src/world/",
 			"/client/src/net/world(-stream)?\\.ts$"
 		]
+	},
+	"quality": {
+		"app": "acerola-crew",
+		"scan": [
+			"acerola-crew/client/src/art/character/render",
+			"acerola-crew/client/src/art/character/render.ts"
+		],
+		"extensions": [
+			".ts"
+		],
+		"exempt": [
+			".test.ts$",
+			".d.ts$"
+		],
+		"limits": {
+			"fileLines": 300,
+			"functionLines": 40,
+			"parameters": 4,
+			"complexity": 10,
+			"nesting": 3
+		},
+		"shortNames": [
+			"i",
+			"j",
+			"k",
+			"x",
+			"y",
+			"w",
+			"h",
+			"dx",
+			"dy",
+			"cx",
+			"cy",
+			"id"
+		]
 	}
 }
