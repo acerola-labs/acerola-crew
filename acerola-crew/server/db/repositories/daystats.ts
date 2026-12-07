@@ -4,7 +4,7 @@ import { asc, lt, sql } from 'drizzle-orm';
 import type { AccountMeta, StatsCounts, StatsDayFile, StatsPart, StatusMs, WaitRecord } from '../../../shared/daystats';
 import type { DayStatsStorage } from '../../history/daystats';
 import type { Db } from '../client';
-import { dayStats, dayStatsHours, dayStatsLabels, dayStatsParts, dayStatsPresence, dayStatsWaits } from '../schema';
+import { dayStats, dayStatsHours, dayStatsLabels, dayStatsParts, dayStatsPresence, dayStatsWaits } from '../schema/all-tables.module';
 
 /** Rows per INSERT: a day has a few thousand rows at most, and Postgres takes up to 65535 parameters per statement. */
 const CHUNK = 500;

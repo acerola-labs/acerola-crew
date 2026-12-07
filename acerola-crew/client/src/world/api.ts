@@ -1,5 +1,5 @@
 // CONTRATO do mundo (canvas do escritório) consumido pela UI (client/src/ui/**).
-// Implementação: client/src/world/index.ts -> createWorld().
+// Implementação: client/src/world/create-world.module.ts -> createWorld().
 // Regra: mudanças aqui devem ser ADITIVAS.
 
 export type Selection = { type: 'agent'; id: string } | { type: 'room'; id: string } | null;

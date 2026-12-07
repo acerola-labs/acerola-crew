@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { appearanceFromSeed } from './character/appearance';
-import { POSE_FRAMES, renderCharacter } from './character/render';
+import { POSE_FRAMES, renderCharacter } from './character/render.module';
 import type { Dir, Pose } from './api';
 import { renderSeasonalProp } from './seasonal';
 

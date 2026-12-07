@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentInfo, OfficeSnapshot } from '../../../shared/types';
 import { OfficeStore } from '../net/store';
-import { createWorld } from './index';
+import { createWorld } from './create-world.module';
 import { animScale, rebaseSnapshot } from './playback';
 
 describe('timelapse no mundo', () => {

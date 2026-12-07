@@ -2,7 +2,7 @@
 // página até a sessão fazer algo novo (ui/dismiss.ts). Agente do Codex: selo "Codex", textos dele (onde
 // responder, o terminal, a aprovação no lugar do modo de permissão, sem custo) e a dica dos hooks do Codex.
 import type { Activity, AgentInfo, FeedItem, RecentSession, RoomInfo, ShellJob, TaskItem } from '../../../shared/types';
-import { roomTheme } from '../art';
+import { roomTheme } from '../art/art.module';
 import { createAvatarPlaceholder, updateAvatar } from './avatar';
 import { CharacterEditor } from './character-editor';
 import { MessageComposer } from './composer';

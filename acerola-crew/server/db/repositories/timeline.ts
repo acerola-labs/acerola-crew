@@ -2,7 +2,7 @@
 import { lt, sql } from 'drizzle-orm';
 import type { TimelineDayInfo, TimelineRow, TimelineStorage } from '../../history/timeline';
 import type { Db } from '../client';
-import { timelineFrames } from '../schema';
+import { timelineFrames } from '../schema/all-tables.module';
 
 /** Rows per INSERT (a keyframe can be tens of KB) and per page when a day is streamed to the player. */
 const INSERT_CHUNK = 200;

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OfficeStore } from '../net/store';
 import type { WorldApi, WorldPlayback } from '../world/api';
-import { createUI } from './index';
+import { createUI } from './create-ui.module';
 import { SoundControl } from './sound';
 import { dayLabel, hourTicks, TimelapsePlayer } from './timelapse';
 

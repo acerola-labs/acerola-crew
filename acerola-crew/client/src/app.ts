@@ -2,8 +2,8 @@
 // idioma ativo, porque vários módulos chamam tr() ao carregar.
 import { loadAccess } from './net/access';
 import { OfficeStore } from './net/store';
-import { createWorld } from './world';
-import { createUI } from './ui';
+import { createWorld } from './world/create-world.module';
+import { createUI } from './ui/create-ui.module';
 import { loadPrefs, safeLocalStorage } from './ui/prefs';
 import { setCoreLayout } from './world/constants';
 import { getLocale, tr } from '../../shared/i18n';

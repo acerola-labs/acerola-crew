@@ -1,7 +1,7 @@
 // Avatares dos agentes para a UI: gerados pelo módulo de arte uma única vez e reaproveitados como data URL.
 import { partsKey } from '../../../shared/appearance';
 import type { AgentInfo } from '../../../shared/types';
-import { avatarCanvas } from '../art';
+import { avatarCanvas } from '../art/art.module';
 import { h } from './dom';
 
 const cache = new Map<string, { url: string; w: number; h: number }>();

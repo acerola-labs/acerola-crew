@@ -4,7 +4,7 @@
 // rascunho.
 import { PART_KEYS } from '../../../shared/appearance';
 import { tr } from '../../../shared/i18n';
-import { appearanceFromSeed, fitToOptions } from '../art';
+import { appearanceFromSeed, fitToOptions } from '../art/art.module';
 import type { Appearance } from '../art/api';
 import { deleteStyle, listStyles, saveStyle, type SavedStyle, type StyleBody } from '../net/styles';
 import { createAvatar } from './avatar';

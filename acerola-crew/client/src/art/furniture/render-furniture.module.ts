@@ -1,5 +1,5 @@
 // Despacho dos móveis por kind (puro). Cada combinação (kind, variant, state, variação) é gerada uma
-// vez e guardada em cache por quem chama (ver art/index.ts).
+// vez e guardada em cache por quem chama (ver art/art.module.ts).
 import { FURNITURE, type FurnitureKind } from '../api';
 import { trim, type BufFurniture } from '../core/sprite';
 import * as C from './common';

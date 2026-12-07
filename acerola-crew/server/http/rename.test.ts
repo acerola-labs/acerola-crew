@@ -12,7 +12,7 @@ async function start(opts: { terminal?: boolean } = {}) {
   const harness = await startApi({
     accounts: { names },
     office: { engines: () => engines.list() },
-    // The wiring server/index.ts does: the renames go through the account service and the engine store, and tell the office.
+    // The wiring server/main.ts does: the renames go through the account service and the engine store, and tell the office.
     api: ({ accounts, office }) => ({
       terminal: opts.terminal ?? true,
       renameAccount: (id, name) => accounts.rename(id, name),

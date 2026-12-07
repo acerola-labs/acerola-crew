@@ -20,6 +20,10 @@ pre-commit:
       # UI files only; folders and exemptions live in acerola.config.json.
       glob: '*.{ts,css,html}'
       run: node scripts/design/check-design.mjs {staged_files}
+    quality:
+      # TypeScript only; the folders under quality.scan in acerola.config.json (a ratchet: it grows as code is converted).
+      glob: '*.ts'
+      run: node scripts/quality/check-quality.mjs {staged_files}
 
 pre-merge-commit:
   commands:
