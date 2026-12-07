@@ -17,6 +17,13 @@ export type AgentKind = 'main' | 'sub';
  */
 export type Provider = 'claude' | 'codex' | 'opencode';
 
+/** An engine as the user named it (editable in the settings): the display name and the identification color (#rrggbb). */
+export interface EngineInfo {
+  id: Provider;
+  name: string;
+  color: string;
+}
+
 /**
  * Estado de alto nível de um agente — é o que dirige o comportamento do personagem.
  * - working: processando um turno (ocupado). Fica na mesa digitando.
@@ -360,6 +367,8 @@ export interface OfficeSnapshot {
   ptys?: PtyInfo[];
   /** Contas do Claude detectadas (com uso de 5h/semanal quando disponível). */
   accounts: AccountInfo[];
+  /** The engines with the names the user chose. Absent from an older server: use the built-in names. */
+  engines?: EngineInfo[];
   meta: {
     demo: boolean;
     sources: SourceInfo[];

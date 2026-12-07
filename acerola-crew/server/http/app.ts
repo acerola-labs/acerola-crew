@@ -1,7 +1,7 @@
 // Rotas da API (/api/*). Respostas JSON; rotas desconhecidas -> 404 JSON.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NAME_MAX, parseAppearanceParts, parseCharacterName, parseSeed } from '../../shared/appearance';
-import type { AccessInfo, AgentInfo, ModSummary, OfficeSnapshot, SourceInfo } from '../../shared/types';
+import type { AccessInfo, AgentInfo, EngineInfo, ModSummary, OfficeSnapshot, SourceInfo } from '../../shared/types';
 import type { AccountsService } from '../accounts/service';
 import { type CodexHookAuth, handleCodexEvent, verifyHookCall } from '../codex/http';
 import { createProofChecker } from '../codex/key';
@@ -85,6 +85,10 @@ export interface ApiDeps {
   files?: FileFetcher;
   /** Renomeia a sala (POST /api/rooms/rename {id, name}; vazio volta ao padrão). Devolve o nome em uso, ou undefined se a sala não existe. */
   renameRoom?: (id: string, name: string) => string | undefined;
+  /** Renames an account (POST /api/accounts/rename {id, name}; empty goes back to the detected name). Returns the name now shown, or undefined if there is no such account. */
+  renameAccount?: (id: string, name: string) => string | undefined;
+  /** Changes the name and/or color of an engine (POST /api/engines/update {id, name?, color?}). Returns the engine, or undefined if it does not exist; throws RangeError on a bad value. */
+  updateEngine?: (id: string, patch: { name?: unknown; color?: unknown }) => EngineInfo | undefined;
   /** Estatísticas do "Meu dia" (GET /api/stats, http/stats.ts). */
   stats?: DayStatsService;
 }
@@ -615,6 +619,45 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
             const name = deps.renameRoom?.(b.id, b.name);
             if (name === undefined) throw new HttpError(404, tr('sala não encontrada'));
             sendJson(res, 200, { name });
+          })
+          .catch((err) => fail(res, err));
+      return true;
+    }
+    if (path === '/api/accounts/rename') {
+      // Same lock as renaming a room: local bind and local Host only.
+      if (method !== 'POST') methodNotAllowed(res, 'POST');
+      else if (!deps.terminal) sendJson(res, 403, { error: tr('renomear contas desligado: só funciona com o Crew acessível apenas pelo próprio computador') });
+      else if (!trusted(req)) sendJson(res, 403, { error: tr('renomear contas só pelo próprio computador (http://localhost)') });
+      else
+        readJson(req)
+          .then((body) => {
+            const b = body as { id?: unknown; name?: unknown };
+            if (typeof b?.id !== 'string' || typeof b.name !== 'string') throw new HttpError(400, tr('esperado {id, name}'));
+            const name = deps.renameAccount?.(b.id, b.name);
+            if (name === undefined) throw new HttpError(404, tr('conta não encontrada'));
+            sendJson(res, 200, { name });
+          })
+          .catch((err) => fail(res, err));
+      return true;
+    }
+    if (path === '/api/engines/update') {
+      if (method !== 'POST') methodNotAllowed(res, 'POST');
+      else if (!deps.terminal) sendJson(res, 403, { error: tr('editar engines desligado: só funciona com o Crew acessível apenas pelo próprio computador') });
+      else if (!trusted(req)) sendJson(res, 403, { error: tr('editar engines só pelo próprio computador (http://localhost)') });
+      else
+        readJson(req)
+          .then((body) => {
+            const b = body as { id?: unknown; name?: unknown; color?: unknown };
+            if (typeof b?.id !== 'string' || (b.name === undefined && b.color === undefined)) throw new HttpError(400, tr('esperado {id, name?, color?}'));
+            let engine: EngineInfo | undefined;
+            try {
+              engine = deps.updateEngine?.(b.id, { name: b.name, color: b.color });
+            } catch (err) {
+              if (err instanceof RangeError) throw new HttpError(400, tr('valor inválido: nome de 1 a 24 caracteres e cor #rrggbb'));
+              throw err;
+            }
+            if (!engine) throw new HttpError(404, tr('engine não encontrada'));
+            sendJson(res, 200, engine);
           })
           .catch((err) => fail(res, err));
       return true;
