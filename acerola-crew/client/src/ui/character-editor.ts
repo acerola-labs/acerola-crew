@@ -52,6 +52,8 @@ export class CharacterEditor {
       },
       (style) => this.useStyle(style),
       (text) => ctx.announce(text),
+      // O armário abre à direita das peças: o diálogo fica mais largo enquanto ele está aberto.
+      (open) => this.el.classList.toggle('is-wardrobe', open),
     );
     this.nameInput = h('input', { class: 'ui-char__name', type: 'text', attrs: { maxlength: NAME_MAX, autocomplete: 'off', spellcheck: 'false' } });
     const roll = h('button', { class: 'ui-btn ui-btn--sm', type: 'button', text: tr('Sortear'), title: tr('Sortear outra aparência (desfaz as peças escolhidas)'), on: { click: () => this.roll() } });
@@ -89,6 +91,7 @@ export class CharacterEditor {
           h('p', { class: 'ui-muted ui-small', text: tr('Vale para o projeto: a próxima sessão nesta sala chega com este personagem.') }),
         ),
         h('div', { class: 'ui-char__main' }, this.styles.el, h('hr', { class: 'ui-char__divider' }), this.fields.groups),
+        this.styles.wardrobe,
       ),
       h('div', { class: 'ui-char__footer' }, this.error, h('div', { class: 'ui-char__actions' }, this.saveBtn, cancel, this.resetBtn)),
     );
@@ -134,6 +137,7 @@ export class CharacterEditor {
     if (!this.el.open) this.el.showModal();
     setAttr(this.button, 'aria-expanded', 'true');
     this.fields.set({ ...this.base, ...a.parts });
+    this.styles.close();
     void this.styles.refresh();
     this.nameInput.focus();
     this.nameInput.select();
