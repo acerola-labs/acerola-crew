@@ -6,84 +6,16 @@ import { luminance, mix, ramp, shade, type Ramp } from '../core/color';
 import { PixelBuf, type Palette } from '../core/pixbuf';
 import type { BufSprite } from '../core/sprite';
 import { HAIR, HEAD_BASE, TEXTURED, type HeadView, type Tpl } from './hair';
+import { CHAR_AX, CHAR_AY, CHAR_H, CHAR_W, HEAD_X, HEAD_Y, SEAT_DROP } from './render/geometry';
+import { type CharacterPalette, hairPaletteFor, paletteFor } from './render/palette';
+import { frameInLoop, isSeated, POSE_DURATION, POSE_FRAMES } from './render/poses';
 
-export const CHAR_W = 24;
-export const CHAR_H = 34;
-export const CHAR_AX = 12;
-export const CHAR_AY = 31;
-/** Origem da grade da cabeça (coluna 0, linha 0) em pé. */
-const HX = 5;
-const HY = 3;
-/** Quanto o corpo desce quando sentado. */
-export const SEAT_DROP = 4;
+export { CHAR_AX, CHAR_AY, CHAR_H, CHAR_W, isSeated, POSE_DURATION, POSE_FRAMES, SEAT_DROP };
 
-export const POSE_FRAMES: Readonly<Record<Pose, number>> = {
-  stand: 2, walk: 4, run: 4, sit: 2, type: 4, sleep: 2, drink: 2, use: 2, raise_hand: 2, talk: 2, stretch: 2,
-  read: 2, play: 2, wait: 2, cheer: 2, laugh: 2, game: 2, rps: 2, groom: 2, sulk: 2,
-};
-
-export const POSE_DURATION: Readonly<Record<Pose, number>> = {
-  stand: 650, walk: 140, run: 95, sit: 800, type: 120, sleep: 1000, drink: 700, use: 380, raise_hand: 320, talk: 280,
-  stretch: 800, read: 1100, play: 200, wait: 480, cheer: 260, laugh: 190, game: 150, rps: 300, groom: 420, sulk: 1300,
-};
-
-const SEATED_ONLY: ReadonlySet<Pose> = new Set<Pose>(['sit', 'type', 'sleep', 'wait']);
-const NEVER_SEATED: ReadonlySet<Pose> = new Set<Pose>(['walk', 'run', 'stretch', 'play', 'groom']);
 /** Poses que posicionam as mãos (e o item) por conta própria: a lógica genérica de itens não mexe nelas. */
 const OWN_HANDS: ReadonlySet<Pose> = new Set<Pose>(['play', 'drink', 'raise_hand', 'stretch', 'cheer', 'laugh', 'game', 'rps', 'groom', 'sulk']);
 /** Gestos do jokenpô (a mão vira pedra, papel ou tesoura). */
 const GESTURES: ReadonlySet<HeldItem> = new Set<HeldItem>(['rock', 'paper', 'scissors']);
-
-export function isSeated(pose: Pose, seated?: boolean): boolean {
-  return SEATED_ONLY.has(pose) || (!!seated && !NEVER_SEATED.has(pose));
-}
-
-// ---------------------------------------------------------------- paleta
-
-interface CharPal {
-  skin: Ramp;
-  hair: Ramp;
-  top: Ramp;
-  acc: Ramp;
-  bottom: Ramp;
-  shoes: Ramp;
-  item: Ramp;
-  eyeTop: string;
-  eyeBot: string;
-  blush: string;
-  mouth: string;
-  mouthOpen: string;
-  shaved: string;
-  stubble: string;
-}
-
-const palCache = new Map<Appearance, CharPal>();
-
-function paletteOf(a: Appearance): CharPal {
-  let p = palCache.get(a);
-  if (p) return p;
-  const skin = ramp(a.skin, 0.07);
-  const dark = luminance(a.skin) < 0.38;
-  p = {
-    skin,
-    hair: ramp(a.hair, 0.09),
-    top: ramp(a.top, 0.08),
-    acc: ramp(a.topAccent, 0.08),
-    bottom: ramp(a.bottom, 0.07),
-    shoes: ramp(a.shoes, 0.08),
-    item: ramp(a.accessoryColor, 0.1),
-    eyeTop: dark ? '#ece8f2' : '#1d1826',
-    eyeBot: dark ? mix(a.eyes, '#0c0910', 0.55) : mix(a.eyes, '#1d1826', 0.25),
-    blush: mix(a.skin, '#ff7a7a', 0.32),
-    mouth: shade(a.skin, -0.2),
-    mouthOpen: '#7a2e35',
-    shaved: mix(a.skin, a.hair, 0.42),
-    stubble: mix(a.skin, a.hair, 0.3),
-  };
-  if (palCache.size > 4096) palCache.clear();
-  palCache.set(a, p);
-  return p;
-}
 
 // ---------------------------------------------------------------- rig (pose -> posições)
 
@@ -145,8 +77,7 @@ const TWO_HANDED: ReadonlySet<HeldItem> = new Set<HeldItem>(['box', 'laptop', 'p
 
 function makeRig(req: CharacterFrameRequest, view: HeadView): Rig {
   const pose = req.pose;
-  const n = POSE_FRAMES[pose];
-  const f = ((Math.floor(req.frame) % n) + n) % n;
+  const f = frameInLoop(pose, req.frame);
   const seated = isSeated(pose, req.seated);
   const held: HeldItem = req.held ?? 'none';
   const rig: Rig = {
@@ -590,23 +521,14 @@ function drawCrossedArms(dc: Dc, sleeveCol: Ramp, sleeve: number, fingersUp: boo
 interface Dc {
   b: PixelBuf;
   a: Appearance;
-  p: CharPal;
+  p: CharacterPalette;
   r: Rig;
-}
-
-function hairPalette(p: CharPal, buzz: boolean): Palette {
-  const h = p.hair;
-  if (buzz) {
-    const b = mix(h.base, p.skin.base, 0.3);
-    return { o: b, h: mix(h.lt, p.skin.base, 0.3), H: mix(h.hi, p.skin.base, 0.35), d: mix(h.dk, p.skin.base, 0.2), D: h.dd, z: p.shaved, k: p.skin.hi };
-  }
-  return { o: h.base, h: h.lt, H: h.hi, d: h.dk, D: h.dd, z: p.shaved, k: p.skin.hi };
 }
 
 function stampTpl(dc: Dc, tpl: Tpl, pal: Palette, dy: number, textured = false): void {
   const { b } = dc;
-  const ox = HX + tpl.x + dc.r.lean;
-  const oy = HY + tpl.y + dy;
+  const ox = HEAD_X + tpl.x + dc.r.lean;
+  const oy = HEAD_Y + tpl.y + dy;
   if (!textured) {
     b.stamp(tpl.rows, ox, oy, pal);
     return;
@@ -634,21 +556,21 @@ function drawHead(dc: Dc): void {
   const closed = r.eyes === 'closed' || r.eyes === 'happy';
   const half = r.eyes === 'half';
   // Semicerrado: a linha de cima vira pálpebra e a de baixo usa o tom mais escuro do olho
-  // (em peles escuras eyeTop é o brilho claro, então a pupila fica com eyeBot).
-  const pupil = luminance(p.eyeTop) > 0.5 ? p.eyeBot : p.eyeTop;
+  // (em peles escuras eyeTop é o brilho claro, então a pupila fica com eyeBottom).
+  const pupil = luminance(p.eyeTop) > 0.5 ? p.eyeBottom : p.eyeTop;
   const pal: Palette = {
     s: p.skin.base,
     S: p.skin.dk,
     L: p.skin.lt,
     e: closed ? p.skin.base : half ? shade(p.skin.base, -0.16) : p.eyeTop,
-    E: closed ? shade(p.skin.base, -0.3) : half ? pupil : p.eyeBot,
+    E: closed ? shade(p.skin.base, -0.3) : half ? pupil : p.eyeBottom,
     b: p.blush,
     m: r.mouth === 'open' || r.mouth === 'wide' ? p.mouthOpen : dc.a.look === 'f' ? mix(p.mouth, '#c0505a', 0.25) : p.mouth,
     r: p.skin.dk,
   };
-  dc.b.stamp(tpl.rows, HX + tpl.x + r.lean, HY + tpl.y + dy, pal);
-  const ox = HX + tpl.x + r.lean;
-  const oy = HY + tpl.y + dy;
+  dc.b.stamp(tpl.rows, HEAD_X + tpl.x + r.lean, HEAD_Y + tpl.y + dy, pal);
+  const ox = HEAD_X + tpl.x + r.lean;
+  const oy = HEAD_Y + tpl.y + dy;
   if (r.eyes === 'happy' && r.view !== 'up') {
     // Olhos de riso: arco "^" de 3 px no lugar de cada olho (a pupila vira pele).
     const ink = mix(p.skin.base, '#1d1826', 0.7);
@@ -681,15 +603,15 @@ function drawHead(dc: Dc): void {
     }
   }
   // Brilho na testa (luz de cima/esquerda).
-  if (r.view !== 'up') dc.b.set(HX + 3 + r.lean, HY + 7 + dy, p.skin.lt);
+  if (r.view !== 'up') dc.b.set(HEAD_X + 3 + r.lean, HEAD_Y + 7 + dy, p.skin.lt);
 }
 
 function drawFacialHair(dc: Dc): void {
   const style = dc.a.facialHair ?? 'none';
   if (style === 'none' || dc.r.view === 'up') return;
   const { b, p, r } = dc;
-  const ox = HX + r.lean;
-  const oy = HY + r.ub + r.hd;
+  const ox = HEAD_X + r.lean;
+  const oy = HEAD_Y + r.ub + r.hd;
   const c = style === 'stubble' ? p.stubble : p.hair.base;
   const cd = style === 'stubble' ? shade(p.stubble, -0.04) : p.hair.dk;
   const put = (cx: number, cy: number, col = c) => b.set(ox + cx, oy + cy, col);
@@ -734,17 +656,17 @@ function drawHair(dc: Dc, layer: 'front' | 'back'): void {
   const tpl = set?.[layer];
   if (!tpl) return;
   // Boné/gorro escondem a parte de cima do cabelo.
-  const pal = hairPalette(dc.p, style === 'buzz');
-  const pal2: Palette = { ...pal, a: dc.a.accessory === 'bow' ? dc.p.item.base : shade(dc.a.top, 0.05) };
+  const pal = hairPaletteFor(dc.p, style === 'buzz');
+  const pal2: Palette = { ...pal, a: dc.a.accessory === 'bow' ? dc.p.accessory.base : shade(dc.a.top, 0.05) };
   stampTpl(dc, tpl, pal2, dc.r.ub + dc.r.hd, TEXTURED.has(style));
 }
 
 function drawAccessory(dc: Dc): void {
   const { b, p, r, a } = dc;
-  const ox = HX + r.lean;
-  const oy = HY + r.ub + r.hd;
+  const ox = HEAD_X + r.lean;
+  const oy = HEAD_Y + r.ub + r.hd;
   const put = (cx: number, cy: number, col: string) => b.set(ox + cx, oy + cy, col);
-  const it = p.item;
+  const it = p.accessory;
   const v = r.view;
   switch (a.accessory) {
     case 'glasses': {
@@ -1058,7 +980,7 @@ function drawTorso(dc: Dc): void {
   const { b, p, r, a } = dc;
   const y = 18 + r.ub;
   const t = p.top;
-  const ac = p.acc;
+  const ac = p.accent;
   const lx = r.lean;
   if (r.view === 'side') {
     // Tronco de perfil (x 8..14), frente à esquerda.
@@ -1487,8 +1409,8 @@ function itemPos(dc: Dc): Pt | null {
 function drawCostume(dc: Dc, costume: CharacterFrameRequest['costume']): void {
   if (!costume) return;
   const { b, r } = dc;
-  const x = HX + r.lean;
-  const y = HY + r.ub + r.hd;
+  const x = HEAD_X + r.lean;
+  const y = HEAD_Y + r.ub + r.hd;
   if (costume === 'santa') {
     b.rect(x + 2, y, 9, 4, '#c93945');
     b.rect(x + 4, y - 2, 5, 2, '#e95452');
@@ -1525,7 +1447,7 @@ export function renderCharacter(req: CharacterFrameRequest): BufSprite {
   const view: HeadView = req.dir === 'up' ? 'up' : req.dir === 'down' ? 'down' : 'side';
   const b = new PixelBuf(CHAR_W, CHAR_H);
   const a = req.appearance;
-  const dc: Dc = { b, a, p: paletteOf(a), r: makeRig(req, view) };
+  const dc: Dc = { b, a, p: paletteFor(a), r: makeRig(req, view) };
   const r = dc.r;
   const sleeve = sleeveLength(a);
   const sr = dc.p.top;

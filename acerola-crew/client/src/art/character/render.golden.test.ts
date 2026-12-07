@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // Regression net for the character renderer. Every sprite in golden-cases.ts is drawn and fingerprinted (FNV-1a over its size,
 // anchor and RGBA pixels); the fingerprints are compared with the ones recorded in render.golden.json. A refactor of the
 // renderer must leave all of them untouched. When the art is changed ON PURPOSE, regenerate the file and review the new look:
