@@ -8,6 +8,8 @@ import { basename, dirname, join } from 'node:path';
 import { codexDirsRefused, isDefaultDir } from './accounts/detect';
 import { AccountsService } from './accounts/service';
 import { connectDatabase } from './db';
+import { importLegacyFiles } from './db/import-legacy';
+import { PgNamesStorage, PgRoomAliasStorage } from './db/repositories/names';
 import { codexAppServerOffReason, isTruthy, loadConfig, messagesOffReason, terminalOffReason } from './config';
 import { createApiHandler, sendJson } from './http/app';
 import { createRequestGuard, isLoopbackHost } from './http/guard';
@@ -64,11 +66,13 @@ const database = await connectDatabase(config.databaseUrl).catch((err: Error) =>
 });
 const startedAt = Date.now();
 
-const names = new NameStore(join(config.dataDir, 'names.json'));
-names.load();
+// What the app kept in JSON files before the database existed is imported once, then the stores read from Postgres.
+await importLegacyFiles(database.db, config.dataDir);
+const names = new NameStore(new PgNamesStorage(database.db));
+await names.load();
 // Nomes de sala escolhidos pelo usuário (botão direito > Renomear).
-const roomAliases = new RoomAliases(join(config.dataDir, 'rooms.json'));
-roomAliases.load();
+const roomAliases = new RoomAliases(new PgRoomAliasStorage(database.db));
+await roomAliases.load();
 
 // Office, contas e fontes de agentes se referenciam (avisos de mudança / fontes): ligação tardia.
 const late: { office?: Office; agents?: SourceSet; permissions?: PermissionRegistry; messages?: MessageRegistry; codexAppServer?: CodexAppServerService; ptys?: PtyManager; ptyOff?: string } = {};
@@ -512,8 +516,8 @@ function shutdown(signal: string): void {
   permissions?.stop();
   messages?.stop();
   ptys?.stopAll();
-  names.flush();
-  void database.close();
+  // Pending writes go out before the connections close.
+  void Promise.all([names.flush(), roomAliases.flush()]).finally(() => database.close());
   void closeVite?.();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1_500).unref();

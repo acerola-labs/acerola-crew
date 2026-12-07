@@ -2080,8 +2080,6 @@ export const EN: Readonly<Record<string, string>> = {
   "esperado um objeto JSON ({})": "expected a JSON object ({})",
 
   // server/model/names.ts
-  "names.json ilegível ({0}); começando do zero.": "names.json unreadable ({0}); starting from scratch.",
-  "Não foi possível gravar {0} ({1}); os nomes valem só nesta execução.": "Couldn't write {0} ({1}); names only last for this run.",
 
   // server/model/office.ts
   "⏳ {0} está esperando o shell em {1}{2}": "⏳ {0} is waiting on the shell in {1}{2}",
@@ -2096,8 +2094,6 @@ export const EN: Readonly<Record<string, string>> = {
   "{0} já é o personagem de {1}": "{0} is already {1}'s character",
 
   // server/model/room-aliases.ts
-  "rooms.json ilegível ({0}); sem nomes de sala personalizados.": "rooms.json unreadable ({0}); no custom room names.",
-  "Não consegui gravar {0}: {1}": "Couldn't write {0}: {1}",
 
   // server/permissions/codex.ts
   "Rede({0})": "Network({0})",

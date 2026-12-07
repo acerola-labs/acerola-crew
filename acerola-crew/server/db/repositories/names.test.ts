@@ -1,0 +1,170 @@
+// Integration tests of the Postgres repositories and the importer. Skipped without CREW_TEST_DATABASE_URL (see the
+// database test next to this folder); each run uses its own throwaway database.
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import pg from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { NameStore } from '../../model/names';
+import { RoomAliases } from '../../model/room-aliases';
+import { createDatabase, type Database } from '../client';
+import { importLegacyFiles } from '../import-legacy';
+import { runMigrations } from '../migrate';
+import { PgNamesStorage, PgRoomAliasStorage } from './names';
+import { readParts } from './parts';
+
+const adminUrl = process.env.CREW_TEST_DATABASE_URL;
+const API = String.raw`D:\p\api`;
+
+describe.skipIf(!adminUrl)('names and rooms in Postgres', () => {
+  const name = `crew_test_${randomBytes(4).toString('hex')}`;
+  let admin: pg.Pool;
+  let database: Database;
+
+  beforeAll(async () => {
+    admin = new pg.Pool({ connectionString: adminUrl, max: 1 });
+    await admin.query(`create database ${name}`);
+    const url = new URL(adminUrl!);
+    url.pathname = `/${name}`;
+    database = createDatabase(url.toString());
+    await runMigrations(database.pool);
+  });
+
+  afterAll(async () => {
+    await database?.close();
+    await admin?.query(`drop database if exists ${name} with (force)`);
+    await admin?.end();
+  });
+
+  beforeEach(async () => {
+    await database.pool.query('truncate app.characters, app.agent_names, app.rooms cascade');
+  });
+
+  it('starts with the three engines the app knows', async () => {
+    const { rows } = await database.pool.query<{ id: string; name: string }>('select id, name from app.engines order by position');
+    expect(rows).toEqual([
+      { id: 'claude', name: 'Claude Code' },
+      { id: 'codex', name: 'Codex' },
+      { id: 'opencode', name: 'OpenCode' },
+    ]);
+  });
+
+  it('keeps names, looks and room characters across a restart', async () => {
+    const a = new NameStore(new PgNamesStorage(database.db));
+    a.remember('s1', { name: 'Ana', look: 'f' }, { seed: 4_000_000_000, parts: { hairStyle: 'bob' } });
+    a.remember('s2', { name: 'Bia', look: 'f' });
+    a.setCharacter(API, { name: 'Zé', look: 'm', seed: 42, parts: { hairStyle: 'bob' }, owner: 's1' });
+    await a.flush();
+
+    const b = new NameStore(new PgNamesStorage(database.db));
+    await b.load();
+    expect(b.appearance('s1')).toEqual({ seed: 4_000_000_000, parts: { hairStyle: 'bob' } });
+    expect(b.get('s2')).toEqual({ name: 'Bia', look: 'f' });
+    expect(b.appearance('s2')).toBeUndefined();
+    expect(b.character(API)).toMatchObject({ name: 'Zé', look: 'm', seed: 42, owner: 's1', parts: { hairStyle: 'bob' } });
+  });
+
+  it('forgets a name and clears a room character', async () => {
+    const a = new NameStore(new PgNamesStorage(database.db));
+    a.remember('s1', { name: 'Ana', look: 'f' });
+    a.setCharacter('/p/api', { name: 'Zé', look: 'm', seed: 1 });
+    await a.flush();
+    a.forget('s1');
+    a.clearCharacter('/p/api');
+    await a.flush();
+    const b = new NameStore(new PgNamesStorage(database.db));
+    await b.load();
+    expect(b.get('s1')).toBeUndefined();
+    expect(b.character('/p/api')).toBeUndefined();
+  });
+
+  it('shares the room row between the room name and the character', async () => {
+    const aliases = new RoomAliases(new PgRoomAliasStorage(database.db));
+    aliases.set(API, 'API');
+    await aliases.flush();
+    const names = new NameStore(new PgNamesStorage(database.db));
+    names.setCharacter(API, { name: 'Zé', look: 'm', seed: 1 });
+    await names.flush();
+    const { rows } = await database.pool.query('select * from app.rooms');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ path: API, path_key: 'd:/p/api', name: 'API' });
+
+    // Clearing the name keeps the room while the character is there.
+    aliases.set(API, '');
+    await aliases.flush();
+    expect((await database.pool.query('select 1 from app.rooms')).rowCount).toBe(1);
+    const again = new RoomAliases(new PgRoomAliasStorage(database.db));
+    await again.load();
+    expect(again.get(API)).toBeUndefined();
+    const other = new NameStore(new PgNamesStorage(database.db));
+    await other.load();
+    expect(other.character(API)?.name).toBe('Zé');
+  });
+
+  it('drops a room that has neither a name nor a character', async () => {
+    const aliases = new RoomAliases(new PgRoomAliasStorage(database.db));
+    aliases.set('/p/web', 'Web');
+    aliases.set('/p/web', '');
+    await aliases.flush();
+    expect((await database.pool.query('select 1 from app.rooms')).rowCount).toBe(0);
+  });
+
+  it('imports names.json and rooms.json once, then renames them', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'crew-import-'));
+    try {
+      const at = 1_700_000_000_000;
+      writeFileSync(
+        join(dir, 'names.json'),
+        JSON.stringify({
+          version: 1,
+          names: { s1: { name: 'Marina', look: 'f', seed: 7, at } },
+          rooms: { [String.raw`d:\p\api`]: { name: 'Zé', look: 'm', seed: 42, owner: 's1', at } },
+        }),
+      );
+      writeFileSync(join(dir, 'rooms.json'), JSON.stringify({ version: 1, aliases: { [API]: 'API', '/p/web': 'Web' } }));
+
+      expect(await importLegacyFiles(database.db, dir)).toEqual({ names: 1, characters: 1, aliases: 2 });
+      expect(existsSync(join(dir, 'names.json'))).toBe(false);
+      expect(existsSync(join(dir, 'names.json.imported'))).toBe(true);
+      expect(existsSync(join(dir, 'rooms.json.imported'))).toBe(true);
+
+      const names = new NameStore(new PgNamesStorage(database.db));
+      await names.load();
+      expect(names.get('s1')).toEqual({ name: 'Marina', look: 'f' });
+      expect(names.character(API)).toMatchObject({ name: 'Zé', owner: 's1' });
+      const aliases = new RoomAliases(new PgRoomAliasStorage(database.db));
+      await aliases.load();
+      expect(aliases.get(API)).toBe('API');
+      expect(aliases.get('/p/web')).toBe('Web');
+
+      // Second boot: nothing left to import.
+      expect(await importLegacyFiles(database.db, dir)).toEqual({ names: 0, characters: 0, aliases: 0 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves an unreadable file where it is', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'crew-import-'));
+    try {
+      writeFileSync(join(dir, 'names.json'), '{ not json');
+      expect(await importLegacyFiles(database.db, dir)).toEqual({ names: 0, characters: 0, aliases: 0 });
+      expect(existsSync(join(dir, 'names.json'))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('readParts', () => {
+  it('reads the current shape and drops what does not validate', () => {
+    expect(readParts({ hairStyle: 'bob' }, 1)).toEqual({ hairStyle: 'bob' });
+    expect(readParts({ skin: 'red' }, 1)).toEqual({});
+    expect(readParts('x', 1)).toEqual({});
+  });
+
+  it('a version with no upgrade step reads as no parts instead of guessing', () => {
+    expect(readParts({ hairStyle: 'bob' }, 0)).toEqual({});
+  });
+});
