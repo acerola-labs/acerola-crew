@@ -22,6 +22,13 @@
       "when": 1796659761437,
       "tag": "0002_create_day_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796660390807,
+      "tag": "0003_create_timeline_frames",
+      "breakpoints": true
     }
   ]
 }

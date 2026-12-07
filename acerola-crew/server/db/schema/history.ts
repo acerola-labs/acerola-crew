@@ -2,7 +2,8 @@
 // migration (COMMENT ON), next to the DDL. A day is stored as rows, never as a JSON blob, so it can be queried:
 // per hour the time of every agent in each state and the counts, then the same split by room and by account.
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, date, doublePrecision, foreignKey, index, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, date, doublePrecision, foreignKey, index, integer, jsonb, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import type { TimelineRecord } from '../../../shared/timeline';
 import { history } from './namespaces';
 
 /** Time spent in each state (milliseconds of agent time: two agents working 1 h = 2 h) and the counts of an hour. */
@@ -100,4 +101,22 @@ export const dayStatsWaits = history.table(
     isOpen: boolean('is_open').notNull().default(false),
   },
   (t) => [index('day_stats_waits_day_idx').on(t.day), check('day_stats_waits_range', sql`${t.endedAt} >= ${t.startedAt}`)],
+);
+
+/** The office timeline the timelapse plays: a keyframe now and then and a delta for every change in between. */
+export const timelineFrames = history.table(
+  'timeline_frames',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    day: date('day', { mode: 'string' }).notNull(),
+    at: timestamp('at', { withTimezone: true }).notNull(),
+    kind: text('kind').notNull(),
+    bytes: integer('bytes').notNull(),
+    payload: jsonb('payload').$type<TimelineRecord>().notNull(),
+  },
+  (t) => [
+    index('timeline_frames_day_idx').on(t.day, t.id),
+    check('timeline_frames_kind_valid', sql`${t.kind} in ('k', 'd', 'end')`),
+    check('timeline_frames_bytes_positive', sql`${t.bytes} > 0`),
+  ],
 );

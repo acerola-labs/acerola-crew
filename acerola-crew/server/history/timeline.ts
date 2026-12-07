@@ -1,21 +1,17 @@
-// Gravador da linha do tempo do escritório (timelapse). Grava em <dataDir>/timeline/AAAA-MM-DD.jsonl
-// (dia local; formato em shared/timeline.ts) um keyframe a cada ~5 min e na virada do dia e, a cada
-// snapshot novo do Office em que algo que o player desenha mudou, um delta (no máximo um por segundo).
-// Guarda só os resumos que o /api/snapshot já expõe (atividades mascaradas): nada de transcript.
+// Gravador da linha do tempo do escritório (timelapse). Grava, por um TimelineStorage (Postgres: history.timeline_frames),
+// um keyframe a cada ~5 min e na virada do dia (dia local; formato em shared/timeline.ts) e, a cada snapshot novo do
+// Office em que algo que o player desenha mudou, um delta (no máximo um por segundo). Guarda só os resumos que o
+// /api/snapshot já expõe (atividades mascaradas): nada de transcript.
 //
-// Limites: passou de ~20 MB no dia, grava menos (delta a cada 15 s, keyframe a cada 15 min); passou
-// de ~30 MB, para até a virada do dia. Retenção: os últimos 7 dias (os mais antigos são apagados).
-// Falha de disco nunca derruba o servidor: o gravador avisa no log uma vez, espera 1 min e tenta de
-// novo (com um keyframe, já que os deltas do intervalo se perderam).
-import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readSync, statSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
+// Limites: passou de ~20 MB no dia, grava menos (delta a cada 15 s, keyframe a cada 15 min); passou de ~30 MB, para até a
+// virada do dia. Retenção: os últimos 7 dias (os mais antigos são apagados). Os registros saem em lotes, na ordem, e o
+// player lê o dia como linhas JSON (NDJSON).
+// Falha do armazenamento nunca derruba o servidor: o gravador avisa no log uma vez, espera 1 min e tenta de novo (com um
+// keyframe, já que os deltas do intervalo se perderam).
 import type { OfficeSnapshot } from '../../shared/types';
-import { compactSnapshot, dayKey, diffFrames, isDayKey, isDemoId, keyframeOf, shiftDay, type TimelineFrame, type TimelineRecord } from '../../shared/timeline';
+import { compactSnapshot, dayKey, diffFrames, isDemoId, keyframeOf, shiftDay, type TimelineFrame, type TimelineRecord } from '../../shared/timeline';
 import { errMsg, log } from '../log';
-import { tr } from '../../shared/i18n';
 
-/** Pasta dentro do CREW_DATA_DIR. */
-export const TIMELINE_DIR = 'timeline';
 export const KEYFRAME_MS = 5 * 60_000;
 export const THROTTLE_MS = 1_000;
 /** Acima disto (bytes no dia), grava com menos frequência. */
@@ -28,11 +24,79 @@ export const RETENTION_DAYS = 7;
 export const RETRY_MS = 60_000;
 const TICK_MS = 500;
 
-const FILE_RE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
+/** One record, with what the storage needs to index it. */
+export interface TimelineRow {
+  /** AAAA-MM-DD (local day of the server). */
+  day: string;
+  at: number;
+  record: TimelineRecord;
+  /** Size of the record as a JSON line, newline included. */
+  bytes: number;
+}
+
+export interface TimelineDayInfo {
+  /** AAAA-MM-DD. */
+  day: string;
+  bytes: number;
+  /** Horário do primeiro e do último registro (epoch ms). */
+  from: number;
+  to: number;
+}
+
+/** Where the records live. Records of a day are read back in the order they were appended. */
+export interface TimelineStorage {
+  append(rows: TimelineRow[]): Promise<void>;
+  /** Bytes stored for the day (0 = nothing recorded). */
+  dayBytes(day: string): Promise<number>;
+  /** Deletes the days before `day` (AAAA-MM-DD). */
+  pruneBefore(day: string): Promise<void>;
+  /** Days with records, most recent first. */
+  days(): Promise<TimelineDayInfo[]>;
+  /** The records of a day as JSON lines (each one ends with a newline), in order. */
+  lines(day: string): AsyncIterable<string>;
+}
+
+/** Storage that lives only in this process (tests). */
+export class MemoryTimelineStorage implements TimelineStorage {
+  readonly rows: TimelineRow[] = [];
+
+  async append(rows: TimelineRow[]): Promise<void> {
+    this.rows.push(...rows);
+  }
+
+  async dayBytes(day: string): Promise<number> {
+    return this.rows.filter((r) => r.day === day).reduce((n, r) => n + r.bytes, 0);
+  }
+
+  async pruneBefore(day: string): Promise<void> {
+    for (let i = this.rows.length - 1; i >= 0; i--) if (this.rows[i].day < day) this.rows.splice(i, 1);
+  }
+
+  async days(): Promise<TimelineDayInfo[]> {
+    const out = new Map<string, TimelineDayInfo>();
+    for (const r of this.rows) {
+      const d = out.get(r.day);
+      if (d) {
+        d.bytes += r.bytes;
+        d.from = Math.min(d.from, r.at);
+        d.to = Math.max(d.to, r.at);
+      } else out.set(r.day, { day: r.day, bytes: r.bytes, from: r.at, to: r.at });
+    }
+    return [...out.values()].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  }
+
+  async *lines(day: string): AsyncIterable<string> {
+    for (const r of this.rows) if (r.day === day) yield `${JSON.stringify(r.record)}\n`;
+  }
+
+  /** The records of a day, for tests. */
+  records(day: string): TimelineRecord[] {
+    return this.rows.filter((r) => r.day === day).map((r) => r.record);
+  }
+}
 
 export interface TimelineRecorderOptions {
-  /** Pasta dos arquivos (<dataDir>/timeline). */
-  dir: string;
+  storage: TimelineStorage;
   now?: () => number;
   /** Quem é do modo demonstração (gravado com `demo: true`). Padrão: id com prefixo "demo:". */
   isDemo?: (id: string) => boolean;
@@ -47,13 +111,8 @@ export interface TimelineRecorderOptions {
   retryMs?: number;
 }
 
-/** Caminho do arquivo do dia, só para chaves AAAA-MM-DD válidas (nunca monta caminho com texto livre). */
-export function timelineFile(dir: string, day: string): string | null {
-  return isDayKey(day) ? join(dir, `${day}.jsonl`) : null;
-}
-
 export class TimelineRecorder {
-  private readonly dir: string;
+  private readonly storage: TimelineStorage;
   private readonly now: () => number;
   private readonly isDemo: (id: string) => boolean;
   private readonly keyframeMs: number;
@@ -67,11 +126,12 @@ export class TimelineRecorder {
 
   /** Último estado recebido. */
   private latest: TimelineFrame | null = null;
-  /** Estado que o arquivo reconstrói até a última linha gravada. */
+  /** Estado que o que foi gravado reconstrói até o último registro. */
   private written: TimelineFrame | null = null;
   private day: string | null = null;
-  private file = '';
   private bytes = 0;
+  /** O que o armazenamento já tinha do dia em que o servidor subiu (ver `init`). */
+  private initial: { day: string; bytes: number } | null = null;
   private lastKeyAt = 0;
   private lastDeltaAt = 0;
   private pending = false;
@@ -81,9 +141,13 @@ export class TimelineRecorder {
   private limited = false;
   private failedAt: number | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** Registros ainda não enviados ao armazenamento. */
+  private buffer: TimelineRow[] = [];
+  /** Uma operação de armazenamento por vez, na ordem em que foram pedidas. */
+  private queue: Promise<void> = Promise.resolve();
 
   constructor(opts: TimelineRecorderOptions) {
-    this.dir = opts.dir;
+    this.storage = opts.storage;
     this.now = opts.now ?? Date.now;
     this.isDemo = opts.isDemo ?? isDemoId;
     this.keyframeMs = opts.keyframeMs ?? KEYFRAME_MS;
@@ -96,6 +160,19 @@ export class TimelineRecorder {
     this.retryMs = opts.retryMs ?? RETRY_MS;
   }
 
+  /**
+   * Antes de gravar: lê o tamanho do dia de hoje (servidor reiniciado no meio do dia continua de onde parou, e depois do
+   * limite duro continua parado até a virada). Sem isto o dia começa em zero.
+   */
+  async init(): Promise<void> {
+    const day = dayKey(this.now());
+    try {
+      this.initial = { day, bytes: await this.storage.dayBytes(day) };
+    } catch (err) {
+      log.warnOnce('timeline-init', `could not read the size of today's timeline (${errMsg(err)}); counting from zero.`);
+    }
+  }
+
   /** Relógio interno: deltas pendentes (throttle), keyframes periódicos e virada do dia. */
   start(): void {
     if (this.timer) return;
@@ -103,14 +180,16 @@ export class TimelineRecorder {
     this.timer.unref?.();
   }
 
-  /** Para o relógio e marca o fim no arquivo (o player mostra "sem dados" depois disso). */
-  stop(): void {
+  /** Para o relógio e marca o fim no dia (o player mostra "sem dados" depois disso). Espere antes de fechar o banco. */
+  async stop(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     const now = this.now();
-    if (!this.written || this.limited || this.day !== dayKey(now) || this.failedAt !== null) return;
-    if (this.pending) this.writeDelta(now);
-    this.append({ t: 'end', at: now }, now);
+    if (this.written && !this.limited && this.day === dayKey(now) && this.failedAt === null) {
+      if (this.pending) this.writeDelta(now);
+      this.append({ t: 'end', at: now });
+    }
+    await this.flush();
   }
 
   /** Snapshot novo do Office (o hub chama a cada commit com mudança). */
@@ -119,7 +198,7 @@ export class TimelineRecorder {
       this.latest = compactSnapshot(snap, this.isDemo);
       this.pending = true;
     } catch (err) {
-      log.warnOnce(`timeline-ingest:${errMsg(err)}`, tr('Snapshot ignorado pela linha do tempo: {0}', [errMsg(err)]));
+      log.warnOnce(`timeline-ingest:${errMsg(err)}`, `snapshot ignored by the timeline: ${errMsg(err)}`);
       return;
     }
     this.tick();
@@ -128,9 +207,16 @@ export class TimelineRecorder {
   tick(): void {
     try {
       this.pump();
+      this.send();
     } catch (err) {
-      log.warnOnce(`timeline-tick:${errMsg(err)}`, tr('Falha no gravador da linha do tempo: {0}', [errMsg(err)]));
+      log.warnOnce(`timeline-tick:${errMsg(err)}`, `timeline recorder failed: ${errMsg(err)}`);
     }
+  }
+
+  /** Resolve quando tudo o que foi gravado até aqui chegou ao armazenamento (testes, encerramento). */
+  flush(): Promise<void> {
+    this.send(true);
+    return this.queue;
   }
 
   /** Para os testes e o /api/health. */
@@ -159,23 +245,17 @@ export class TimelineRecorder {
 
   private openDay(day: string): void {
     this.day = day;
-    this.file = join(this.dir, `${day}.jsonl`);
     this.written = null;
     this.needKeyframe = true;
-    this.bytes = 0;
-    try {
-      this.bytes = statSync(this.file).size;
-    } catch {
-      // arquivo novo
-    }
-    // Servidor reiniciado depois do limite: continua parado até a virada (o 'end' já está no arquivo).
+    this.bytes = this.initial?.day === day ? this.initial.bytes : 0;
+    // Servidor reiniciado depois do limite: continua parado até a virada (o 'end' já está no dia).
     this.limited = this.bytes >= this.hardBytes;
     this.prune(day);
   }
 
   private writeKeyframe(now: number, every: number): void {
     const latest = this.latest!;
-    if (!this.append(keyframeOf(latest, now, every, !this.booted), now)) return;
+    if (!this.append(keyframeOf(latest, now, every, !this.booted))) return;
     this.booted = true;
     this.written = latest;
     this.lastKeyAt = now;
@@ -189,139 +269,56 @@ export class TimelineRecorder {
     this.pending = false;
     const changes = this.written ? diffFrames(this.written, latest) : null;
     if (!changes) return;
-    if (!this.append({ t: 'd', at: now, ...changes }, now)) return;
+    if (!this.append({ t: 'd', at: now, ...changes })) return;
     this.written = latest;
     this.lastDeltaAt = now;
   }
 
   private hitLimit(now: number): void {
     this.limited = true;
-    this.append({ t: 'end', at: now, reason: 'limit' }, now);
-    log.warn(tr('Linha do tempo de {0} chegou a {1} MB: a gravação para até a virada do dia.', [this.day, Math.round(this.bytes / 1024 / 1024)]));
+    this.append({ t: 'end', at: now, reason: 'limit' });
+    log.warn(`timeline of ${this.day} reached ${Math.round(this.bytes / 1024 / 1024)} MB: recording stops until the day changes.`);
   }
 
-  private append(rec: TimelineRecord, now: number): boolean {
-    const line = `${JSON.stringify(rec)}\n`;
-    try {
-      mkdirSync(this.dir, { recursive: true });
-      appendFileSync(this.file, line);
-    } catch (err) {
-      this.failedAt = now;
-      this.needKeyframe = true;
-      log.warnOnce('timeline-write', tr('Não foi possível gravar a linha do tempo em {0} ({1}); tento de novo em {2} s.', [this.file, errMsg(err), Math.round(this.retryMs / 1000)]));
-      return false;
-    }
-    this.bytes += Buffer.byteLength(line);
-    if (this.failedAt !== null) {
-      this.failedAt = null;
-      log.clearOnce('timeline-write');
-      log.info(tr('Linha do tempo: voltou a gravar.'));
-    }
+  /** Põe o registro na fila de envio. Devolve false se não há dia aberto (nada a gravar). */
+  private append(rec: TimelineRecord): boolean {
+    if (!this.day) return false;
+    const bytes = Buffer.byteLength(JSON.stringify(rec)) + 1;
+    this.buffer.push({ day: this.day, at: rec.at, record: rec, bytes });
+    this.bytes += bytes;
     return true;
   }
 
-  /** Apaga os dias fora da retenção (só arquivos AAAA-MM-DD.jsonl; o resto da pasta não é tocado). */
+  /**
+   * Manda o que está na fila ao armazenamento, em lote e na ordem. Em falha o lote se perde (como se perdia o disco):
+   * avisa uma vez, espera `retryMs` e volta com um keyframe, que reconstrói o estado sem os deltas que faltam.
+   */
+  private send(force = false): void {
+    if (!this.buffer.length) return;
+    if (!force && this.failedAt !== null && this.now() - this.failedAt < this.retryMs) return;
+    this.queue = this.queue.then(async () => {
+      const batch = this.buffer.splice(0);
+      if (!batch.length) return;
+      try {
+        await this.storage.append(batch);
+      } catch (err) {
+        this.failedAt = this.now();
+        this.needKeyframe = true;
+        log.warnOnce('timeline-write', `could not save the timeline (${errMsg(err)}); trying again in ${Math.round(this.retryMs / 1000)} s.`);
+        return;
+      }
+      if (this.failedAt !== null) {
+        this.failedAt = null;
+        log.clearOnce('timeline-write');
+        log.info('timeline: recording again.');
+      }
+    });
+  }
+
+  /** Apaga os dias fora da retenção. */
   private prune(today: string): void {
     if (!(this.retentionDays > 0) || !Number.isFinite(this.retentionDays)) return;
     const oldest = shiftDay(today, -(this.retentionDays - 1));
-    let names: string[];
-    try {
-      names = readdirSync(this.dir);
-    } catch {
-      return;
-    }
-    for (const name of names) {
-      const day = FILE_RE.exec(name)?.[1];
-      if (!day || !isDayKey(day) || day >= oldest) continue;
-      try {
-        unlinkSync(join(this.dir, name));
-      } catch (err) {
-        log.warnOnce(`timeline-prune:${name}`, tr('Não foi possível apagar {0} da linha do tempo ({1}).', [name, errMsg(err)]));
-      }
-    }
+    this.queue = this.queue.then(() => this.storage.pruneBefore(oldest)).catch((err) => log.warnOnce('timeline-prune', `could not delete old timeline days (${errMsg(err)}).`));
   }
-}
-
-// ------------------------------------------------------------------ dias disponíveis
-
-export interface TimelineDayInfo {
-  /** AAAA-MM-DD. */
-  day: string;
-  bytes: number;
-  /** Horário do primeiro e do último registro (epoch ms). */
-  from: number;
-  to: number;
-}
-
-const HEAD_BYTES = 512;
-const TAIL_BYTES = 64 * 1024;
-const cache = new Map<string, { size: number; mtimeMs: number; info: TimelineDayInfo | null }>();
-
-/** `at` do registro (é sempre o primeiro "at" da linha: ver shared/timeline.ts). */
-function atOf(line: string): number | null {
-  const m = /"at":(\d+)/.exec(line);
-  return m ? Number(m[1]) : null;
-}
-
-function readSlice(file: string, start: number, length: number): string {
-  const fd = openSync(file, 'r');
-  try {
-    const buf = Buffer.alloc(length);
-    const n = readSync(fd, buf, 0, length, start);
-    return buf.subarray(0, n).toString('utf8');
-  } finally {
-    closeSync(fd);
-  }
-}
-
-/** Primeiro e último horário de um arquivo do dia, lendo só o começo e o fim. */
-function summarize(file: string, day: string, size: number): TimelineDayInfo | null {
-  if (size <= 0) return null;
-  const from = atOf(readSlice(file, 0, Math.min(size, HEAD_BYTES)).split('\n')[0]);
-  if (from === null) return null;
-  const tailStart = Math.max(0, size - TAIL_BYTES);
-  const lines = readSlice(file, tailStart, size - tailStart).split('\n');
-  // A primeira linha do trecho final pode estar cortada; a última pode estar incompleta (gravando).
-  if (tailStart > 0) lines.shift();
-  let to = from;
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i];
-    if (!line.endsWith('}')) continue;
-    const at = atOf(line);
-    if (at !== null) {
-      to = Math.max(from, at);
-      break;
-    }
-  }
-  return { day, bytes: size, from, to };
-}
-
-/** Dias gravados, do mais recente para o mais antigo. Nunca lança (pasta ausente = nenhum dia). */
-export function listTimelineDays(dir: string): TimelineDayInfo[] {
-  let names: string[];
-  try {
-    names = readdirSync(dir);
-  } catch {
-    return [];
-  }
-  const out: TimelineDayInfo[] = [];
-  for (const name of names) {
-    const day = FILE_RE.exec(name)?.[1];
-    if (!day || !isDayKey(day)) continue;
-    const file = join(dir, name);
-    try {
-      const st = statSync(file);
-      if (!st.isFile()) continue;
-      const hit = cache.get(file);
-      let info = hit && hit.size === st.size && hit.mtimeMs === st.mtimeMs ? hit.info : undefined;
-      if (info === undefined) {
-        info = summarize(file, day, st.size);
-        cache.set(file, { size: st.size, mtimeMs: st.mtimeMs, info });
-      }
-      if (info) out.push(info);
-    } catch {
-      // arquivo sumiu ou ilegível: fica de fora
-    }
-  }
-  return out.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
 }
