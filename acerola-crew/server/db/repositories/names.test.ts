@@ -127,6 +127,26 @@ describe.skipIf(!adminUrl)('names and rooms in Postgres', () => {
     }
   });
 
+  it('imports from every folder it is given (the data folder and ~/.crew), and a folder that is missing or repeated is harmless', async () => {
+    const data = mkdtempSync(join(tmpdir(), 'crew-import-data-'));
+    const home = mkdtempSync(join(tmpdir(), 'crew-import-home-'));
+    try {
+      writeFileSync(join(data, 'rooms.json'), JSON.stringify({ version: 1, aliases: { '/p/web': 'Web' } }));
+      writeFileSync(join(home, 'names.json'), JSON.stringify({ version: 1, names: { s9: { name: 'Nina', look: 'f', seed: 9, at: 1_700_000_000_000 } } }));
+
+      const result = await importLegacyFiles(database.db, [data, join(home, 'nao-existe'), home, data]);
+      expect(result).toEqual({ names: 1, characters: 0, aliases: 1, statsDays: 0, timelineDays: 0 });
+      expect(existsSync(join(data, 'rooms.json.imported'))).toBe(true);
+      expect(existsSync(join(home, 'names.json.imported'))).toBe(true);
+      const names = new NameStore(new PgNamesStorage(database.db));
+      await names.load();
+      expect(names.get('s9')).toEqual({ name: 'Nina', look: 'f' });
+    } finally {
+      rmSync(data, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it('leaves an unreadable file where it is', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'crew-import-'));
     try {

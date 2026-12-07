@@ -1,9 +1,10 @@
 // Configuração da fonte do OpenCode (parseOpenCodeConfig): ligada só com a URL, senha por arquivo ou variável.
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseOpenCodeConfig } from './config';
+import { findRoot, loadConfig, parseOpenCodeConfig } from './config';
 
 let dirs: string[] = [];
 afterEach(() => {
@@ -58,5 +59,55 @@ describe('parseOpenCodeConfig', () => {
       expect(r.config, url).toBeUndefined();
       expect(r.warning, url).toContain('CREW_OPENCODE_URL recusada');
     }
+  });
+});
+
+describe('findRoot', () => {
+  const pkg = (dir: string, name: string) => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version: '1.2.3' }));
+  };
+
+  it('finds the project from the source folder and from the compiled bundle (dist/server)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'crew-root-'));
+    dirs.push(root);
+    pkg(root, 'acerola-crew');
+    mkdirSync(join(root, 'dist', 'server'), { recursive: true });
+    mkdirSync(join(root, 'server'), { recursive: true });
+    expect(findRoot(join(root, 'server'))).toBe(root);
+    // The compiled server lives two levels down; the fallback ('..') would stop at dist/ and the page would not be served.
+    expect(findRoot(join(root, 'dist', 'server'))).toBe(root);
+  });
+
+  it('still knows the package by the name it had before the rename', () => {
+    const root = mkdtempSync(join(tmpdir(), 'crew-root-'));
+    dirs.push(root);
+    pkg(root, 'crew');
+    mkdirSync(join(root, 'dist', 'server'), { recursive: true });
+    expect(findRoot(join(root, 'dist', 'server'))).toBe(root);
+  });
+
+  it('finds this very repository from here: the name in package.json is one the code looks for', () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    expect(findRoot(here)).toBe(resolve(here, '..'));
+    expect(JSON.parse(readFileSync(join(resolve(here, '..'), 'package.json'), 'utf8')).name).toMatch(/^(acerola-)?crew$/);
+  });
+});
+
+describe('where the app keeps its files', () => {
+  it('outside Docker: <repo>/data/app, with ~/.crew still read for files from earlier versions', () => {
+    const c = loadConfig({ HOME: '/home/ana', CREW_IN_DOCKER: '0' }, []);
+    expect(c.dataDir).toBe(resolve(c.rootDir, '..', 'data', 'app'));
+    expect(c.legacyDirs).toEqual([join('/home/ana', '.crew')]);
+  });
+
+  it('in Docker: /data, and no home to look in', () => {
+    const c = loadConfig({ HOME: '/root', CREW_IN_DOCKER: '1' }, []);
+    expect(c.dataDir).toBe(resolve('/data'));
+    expect(c.legacyDirs).toEqual([]);
+  });
+
+  it('CREW_DATA_DIR wins', () => {
+    expect(loadConfig({ HOME: '/home/ana', CREW_IN_DOCKER: '0', CREW_DATA_DIR: '/srv/crew' }, []).dataDir).toBe(resolve('/srv/crew'));
   });
 });

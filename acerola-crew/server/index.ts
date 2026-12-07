@@ -75,7 +75,7 @@ const database = await connectDatabase(config.databaseUrl).catch((err: Error) =>
 const startedAt = Date.now();
 
 // What the app kept in JSON files before the database existed is imported once, then the stores read from Postgres.
-await importLegacyFiles(database.db, config.dataDir);
+await importLegacyFiles(database.db, [config.dataDir, ...config.legacyDirs]);
 const names = new NameStore(new PgNamesStorage(database.db));
 await names.load();
 // Nomes de sala escolhidos pelo usuário (botão direito > Renomear).
@@ -157,7 +157,7 @@ late.agents = agents;
 const hub = new Hub(office, {
   canAnswer: (req) => isLoopbackHost(req.headers.host),
 });
-// "Meu dia": amostra o escritório a cada segundo e persiste em <dataDir>/stats/ (ver history/daystats.ts).
+// "Meu dia": amostra o escritório a cada segundo e persiste no banco (ver history/daystats.ts).
 const stats = new DayStatsService({ storage: new PgDayStatsStorage(database.db), snapshot: () => hub.current() });
 await stats.load();
 // Terminal: só existe com bind local (ver terminalOffReason em config.ts).

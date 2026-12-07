@@ -2,7 +2,7 @@
 // (server/history/timeline.ts) e reconstrução do estado, usada pelo player do cliente.
 // Código puro: sem APIs de Node nem de DOM.
 //
-// Arquivo: <dataDir>/timeline/AAAA-MM-DD.jsonl (dia local do servidor), um registro JSON por linha:
+// Dia: os registros do dia local do servidor (history.timeline_frames no banco; a rota entrega um registro JSON por linha):
 //   {"t":"k",...}    keyframe: o estado completo (salas, agentes e contas);
 //   {"t":"d",...}    delta: só o que mudou desde o registro anterior;
 //   {"t":"end",...}  o servidor parou (ou o dia chegou ao limite de tamanho).

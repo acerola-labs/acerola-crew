@@ -447,7 +447,7 @@ export class DayData {
   }
 }
 
-/** Formato do arquivo `${dataDir}/stats/AAAA-MM-DD.json` (listas em vez de objetos: chaves livres viram dados, nunca protótipo). */
+/** Um dia como o armazenamento o troca com o serviço (listas em vez de objetos: chaves livres viram dados, nunca protótipo). Era o formato do arquivo `stats/AAAA-MM-DD.json`. */
 export interface StatsDayFile {
   version: 1;
   day: string;

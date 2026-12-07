@@ -37,7 +37,23 @@ async function importFile(file: string, step: (text: string) => Promise<void>): 
   }
 }
 
-export async function importLegacyFiles(db: Db, dataDir: string): Promise<ImportResult> {
+/**
+ * Imports what the folders hold from earlier versions. Pass every place those files may be: the data folder and, outside
+ * Docker, ~/.crew (where the app kept them before the data folder moved). A folder that does not exist is skipped.
+ */
+export async function importLegacyFiles(db: Db, dirs: string | readonly string[]): Promise<ImportResult> {
+  const total: ImportResult = { names: 0, characters: 0, aliases: 0, statsDays: 0, timelineDays: 0 };
+  for (const dir of new Set(typeof dirs === 'string' ? [dirs] : dirs)) {
+    const r = await importFrom(db, dir);
+    for (const key of Object.keys(total) as Array<keyof ImportResult>) total[key] += r[key];
+  }
+  if (total.names || total.characters || total.aliases || total.statsDays || total.timelineDays) {
+    log.info(`imported ${total.names} names, ${total.characters} room characters, ${total.aliases} room names, ${total.statsDays} days of statistics and ${total.timelineDays} days of timeline from the old JSON files.`);
+  }
+  return total;
+}
+
+async function importFrom(db: Db, dataDir: string): Promise<ImportResult> {
   const result: ImportResult = { names: 0, characters: 0, aliases: 0, statsDays: 0, timelineDays: 0 };
 
   await importFile(join(dataDir, 'names.json'), async (text) => {
@@ -95,8 +111,5 @@ export async function importLegacyFiles(db: Db, dataDir: string): Promise<Import
     if (imported) result.timelineDays++;
   }
 
-  if (result.names || result.characters || result.aliases || result.statsDays || result.timelineDays) {
-    log.info(`imported ${result.names} names, ${result.characters} room characters, ${result.aliases} room names, ${result.statsDays} days of statistics and ${result.timelineDays} days of timeline from the old JSON files.`);
-  }
   return result;
 }
