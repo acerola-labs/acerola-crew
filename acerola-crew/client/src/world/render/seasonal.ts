@@ -19,6 +19,11 @@ function prop(kind: SeasonalProp): Sprite {
   return sprite;
 }
 
+/** The color of the ground outside the building in a seasonal theme (snow, murky autumn grass); undefined keeps the plain grass. */
+export function seasonalGroundTint(theme: SeasonalTheme): string | undefined {
+  return theme === 'christmas' ? '#e4edf6' : theme === 'halloween' ? '#56604a' : undefined;
+}
+
 export function seasonalCostume(theme: SeasonalTheme, seed: number): CharacterFrameRequest['costume'] {
   if (theme === 'christmas') return 'santa';
   if (theme === 'halloween') return (['witch', 'pumpkin', 'vampire'] as const)[(seed >>> 0) % 3];
@@ -179,6 +184,53 @@ export function drawSeasonalWindow(ctx: CanvasRenderingContext2D, theme: Seasona
     const x = ((seed >>> 0) + i * 17) % Math.max(1, Math.floor(glass.w));
     const y = (Math.floor(now / 180) + i * 11) % Math.max(1, Math.floor(glass.h));
     ctx.fillRect(Math.floor(glass.x + x), Math.floor(glass.y + y), 1, 1);
+  }
+  ctx.restore();
+}
+
+/** Deterministic pseudo-random number in [0, 1) for particle `index`, with `salt` to get independent values from the same index. */
+function particleRandom(index: number, salt: number): number {
+  return (hash32(`${index}:${salt}`) % 100000) / 100000;
+}
+
+/**
+ * Weather and critters over the outdoor map: snow drifting down at Christmas, fireflies pulsing among the trees at Halloween.
+ * Painted in world coordinates over the part of the map on screen, above the night darkness (so the flakes stay white), and never inside the building.
+ */
+export function drawSeasonalAmbient(
+  ctx: CanvasRenderingContext2D,
+  theme: SeasonalTheme,
+  view: { x: number; y: number; w: number; h: number; scale: number },
+  indoors: { x: number; y: number; w: number; h: number },
+  now: number,
+): void {
+  if (theme === 'none') return;
+  // Zoomed out, a 1px speck is less than a screen pixel: grow the specks with the zoom and keep roughly the same density on screen.
+  const speck = Math.max(1, Math.round(1.5 / view.scale));
+  const count = Math.min(700, Math.round((view.w * view.h) / (900 * speck * speck)));
+  ctx.save();
+  // Everything but the building: a clip with the whole view and the building outline, filled by the even-odd rule.
+  ctx.beginPath();
+  ctx.rect(view.x, view.y, view.w, view.h);
+  ctx.rect(indoors.x, indoors.y, indoors.w, indoors.h);
+  ctx.clip('evenodd');
+  for (let index = 0; index < count; index++) {
+    const baseX = particleRandom(index, 1) * view.w;
+    const baseY = particleRandom(index, 2) * view.h;
+    const speed = 10 + particleRandom(index, 3) * 16;
+    if (theme === 'christmas') {
+      const x = view.x + ((baseX + Math.sin(now / 1100 + index) * 7 + view.w) % view.w);
+      const y = view.y + ((baseY + (now / 1000) * speed) % view.h);
+      ctx.fillStyle = particleRandom(index, 4) < 0.25 ? 'rgba(255,255,255,0.95)' : 'rgba(235,244,255,0.75)';
+      const size = particleRandom(index, 5) < 0.2 ? speck * 2 : speck;
+      ctx.fillRect(Math.round(x), Math.round(y), size, size);
+    } else if (index % 3 === 0) {
+      const x = view.x + baseX + Math.sin(now / 1600 + index) * 10;
+      const y = view.y + baseY + Math.cos(now / 1900 + index * 1.3) * 8;
+      const glow = Math.sin(now / 520 + index * 2.1) ** 2;
+      ctx.fillStyle = `rgba(255,179,71,${(0.25 + glow * 0.7).toFixed(2)})`;
+      ctx.fillRect(Math.round(x), Math.round(y), speck * 2, speck * 2);
+    }
   }
   ctx.restore();
 }

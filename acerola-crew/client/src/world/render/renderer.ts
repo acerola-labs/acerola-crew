@@ -22,7 +22,7 @@ import { Lighting } from './lighting';
 import { Particles } from './particles';
 import { carSprite, propSprite, shadowSprite } from './props';
 import { countBadge, fallbackIcon } from './shell-sprites';
-import { decorateElevator, drawSeasonalLights, drawSeasonalWindow, seasonalCostume, seasonalFurniture } from './seasonal';
+import { decorateElevator, drawSeasonalAmbient, drawSeasonalLights, drawSeasonalWindow, seasonalCostume, seasonalFurniture, seasonalGroundTint } from './seasonal';
 import { buildAreaVis, furnitureSprites, opaqueBounds, paintShell, toWallVis, WALL_MARGIN, wallItemOrigin, wallSprites, type AreaVis, type FurnVis, type WallVis } from './scene';
 
 const enum K {
@@ -233,7 +233,9 @@ export class Renderer {
     const ctx = c.getContext('2d')!;
     ctx.imageSmoothingEnabled = false;
     ctx.translate(-this.baseX, -this.baseY);
-    paintShell(this.art, ctx, this.exterior.floors, []);
+    const ground = seasonalGroundTint(this.theme);
+    const floors = this.exterior.floors.map((patch) => (patch.kind === 'grass' && ground ? { ...patch, tint: ground } : patch));
+    paintShell(this.art, ctx, floors, []);
     // faixas da rua
     const ly = this.exterior.streetY + Math.round(this.exterior.streetH / 2) - 1;
     ctx.fillStyle = 'rgba(255,236,170,0.75)';
@@ -305,7 +307,7 @@ export class Renderer {
     const split = (BUILDING_H + 1) * TILE;
     const layered = (this.layered = layerProps(this.exterior.props, (p) => {
       if (p.kind === 'paving') return { x: p.x, y: p.y, w: 2 * TILE, h: 2 * TILE };
-      const sp = propSprite(p);
+      const sp = propSprite(p, this.theme);
       return { x: p.x - sp.ax, y: p.y - sp.ay, w: sp.canvas.width, h: sp.canvas.height };
     }));
     const mk = (front: boolean): HTMLCanvasElement => {
@@ -319,7 +321,7 @@ export class Renderer {
       const list = this.exterior.props.filter((p) => layered.has(p) && p.y >= split === front);
       list.sort((a, z) => a.y - z.y);
       for (const p of list) {
-        const sp = propSprite(p);
+        const sp = propSprite(p, this.theme);
         ctx.drawImage(sp.canvas, Math.round(p.x - sp.ax), Math.round(p.y - sp.ay));
       }
       return c;
@@ -638,6 +640,9 @@ export class Renderer {
         drawSeasonalLights(ctx, this.theme, vis.layout, vis.room ? vis.room.light(now) : 1);
       }
     }
+    // clima da estação (neve, vaga-lumes) por cima da escuridão, só fora do prédio
+    const building = { x: 0, y: 0, w: this.sim.building.cols * COL_W * TILE, h: BUILDING_H * TILE };
+    drawSeasonalAmbient(ctx, this.theme, { x: vx0, y: vy0, w: vx1 - vx0, h: vy1 - vy0, scale }, building, now);
     // giroflex e balão "!" do alarme de CI (brilham também no escuro)
     this.roomFx.drawLights(ctx, this.sim, this.heads, now, view);
 
@@ -1339,7 +1344,7 @@ export class Renderer {
       this.ctx.globalAlpha = 1;
       return;
     }
-    const s = propSprite(prop);
+    const s = propSprite(prop, this.theme);
     if (alpha < 1) this.ctx.globalAlpha = alpha;
     this.ctx.drawImage(s.canvas, Math.round(prop.x - s.ax), Math.round(prop.y - s.ay));
     this.ctx.globalAlpha = 1;

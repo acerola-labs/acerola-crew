@@ -29,6 +29,35 @@ export interface SlotShell {
   props: ExteriorProp[];
 }
 
+/** Tiles between one tree of the forest and the next, on average: close enough that the crowns touch and nothing but the clearings shows. */
+const FOREST_SPACING = 2.4;
+
+/** Whether a tile must stay free of forest: the building with its gardens, the street and its sidewalks, and the entrance path. */
+function isClearing(tileX: number, tileY: number, buildingW: number): boolean {
+  const inBuilding = tileX >= -1 && tileX <= buildingW + 1 && tileY >= -1 && tileY <= BUILDING_H + 1;
+  const inStreet = tileY >= BUILDING_H + 1 && tileY <= BUILDING_H + 11;
+  const inEntrance = tileX >= -8 && tileX <= 1 && tileY >= CORRIDOR_Y - 2 && tileY <= BUILDING_H + 2;
+  return inBuilding || inStreet || inEntrance;
+}
+
+/**
+ * Plants the forest: trees (some pines) on a jittered grid over the whole map, with a bush now and then between them, everywhere
+ * except the clearings. Deterministic: the same building always grows the same forest.
+ */
+function fillWithForest(props: ExteriorProp[], bounds: TileRect, buildingW: number, rng: () => number): void {
+  for (let tileY = bounds.y; tileY < bounds.y + bounds.h; tileY += FOREST_SPACING) {
+    // Every other row is shifted half a step so the trees do not line up in columns.
+    const shift = Math.round((tileY - bounds.y) / FOREST_SPACING) % 2 ? FOREST_SPACING / 2 : 0;
+    for (let tileX = bounds.x + shift; tileX < bounds.x + bounds.w; tileX += FOREST_SPACING) {
+      const x = tileX + (rng() - 0.5) * 1.4;
+      const y = tileY + (rng() - 0.5) * 1.4;
+      if (isClearing(Math.round(x), Math.round(y), buildingW)) continue;
+      props.push({ kind: rng() < 0.3 ? 'pine' : 'tree', x: Math.round(x * TILE), y: Math.round(y * TILE), seed: Math.floor(rng() * 1e9) });
+      if (rng() < 0.3) props.push({ kind: 'bush', x: Math.round((x + 1.2) * TILE), y: Math.round((y + 0.6) * TILE), seed: Math.floor(rng() * 1e9) });
+    }
+  }
+}
+
 export function layoutExterior(cols: number): ExteriorLayout {
   const w = cols * COL_W;
   const bounds: TileRect = { x: -EXT_WEST, y: -EXT_NORTH, w: w + EXT_WEST + EXT_EAST, h: BUILDING_H + EXT_NORTH + EXT_SOUTH };
@@ -52,31 +81,6 @@ export function layoutExterior(cols: number): ExteriorLayout {
     props.push({ kind: rng() < 0.25 ? 'pine' : 'tree', x: px(x) + Math.floor(rng() * 8), y: px(-3) - Math.floor(rng() * 20), seed: Math.floor(rng() * 1e9) });
     if (rng() < 0.6) props.push({ kind: 'bush', x: px(x + 2), y: px(-1) - 2, seed: Math.floor(rng() * 1e9) });
   }
-  // bosque ao norte: fileiras irregulares cada vez mais esparsas
-  for (const [row, gap] of [
-    [-6, 5],
-    [-10, 6],
-    [-14, 8],
-    [-18, 8],
-    [-22, 8],
-    [-26, 8],
-    [-30, 8],
-    [-34, 8],
-  ] as const) {
-    for (let x = bounds.x + 2; x < bounds.x + bounds.w - 1; x += gap + Math.floor(rng() * 4)) {
-      props.push({ kind: rng() < 0.3 ? 'pine' : 'tree', x: px(x) + Math.floor(rng() * 8), y: px(row) - Math.floor(rng() * 12), seed: Math.floor(rng() * 1e9) });
-    }
-  }
-  for (const side of [-1, 1]) {
-    for (const band of [0, 7, 13, 19, 25, 31, 37, 43, 49]) {
-      const baseX = side < 0 ? -6 - band : w + 4 + band;
-      for (let y = 1; y < BUILDING_H; y += 3 + Math.floor(rng() * 3)) {
-        if (side < 0 && band === 0 && y >= CORRIDOR_Y - 1 && y <= south + 1) continue;
-        props.push({ kind: rng() < 0.3 ? 'pine' : 'tree', x: px(baseX + Math.floor(rng() * 5)), y: px(y + 1), seed: Math.floor(rng() * 1e9) });
-        if (band === 0 && rng() < 0.5) props.push({ kind: 'bush', x: px(side < 0 ? -2 : w + 1), y: px(y + 2), seed: Math.floor(rng() * 1e9) });
-      }
-    }
-  }
   // cerca viva + flores ao longo da fachada sul e postes na calçada; diante de cada slot de
   // projeto, o trecho do caminho do jardim só tem cerca quando há sala ali
   for (let x = 0; x < w; x += 2) {
@@ -88,12 +92,7 @@ export function layoutExterior(cols: number): ExteriorLayout {
   for (let x = bounds.x + 4; x < bounds.x + bounds.w; x += 10) {
     props.push({ kind: 'lamp', x: px(x), y: px(south + 3) + 6, seed: x });
   }
-  for (const row of [13, 17, 21, 25, 29, 33, 37, 41]) {
-    for (let x = bounds.x + 3; x < bounds.x + bounds.w - 2; x += 6 + Math.floor(rng() * 5)) {
-      props.push({ kind: rng() < 0.2 ? 'pine' : 'tree', x: px(x) + Math.floor(rng() * 10), y: px(south + row) + Math.floor(rng() * 10), seed: Math.floor(rng() * 1e9) });
-      if (rng() < 0.3) props.push({ kind: 'bush', x: px(x + 3), y: px(south + row + 1), seed: Math.floor(rng() * 1e9) });
-    }
-  }
+  fillWithForest(props, bounds, w, rng);
   props.push({ kind: 'bench', x: px(-4), y: px(CORRIDOR_Y + 3) + 6, seed: 1 });
   // totem com a marca na entrada principal (oeste)
   props.push({ kind: 'totem', x: px(-3) + 6, y: px(CORRIDOR_Y + 1), seed: 2 });
