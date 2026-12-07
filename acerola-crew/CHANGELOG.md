@@ -8,7 +8,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 [versionamento semântico](https://semver.org/lang/pt-BR/): correção sobe o último número (0.2.**1**), novidade sobe o
 do meio (0.**3**.0).
 
+A tag `vX.Y.Z` que o `npm run release` cria também dispara o workflow `.github/workflows/image.yml`, que publica a imagem
+pública `ghcr.io/acerola-labs/acerola-crew:X.Y.Z` (amd64 e arm64) para quem quiser rodar o Crew no Docker.
+
 ## [Não lançado]
+
+### Adicionado
+
+- **Imagem pública no GHCR.** Cada versão sai também como `ghcr.io/acerola-labs/acerola-crew:X.Y.Z`, para amd64 e
+  arm64, montada do mesmo `dockerfile` de `.config/docker/`.
 
 ## [1.0.6] - 2026-12-05
 
