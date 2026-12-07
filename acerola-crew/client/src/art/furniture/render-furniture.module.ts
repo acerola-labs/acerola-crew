@@ -1,12 +1,12 @@
-// Despacho dos móveis por kind (puro). Cada combinação (kind, variant, state, variação) é gerada uma
-// vez e guardada em cache por quem chama (ver art/art.module.ts).
+// Furniture dispatch by kind (pure). Each combination (kind, variant, state, variation) is generated once
+// and cached by the caller (see art/art.module.ts).
 import { FURNITURE, type FurnitureKind } from '../api.type';
 import { trim, type BufFurniture } from '../core/sprite.util';
-import * as C from './common.util';
-import * as O from './office.util';
-import * as W from './wall.util';
+import * as common from './common.util';
+import * as office from './office.util';
+import * as wall from './wall.util';
 
-/** Quantas variações de detalhes (seed) cada kind tem; os demais ignoram a seed. */
+/** How many detail variations (seed) each kind has; the others ignore the seed. */
 export const SEED_VARIATIONS: Partial<Record<FurnitureKind, number>> = {
   desk: 6,
   desk_back: 4,
@@ -20,117 +20,78 @@ export const SEED_VARIATIONS: Partial<Record<FurnitureKind, number>> = {
   plant_tall: 3,
 };
 
-/** Normaliza variante/estado para valores válidos do catálogo. */
-export function normalizeFurniture(kind: FurnitureKind, variant?: string, state?: number, seed?: number): { variant: string | undefined; state: number; vseed: number } {
+/** Normalised furniture options: a valid variant, a state in range and the detail seed. */
+export interface NormalizedFurniture {
+  variant: string | undefined;
+  state: number;
+  vseed: number;
+}
+
+/** Normalises variant/state/seed to valid values of the catalogue. */
+export function normalizeFurniture(kind: FurnitureKind, variant?: string, state?: number, seed?: number): NormalizedFurniture {
   const def = FURNITURE[kind];
-  const v = def.variants ? (variant && def.variants.includes(variant) ? variant : def.variants[0]) : undefined;
+  const normalizedVariant = def.variants ? (variant && def.variants.includes(variant) ? variant : def.variants[0]) : undefined;
   const states = def.states ?? 1;
-  const st = Math.max(0, Math.min(states - 1, Math.floor(state ?? 0)));
-  const n = SEED_VARIATIONS[kind] ?? 1;
-  const vseed = n > 1 ? (((Math.floor(seed ?? 0) % n) + n) % n) : 0;
-  return { variant: v, state: st, vseed };
+  const normalizedState = Math.max(0, Math.min(states - 1, Math.floor(state ?? 0)));
+  const variations = SEED_VARIATIONS[kind] ?? 1;
+  const vseed = variations > 1 ? ((Math.floor(seed ?? 0) % variations) + variations) % variations : 0;
+  return { variant: normalizedVariant, state: normalizedState, vseed };
 }
 
-function build(kind: FurnitureKind, variant: string | undefined, state: number, seed: number): BufFurniture {
-  switch (kind) {
-    case 'desk':
-      return O.desk(variant, seed);
-    case 'desk_back':
-      return O.deskBack(variant, seed);
-    case 'office_chair':
-      return O.officeChair(variant);
-    case 'office_chair_front':
-      return O.officeChairFront(variant);
-    case 'bookshelf':
-      return O.bookshelf(seed);
-    case 'filing_cabinet':
-      return O.filingCabinet();
-    case 'printer':
-      return O.printer();
-    case 'trash_bin':
-      return O.trashBin();
-    case 'plant_small':
-      return O.plantSmall(variant, seed);
-    case 'plant_tall':
-      return O.plantTall(variant, seed);
-    case 'glass_partition':
-      return O.glassPartition(variant);
-    case 'binder_shelf':
-      return O.binderShelf(seed);
-    case 'meeting_table':
-      return O.meetingTable(seed);
-    case 'stool':
-      return O.stool();
-    case 'floor_lamp':
-      return O.floorLamp();
-    case 'water_cooler':
-      return O.waterCooler();
-    case 'whiteboard':
-      return W.whiteboard();
-    case 'window':
-      return W.windowItem();
-    case 'clock':
-      return W.clock();
-    case 'poster':
-      return W.poster(variant);
-    case 'painting':
-      return W.painting(seed);
-    case 'tv':
-      return W.tv();
-    case 'light_switch':
-      return W.lightSwitch(variant);
-    case 'elevator':
-      return W.elevator(state);
-    case 'door_frame':
-      return W.doorFrame();
-    case 'sign':
-      return W.sign();
-    case 'mirror':
-      return W.mirror();
-    case 'shelf_wall':
-      return W.shelfWall(seed);
-    case 'counter':
-      return C.counter(variant);
-    case 'counter_sink':
-      return C.counterSink();
-    case 'coffee_machine':
-      return C.coffeeMachine(state);
-    case 'microwave':
-      return C.microwave();
-    case 'fridge':
-      return C.fridge();
-    case 'vending_machine':
-      return C.vendingMachine();
-    case 'cafe_table':
-      return C.cafeTable();
-    case 'cafe_chair':
-      return C.cafeChair(variant);
-    case 'sofa':
-      return C.sofa(variant);
-    case 'armchair':
-      return C.armchair(variant);
-    case 'coffee_table':
-      return C.coffeeTable(seed);
-    case 'pingpong_table':
-      return C.pingpongTable();
-    case 'beanbag':
-      return C.beanbag(variant);
-    case 'arcade':
-      return C.arcade();
-    case 'toilet_stall':
-      return C.toiletStall(state);
-    case 'sink':
-      return C.sink();
-    case 'reception_desk':
-      return C.receptionDesk(seed);
-    case 'bench':
-      return C.bench();
-  }
-}
+/** Builds the sprites of one furniture kind from its normalised options. */
+type FurnitureBuilder = (options: NormalizedFurniture) => BufFurniture;
 
-/** Gera os sprites (em buffer) de um móvel, recortados ao conteúdo. */
+const BUILDERS: Readonly<Record<FurnitureKind, FurnitureBuilder>> = {
+  desk: (options) => office.desk(options.variant, options.vseed),
+  desk_back: (options) => office.deskBack(options.variant, options.vseed),
+  office_chair: (options) => office.officeChair(options.variant),
+  office_chair_front: (options) => office.officeChairFront(options.variant),
+  bookshelf: (options) => office.bookshelf(options.vseed),
+  filing_cabinet: () => office.filingCabinet(),
+  printer: () => office.printer(),
+  trash_bin: () => office.trashBin(),
+  plant_small: (options) => office.plantSmall(options.variant, options.vseed),
+  plant_tall: (options) => office.plantTall(options.variant, options.vseed),
+  glass_partition: (options) => office.glassPartition(options.variant),
+  binder_shelf: (options) => office.binderShelf(options.vseed),
+  meeting_table: (options) => office.meetingTable(options.vseed),
+  stool: () => office.stool(),
+  floor_lamp: () => office.floorLamp(),
+  water_cooler: () => office.waterCooler(),
+  whiteboard: () => wall.whiteboard(),
+  window: () => wall.windowItem(),
+  clock: () => wall.clock(),
+  poster: (options) => wall.poster(options.variant),
+  painting: (options) => wall.painting(options.vseed),
+  tv: () => wall.television(),
+  light_switch: (options) => wall.lightSwitch(options.variant),
+  elevator: (options) => wall.elevator(options.state),
+  door_frame: () => wall.doorFrame(),
+  sign: () => wall.sign(),
+  mirror: () => wall.mirror(),
+  shelf_wall: (options) => wall.shelfWall(options.vseed),
+  counter: (options) => common.counter(options.variant),
+  counter_sink: () => common.counterSink(),
+  coffee_machine: (options) => common.coffeeMachine(options.state),
+  microwave: () => common.microwave(),
+  fridge: () => common.fridge(),
+  vending_machine: () => common.vendingMachine(),
+  cafe_table: () => common.cafeTable(),
+  cafe_chair: (options) => common.cafeChair(options.variant),
+  sofa: (options) => common.sofa(options.variant),
+  armchair: (options) => common.armchair(options.variant),
+  coffee_table: (options) => common.coffeeTable(options.vseed),
+  pingpong_table: () => common.pingpongTable(),
+  beanbag: (options) => common.beanbag(options.variant),
+  arcade: () => common.arcade(),
+  toilet_stall: (options) => common.toiletStall(options.state),
+  sink: () => common.sink(),
+  reception_desk: (options) => common.receptionDesk(options.vseed),
+  bench: () => common.bench(),
+};
+
+/** Generates the sprites (in buffers) of a piece of furniture, trimmed to their content. */
 export function renderFurniture(kind: FurnitureKind, variant?: string, state?: number, seed?: number): BufFurniture {
-  const n = normalizeFurniture(kind, variant, state, seed);
-  const f = build(kind, n.variant, n.state, n.vseed);
-  return { base: trim(f.base), front: f.front ? trim(f.front) : undefined };
+  const furniture = BUILDERS[kind](normalizeFurniture(kind, variant, state, seed));
+  return { base: trim(furniture.base), front: furniture.front ? trim(furniture.front) : undefined };
 }

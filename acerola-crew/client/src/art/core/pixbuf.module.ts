@@ -1,16 +1,48 @@
-// Buffer de pixels RGBA puro (sem DOM): toda a arte é composta aqui e só no fim vira canvas.
-// Isso permite gerar sprites (e testá-los) em Node, contornar sem getImageData e manter o
-// desenho determinístico.
-import { outlineFor, parseColor, type RGBA } from './color.module';
+// Pure RGBA pixel buffer (no DOM): all the art is composed here and only turned into a canvas at the very end. That lets sprites be
+// generated (and tested) in Node, lets outlines be traced without getImageData, and keeps the drawing deterministic.
+import { parseColor, type RGBA } from './color.module';
+import { blendOver, blendUnder, pixelIndex } from './pixbuf-blend.util';
+import { outlineSolidPixels, type PixelRegion } from './pixbuf-outline.util';
 
-/** Paleta de um template ASCII: caractere -> cor (ausente/undefined = não desenha). */
+/** Palette of an ASCII template: character -> color (a missing or undefined entry draws nothing). */
 export type Palette = Readonly<Record<string, string | undefined>>;
 
+/** Default contact shadow: a dark gray-blue at low opacity, denser (by this factor) in the core of the ellipse. */
+const SHADOW_COLOR = '#1c2034';
+const SHADOW_ALPHA = 0.22;
+const SHADOW_CORE_BOOST = 1.35;
+/** Squared distance (0 = center, 1 = edge) under which a shadow pixel belongs to the dense core. */
+const SHADOW_CORE_DISTANCE = 0.45;
+const CHANNELS = 4;
+
+/** An ellipse by its center and radii (half pixels allowed). */
+interface Ellipse {
+  cx: number;
+  cy: number;
+  radiusX: number;
+  radiusY: number;
+}
+
+/** Visits every pixel whose center falls inside the ellipse, with its squared normalized distance from the center (0..1). */
+function forEachInEllipse(ellipse: Ellipse, visit: (x: number, y: number, distance: number) => void): void {
+  const { cx, cy, radiusX, radiusY } = ellipse;
+  for (let y = Math.floor(cy - radiusY); y <= Math.ceil(cy + radiusY); y++) {
+    for (let x = Math.floor(cx - radiusX); x <= Math.ceil(cx + radiusX); x++) {
+      const normalizedX = (x + 0.5 - cx) / radiusX;
+      const normalizedY = (y + 0.5 - cy) / radiusY;
+      const distance = normalizedX * normalizedX + normalizedY * normalizedY;
+      if (distance <= 1) visit(x, y, distance);
+    }
+  }
+}
+
+/** An RGBA pixel buffer with the drawing primitives the pixel art is built from. */
 export class PixelBuf {
+  /** The RGBA bytes, row by row. */
   readonly data: Uint8ClampedArray<ArrayBuffer>;
   /**
-   * Origem de desenho: todas as operações de pintura (set, rect, stamp, draw, shadow...) somam
-   * (ox, oy). Operações globais (outline, bounds, crop) usam coordenadas absolutas.
+   * Drawing origin: every painting operation (set, rect, stamp, draw, shadow...) adds (ox, oy). Global operations (outline,
+   * bounds, crop) use absolute coordinates.
    */
   ox = 0;
   oy = 0;
@@ -19,285 +51,208 @@ export class PixelBuf {
     readonly w: number,
     readonly h: number,
   ) {
-    this.data = new Uint8ClampedArray(w * h * 4);
+    this.data = new Uint8ClampedArray(w * h * CHANNELS);
   }
 
+  /** Whether the absolute coordinates fall inside the buffer. */
   inside(x: number, y: number): boolean {
     return x >= 0 && y >= 0 && x < this.w && y < this.h;
   }
 
+  /** Alpha (0-255) of the pixel at (x, y) relative to the origin; 0 outside the buffer. */
   alpha(x: number, y: number): number {
-    const xi = x + this.ox;
-    const yi = y + this.oy;
-    if (!this.inside(xi, yi)) return 0;
-    return this.data[(yi * this.w + xi) * 4 + 3];
+    const absoluteX = x + this.ox;
+    const absoluteY = y + this.oy;
+    if (!this.inside(absoluteX, absoluteY)) return 0;
+    return this.data[pixelIndex(absoluteX, absoluteY, this.w) + 3];
   }
 
-  /** Pinta um pixel; cores com alfa < 1 são compostas por cima (source-over). */
-  set(x: number, y: number, c: string | undefined): void {
-    if (!c) return;
-    const xi = Math.floor(x) + this.ox;
-    const yi = Math.floor(y) + this.oy;
-    if (!this.inside(xi, yi)) return;
-    const [r, g, b, a] = parseColor(c);
-    this.blend(xi, yi, r, g, b, a);
+  /** Paints one pixel; colors with alpha < 1 are composed on top (source-over). */
+  set(x: number, y: number, color: string | undefined): void {
+    if (!color) return;
+    const absoluteX = Math.floor(x) + this.ox;
+    const absoluteY = Math.floor(y) + this.oy;
+    if (!this.inside(absoluteX, absoluteY)) return;
+    blendOver(this.data, pixelIndex(absoluteX, absoluteY, this.w), parseColor(color));
   }
 
-  /** Escrita rápida de cor opaca já convertida (sem parse nem mistura); respeita a origem. */
-  put(x: number, y: number, c: RGBA): void {
-    const xi = x + this.ox;
-    const yi = y + this.oy;
-    if (xi < 0 || yi < 0 || xi >= this.w || yi >= this.h) return;
-    const i = (yi * this.w + xi) * 4;
-    this.data[i] = c[0];
-    this.data[i + 1] = c[1];
-    this.data[i + 2] = c[2];
-    this.data[i + 3] = c[3];
+  /** Fast write of an already converted opaque color (no parsing, no blending); honors the origin. */
+  put(x: number, y: number, color: RGBA): void {
+    const absoluteX = x + this.ox;
+    const absoluteY = y + this.oy;
+    if (!this.inside(absoluteX, absoluteY)) return;
+    this.data.set(color, pixelIndex(absoluteX, absoluteY, this.w));
   }
 
-  private blend(x: number, y: number, r: number, g: number, b: number, a: number): void {
-    const i = (y * this.w + x) * 4;
-    const d = this.data;
-    if (a >= 255) {
-      d[i] = r;
-      d[i + 1] = g;
-      d[i + 2] = b;
-      d[i + 3] = 255;
-      return;
-    }
-    if (a <= 0) return;
-    const sa = a / 255;
-    const da = d[i + 3] / 255;
-    const oa = sa + da * (1 - sa);
-    d[i] = (r * sa + d[i] * da * (1 - sa)) / oa;
-    d[i + 1] = (g * sa + d[i + 1] * da * (1 - sa)) / oa;
-    d[i + 2] = (b * sa + d[i + 2] * da * (1 - sa)) / oa;
-    d[i + 3] = oa * 255;
+  /** Paints UNDER what is already there (destination-over); used for contact shadows. */
+  under(x: number, y: number, color: string): void {
+    const absoluteX = Math.floor(x) + this.ox;
+    const absoluteY = Math.floor(y) + this.oy;
+    if (!this.inside(absoluteX, absoluteY)) return;
+    blendUnder(this.data, pixelIndex(absoluteX, absoluteY, this.w), parseColor(color));
   }
 
-  /** Pinta POR BAIXO do que já existe (destination-over) — usado em sombras de contato. */
-  under(x: number, y: number, c: string): void {
-    const xi = Math.floor(x) + this.ox;
-    const yi = Math.floor(y) + this.oy;
-    if (!this.inside(xi, yi)) return;
-    const i = (yi * this.w + xi) * 4;
-    const d = this.data;
-    const [r, g, b, a] = parseColor(c);
-    const da = d[i + 3] / 255;
-    if (da >= 1) return;
-    const sa = (a / 255) * (1 - da);
-    const oa = da + sa;
-    if (oa <= 0) return;
-    d[i] = (d[i] * da + r * sa) / oa;
-    d[i + 1] = (d[i + 1] * da + g * sa) / oa;
-    d[i + 2] = (d[i + 2] * da + b * sa) / oa;
-    d[i + 3] = oa * 255;
-  }
-
+  /** Makes the pixel at (x, y) fully transparent. */
   clear(x: number, y: number): void {
-    const xi = x + this.ox;
-    const yi = y + this.oy;
-    if (!this.inside(xi, yi)) return;
-    this.data.fill(0, (yi * this.w + xi) * 4, (yi * this.w + xi) * 4 + 4);
+    const absoluteX = x + this.ox;
+    const absoluteY = y + this.oy;
+    if (!this.inside(absoluteX, absoluteY)) return;
+    const index = pixelIndex(absoluteX, absoluteY, this.w);
+    this.data.fill(0, index, index + CHANNELS);
   }
 
+  /** Makes a rectangle fully transparent. */
   clearRect(x: number, y: number, w: number, h: number): void {
-    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.clear(xx, yy);
+    for (let row = y; row < y + h; row++) for (let col = x; col < x + w; col++) this.clear(col, row);
   }
 
-  rect(x: number, y: number, w: number, h: number, c: string | undefined): void {
-    if (!c || w <= 0 || h <= 0) return;
-    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.set(xx, yy, c);
+  /** Fills a rectangle. */
+  // quality-allow: mirrors CanvasRenderingContext2D.fillRect (x, y, w, h) plus the color; used by every furniture builder
+  rect(x: number, y: number, w: number, h: number, color: string | undefined): void {
+    if (!color || w <= 0 || h <= 0) return;
+    for (let row = y; row < y + h; row++) for (let col = x; col < x + w; col++) this.set(col, row, color);
   }
 
-  /** Linha horizontal inclusiva de x0 a x1. */
-  hline(x0: number, x1: number, y: number, c: string | undefined): void {
-    const a = Math.min(x0, x1);
-    const b = Math.max(x0, x1);
-    for (let x = a; x <= b; x++) this.set(x, y, c);
+  /** Horizontal line from startX to endX, both inclusive. */
+  hline(startX: number, endX: number, y: number, color: string | undefined): void {
+    const first = Math.min(startX, endX);
+    const last = Math.max(startX, endX);
+    for (let x = first; x <= last; x++) this.set(x, y, color);
   }
 
-  /** Linha vertical inclusiva de y0 a y1. */
-  vline(x: number, y0: number, y1: number, c: string | undefined): void {
-    const a = Math.min(y0, y1);
-    const b = Math.max(y0, y1);
-    for (let y = a; y <= b; y++) this.set(x, y, c);
+  /** Vertical line from startY to endY, both inclusive. */
+  vline(x: number, startY: number, endY: number, color: string | undefined): void {
+    const first = Math.min(startY, endY);
+    const last = Math.max(startY, endY);
+    for (let y = first; y <= last; y++) this.set(x, y, color);
   }
 
-  /** Linha de Bresenham (com pincel quadrado opcional de `size` px). */
-  line(x0: number, y0: number, x1: number, y1: number, c: string | undefined, size = 1): void {
-    let x = Math.round(x0);
-    let y = Math.round(y0);
-    const xe = Math.round(x1);
-    const ye = Math.round(y1);
-    const dx = Math.abs(xe - x);
-    const dy = -Math.abs(ye - y);
-    const sx = x < xe ? 1 : -1;
-    const sy = y < ye ? 1 : -1;
-    let err = dx + dy;
+  /** Bresenham line, with an optional square brush of `size` px. */
+  // quality-allow: a line is two points plus color and brush size; shared by every furniture builder, callers pass them positionally
+  line(fromX: number, fromY: number, toX: number, toY: number, color: string | undefined, size = 1): void {
+    let x = Math.round(fromX);
+    let y = Math.round(fromY);
+    const endX = Math.round(toX);
+    const endY = Math.round(toY);
+    const dx = Math.abs(endX - x);
+    const dy = -Math.abs(endY - y);
+    const stepX = x < endX ? 1 : -1;
+    const stepY = y < endY ? 1 : -1;
+    let error = dx + dy;
     for (;;) {
-      if (size <= 1) this.set(x, y, c);
-      else this.rect(x, y, size, size, c);
-      if (x === xe && y === ye) break;
-      const e2 = 2 * err;
-      if (e2 >= dy) {
-        err += dy;
-        x += sx;
+      if (size <= 1) this.set(x, y, color);
+      else this.rect(x, y, size, size, color);
+      if (x === endX && y === endY) break;
+      const doubled = 2 * error;
+      if (doubled >= dy) {
+        error += dy;
+        x += stepX;
       }
-      if (e2 <= dx) {
-        err += dx;
-        y += sy;
-      }
-    }
-  }
-
-  /** Elipse preenchida com centro (cx, cy) e raios rx, ry (aceita meios pixels). */
-  ellipse(cx: number, cy: number, rx: number, ry: number, c: string | undefined): void {
-    if (!c) return;
-    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
-      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
-        const nx = (x + 0.5 - cx) / rx;
-        const ny = (y + 0.5 - cy) / ry;
-        if (nx * nx + ny * ny <= 1) this.set(x, y, c);
+      if (doubled <= dx) {
+        error += dx;
+        y += stepY;
       }
     }
   }
 
-  /** Sombra de contato (elipse) composta por baixo do sprite. */
-  shadow(cx: number, cy: number, rx: number, ry: number, c = '#1c2034', alpha = 0.22): void {
-    const [r, g, b] = parseColor(c);
-    const col = `rgba(${r},${g},${b},${alpha})`;
-    const inner = `rgba(${r},${g},${b},${Math.min(1, alpha * 1.35)})`;
-    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
-      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
-        const nx = (x + 0.5 - cx) / rx;
-        const ny = (y + 0.5 - cy) / ry;
-        const d = nx * nx + ny * ny;
-        if (d <= 1) this.under(x, y, d < 0.45 ? inner : col);
-      }
-    }
+  /** Filled ellipse with center (cx, cy) and radii radiusX, radiusY (half pixels allowed). */
+  // quality-allow: an ellipse is center, two radii and a color; shared by every furniture builder, callers pass them positionally
+  ellipse(cx: number, cy: number, radiusX: number, radiusY: number, color: string | undefined): void {
+    if (!color) return;
+    forEachInEllipse({ cx, cy, radiusX, radiusY }, (x, y) => this.set(x, y, color));
+  }
+
+  /** Contact shadow (ellipse) composed under the sprite; the core of the ellipse is denser than its rim. */
+  // quality-allow: an ellipse is center and two radii, plus the optional color and alpha; callers pass them positionally
+  shadow(cx: number, cy: number, radiusX: number, radiusY: number, color = SHADOW_COLOR, alpha = SHADOW_ALPHA): void {
+    const [red, green, blue] = parseColor(color);
+    const rim = `rgba(${red},${green},${blue},${alpha})`;
+    const core = `rgba(${red},${green},${blue},${Math.min(1, alpha * SHADOW_CORE_BOOST)})`;
+    forEachInEllipse({ cx, cy, radiusX, radiusY }, (x, y, distance) => this.under(x, y, distance < SHADOW_CORE_DISTANCE ? core : rim));
   }
 
   /**
-   * Carimba um template ASCII: cada caractere é procurado na paleta; '.' e ' ' (ou ausentes) são
-   * ignorados. `flip` espelha horizontalmente dentro da largura do template.
+   * Stamps an ASCII template: each character is looked up in the palette; '.' and ' ' (or characters not in the palette) are
+   * skipped. `flip` mirrors it horizontally inside the template width.
    */
-  stamp(rows: readonly string[], x: number, y: number, pal: Palette, flip = false): void {
-    for (let r = 0; r < rows.length; r++) {
-      const row = rows[r];
-      for (let i = 0; i < row.length; i++) {
-        const ch = row[i];
-        if (ch === '.' || ch === ' ') continue;
-        const col = pal[ch];
-        if (!col) continue;
-        const cx = flip ? row.length - 1 - i : i;
-        this.set(x + cx, y + r, col);
+  // quality-allow: rows, position, palette and flip mirror the template format; shared by every furniture builder
+  stamp(rows: readonly string[], x: number, y: number, palette: Palette, flip = false): void {
+    for (let row = 0; row < rows.length; row++) {
+      const text = rows[row];
+      for (let col = 0; col < text.length; col++) {
+        const char = text[col];
+        if (char === '.' || char === ' ') continue;
+        const color = palette[char];
+        if (!color) continue;
+        this.set(x + (flip ? text.length - 1 - col : col), y + row, color);
       }
     }
   }
 
-  /** Copia outro buffer por cima deste (com alfa), opcionalmente espelhado. */
-  draw(src: PixelBuf, dx: number, dy: number, flip = false): void {
-    for (let y = 0; y < src.h; y++) {
-      for (let x = 0; x < src.w; x++) {
-        const i = (y * src.w + x) * 4;
-        const a = src.data[i + 3];
-        if (!a) continue;
-        const tx = dx + this.ox + (flip ? src.w - 1 - x : x);
-        const ty = dy + this.oy + y;
-        if (!this.inside(tx, ty)) continue;
-        this.blend(tx, ty, src.data[i], src.data[i + 1], src.data[i + 2], a);
+  /** Draws another buffer on top of this one (with alpha), optionally mirrored. */
+  draw(source: PixelBuf, dx: number, dy: number, flip = false): void {
+    for (let y = 0; y < source.h; y++) {
+      for (let x = 0; x < source.w; x++) {
+        const sourceIndex = pixelIndex(x, y, source.w);
+        if (!source.data[sourceIndex + 3]) continue;
+        const targetX = dx + this.ox + (flip ? source.w - 1 - x : x);
+        const targetY = dy + this.oy + y;
+        if (!this.inside(targetX, targetY)) continue;
+        blendOver(this.data, pixelIndex(targetX, targetY, this.w), source.data, sourceIndex);
       }
     }
   }
 
+  /** A horizontally mirrored copy of the whole buffer. */
   flipped(): PixelBuf {
-    const out = new PixelBuf(this.w, this.h);
-    out.draw(this, 0, 0, true);
-    return out;
+    const mirrored = new PixelBuf(this.w, this.h);
+    mirrored.draw(this, 0, 0, true);
+    return mirrored;
   }
 
-  /** Recorta uma região em um novo buffer. */
+  /** Cuts a region (absolute coordinates) out into a new buffer. */
   crop(x: number, y: number, w: number, h: number): PixelBuf {
-    const out = new PixelBuf(w, h);
-    for (let yy = 0; yy < h; yy++) {
-      for (let xx = 0; xx < w; xx++) {
-        if (!this.inside(x + xx, y + yy)) continue;
-        const si = ((y + yy) * this.w + (x + xx)) * 4;
-        const di = (yy * w + xx) * 4;
-        out.data[di] = this.data[si];
-        out.data[di + 1] = this.data[si + 1];
-        out.data[di + 2] = this.data[si + 2];
-        out.data[di + 3] = this.data[si + 3];
+    const cut = new PixelBuf(w, h);
+    for (let row = 0; row < h; row++) {
+      for (let col = 0; col < w; col++) {
+        if (!this.inside(x + col, y + row)) continue;
+        const from = pixelIndex(x + col, y + row, this.w);
+        cut.data.set(this.data.subarray(from, from + CHANNELS), pixelIndex(col, row, w));
       }
     }
-    return out;
+    return cut;
   }
 
   /**
-   * Contorno automático de 1px (vizinhança 4) ao redor dos pixels opacos: usa uma versão escura da
-   * cor vizinha mais escura, puxada para o cinza-azulado padrão (nunca preto puro).
-   * `only` restringe a uma região (x, y, w, h).
+   * Automatic 1px outline (4-neighborhood) around the opaque pixels: a dark version of the darkest neighboring color, pulled
+   * towards the standard gray-blue (never pure black). `only` limits it to a region (absolute x, y, w, h).
    */
-  outline(only?: { x: number; y: number; w: number; h: number }): void {
-    const { w, h } = this;
-    const src = this.data.slice();
-    const x0 = only ? Math.max(0, only.x) : 0;
-    const y0 = only ? Math.max(0, only.y) : 0;
-    const x1 = only ? Math.min(w, only.x + only.w) : w;
-    const y1 = only ? Math.min(h, only.y + only.h) : h;
-    const opaque = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] >= 160;
-    for (let y = y0; y < y1; y++) {
-      for (let x = x0; x < x1; x++) {
-        const i = (y * w + x) * 4;
-        if (src[i + 3] >= 160) continue;
-        let best = -1;
-        let bestLum = 1e9;
-        const tryN = (nx: number, ny: number) => {
-          if (!opaque(nx, ny)) return;
-          const j = (ny * w + nx) * 4;
-          const lum = src[j] * 0.3 + src[j + 1] * 0.59 + src[j + 2] * 0.11;
-          if (lum < bestLum) {
-            bestLum = lum;
-            best = j;
-          }
-        };
-        tryN(x, y - 1);
-        tryN(x - 1, y);
-        tryN(x + 1, y);
-        tryN(x, y + 1);
-        if (best < 0) continue;
-        const [r, g, b] = parseColor(outlineFor(src[best], src[best + 1], src[best + 2]));
-        this.data[i] = r;
-        this.data[i + 1] = g;
-        this.data[i + 2] = b;
-        this.data[i + 3] = 255;
-      }
-    }
+  outline(only?: PixelRegion): void {
+    outlineSolidPixels(this, only);
   }
 
-  /** Caixa delimitadora dos pixels visíveis, ou null se vazio. */
-  bounds(): { x: number; y: number; w: number; h: number } | null {
+  /** Bounding box of the visible pixels (absolute coordinates), or null when the buffer is empty. */
+  bounds(): PixelRegion | null {
     let minX = this.w;
     let minY = this.h;
     let maxX = -1;
     let maxY = -1;
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
-        if (this.data[(y * this.w + x) * 4 + 3] === 0) continue;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+        if (this.data[pixelIndex(x, y, this.w) + 3] === 0) continue;
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
       }
     }
     return maxX < 0 ? null : { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
   }
 
-  /** Quantidade de pixels visíveis (alfa > 0). */
+  /** How many pixels are visible (alpha > 0). */
   countOpaque(): number {
-    let n = 0;
-    for (let i = 3; i < this.data.length; i += 4) if (this.data[i]) n++;
-    return n;
+    let count = 0;
+    for (let i = 3; i < this.data.length; i += CHANNELS) if (this.data[i]) count++;
+    return count;
   }
 }

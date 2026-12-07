@@ -1,14 +1,16 @@
-// Agendador dos sons (puro): decide se um som toca agora e com que volume, conforme a preferência
-// (liga/desliga geral, volume mestre, categorias), a aba visível e os limites de frequência.
+// Sound scheduler (pure): decides whether a sound plays now and how loud, according to the preference
+// (master switch, master volume, categories), the visible tab and the rate limits.
 import type { SoundCueKind } from '../world/api.module';
 
-/** Categorias que o usuário liga/desliga nas configurações. */
+/** Categories the user turns on/off in the settings. */
 export type SoundCategory = 'alerts' | 'keys' | 'elevator' | 'social';
-/** Sons: o sino de "precisa de você", o estalo de tarefa concluída e os do ambiente. */
+/** Sounds: the "needs you" bell, the "task done" pop and the ambient ones. */
 export type SoundKind = 'chime' | 'pop' | SoundCueKind;
 
+/** Every sound category, in the order the settings list them. */
 export const SOUND_CATEGORIES: readonly SoundCategory[] = ['alerts', 'keys', 'elevator', 'social'];
 
+/** The category that switches each sound on or off. */
 export const CATEGORY_OF: Readonly<Record<SoundKind, SoundCategory>> = {
   chime: 'alerts',
   pop: 'alerts',
@@ -19,7 +21,7 @@ export const CATEGORY_OF: Readonly<Record<SoundKind, SoundCategory>> = {
   arcade: 'social',
 };
 
-/** Intervalo mínimo (ms) entre dois sons do mesmo canal. */
+/** Minimum interval (ms) between two sounds of the same channel. */
 export const MIN_GAP_MS: Readonly<Record<SoundKind, number>> = {
   chime: 1_200,
   pop: 1_200,
@@ -30,7 +32,7 @@ export const MIN_GAP_MS: Readonly<Record<SoundKind, number>> = {
   arcade: 450,
 };
 
-/** O sino e o estalo dividem o mesmo canal (um não atropela o outro). */
+/** The bell and the pop share one channel (one does not trample the other). */
 const CHANNEL: Readonly<Record<SoundKind, string>> = {
   chime: 'alerts',
   pop: 'alerts',
@@ -41,11 +43,18 @@ const CHANNEL: Readonly<Record<SoundKind, string>> = {
   arcade: 'arcade',
 };
 
-/** Teto global: no máximo isto de sons por segundo (o sino de alerta sempre passa). */
+/** Global ceiling: at most this many sounds per second (the alert bell always passes). */
 export const MAX_PER_SECOND = 7;
 
+/** Window (ms) over which MAX_PER_SECOND is counted. */
+const RATE_WINDOW_MS = 1_000;
+
+/** Gains at or below this are inaudible and skipped. */
+const MIN_AUDIBLE_GAIN = 0.0005;
+
+/** The user's sound preferences: master volume and one switch per category. */
 export interface SoundSettings {
-  /** Volume mestre (0–1). */
+  /** Master volume (0-1). */
   volume: number;
   alerts: boolean;
   keys: boolean;
@@ -53,55 +62,82 @@ export interface SoundSettings {
   social: boolean;
 }
 
+/** Sound preferences of a fresh install: everything on at 60%. */
 export const DEFAULT_SOUND_SETTINGS: SoundSettings = { volume: 0.6, alerts: true, keys: true, elevator: true, social: true };
 
-/** Valida campo a campo (preferência corrompida cai no padrão). */
+/** `value` when it is a boolean, otherwise `fallback`. */
+function booleanOr(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+/** Validates field by field (a corrupted preference falls back to the default). */
 export function sanitizeSoundSettings(raw: unknown): SoundSettings {
-  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const d = DEFAULT_SOUND_SETTINGS;
-  const bool = (v: unknown, f: boolean) => (typeof v === 'boolean' ? v : f);
-  const vol = typeof o.volume === 'number' && Number.isFinite(o.volume) ? Math.min(1, Math.max(0, o.volume)) : d.volume;
-  return { volume: vol, alerts: bool(o.alerts, d.alerts), keys: bool(o.keys, d.keys), elevator: bool(o.elevator, d.elevator), social: bool(o.social, d.social) };
+  const stored = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const defaults = DEFAULT_SOUND_SETTINGS;
+  const volume =
+    typeof stored.volume === 'number' && Number.isFinite(stored.volume) ? Math.min(1, Math.max(0, stored.volume)) : defaults.volume;
+  return {
+    volume,
+    alerts: booleanOr(stored.alerts, defaults.alerts),
+    keys: booleanOr(stored.keys, defaults.keys),
+    elevator: booleanOr(stored.elevator, defaults.elevator),
+    social: booleanOr(stored.social, defaults.social),
+  };
 }
 
-/** Curva do volume mestre: o controle deslizante fica perceptualmente linear. */
+/** Master volume curve: the slider feels perceptually linear. */
 export function masterGain(volume: number): number {
-  const v = Math.min(1, Math.max(0, volume));
-  return v * v;
+  const clamped = Math.min(1, Math.max(0, volume));
+  return clamped * clamped;
 }
 
+/** Extras for one scheduling decision. */
+export interface DecideOptions {
+  /** The tab is hidden: only the "needs you" bell may play. */
+  hidden?: boolean;
+  /** Proximity suggested by the world (0-1). */
+  gain?: number;
+}
+
+/** Decides whether a sound plays right now and how loud, from the preferences, tab visibility and rate limits. */
 export class SoundScheduler {
   private enabled = false;
   private settings: SoundSettings = { ...DEFAULT_SOUND_SETTINGS };
-  private last = new Map<string, number>();
-  private recent: number[] = [];
+  private lastPlayedAt = new Map<string, number>();
+  private recentPlays: number[] = [];
 
+  /** Applies the master switch and the user's preferences. */
   configure(enabled: boolean, settings: SoundSettings): void {
     this.enabled = enabled;
     this.settings = settings;
   }
 
-  /** O som está liberado pela preferência (geral, categoria e volume)? */
+  /** Is the sound allowed by the preferences (master switch, category and volume)? */
   allowed(kind: SoundKind): boolean {
     return this.enabled && this.settings.volume > 0 && this.settings[CATEGORY_OF[kind]];
   }
 
+  /** Too soon after the last sound of the channel, or over the global per-second ceiling (the bell ignores the ceiling)? */
+  private isThrottled(kind: SoundKind, now: number): boolean {
+    const previous = this.lastPlayedAt.get(CHANNEL[kind]);
+    if (previous !== undefined && now - previous < MIN_GAP_MS[kind]) return true;
+    while (this.recentPlays.length && now - this.recentPlays[0] >= RATE_WINDOW_MS) this.recentPlays.shift();
+    return kind !== 'chime' && this.recentPlays.length >= MAX_PER_SECOND;
+  }
+
   /**
-   * Ganho final (0–1) para tocar `kind` agora, ou null se não deve tocar. Com a aba oculta só o
-   * sino de "precisa de você" toca. `gain` é a proximidade sugerida pelo mundo.
+   * Final gain (0-1) to play `kind` now, or null if it must not play. With the tab hidden only the
+   * "needs you" bell plays. `gain` is the proximity suggested by the world.
    */
-  decide(kind: SoundKind, now: number, opts: { hidden?: boolean; gain?: number } = {}): number | null {
+  decide(kind: SoundKind, now: number, options: DecideOptions = {}): number | null {
     if (!this.allowed(kind)) return null;
-    if (opts.hidden && kind !== 'chime') return null;
-    const ch = CHANNEL[kind];
-    const prev = this.last.get(ch);
-    if (prev !== undefined && now - prev < MIN_GAP_MS[kind]) return null;
-    while (this.recent.length && now - this.recent[0] >= 1_000) this.recent.shift();
-    if (kind !== 'chime' && this.recent.length >= MAX_PER_SECOND) return null;
-    const g = masterGain(this.settings.volume) * Math.min(1, Math.max(0, opts.gain ?? 1));
-    if (g <= 0.0005) return null;
-    this.last.set(ch, now);
-    this.recent.push(now);
-    return g;
+    if (options.hidden && kind !== 'chime') return null;
+    if (this.isThrottled(kind, now)) return null;
+    const gain = masterGain(this.settings.volume) * Math.min(1, Math.max(0, options.gain ?? 1));
+    if (gain <= MIN_AUDIBLE_GAIN) return null;
+    const channel = CHANNEL[kind];
+    this.lastPlayedAt.set(channel, now);
+    this.recentPlays.push(now);
+    return gain;
   }
 }

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ENGINE_ICON_MAX_BYTES, removeEngineIcon, toBase64, uploadEngineIcon } from './engine-icon.module';
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 function stubFetch(res: Response | Error) {
   const fn = vi.fn(async (_url: string, _init?: RequestInit) => {
@@ -43,7 +44,10 @@ describe('net/engine-icon', () => {
   it('removing sends JSON too, and a failure becomes the message the server gave', async () => {
     const fn = stubFetch(json({}));
     expect(await removeEngineIcon('claude')).toBeUndefined();
-    expect(fn.mock.calls[0]).toEqual(['/api/engines/claude/icon', expect.objectContaining({ method: 'DELETE', headers: { 'Content-Type': 'application/json' } })]);
+    expect(fn.mock.calls[0]).toEqual([
+      '/api/engines/claude/icon',
+      expect.objectContaining({ method: 'DELETE', headers: { 'Content-Type': 'application/json' } }),
+    ]);
     stubFetch(json({ error: 'só PNG é aceito' }, 400));
     expect(await uploadEngineIcon('claude', new Blob([new Uint8Array([1])]))).toBe('só PNG é aceito');
     stubFetch(new Response('boom', { status: 500 }));

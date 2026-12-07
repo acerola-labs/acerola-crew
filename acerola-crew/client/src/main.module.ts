@@ -1,22 +1,31 @@
-// Ponto de entrada do cliente: primeiro o dicionário do idioma ativo (só ele vai para o navegador), depois o app
-// (client/src/app.ts), porque vários módulos chamam tr() ao carregar. Se o dicionário não carregar, fica em português.
+// Client entry point: first the dictionary of the active language (only it goes to the browser), then the app
+// (client/src/app.component.ts), because several modules call tr() while loading. If the dictionary fails to load, the UI stays in Portuguese.
 import { getLocale, registerDictionary, type Locale } from '../../shared/i18n';
 
-const LOADERS: Partial<Record<Locale, () => Promise<Readonly<Record<string, string>>>>> = {
-  en: () => import('../../shared/locales/en').then((m) => m.EN),
+const DICTIONARY_LOADERS: Partial<Record<Locale, () => Promise<Readonly<Record<string, string>>>>> = {
+  en: () => import('../../shared/locales/en').then((module) => module.EN),
 };
 
-// Teclado virtual: no iOS (e Android sem interactive-widget) ele só encolhe o visualViewport, e os painéis fixos com
-// inset 0 ficam atrás dele. --kb = altura coberta embaixo; o terminal em tela cheia (styles.css) sobe por ela.
-const vv = window.visualViewport;
-if (vv) {
-  const syncKb = () => document.documentElement.style.setProperty('--kb', `${Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))}px`);
-  vv.addEventListener('resize', syncKb);
-  vv.addEventListener('scroll', syncKb);
-  syncKb();
+/** Keeps the CSS variable --kb equal to the height the on-screen keyboard covers at the bottom of the page. */
+function trackVirtualKeyboard(viewport: VisualViewport): void {
+  // On iOS (and Android without interactive-widget) the keyboard only shrinks visualViewport, and fixed panels with
+  // inset 0 end up behind it. The full-screen terminal (styles.css) rises by this height.
+  const syncKeyboardHeight = () => {
+    const covered = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
+    document.documentElement.style.setProperty('--kb', `${covered}px`);
+  };
+  viewport.addEventListener('resize', syncKeyboardHeight);
+  viewport.addEventListener('scroll', syncKeyboardHeight);
+  syncKeyboardHeight();
 }
 
+if (window.visualViewport) trackVirtualKeyboard(window.visualViewport);
+
 const locale = getLocale();
-const load = LOADERS[locale];
-const dictionary = load ? load().then((d) => registerDictionary(locale, d)).catch(() => undefined) : Promise.resolve();
-void dictionary.then(() => import('./app.component')).then((app) => app.start());
+const loadDictionary = DICTIONARY_LOADERS[locale];
+const dictionaryReady = loadDictionary
+  ? loadDictionary()
+      .then((dictionary) => registerDictionary(locale, dictionary))
+      .catch(() => undefined)
+  : Promise.resolve();
+void dictionaryReady.then(() => import('./app.component')).then((app) => app.start());

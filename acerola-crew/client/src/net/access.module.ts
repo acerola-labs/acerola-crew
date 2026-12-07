@@ -1,64 +1,76 @@
-// O que esta página pode fazer, segundo o servidor (GET /api/access, ver AccessInfo). Lido antes de conectar e de novo a
-// cada reconexão (app.ts). Sem resposta (servidor antigo, rede), só a página aberta pelo próprio computador age, e
-// nunca o Novo agente (opt-in no servidor).
+// What this page may do, according to the server (GET /api/access, see AccessInfo). Read before connecting and again on every
+// reconnection (app.component.ts). Without an answer (old server, network), only a page opened from the computer itself may act,
+// and never "New agent" (opt-in on the server).
 import type { AccessInfo } from '../../../shared/types';
+
+/** Flags the server must send as booleans for the answer to be trusted (`spawn` is optional and defaults to false). */
+const REQUIRED_FLAGS = ['local', 'permissions', 'messages', 'terminal'] as const;
 
 let current: AccessInfo | null = null;
 const listeners = new Set<() => void>();
 
-/** Avisa quando o acesso muda (a UI redesenha os botões). Devolve a função que cancela. */
-export function onAccessChange(cb: () => void): () => void {
-  listeners.add(cb);
-  return () => void listeners.delete(cb);
+/** Notifies when the access changes (the UI redraws its buttons). Returns the function that unsubscribes. */
+export function onAccessChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
-function sameAccess(a: AccessInfo | null, b: AccessInfo | null): boolean {
-  return !!a && !!b && (Object.keys(a) as (keyof AccessInfo)[]).every((k) => a[k] === b[k]) && Object.keys(a).length === Object.keys(b).length;
+function sameAccess(left: AccessInfo | null, right: AccessInfo | null): boolean {
+  if (!left || !right) return false;
+  const keys = Object.keys(left) as (keyof AccessInfo)[];
+  return keys.every((key) => left[key] === right[key]) && keys.length === Object.keys(right).length;
 }
 
-/** Hostname do próprio computador (localhost, *.localhost, 127.x, ::1). */
+/** Hostname of the computer itself (localhost, *.localhost, 127.x, ::1). */
 export function isLoopbackHostname(hostname: string): boolean {
   const name = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   return name === 'localhost' || name.endsWith('.localhost') || name === '::1' || /^127(?:\.\d{1,3}){3}$/.test(name);
 }
 
+/** The access to assume when the server did not answer: everything local, nothing remote, never spawning agents. */
 export function fallbackAccess(hostname: string): AccessInfo {
   const local = isLoopbackHostname(hostname);
   return { local, permissions: local, messages: local, terminal: local, spawn: false };
 }
 
-/** Prazo do GET /api/access (a página não fica esperando para conectar). */
+/** Deadline of GET /api/access (the page does not wait forever before connecting). */
 export const ACCESS_TIMEOUT_MS = 5_000;
 
-function isAccessInfo(v: unknown): v is AccessInfo {
-  const a = v as Partial<AccessInfo> | null;
-  return !!a && ['local', 'permissions', 'messages', 'terminal'].every((k) => typeof a[k as keyof AccessInfo] === 'boolean');
+function isAccessInfo(value: unknown): value is AccessInfo {
+  const info = value as Partial<AccessInfo> | null;
+  return !!info && REQUIRED_FLAGS.every((flag) => typeof info[flag] === 'boolean');
 }
 
-/** Acesso desta página (o do servidor, quando já chegou). */
+/** Access of this page (the server's, once it has arrived). */
 export function access(): AccessInfo {
   return current ?? fallbackAccess(typeof location === 'undefined' ? '' : location.hostname);
 }
 
+/** Applies a trusted server answer and notifies the listeners when it differs from what was known. */
+function adopt(body: AccessInfo): void {
+  const next = { ...body, spawn: (body as { spawn?: unknown }).spawn === true };
+  const changed = !sameAccess(current, next);
+  current = next;
+  if (changed) listeners.forEach((listener) => listener());
+}
+
+/** Reads GET /api/access and adopts it; on any failure the previous rule (fallbackAccess) stays. Returns the resulting access. */
 export async function loadAccess(fetchImpl: typeof fetch = fetch): Promise<AccessInfo> {
   try {
-    const res = await fetchImpl('/api/access', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(ACCESS_TIMEOUT_MS) });
-    if (res.ok) {
-      const body: unknown = await res.json();
-      if (isAccessInfo(body)) {
-        const next = { ...body, spawn: (body as { spawn?: unknown }).spawn === true };
-        const changed = !sameAccess(current, next);
-        current = next;
-        if (changed) listeners.forEach((cb) => cb());
-      }
-    }
+    const response = await fetchImpl('/api/access', {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(ACCESS_TIMEOUT_MS),
+    });
+    const body: unknown = response.ok ? await response.json() : null;
+    if (isAccessInfo(body)) adopt(body);
   } catch {
-    // fica a regra antiga (fallbackAccess)
+    // the old rule (fallbackAccess) stays
   }
   return access();
 }
 
-/** Só para testes. */
-export function setAccess(a: AccessInfo | null): void {
-  current = a;
+/** Test-only: forces the current access. */
+export function setAccess(next: AccessInfo | null): void {
+  current = next;
 }

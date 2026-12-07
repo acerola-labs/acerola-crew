@@ -1,0 +1,178 @@
+import type { HairStyle } from '../api.type';
+import type { HairByView } from './hair-template.type';
+import { tpl } from './hair-template.util';
+
+/** Short hairstyles: short, buzz, spiky and side part. */
+export const SHORT_HAIR_STYLES = {
+  short: {
+    down: {
+      front: tpl(0, 2, [
+        '....oooooo....',
+        '..ooohhhhooo..',
+        '.oohhHHhhoood.',
+        'oohhhhhhoooodd',
+        'ohhooooooooddd',
+        'oooooooo...odd',
+        'ood.d.......dd',
+        'od..........dd',
+      ]),
+    },
+    up: {
+      front: tpl(0, 2, [
+        '....oooooo....',
+        '..ooohhhhooo..',
+        '.oohhHHhhoood.',
+        'oohhhhhhoooodd',
+        'ohhooooooooddd',
+        'oooooooooooodd',
+        'oooooooooooodd',
+        'oooooooooooddd',
+        '.oooooooooodd.',
+        '.dooooooooodd.',
+        '..ddoooooddd..',
+        '....dddddd....',
+      ]),
+    },
+    side: {
+      front: tpl(0, 2, [
+        '....oooooo....',
+        '..oohhhhhooo..',
+        '.ohhHHhhhoood.',
+        'oohhhhhhoooodd',
+        'oooooohooooodd',
+        '.o.o.ooooooodd',
+        '.......oooodd.',
+        '.......ooooddd',
+        '.......d.oodd.',
+        '.........oddd.',
+        '..........dd..',
+      ]),
+    },
+  },
+  buzz: {
+    down: {
+      front: tpl(0, 3, ['...oooooooo...', '..ohhhhooood..', '.ohhooooooood.', '.oooooooooood.', '.od........do.', '.d..........d.']),
+    },
+    up: {
+      front: tpl(0, 3, [
+        '...oooooooo...',
+        '..ohhhhooood..',
+        '.ohhooooooood.',
+        '.oooooooooood.',
+        '.oooooooooood.',
+        '.oooooooooodd.',
+        '.oooooooooodd.',
+        '.dooooooooodd.',
+        '..dooooooodd..',
+        '...dddddddd...',
+      ]),
+    },
+    side: {
+      front: tpl(0, 3, [
+        '...oooooooo...',
+        '..ohhhhooood..',
+        '.ohhooooooood.',
+        '.oooooooooood.',
+        '....oooooood..',
+        '.......ooood..',
+        '.......d.ood..',
+        '.........od...',
+        '.........dd...',
+      ]),
+    },
+  },
+  spiky: {
+    down: {
+      front: tpl(0, 0, [
+        '...o...o..o...',
+        '..oo..oho.oo..',
+        '.ooohhhhhoood.',
+        '.ohhHHhhooood.',
+        'oohhhhhooooodd',
+        'ohhooooooooodd',
+        'oooo.ooo.oo.dd',
+        'oo.o..o.....dd',
+        'od..........dd',
+        '.d..........d.',
+      ]),
+    },
+    up: {
+      front: tpl(0, 0, [
+        '...o...o..o...',
+        '..oo..oho.oo..',
+        '.ooohhhhhoood.',
+        '.ohhHHhhooood.',
+        'oohhhhhooooodd',
+        'ohhooooooooodd',
+        'oooooooooooodd',
+        'oooooooooooodd',
+        'oooooooooooddd',
+        '.oooooooooodd.',
+        '.dooooooooodd.',
+        '..ddoooooddd..',
+        '....dddddd....',
+      ]),
+    },
+    side: {
+      front: tpl(0, 0, [
+        '.......o...o..',
+        '....oo.oo.oo..',
+        '..ooohhhhooo..',
+        '.ohhHHhhhoood.',
+        'oohhhhhhoooodd',
+        'oooooohooooodd',
+        'oo.o.ooooooodd',
+        '.......oooodd.',
+        '.......ooooddd',
+        '.......d.oodd.',
+        '.........oddd.',
+        '..........dd..',
+      ]),
+    },
+  },
+  side_part: {
+    down: {
+      front: tpl(0, 2, [
+        '....oooooo....',
+        '..ooDhhhhooo..',
+        '.ooDhHHhhhood.',
+        'oooDhhhhhhoodd',
+        'ooo.oooooooddd',
+        'oo....oooooodd',
+        'od.......oo.dd',
+        'od..........dd',
+      ]),
+    },
+    up: {
+      front: tpl(0, 2, [
+        '....oooooo....',
+        '..ooDhhhhooo..',
+        '.ooDhHHhhhood.',
+        'oooDhhhhhhoodd',
+        'oooDoooooooddd',
+        'oooooooooooodd',
+        'oooooooooooodd',
+        'oooooooooooddd',
+        '.oooooooooodd.',
+        '.dooooooooodd.',
+        '..ddoooooddd..',
+        '....dddddd....',
+      ]),
+    },
+    side: {
+      front: tpl(0, 2, [
+        '....oooooo....',
+        '..oohhhhhooo..',
+        '.ohhHHhhhoood.',
+        'oohhhhhhoooodd',
+        'ohhhooooooodd.',
+        'oo.ooooooooodd',
+        'o......oooodd.',
+        '.......ooooddd',
+        '.......d.oodd.',
+        '.........oddd.',
+        '..........dd..',
+      ]),
+    },
+  },
+} satisfies Partial<Record<HairStyle, HairByView>>;

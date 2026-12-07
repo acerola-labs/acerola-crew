@@ -1,6 +1,20 @@
 // Testes das funções puras de cor: parse, mistura e rampas de sombreado.
 import { describe, expect, it } from 'vitest';
-import { hslToRgb, luminance, mix, parseColor, ramp, rgbToHsl, shade, toHex } from './color.module';
+import {
+  clamp01,
+  hslToRgb,
+  luminance,
+  mix,
+  OUTLINE,
+  outlineFor,
+  parseColor,
+  ramp,
+  rgbToHsl,
+  shade,
+  toHex,
+  tone,
+  withAlpha,
+} from './color.module';
 
 const MAGENTA = [255, 0, 255, 255];
 
@@ -164,5 +178,40 @@ describe('ramp', () => {
     const small = ramp('#808080', 0.04);
     const large = ramp('#808080', 0.12);
     expect(luminance(large.hi) - luminance(large.dd)).toBeGreaterThan(luminance(small.hi) - luminance(small.dd));
+  });
+});
+
+describe('clamp01, withAlpha, luminance, tone', () => {
+  it('clamp01 limits to 0-1', () => {
+    expect([clamp01(-2), clamp01(0.3), clamp01(7)]).toEqual([0, 0.3, 1]);
+  });
+
+  it('withAlpha swaps only the alpha, clamped to 0-1', () => {
+    expect(withAlpha('#ff8800', 0.5)).toBe('#ff880080');
+    expect(withAlpha('#ff8800', 2)).toBe('#ff8800');
+    expect(withAlpha('#ff880040', 0)).toBe('#ff880000');
+  });
+
+  it('luminance is 0 for black, 1 for white and ordered for grays', () => {
+    expect(luminance('#000')).toBe(0);
+    expect(luminance('#fff')).toBeCloseTo(1, 10);
+    expect(luminance('#888')).toBeGreaterThan(luminance('#444'));
+  });
+
+  it('tone shifts saturation, lightness and hue additively and keeps the alpha', () => {
+    expect(tone('#808080', {})).toBe('#808080');
+    expect(luminance(tone('#808080', { l: 0.2 }))).toBeGreaterThan(luminance('#808080'));
+    expect(tone('#ff0000', { h: 120 })).toBe('#00ff00');
+    expect(tone('#ff000080', { l: 0 })).toBe('#ff000080');
+  });
+});
+
+describe('outlineFor', () => {
+  it('is a very dark color pulled towards the outline gray-blue, and the same one on every call', () => {
+    const outline = outlineFor(201, 150, 104);
+    expect(outlineFor(201, 150, 104)).toBe(outline);
+    expect(luminance(outline)).toBeLessThan(0.25);
+    expect(outline).not.toBe('#000000');
+    expect(OUTLINE).toBe('#272b3b');
   });
 });

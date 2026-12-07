@@ -1,7 +1,8 @@
-// Estilos de personagem salvos pelo usuário (GET/POST /api/styles, DELETE /api/styles/:id; server/model/styles.ts).
+// Character styles saved by the user (GET/POST /api/styles, DELETE /api/styles/:id; server/model/styles.ts).
 import type { AppearanceParts } from '../../../shared/appearance';
-import { tr } from '../../../shared/i18n';
+import { failureMessage, JSON_HEADERS, noConnectionMessage } from './http-failure.util';
 
+/** A character style the user saved: look, seed and the chosen appearance parts. */
 export interface SavedStyle {
   id: string;
   name: string;
@@ -10,49 +11,40 @@ export interface SavedStyle {
   parts: AppearanceParts;
 }
 
+/** What is sent to save a new style (the server assigns the id). */
 export type StyleBody = Omit<SavedStyle, 'id'>;
 
-async function failure(res: Response): Promise<string> {
-  try {
-    const data = (await res.json()) as { error?: unknown };
-    if (typeof data.error === 'string') return data.error;
-  } catch {
-    // sem corpo legível: cai na mensagem genérica
-  }
-  return tr('erro {0}', [res.status]);
-}
-
-/** Os estilos salvos, ou a mensagem do que deu errado. */
+/** The saved styles, or the message about what went wrong. */
 export async function listStyles(): Promise<SavedStyle[] | string> {
-  let res: Response;
+  let response: Response;
   try {
-    res = await fetch('/api/styles');
+    response = await fetch('/api/styles');
   } catch {
-    return tr('Sem conexão com o Crew.');
+    return noConnectionMessage();
   }
-  if (!res.ok) return failure(res);
-  return ((await res.json()) as { styles: SavedStyle[] }).styles;
+  if (!response.ok) return failureMessage(response);
+  return ((await response.json()) as { styles: SavedStyle[] }).styles;
 }
 
-/** Salva um estilo novo: devolve o salvo, ou a mensagem do que deu errado. */
+/** Saves a new style: returns the saved one, or the message about what went wrong. */
 export async function saveStyle(body: StyleBody): Promise<SavedStyle | string> {
-  let res: Response;
+  let response: Response;
   try {
-    res = await fetch('/api/styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    response = await fetch('/api/styles', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) });
   } catch {
-    return tr('Sem conexão com o Crew.');
+    return noConnectionMessage();
   }
-  return res.ok ? ((await res.json()) as SavedStyle) : failure(res);
+  return response.ok ? ((await response.json()) as SavedStyle) : failureMessage(response);
 }
 
-/** Apaga um estilo: undefined se deu certo, ou a mensagem do que deu errado. */
+/** Deletes a style: undefined on success, or the message about what went wrong. */
 export async function deleteStyle(id: string): Promise<string | undefined> {
-  let res: Response;
+  let response: Response;
   try {
-    // O servidor só aceita escrita com Content-Type JSON (barreira contra CSRF: server/http/guard.ts), mesmo sem corpo útil.
-    res = await fetch(`/api/styles/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    // The server needs a JSON Content-Type on every write, even without a useful body.
+    response = await fetch(`/api/styles/${encodeURIComponent(id)}`, { method: 'DELETE', headers: JSON_HEADERS, body: '{}' });
   } catch {
-    return tr('Sem conexão com o Crew.');
+    return noConnectionMessage();
   }
-  return res.ok ? undefined : failure(res);
+  return response.ok ? undefined : failureMessage(response);
 }

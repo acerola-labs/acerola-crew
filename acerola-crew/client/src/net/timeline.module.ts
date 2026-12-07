@@ -1,96 +1,76 @@
-// Timelapse no navegador: busca a linha do tempo gravada pelo servidor (GET /api/timeline/*) e
-// reconstrói o escritório num instante qualquer do dia (formato em shared/timeline.ts). A reconstrução
-// parte do keyframe anterior e aplica os deltas até o instante; andando para a frente, só aplica o que
-// falta. Também resume o dia (agentes presentes e trabalhando por minuto) para o gráfico e os picos.
+// Timelapse in the browser: rebuilds the office at any instant of a day recorded by the server (format in shared/timeline.ts).
+// The rebuild starts from the previous keyframe and applies the deltas up to the instant; moving forward, it only applies what
+// is missing. It also summarizes the day (agents present and working per minute) for the chart and the peaks.
+// Fetching the recording is in timeline-fetch.module.ts; the per-minute summary in timeline-buckets.module.ts.
 import type { Activity, OfficeSnapshot } from '../../../shared/types';
 import {
   applyChanges,
   emptyFrame,
   frameOf,
-  isDayKey,
-  parseTimeline,
   toAccountInfo,
   toActivity,
   toAgentInfo,
   toRoomInfo,
   type TimelineAgent,
   type TimelineFrame,
+  type TimelinePatch,
   type TimelineRecord,
 } from '../../../shared/timeline';
-import { tr } from '../../../shared/i18n';
+import {
+  buildBuckets,
+  DEFAULT_KEYFRAME_EVERY_MS,
+  findPeaks,
+  isVisible,
+  silenceLimitMs,
+  type ReplayView,
+  type TimelineBucket,
+  type TimelinePeak,
+} from './timeline-buckets.module';
 
-export interface TimelineDayInfo {
-  /** AAAA-MM-DD. */
-  day: string;
-  bytes: number;
-  /** Primeiro e último registro do dia (epoch ms). */
-  from: number;
-  to: number;
-}
+export { fetchTimelineDay, fetchTimelineDays, type TimelineDayInfo, type TimelineDays } from './timeline-fetch.module';
+export { BUCKET_MS, type ReplayView, type TimelineBucket, type TimelinePeak } from './timeline-buckets.module';
 
-export interface TimelineDays {
-  /** O servidor está gravando (CREW_TIMELINE não desligou). */
-  recording: boolean;
-  days: TimelineDayInfo[];
-}
-
-export async function fetchTimelineDays(signal?: AbortSignal): Promise<TimelineDays> {
-  const res = await fetch('/api/timeline/days', { signal });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const body = (await res.json()) as Partial<TimelineDays>;
-  const days = Array.isArray(body.days) ? body.days.filter((d) => isDayKey(d?.day) && Number.isFinite(d.from) && Number.isFinite(d.to)) : [];
-  return { recording: body.recording === true, days };
-}
-
-export async function fetchTimelineDay(day: string, signal?: AbortSignal): Promise<TimelineRecord[]> {
-  if (!isDayKey(day)) throw new Error(tr('dia inválido'));
-  const res = await fetch(`/api/timeline/${day}`, { signal });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return parseTimeline(await res.text());
-}
-
-/** Um minuto da linha do tempo: o máximo de agentes presentes, trabalhando e esperando você. */
-export interface TimelineBucket {
-  at: number;
-  present: number;
-  working: number;
-  waiting: number;
-}
-
-export interface TimelinePeak {
-  at: number;
-  working: number;
-  present: number;
-}
-
-export const BUCKET_MS = 60_000;
-/** Atividades recentes de cada agente no snapshot reconstruído (como o SNAPSHOT_RECENT do servidor). */
+/** Recent activities of each agent in the rebuilt snapshot (like the server's SNAPSHOT_RECENT). */
 const RECENT = 8;
-/** Folga sobre ~1,5 intervalo de keyframe sem nenhum registro: daí em diante, "sem dados". */
-const GAP_SLACK_MS = 60_000;
-const PEAKS = 4;
-/** Distância mínima entre dois picos: 1/8 do período gravado, entre 10 min e 1 h. */
-const peakSpacing = (span: number) => Math.min(60 * 60_000, Math.max(10 * 60_000, span / 8));
 
-export interface ReplayView {
-  /** Mostrar os agentes do modo demonstração. */
-  includeDemo: boolean;
+/** What the records tell about the day: where the keyframes are and whether demo and real agents appear. */
+interface RecordsSummary {
+  keys: number[];
+  hasDemo: boolean;
+  hasReal: boolean;
 }
 
-const visible = (demo: boolean | undefined, view: ReplayView) => view.includeDemo || !demo;
+/** Finds the keyframes of a day and whether it holds demo and/or real agents. */
+function summarizeRecords(records: readonly TimelineRecord[]): RecordsSummary {
+  const summary: RecordsSummary = { keys: [], hasDemo: false, hasReal: false };
+  const note = (demo: boolean | null | undefined) => {
+    if (demo) summary.hasDemo = true;
+    else summary.hasReal = true;
+  };
+  records.forEach((record, index) => {
+    if (record.t === 'k') {
+      summary.keys.push(index);
+      record.agents.forEach((agent) => note(agent.demo));
+    } else if (record.t === 'd') {
+      for (const [, patch] of record.agents ?? []) if (patch && typeof patch.id === 'string') note(patch.demo);
+    }
+  });
+  return summary;
+}
 
+/** The office of one recorded day, rebuilt on demand at any instant. */
 export class TimelineReplay {
   readonly from: number;
   readonly to: number;
   readonly hasDemo: boolean;
   readonly hasReal: boolean;
-  /** Índices dos keyframes em `records`. */
-  private readonly keys: number[] = [];
+  /** Indexes of the keyframes in `records`. */
+  private readonly keys: number[];
   private frame: TimelineFrame = emptyFrame();
-  /** Último registro aplicado (-1 = antes do primeiro). */
+  /** Last record applied (-1 = before the first). */
   private cursor = -1;
-  /** Intervalo de keyframes em vigor no ponto atual. */
-  private every = 300_000;
+  /** Keyframe interval in force at the current point. */
+  private every = DEFAULT_KEYFRAME_EVERY_MS;
   private recent = new Map<string, Activity[]>();
   private rev = 0;
   private readonly createdAt = Date.now();
@@ -100,29 +80,22 @@ export class TimelineReplay {
     readonly day: string,
     readonly records: TimelineRecord[],
   ) {
-    let demo = false;
-    let real = false;
-    records.forEach((r, i) => {
-      if (r.t === 'k') {
-        this.keys.push(i);
-        for (const a of r.agents) a.demo ? (demo = true) : (real = true);
-      } else if (r.t === 'd') {
-        for (const [, p] of r.agents ?? []) if (p && typeof p.id === 'string') p.demo ? (demo = true) : (real = true);
-      }
-    });
-    this.hasDemo = demo;
-    this.hasReal = real;
+    const summary = summarizeRecords(records);
+    this.keys = summary.keys;
+    this.hasDemo = summary.hasDemo;
+    this.hasReal = summary.hasReal;
     this.from = records[0]?.at ?? 0;
     this.to = records[records.length - 1]?.at ?? this.from;
   }
 
+  /** The day has no records. */
   get empty(): boolean {
     return this.records.length === 0;
   }
 
-  /** Leva a reconstrução até o instante `t` (para trás ou longe: recomeça do keyframe anterior). */
-  moveTo(t: number): void {
-    const target = this.indexAt(t);
+  /** Moves the rebuild to instant `instant` (backwards or far: restarts from the previous keyframe). */
+  moveTo(instant: number): void {
+    const target = this.indexAt(instant);
     if (target === this.cursor) return;
     if (target < 0) {
       this.frame = emptyFrame();
@@ -130,191 +103,140 @@ export class TimelineReplay {
       this.cursor = -1;
       return;
     }
-    let start: number;
-    if (target < this.cursor || this.cursor < 0) {
-      // Para trás (ou do zero): recomeça do keyframe anterior, sem atividades "do futuro" no recent.
-      start = this.keyAtOrBefore(target);
-      this.recent.clear();
-      if (start < 0) {
-        this.frame = emptyFrame();
-        start = 0;
-      }
-    } else {
-      // Para a frente: se houver um keyframe no caminho, pula direto para ele.
-      start = this.cursor + 1;
-      const k = this.keyAtOrBefore(target);
-      if (k > this.cursor) start = k;
-    }
+    const goingBack = target < this.cursor || this.cursor < 0;
+    const start = goingBack ? this.restartPoint(target) : this.forwardStart(target);
     for (let i = start; i <= target; i++) this.apply(i);
     this.cursor = target;
   }
 
-  /** Sem dados em `t`: antes da gravação, servidor parado (fim marcado) ou silêncio longo demais. */
-  isOff(t: number): boolean {
+  /** Backwards (or from scratch): restarts from the previous keyframe, with no "future" activities in `recent`. */
+  private restartPoint(target: number): number {
+    const keyframe = this.keyAtOrBefore(target);
+    this.recent.clear();
+    if (keyframe >= 0) return keyframe;
+    this.frame = emptyFrame();
+    return 0;
+  }
+
+  /** Forward: if there is a keyframe on the way, jumps straight to it. */
+  private forwardStart(target: number): number {
+    const keyframe = this.keyAtOrBefore(target);
+    return keyframe > this.cursor ? keyframe : this.cursor + 1;
+  }
+
+  /** No data at `instant`: before the recording, server stopped (marked end) or too long a silence. */
+  isOff(instant: number): boolean {
     if (this.cursor < 0) return true;
     const last = this.records[this.cursor];
     if (last.t === 'end') return true;
-    return t - last.at > this.every * 1.5 + GAP_SLACK_MS;
+    return instant - last.at > silenceLimitMs(this.every);
   }
 
-  /** O fim marcado mais recente foi pelo limite de tamanho do dia. */
+  /** The most recent marked end was caused by the day's size limit. */
   get limited(): boolean {
     const last = this.records[this.cursor];
     return last?.t === 'end' && last.reason === 'limit';
   }
 
-  /** Snapshot do instante `t` (chame moveTo(t) antes), como se viesse do servidor. */
-  snapshot(t: number, view: ReplayView): OfficeSnapshot {
-    const off = this.isOff(t);
+  /** Snapshot of instant `instant` (call moveTo(instant) first), as if it came from the server. */
+  snapshot(instant: number, view: ReplayView): OfficeSnapshot {
+    const off = this.isOff(instant);
     const agents = off
       ? []
-      : [...this.frame.agents.values()].filter((a) => visible(a.demo, view)).map((a) => toAgentInfo(a, this.recent.get(a.id) ?? []));
-    const rooms = off ? [] : [...this.frame.rooms.values()].filter((r) => visible(r.demo, view)).map(toRoomInfo);
-    const accounts = [...this.frame.accounts.values()].filter((a) => visible(a.demo, view)).map((a) => toAccountInfo(a, t));
+      : [...this.frame.agents.values()]
+          .filter((agent) => isVisible(agent.demo, view))
+          .map((agent) => toAgentInfo(agent, this.recent.get(agent.id) ?? []));
+    const rooms = off ? [] : [...this.frame.rooms.values()].filter((room) => isVisible(room.demo, view)).map(toRoomInfo);
+    const accounts = [...this.frame.accounts.values()]
+      .filter((account) => isVisible(account.demo, view))
+      .map((account) => toAccountInfo(account, instant));
     return {
       rev: ++this.rev,
-      serverTime: t,
-      rooms: rooms.sort((a, b) => a.slot - b.slot),
+      serverTime: instant,
+      rooms: rooms.sort((left, right) => left.slot - right.slot),
       agents,
       accounts,
       meta: {
-        demo: agents.some((a) => this.frame.agents.get(a.id)?.demo),
+        demo: agents.some((agent) => this.frame.agents.get(agent.id)?.demo),
         sources: [],
         startedAt: this.createdAt,
         version: 'timelapse',
-        // Sem terminal no replay: a conversa é do presente, não do instante reproduzido.
+        // No terminal in the replay: the conversation belongs to the present, not to the replayed instant.
         terminal: false,
       },
     };
   }
 
-  /** Agentes presentes, trabalhando e esperando, minuto a minuto (para o gráfico da linha do tempo). */
+  /** Agents present, working and waiting, minute by minute (for the timeline chart). */
   buckets(view: ReplayView): TimelineBucket[] {
-    const hit = this.bucketCache.get(view.includeDemo);
-    if (hit) return hit;
-    const out: TimelineBucket[] = [];
-    if (this.empty) return out;
-    const base = Math.floor(this.from / BUCKET_MS) * BUCKET_MS;
-    const n = Math.min(2 * 1441, Math.floor((this.to - base) / BUCKET_MS) + 1);
-    for (let i = 0; i < n; i++) out.push({ at: base + i * BUCKET_MS, present: 0, working: 0, waiting: 0 });
-    const frame = emptyFrame();
-    let every = 300_000;
-    let ended = false;
-    let counts = { present: 0, working: 0, waiting: 0 };
-    let lastAt = this.from;
-    const fill = (fromAt: number, toAt: number, c: typeof counts) => {
-      // Do registro anterior até este, o estado não mudou (salvo silêncio longo = servidor parado).
-      const until = ended ? fromAt : Math.min(toAt, fromAt + every * 1.5 + GAP_SLACK_MS);
-      for (let i = Math.max(0, Math.floor((fromAt - base) / BUCKET_MS)); i < n && base + i * BUCKET_MS <= until; i++) {
-        const b = out[i];
-        b.present = Math.max(b.present, c.present);
-        b.working = Math.max(b.working, c.working);
-        b.waiting = Math.max(b.waiting, c.waiting);
-      }
-    };
-    for (const r of this.records) {
-      fill(lastAt, r.at, counts);
-      if (r.t === 'k') {
-        const f = frameOf(r);
-        frame.agents = f.agents;
-        frame.rooms = f.rooms;
-        frame.accounts = f.accounts;
-        every = r.every;
-        ended = false;
-      } else if (r.t === 'd') {
-        applyChanges(frame, r);
-        ended = false;
-      } else ended = true;
-      counts = ended ? { present: 0, working: 0, waiting: 0 } : count(frame, view);
-      lastAt = r.at;
-      fill(r.at, r.at, counts);
-    }
-    this.bucketCache.set(view.includeDemo, out);
-    return out;
+    const cached = this.bucketCache.get(view.includeDemo);
+    if (cached) return cached;
+    const buckets = buildBuckets(this.records, { from: this.from, to: this.to }, view);
+    if (!this.empty) this.bucketCache.set(view.includeDemo, buckets);
+    return buckets;
   }
 
-  /** Momentos de pico (mais agentes trabalhando ao mesmo tempo), espaçados, em ordem cronológica. */
+  /** Peak moments (most agents working at the same time), spaced apart, in chronological order. */
   peaks(view: ReplayView): TimelinePeak[] {
-    const ranked = this.buckets(view)
-      .filter((b) => b.working > 0)
-      .sort((a, b) => b.working - a.working || b.present - a.present || a.at - b.at);
-    const out: TimelinePeak[] = [];
-    const spacing = peakSpacing(this.to - this.from);
-    for (const b of ranked) {
-      if (out.length >= PEAKS) break;
-      if (out.some((p) => Math.abs(p.at - b.at) < spacing)) continue;
-      out.push({ at: b.at, working: b.working, present: b.present });
-    }
-    return out.sort((a, b) => a.at - b.at);
+    return findPeaks(this.buckets(view), this.to - this.from);
   }
 
-  // ---------------------------------------------------------------- internos
-
-  private apply(i: number): void {
-    const r = this.records[i];
-    if (r.t === 'k') {
-      this.frame = frameOf(r);
-      this.every = r.every;
+  private apply(index: number): void {
+    const record = this.records[index];
+    if (record.t === 'k') {
+      this.frame = frameOf(record);
+      this.every = record.every;
       for (const id of [...this.recent.keys()]) if (!this.frame.agents.has(id)) this.recent.delete(id);
-      for (const a of r.agents) this.remember(a);
-    } else if (r.t === 'd') {
-      applyChanges(this.frame, r);
-      for (const [id, p] of r.agents ?? []) {
-        if (!p) this.recent.delete(id);
-        else if (p.activity) {
-          const a = this.frame.agents.get(id);
-          if (a) this.remember(a);
-        }
-      }
+      for (const agent of record.agents) this.remember(agent);
+    } else if (record.t === 'd') {
+      applyChanges(this.frame, record);
+      for (const [id, patch] of record.agents ?? []) this.rememberPatched(id, patch);
     }
   }
 
-  /** Acumula a atividade atual no `recent` do agente (sem repetir a última). */
-  private remember(a: TimelineAgent): void {
-    if (!a.activity) return;
-    const act = toActivity(a.id, a.activity);
-    const list = this.recent.get(a.id) ?? [];
-    if (list[list.length - 1]?.id === act.id) return;
-    list.push(act);
+  /** After a delta: forgets the agent that left, remembers the new activity of one that changed. */
+  private rememberPatched(id: string, patch: TimelinePatch<TimelineAgent> | null): void {
+    if (!patch) {
+      this.recent.delete(id);
+      return;
+    }
+    const agent = patch.activity ? this.frame.agents.get(id) : undefined;
+    if (agent) this.remember(agent);
+  }
+
+  /** Accumulates the agent's current activity into its `recent` (without repeating the last one). */
+  private remember(agent: TimelineAgent): void {
+    if (!agent.activity) return;
+    const activity = toActivity(agent.id, agent.activity);
+    const list = this.recent.get(agent.id) ?? [];
+    if (list[list.length - 1]?.id === activity.id) return;
+    list.push(activity);
     if (list.length > RECENT) list.splice(0, list.length - RECENT);
-    this.recent.set(a.id, list);
+    this.recent.set(agent.id, list);
   }
 
-  /** Último registro com `at` <= t (-1 = antes do primeiro). Os registros estão em ordem de `at`. */
-  private indexAt(t: number): number {
-    let lo = 0;
-    let hi = this.records.length - 1;
-    let ans = -1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (this.records[mid].at <= t) {
-        ans = mid;
-        lo = mid + 1;
-      } else hi = mid - 1;
+  /** Last record with `at` <= instant (-1 = before the first). Records are in `at` order. */
+  private indexAt(instant: number): number {
+    let low = 0;
+    let high = this.records.length - 1;
+    let found = -1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (this.records[middle].at <= instant) {
+        found = middle;
+        low = middle + 1;
+      } else high = middle - 1;
     }
-    return ans;
+    return found;
   }
 
-  /** Índice do último keyframe em ou antes do registro `i` (-1 = nenhum). */
-  private keyAtOrBefore(i: number): number {
-    let ans = -1;
-    for (const k of this.keys) {
-      if (k > i) break;
-      ans = k;
+  /** Index of the last keyframe at or before record `index` (-1 = none). */
+  private keyAtOrBefore(index: number): number {
+    let found = -1;
+    for (const key of this.keys) {
+      if (key > index) break;
+      found = key;
     }
-    return ans;
+    return found;
   }
-}
-
-function count(frame: TimelineFrame, view: ReplayView): { present: number; working: number; waiting: number } {
-  let present = 0;
-  let working = 0;
-  let waiting = 0;
-  for (const a of frame.agents.values()) {
-    if (!visible(a.demo, view) || a.status === 'offline' || a.status === 'done') continue;
-    present++;
-    if (a.status === 'working') working++;
-    else if (a.status === 'waiting') waiting++;
-  }
-  return { present, working, waiting };
 }

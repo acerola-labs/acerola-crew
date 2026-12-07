@@ -2,7 +2,21 @@
 // pisos, paredes, ícones, temas e os desenhos por quadro (com um contexto falso).
 import { describe, expect, it } from 'vitest';
 import { ACCESSORIES, BOTTOM_STYLES, FACIAL_HAIR, HAIR_STYLES, PART_KEYS, TOP_STYLES } from '../../../shared/appearance';
-import { FURNITURE, TILE, type Accessory, type Appearance, type Dir, type FloorKind, type FurnitureKind, type HairStyle, type HeldItem, type Pose, type ScreenMode, type TopStyle, type WallPattern } from './api.type';
+import {
+  FURNITURE,
+  TILE,
+  type Accessory,
+  type Appearance,
+  type Dir,
+  type FloorKind,
+  type FurnitureKind,
+  type HairStyle,
+  type HeldItem,
+  type Pose,
+  type ScreenMode,
+  type TopStyle,
+  type WallPattern,
+} from './api.type';
 import { appearanceFromSeed, appearanceKey, editorConflict, editorOptions, fitToOptions } from './character/appearance.util';
 import { HAIR, HEAD_BASE } from './character/hair.data';
 import { CHAR_AX, CHAR_AY, CHAR_H, CHAR_W, POSE_DURATION, POSE_FRAMES, isSeated, renderCharacter } from './character/render.module';
@@ -34,7 +48,8 @@ function countColor(buf: PixelBuf, hex: string): number {
   const g = (n >> 8) & 255;
   const b = n & 255;
   let c = 0;
-  for (let i = 0; i < buf.data.length; i += 4) if (buf.data[i + 3] > 200 && buf.data[i] === r && buf.data[i + 1] === g && buf.data[i + 2] === b) c++;
+  for (let i = 0; i < buf.data.length; i += 4)
+    if (buf.data[i + 3] > 200 && buf.data[i] === r && buf.data[i + 1] === g && buf.data[i + 2] === b) c++;
   return c;
 }
 
@@ -46,10 +61,39 @@ function compose(...layers: [BufSprite, number, number][]): PixelBuf {
 }
 const POSES = Object.keys(POSE_FRAMES) as Pose[];
 const HELD: HeldItem[] = [
-  'none', 'coffee', 'water', 'papers', 'laptop', 'book', 'box', 'paddle', 'popcorn',
-  'controller', 'rock', 'paper', 'scissors', 'phone', 'lipstick', 'comb',
+  'none',
+  'coffee',
+  'water',
+  'papers',
+  'laptop',
+  'book',
+  'box',
+  'paddle',
+  'popcorn',
+  'controller',
+  'rock',
+  'paper',
+  'scissors',
+  'phone',
+  'lipstick',
+  'comb',
 ];
-const SCREEN_MODES: ScreenMode[] = ['off', 'standby', 'idle', 'code', 'terminal', 'browser', 'search', 'chat', 'docs', 'tasks', 'alert', 'progress', 'show', 'game'];
+const SCREEN_MODES: ScreenMode[] = [
+  'off',
+  'standby',
+  'idle',
+  'code',
+  'terminal',
+  'browser',
+  'search',
+  'chat',
+  'docs',
+  'tasks',
+  'alert',
+  'progress',
+  'show',
+  'game',
+];
 
 describe('appearanceFromSeed', () => {
   it('é determinística', () => {
@@ -207,7 +251,8 @@ describe("pose 'wait' (esperando o shell) e o balde de pipoca", () => {
     expect(top('down', 'wait')).toBe(top('down', 'sit') - 1);
     expect(top('up', 'wait')).toBe(top('up', 'sit') + 1);
     // Perfil virado à esquerda: a cabeça (linhas de cima) anda 1 px para a direita.
-    const headX = (pose: Pose) => renderCharacter({ appearance: a, dir: 'left', pose, frame: 0, seated: true }).buf.crop(0, 0, CHAR_W, 20).bounds()?.x ?? -1;
+    const headX = (pose: Pose) =>
+      renderCharacter({ appearance: a, dir: 'left', pose, frame: 0, seated: true }).buf.crop(0, 0, CHAR_W, 20).bounds()?.x ?? -1;
     expect(headX('wait')).toBe(headX('sit') + 1);
   });
 
@@ -278,7 +323,10 @@ describe("pose 'wait' (esperando o shell) e o balde de pipoca", () => {
       expect(rowsWithSkin(0)).not.toBe(rowsWithSkin(1));
       // Visível com a desk_back na frente: braços (manga ou pele) acima da linha de corte.
       const plain = compose([wait(a, 'down', 0, 'none'), X, Y - FOOT], [renderFurniture('desk_back', 'white', 0, 0).base, X, Y + TILE]);
-      const sit = compose([renderCharacter({ appearance: a, dir: 'down', pose: 'sit', frame: 0, seated: true }), X, Y - FOOT], [renderFurniture('desk_back', 'white', 0, 0).base, X, Y + TILE]);
+      const sit = compose(
+        [renderCharacter({ appearance: a, dir: 'down', pose: 'sit', frame: 0, seated: true }), X, Y - FOOT],
+        [renderFurniture('desk_back', 'white', 0, 0).base, X, Y + TILE],
+      );
       expect(digest(plain.data)).not.toBe(digest(sit.data));
     }
   });
@@ -337,7 +385,16 @@ describe('vida social: poses, itens e gestos', () => {
   });
 
   it('animam (os 2 quadros diferem) em todas as direções, em pé e sentado, e são determinísticas', () => {
-    const cases: [Pose, HeldItem][] = [['cheer', 'none'], ['laugh', 'none'], ['game', 'controller'], ['rps', 'none'], ['rps', 'paper'], ['groom', 'lipstick'], ['groom', 'comb'], ['sulk', 'none']];
+    const cases: [Pose, HeldItem][] = [
+      ['cheer', 'none'],
+      ['laugh', 'none'],
+      ['game', 'controller'],
+      ['rps', 'none'],
+      ['rps', 'paper'],
+      ['groom', 'lipstick'],
+      ['groom', 'comb'],
+      ['sulk', 'none'],
+    ];
     for (const [pose, held] of cases) {
       for (const dir of DIRS) {
         for (const seated of pose === 'groom' ? [false] : [false, true]) {
@@ -390,7 +447,8 @@ describe('vida social: poses, itens e gestos', () => {
     }
     expect(skinIn(draw('rps', 'left', 0, 'paper'), 0, 8, 12, 26)).toBeGreaterThan(skinIn(draw('rps', 'left', 0, 'rock'), 0, 8, 12, 26));
     // De costas o braço abre para o lado: o gesto aparece à direita do corpo.
-    for (const g of ['rock', 'paper', 'scissors'] as const) expect(skinIn(draw('rps', 'up', 0, g), 20, CHAR_W, 10, 24), g).toBeGreaterThan(0);
+    for (const g of ['rock', 'paper', 'scissors'] as const)
+      expect(skinIn(draw('rps', 'up', 0, g), 20, CHAR_W, 10, 24), g).toBeGreaterThan(0);
     // Na contagem (sem gesto) o punho sobe acima do ombro no quadro 0 e desce no 1.
     expect(skinIn(draw('rps', 'down', 0), 17, CHAR_W, 8, 15)).toBeGreaterThan(skinIn(draw('rps', 'down', 1), 17, CHAR_W, 8, 15));
   });
@@ -411,7 +469,11 @@ describe('vida social: poses, itens e gestos', () => {
   });
 
   it('celular com a tela acesa: lendo em pé e sentado', () => {
-    for (const [pose, seated] of [['read', false], ['read', true], ['sit', true]] as const) {
+    for (const [pose, seated] of [
+      ['read', false],
+      ['read', true],
+      ['sit', true],
+    ] as const) {
       expect(countColor(draw(pose, 'down', 0, 'phone', seated), '#6fbdf0'), `${pose}/${seated}`).toBeGreaterThan(0);
     }
   });
@@ -491,7 +553,13 @@ describe('móveis', () => {
 
 describe('legibilidade das mesas, sofá e olhos', () => {
   /** Luminância (0–1) do pixel (x, y) do buffer, em coordenadas do footprint do móvel. */
-  function lumAt(s: { buf: { w: number; data: Uint8ClampedArray }; ax: number; ay: number }, fw: number, fh: number, fx: number, fy: number): number {
+  function lumAt(
+    s: { buf: { w: number; data: Uint8ClampedArray }; ax: number; ay: number },
+    fw: number,
+    fh: number,
+    fx: number,
+    fy: number,
+  ): number {
     const x = s.ax - (fw * TILE) / 2 + fx;
     const y = s.ay - fh * TILE + fy;
     const i = (y * s.buf.w + x) * 4;
@@ -589,7 +657,7 @@ describe('pisos e paredes', () => {
     let differ = 0;
     for (let y = 0; y < CHUNK_PX; y++) {
       const i = (y * CHUNK_PX + CHUNK_PX - 1) * 4;
-      const j = (y * CHUNK_PX) * 4;
+      const j = y * CHUNK_PX * 4;
       if (left.data[i] !== right.data[j]) differ++;
     }
     // Só as emendas reais das tábuas (poucas linhas) podem diferir.
@@ -611,7 +679,18 @@ describe('pisos e paredes', () => {
 describe('ícones e temas', () => {
   it('os 24 ícones existem com contorno', () => {
     expect(ICON_NAMES.length).toBe(24);
-    for (const n of ['hourglass', 'hourglass_flip', 'cobweb', 'storm', 'coin', 'sparkle', 'trophy', 'hand_rock', 'hand_paper', 'hand_scissors'] as const) {
+    for (const n of [
+      'hourglass',
+      'hourglass_flip',
+      'cobweb',
+      'storm',
+      'coin',
+      'sparkle',
+      'trophy',
+      'hand_rock',
+      'hand_paper',
+      'hand_scissors',
+    ] as const) {
       expect(ICON_NAMES).toContain(n);
     }
     for (const n of ICON_NAMES) {
@@ -701,7 +780,11 @@ describe('desenhos por quadro', () => {
 
   it('drawScreen fica dentro do retângulo em todos os modos e tamanhos', () => {
     const modes = SCREEN_MODES;
-    for (const r of [{ x: 10, y: 20, w: 14, h: 9 }, { x: 3, y: 4, w: 28, h: 15 }, { x: 0, y: 0, w: 10, h: 7 }]) {
+    for (const r of [
+      { x: 10, y: 20, w: 14, h: 9 },
+      { x: 3, y: 4, w: 28, h: 15 },
+      { x: 0, y: 0, w: 10, h: 7 },
+    ]) {
       for (const m of modes) {
         for (const t of [0, 777, 12345, 99999]) {
           const { ctx, rects } = fakeCtx();
@@ -783,7 +866,13 @@ describe('desenhos por quadro', () => {
       drawScreen(ctx as unknown as CanvasRenderingContext2D, r, 'progress', t, seed);
       return fills;
     };
-    const filled = (t: number) => Math.max(0, ...snap(t).filter((f) => f.c === '#3ccf63' || f.c === '#b9ffca').map((f) => f.w));
+    const filled = (t: number) =>
+      Math.max(
+        0,
+        ...snap(t)
+          .filter((f) => f.c === '#3ccf63' || f.c === '#b9ffca')
+          .map((f) => f.w),
+      );
     for (const base of [0, 1.8e12]) {
       expect(JSON.stringify(snap(base + 1234))).toBe(JSON.stringify(snap(base + 1234)));
       // Ao longo de um ciclo (~3,4–4,6 s) a barra cresce e depois volta a zero.
@@ -847,7 +936,12 @@ describe('desenhos por quadro', () => {
     }
     const board = { x: 2, y: 2, w: 40, h: 15 };
     const { ctx, rects } = fakeCtx();
-    drawBoard(ctx, board, Array.from({ length: 30 }, (_, i) => ({ status: (['pending', 'in_progress', 'completed'] as const)[i % 3] })), 1000);
+    drawBoard(
+      ctx,
+      board,
+      Array.from({ length: 30 }, (_, i) => ({ status: (['pending', 'in_progress', 'completed'] as const)[i % 3] })),
+      1000,
+    );
     expect(inside(rects, board)).toBe(true);
     const face = { x: 3, y: 3, w: 10, h: 10 };
     const c = fakeCtx();
@@ -873,7 +967,11 @@ describe('editor do personagem (arte)', () => {
 
   it('parts sobrepõe só as peças escolhidas, sem mudar o resto do sorteio', () => {
     const base = appearanceFromSeed(5, { look: 'f' });
-    expect(appearanceFromSeed(5, { look: 'f', parts: { hairStyle: 'mohawk', skin: '#5a3623' } })).toEqual({ ...base, hairStyle: 'mohawk', skin: '#5a3623' });
+    expect(appearanceFromSeed(5, { look: 'f', parts: { hairStyle: 'mohawk', skin: '#5a3623' } })).toEqual({
+      ...base,
+      hairStyle: 'mohawk',
+      skin: '#5a3623',
+    });
     expect(appearanceFromSeed(5, { look: 'f', parts: {} })).toEqual(base);
     // Um undefined explícito não apaga a peça sorteada.
     expect(appearanceFromSeed(5, { look: 'f', parts: { hairStyle: undefined, skin: undefined } })).toEqual(base);

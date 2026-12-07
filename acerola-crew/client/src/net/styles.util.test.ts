@@ -12,7 +12,8 @@ function stubFetch(res: Response | Error) {
   return fn;
 }
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -25,11 +26,17 @@ describe('net/styles', () => {
   it('every write carries Content-Type JSON: the server guard refuses a write without it (415)', async () => {
     const save = stubFetch(json(style));
     expect(await saveStyle({ name: 'Ana', look: 'f', seed: 42, parts: {} })).toEqual(style);
-    expect(save.mock.calls[0]).toEqual(['/api/styles', expect.objectContaining({ method: 'POST', headers: { 'Content-Type': 'application/json' } })]);
+    expect(save.mock.calls[0]).toEqual([
+      '/api/styles',
+      expect.objectContaining({ method: 'POST', headers: { 'Content-Type': 'application/json' } }),
+    ]);
 
     const del = stubFetch(json({ ok: true }));
     expect(await deleteStyle('a/b')).toBeUndefined();
-    expect(del.mock.calls[0]).toEqual(['/api/styles/a%2Fb', expect.objectContaining({ method: 'DELETE', headers: { 'Content-Type': 'application/json' } })]);
+    expect(del.mock.calls[0]).toEqual([
+      '/api/styles/a%2Fb',
+      expect.objectContaining({ method: 'DELETE', headers: { 'Content-Type': 'application/json' } }),
+    ]);
   });
 
   it('turns a failure into the message the server gave, or a generic one', async () => {

@@ -1,220 +1,146 @@
-// Utilitários de cor (puros): parse, mistura e rampas de sombreado com deslocamento de matiz.
-// Sombras puxam para o azul (frio) e brilhos para o amarelo (quente), como em pixel art tradicional.
+// Pure color utilities: mixing, shading and ramps with hue shifting. Shadows lean towards blue (cold) and highlights towards
+// yellow (warm), as in traditional pixel art. Parsing and the color-space conversions live in color-parse.util.ts and
+// color-space.util.ts and are re-exported here, so the rest of the art code has a single color entry point.
+import { parseColor } from './color-parse.util';
+import { clamp01, hslToRgb, rgbToHsl, toHex } from './color-space.util';
 
-export type RGBA = readonly [number, number, number, number];
+export { parseColor } from './color-parse.util';
+export { clamp01, hslToRgb, rgbToHsl, toHex, type RGBA } from './color-space.util';
 
-const parseCache = new Map<string, RGBA>();
-const MAGENTA: RGBA = [255, 0, 255, 255];
-const HEX_DIGITS = /^[0-9a-f]+$/;
+const MAX_BYTE = 255;
+const DEGREES_PER_TURN = 360;
+const HALF_TURN = 180;
 
-/** Converte '#rgb', '#rrggbb', '#rrggbbaa', 'rgb()/rgba()' e 'hsl()/hsla()' em RGBA (0–255). */
-export function parseColor(c: string): RGBA {
-  let v = parseCache.get(c);
-  if (!v) {
-    v = parseUncached(c);
-    parseCache.set(c, v);
-  }
-  return v;
+/** How a shade pulls the color: towards which hue, by how many degrees per unit of lightness, and how saturation reacts. */
+interface HueShift {
+  targetHue: number;
+  maxDegrees: number;
+  saturationPerUnit: number;
 }
 
-function parseUncached(c: string): RGBA {
-  const s = c.trim().toLowerCase();
-  if (s === 'transparent') return [0, 0, 0, 0];
-  if (s.startsWith('#')) {
-    const hex = s.slice(1);
-    if (!HEX_DIGITS.test(hex)) return MAGENTA;
-    if (hex.length === 3 || hex.length === 4) {
-      const n = [...hex].map((ch) => parseInt(ch + ch, 16));
-      return [n[0], n[1], n[2], hex.length === 4 ? n[3] : 255];
-    }
-    if (hex.length === 6 || hex.length === 8) {
-      const n = (i: number) => parseInt(hex.slice(i, i + 2), 16);
-      return [n(0), n(2), n(4), hex.length === 8 ? n(6) : 255];
-    }
-    return MAGENTA;
-  }
-  const fn = /^(rgba?|hsla?)\(([^)]*)\)$/.exec(s);
-  if (!fn) return MAGENTA;
-  const parts = fn[2].split(/[\s,/]+/).filter(Boolean);
-  const num = (p: string | undefined, scale: number) => {
-    if (p === undefined) return 1;
-    return p.endsWith('%') ? (parseFloat(p) / 100) * scale : parseFloat(p);
-  };
-  const alphaOf = (p: string | undefined) => {
-    if (p === undefined) return 255;
-    const a = p.endsWith('%') ? parseFloat(p) / 100 : parseFloat(p);
-    return Math.round(clamp01(a) * 255);
-  };
-  if (fn[1].startsWith('rgb')) {
-    const rgba: RGBA = [
-      Math.round(num(parts[0], 255)),
-      Math.round(num(parts[1], 255)),
-      Math.round(num(parts[2], 255)),
-      alphaOf(parts[3]),
-    ];
-    return rgba.every(Number.isFinite) ? rgba : MAGENTA;
-  }
-  const h = parseFloat(parts[0] ?? '0');
-  const sat = num(parts[1], 1);
-  const lig = num(parts[2], 1);
-  const [r, g, b] = hslToRgb(h, sat, lig);
-  const rgba: RGBA = [r, g, b, alphaOf(parts[3])];
-  return rgba.every(Number.isFinite) ? rgba : MAGENTA;
-}
-
-export function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
-const hex2 = (n: number) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
-
-export function toHex(r: number, g: number, b: number, a = 255): string {
-  return a >= 255 ? `#${hex2(r)}${hex2(g)}${hex2(b)}` : `#${hex2(r)}${hex2(g)}${hex2(b)}${hex2(a)}`;
-}
-
-export function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
-  const rn = r / 255;
-  const gn = g / 255;
-  const bn = b / 255;
-  const max = Math.max(rn, gn, bn);
-  const min = Math.min(rn, gn, bn);
-  const l = (max + min) / 2;
-  if (max === min) return [0, 0, l];
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  let h: number;
-  if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
-  else if (max === gn) h = (bn - rn) / d + 2;
-  else h = (rn - gn) / d + 4;
-  return [h * 60, s, l];
-}
-
-export function hslToRgb(h: number, s: number, l: number): [number, number, number] {
-  const hh = (((h % 360) + 360) % 360) / 360;
-  if (s === 0) {
-    const v = Math.round(l * 255);
-    return [v, v, v];
-  }
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  const ch = (t: number) => {
-    let x = t;
-    if (x < 0) x += 1;
-    if (x > 1) x -= 1;
-    if (x < 1 / 6) return p + (q - p) * 6 * x;
-    if (x < 1 / 2) return q;
-    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
-    return p;
-  };
-  return [Math.round(ch(hh + 1 / 3) * 255), Math.round(ch(hh) * 255), Math.round(ch(hh - 1 / 3) * 255)];
-}
-
-/** Move a matiz `h` em direção a `target` por até `deg` graus (caminho mais curto). */
-function towardHue(h: number, target: number, deg: number): number {
-  let d = ((target - h + 540) % 360) - 180;
-  if (Math.abs(d) < deg) return target;
-  d = Math.sign(d) * deg;
-  return (h + d + 360) % 360;
-}
+/** Darkening goes towards blue-violet and gains saturation. */
+const SHADOW_SHIFT: HueShift = { targetHue: 235, maxDegrees: 55, saturationPerUnit: 0.12 };
+/** Lightening goes towards yellow and loses a little saturation. */
+const LIGHT_SHIFT: HueShift = { targetHue: 48, maxDegrees: 35, saturationPerUnit: -0.05 };
 
 const shadeCache = new Map<string, string>();
 
-/**
- * Clareia (k > 0) ou escurece (k < 0) uma cor em `k` de luminosidade HSL, com deslocamento de matiz:
- * sombras vão para o azul-violeta e luzes para o amarelo. Mantém o alfa.
- */
-export function shade(c: string, k: number): string {
-  if (k === 0) return c;
-  const key = `${c}|${k}`;
-  const hit = shadeCache.get(key);
-  if (hit) return hit;
-  const [r, g, b, a] = parseColor(c);
-  let [h, s, l] = rgbToHsl(r, g, b);
-  const amt = Math.abs(k);
-  if (k < 0) {
-    h = towardHue(h, 235, amt * 55 * Math.min(1, s * 2 + 0.2));
-    s = clamp01(s + amt * 0.12);
-  } else {
-    h = towardHue(h, 48, amt * 35 * Math.min(1, s * 2 + 0.2));
-    s = clamp01(s - amt * 0.05);
-  }
-  l = clamp01(l + k);
-  const [nr, ng, nb] = hslToRgb(h, s, l);
-  const out = toHex(nr, ng, nb, a);
-  shadeCache.set(key, out);
-  return out;
+/** Moves the hue `h` towards `target` by at most `degrees` (shortest way around the wheel). */
+function towardHue(h: number, target: number, degrees: number): number {
+  let delta = ((target - h + 540) % DEGREES_PER_TURN) - HALF_TURN;
+  if (Math.abs(delta) < degrees) return target;
+  delta = Math.sign(delta) * degrees;
+  return (h + delta + DEGREES_PER_TURN) % DEGREES_PER_TURN;
 }
 
-/** Mistura linear entre duas cores (t = 0 → a, t = 1 → b). */
-export function mix(a: string, b: string, t: number): string {
-  const ca = parseColor(a);
-  const cb = parseColor(b);
-  const u = clamp01(t);
+/**
+ * Lightens (k > 0) or darkens (k < 0) a color by `k` of HSL lightness, shifting the hue: shadows go to blue-violet and lights to
+ * yellow. Keeps the alpha.
+ */
+export function shade(color: string, k: number): string {
+  if (k === 0) return color;
+  const key = `${color}|${k}`;
+  const cached = shadeCache.get(key);
+  if (cached) return cached;
+  const [red, green, blue, alpha] = parseColor(color);
+  const [hue, saturation, lightness] = rgbToHsl(red, green, blue);
+  const amount = Math.abs(k);
+  const shift = k < 0 ? SHADOW_SHIFT : LIGHT_SHIFT;
+  const shiftedHue = towardHue(hue, shift.targetHue, amount * shift.maxDegrees * Math.min(1, saturation * 2 + 0.2));
+  const shiftedSaturation = clamp01(saturation + amount * shift.saturationPerUnit);
+  const [newRed, newGreen, newBlue] = hslToRgb(shiftedHue, shiftedSaturation, clamp01(lightness + k));
+  const shaded = toHex(newRed, newGreen, newBlue, alpha);
+  shadeCache.set(key, shaded);
+  return shaded;
+}
+
+function lerp(from: number, target: number, amount: number): number {
+  return from + (target - from) * amount;
+}
+
+/** Linear mix of two colors, alpha included (amount = 0 gives `start`, amount = 1 gives `end`; clamped to 0-1). */
+export function mix(start: string, end: string, amount: number): string {
+  const from = parseColor(start);
+  const target = parseColor(end);
+  const ratio = clamp01(amount);
   return toHex(
-    ca[0] + (cb[0] - ca[0]) * u,
-    ca[1] + (cb[1] - ca[1]) * u,
-    ca[2] + (cb[2] - ca[2]) * u,
-    ca[3] + (cb[3] - ca[3]) * u,
+    lerp(from[0], target[0], ratio),
+    lerp(from[1], target[1], ratio),
+    lerp(from[2], target[2], ratio),
+    lerp(from[3], target[3], ratio),
   );
 }
 
-/** Mesma cor com outro alfa (0–1). */
-export function withAlpha(c: string, a: number): string {
-  const [r, g, b] = parseColor(c);
-  return toHex(r, g, b, Math.round(clamp01(a) * 255));
+/** The same color with another alpha (0-1). */
+export function withAlpha(color: string, alpha: number): string {
+  const [red, green, blue] = parseColor(color);
+  return toHex(red, green, blue, Math.round(clamp01(alpha) * MAX_BYTE));
 }
 
-/** Luminância relativa aproximada (0–1). */
-export function luminance(c: string): number {
-  const [r, g, b] = parseColor(c);
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+/** Approximate relative luminance (0-1). */
+export function luminance(color: string): number {
+  const [red, green, blue] = parseColor(color);
+  return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / MAX_BYTE;
 }
 
-/** Saturação/luminosidade ajustadas diretamente (sem deslocamento de matiz). */
-export function tone(c: string, opts: { s?: number; l?: number; h?: number }): string {
-  const [r, g, b, a] = parseColor(c);
-  const [h, s, l] = rgbToHsl(r, g, b);
-  const [nr, ng, nb] = hslToRgb(h + (opts.h ?? 0), clamp01(s + (opts.s ?? 0)), clamp01(l + (opts.l ?? 0)));
-  return toHex(nr, ng, nb, a);
+/** Adjusts saturation, lightness and hue directly (additive deltas, no hue shifting towards cold or warm). */
+export function tone(color: string, delta: { s?: number; l?: number; h?: number }): string {
+  const [red, green, blue, alpha] = parseColor(color);
+  const [hue, saturation, lightness] = rgbToHsl(red, green, blue);
+  const [newRed, newGreen, newBlue] = hslToRgb(
+    hue + (delta.h ?? 0),
+    clamp01(saturation + (delta.s ?? 0)),
+    clamp01(lightness + (delta.l ?? 0)),
+  );
+  return toHex(newRed, newGreen, newBlue, alpha);
 }
 
-/** Rampa de 5 tons de um material: brilho, claro, base, sombra, sombra profunda. */
+/** A material's five-tone ramp: highlight, light, base, shadow and deep shadow. */
 export interface Ramp {
+  /** Highlight (two steps lighter than the base). */
   hi: string;
+  /** Light (one step lighter). */
   lt: string;
+  /** The base color itself. */
   base: string;
+  /** Shadow (one step darker). */
   dk: string;
+  /** Deep shadow (two steps darker). */
   dd: string;
 }
 
 const rampCache = new Map<string, Ramp>();
 
+/** Builds (and caches) the five-tone ramp of a base color; `step` is the lightness distance between tones. */
 export function ramp(base: string, step = 0.08): Ramp {
   const key = `${base}|${step}`;
-  let r = rampCache.get(key);
-  if (!r) {
-    r = {
+  let tones = rampCache.get(key);
+  if (!tones) {
+    tones = {
       hi: shade(base, step * 2),
       lt: shade(base, step),
       base,
       dk: shade(base, -step),
       dd: shade(base, -step * 2),
     };
-    rampCache.set(key, r);
+    rampCache.set(key, tones);
   }
-  return r;
+  return tones;
 }
 
-/** Cor de contorno: versão bem escura da cor vizinha, puxada para o cinza-azulado padrão. */
+/** The outline gray-blue every contour is pulled towards (never pure black). */
 export const OUTLINE = '#272b3b';
+const OUTLINE_DARKENING = -0.45;
+const OUTLINE_PULL = 0.7;
 const outlineCache = new Map<number, string>();
 
-export function outlineFor(r: number, g: number, b: number): string {
-  const key = (r << 16) | (g << 8) | b;
-  let v = outlineCache.get(key);
-  if (!v) {
-    v = mix(shade(toHex(r, g, b), -0.45), OUTLINE, 0.7);
-    outlineCache.set(key, v);
+/** Outline color for a neighboring pixel: a very dark version of its color, pulled towards the standard gray-blue. */
+export function outlineFor(red: number, green: number, blue: number): string {
+  const key = (red << 16) | (green << 8) | blue;
+  let outline = outlineCache.get(key);
+  if (!outline) {
+    outline = mix(shade(toHex(red, green, blue), OUTLINE_DARKENING), OUTLINE, OUTLINE_PULL);
+    outlineCache.set(key, outline);
   }
-  return v;
+  return outline;
 }
