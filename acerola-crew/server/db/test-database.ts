@@ -9,6 +9,22 @@ import { runMigrations } from './migrate';
 
 export const adminUrl = process.env.CREW_TEST_DATABASE_URL;
 
+/**
+ * CREATE DATABASE copies a template and Postgres lets only one session do that at a time ("source database is being
+ * accessed by other users", code 55006): test files run in parallel, so they take turns.
+ */
+async function createDatabaseWithRetry(admin: pg.Pool, name: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await admin.query(`create database ${name}`);
+      return;
+    } catch (err) {
+      if ((err as { code?: string }).code !== '55006' || attempt >= 50) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 100 + Math.random() * 200));
+    }
+  }
+}
+
 /** Call inside a `describe`: the returned handle works once `beforeAll` has run, so use it only inside tests and hooks. */
 export function throwawayDatabase(): Database {
   const name = `crew_test_${randomBytes(4).toString('hex')}`;
@@ -17,12 +33,12 @@ export function throwawayDatabase(): Database {
 
   beforeAll(async () => {
     admin = new pg.Pool({ connectionString: adminUrl, max: 1 });
-    await admin.query(`create database ${name}`);
+    await createDatabaseWithRetry(admin, name);
     const url = new URL(adminUrl!);
     url.pathname = `/${name}`;
     database = createDatabase(url.toString());
     await runMigrations(database.pool);
-  });
+  }, 60_000); // creating the database and running every migration is slow when the whole suite competes for the CPU (hook limit: 10 s)
 
   afterAll(async () => {
     await database?.close();

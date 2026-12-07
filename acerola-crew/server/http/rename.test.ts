@@ -1,74 +1,29 @@
 // POST /api/accounts/rename and POST /api/engines/update: the local lock, validation and the effect on the snapshot.
-import http from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AccountNames, MemoryAccountNameStorage } from '../accounts/names';
-import { AccountsService } from '../accounts/service';
-import { Hub } from './sse';
 import { EngineStore } from '../model/engines';
-import { NameStore } from '../model/names';
-import { Office } from '../model/office';
-import { tempDir } from '../test/fixtures';
-import { createApiHandler } from './app';
-import type { OfficeSnapshot } from '../../shared/types';
+import { closeAll, startApi } from '../test/api-harness';
 
-let cleanups: Array<() => Promise<void> | void> = [];
-afterEach(async () => {
-  for (const c of cleanups.reverse()) await c();
-  cleanups = [];
-});
+afterEach(closeAll);
 
 async function start(opts: { terminal?: boolean } = {}) {
-  const tmp = tempDir();
-  const dir = `${tmp.dir}/.claude-conta`;
   const names = new AccountNames(new MemoryAccountNameStorage());
   const engines = new EngineStore();
-  const late: { office?: Office } = {};
-  const accounts = new AccountsService({ dirs: [dir], home: tmp.dir, env: {}, names, onChange: () => late.office?.markDirty() });
-  const office = new Office({
-    names: new NameStore(null),
-    version: 't',
-    startedAt: Date.now(),
-    accounts: (s) => accounts.list(s),
-    engines: () => engines.list(),
-    sources: () => [],
-    accountName: (id) => accounts.displayName(id),
+  const harness = await startApi({
+    accounts: { names },
+    office: { engines: () => engines.list() },
+    // The wiring server/index.ts does: the renames go through the account service and the engine store, and tell the office.
+    api: ({ accounts, office }) => ({
+      terminal: opts.terminal ?? true,
+      renameAccount: (id, name) => accounts.rename(id, name),
+      updateEngine: (id, patch) => {
+        const engine = engines.update(id, patch);
+        if (engine) office.markDirty();
+        return engine;
+      },
+    }),
   });
-  late.office = office;
-  const hub = new Hub(office, { throttleMs: 10 });
-  hub.start();
-  const api = createApiHandler({
-    office,
-    hub,
-    accounts,
-    sources: () => [],
-    version: 't',
-    inDocker: false,
-    terminal: opts.terminal ?? true,
-    renameAccount: (id, name) => accounts.rename(id, name),
-    updateEngine: (id, patch) => {
-      const engine = engines.update(id, patch);
-      if (engine) office.markDirty();
-      return engine;
-    },
-  });
-  const server = http.createServer((req, res) => {
-    if (!api(req, res, new URL(req.url ?? '/', 'http://x'))) res.writeHead(404).end();
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  cleanups.push(
-    () =>
-      new Promise<void>((ok) => {
-        hub.stop();
-        server.closeAllConnections();
-        server.close(() => ok());
-      }),
-    tmp.cleanup,
-  );
-  const post = (path: string, body: unknown) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const snapshot = async () => (await (await fetch(`${base}/api/snapshot`)).json()) as OfficeSnapshot;
-  return { post, snapshot, accountId: '.claude-conta' };
+  return { post: (path: string, body: unknown) => harness.send('POST', path, body), snapshot: harness.snapshot, accountId: harness.accountId };
 }
 
 describe('POST /api/accounts/rename', () => {

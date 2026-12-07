@@ -1,8 +1,16 @@
 // Tables of the `app` schema. Column documentation lives in the migration (COMMENT ON), next to the DDL.
 import { sql } from 'drizzle-orm';
-import { bigint, check, jsonb, primaryKey, smallint, text, timestamp, unique, uuid, integer } from 'drizzle-orm/pg-core';
+import { bigint, check, customType, index, jsonb, primaryKey, smallint, text, timestamp, unique, uuid, integer } from 'drizzle-orm/pg-core';
 import type { AppearanceParts } from '../../../shared/appearance';
 import { app } from './namespaces';
+
+/**
+ * Full-text search document of a row, kept by Postgres itself (a generated column): the words of what the user named,
+ * in Portuguese and without telling accents apart ("jose" finds "José"). `crew_pt` is created in the migration that adds
+ * these columns. Read it only through server/db/repositories/search.ts.
+ */
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+const searchOf = (expr: ReturnType<typeof sql>) => tsvector('search').generatedAlwaysAs(sql`to_tsvector('crew_pt', ${expr})`);
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
@@ -27,10 +35,11 @@ export const accounts = app.table(
       .references(() => engines.id),
     externalKey: text('external_key').notNull(),
     name: text('name'),
+    search: searchOf(sql`coalesce(name, '')`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [unique('accounts_engine_key_unique').on(t.engineId, t.externalKey)],
+  (t) => [unique('accounts_engine_key_unique').on(t.engineId, t.externalKey), index('accounts_search_idx').using('gin', t.search)],
 );
 
 export const rooms = app.table(
@@ -40,10 +49,12 @@ export const rooms = app.table(
     pathKey: text('path_key').notNull().unique(),
     path: text('path').notNull(),
     name: text('name'),
+    // The folder (path_key has forward slashes only) is cut at its separators first: left alone, Postgres reads a path as one token.
+    search: searchOf(sql`coalesce(name, '') || ' ' || regexp_replace(path_key, '[/:._-]+', ' ', 'g')`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [check('rooms_name_length', sql`${t.name} is null or char_length(${t.name}) between 1 and 40`)],
+  (t) => [check('rooms_name_length', sql`${t.name} is null or char_length(${t.name}) between 1 and 40`), index('rooms_search_idx').using('gin', t.search)],
 );
 
 /** Columns every stored character look shares: name, gender of the sprite, seed and editor parts (versioned). */
@@ -63,9 +74,10 @@ export const characters = app.table(
       .references(() => rooms.id, { onDelete: 'cascade' }),
     ...look(),
     ownerSession: text('owner_session'),
+    search: searchOf(sql`name`),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check('characters_look_valid', sql`${t.look} in ('f', 'm')`)],
+  (t) => [check('characters_look_valid', sql`${t.look} in ('f', 'm')`), index('characters_search_idx').using('gin', t.search)],
 );
 
 export const agentNames = app.table(
@@ -74,9 +86,10 @@ export const agentNames = app.table(
     sessionKey: text('session_key').notNull(),
     ...look(),
     seed: bigint('seed', { mode: 'number' }),
+    search: searchOf(sql`name`),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ name: 'agent_names_pkey', columns: [t.sessionKey] }), check('agent_names_look_valid', sql`${t.look} in ('f', 'm')`)],
+  (t) => [primaryKey({ name: 'agent_names_pkey', columns: [t.sessionKey] }), check('agent_names_look_valid', sql`${t.look} in ('f', 'm')`), index('agent_names_search_idx').using('gin', t.search)],
 );
 
 export const characterStyles = app.table(
@@ -84,7 +97,8 @@ export const characterStyles = app.table(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     ...look(),
+    search: searchOf(sql`name`),
     createdAt: createdAt(),
   },
-  (t) => [check('character_styles_look_valid', sql`${t.look} in ('f', 'm')`)],
+  (t) => [check('character_styles_look_valid', sql`${t.look} in ('f', 'm')`), index('character_styles_search_idx').using('gin', t.search)],
 );

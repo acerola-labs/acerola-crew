@@ -1,6 +1,7 @@
 // Rotas da API (/api/*). Respostas JSON; rotas desconhecidas -> 404 JSON.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NAME_MAX, parseAppearanceParts, parseCharacterName, parseSeed } from '../../shared/appearance';
+import type { SearchHit } from '../db/repositories/search';
 import { StyleLimitError, type CharacterStyle } from '../model/styles';
 import type { AccessInfo, AgentInfo, EngineInfo, ModSummary, OfficeSnapshot, SourceInfo } from '../../shared/types';
 import type { AccountsService } from '../accounts/service';
@@ -94,6 +95,8 @@ export interface ApiDeps {
    * Saved character styles (GET/POST /api/styles, DELETE /api/styles/:id). `add` throws RangeError for a bad body and
    * StyleLimitError at the limit; `remove` returns false for an unknown id.
    */
+  /** Full-text search over what the user named (GET /api/search?q=&limit=; db/repositories/search.ts). */
+  search?: (text: string, limit: number) => Promise<SearchHit[]>;
   styles?: { list: () => CharacterStyle[]; add: (body: unknown) => CharacterStyle; remove: (id: string) => boolean };
   /** Estatísticas do "Meu dia" (GET /api/stats, http/stats.ts). */
   stats?: DayStatsService;
@@ -627,6 +630,20 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
             sendJson(res, 200, { name });
           })
           .catch((err) => fail(res, err));
+      return true;
+    }
+    if (path === '/api/search') {
+      // Reads names and project folders the snapshot already shows: no local lock, like the snapshot.
+      if (!isRead) methodNotAllowed(res, 'GET');
+      else if (!deps.search) sendJson(res, 404, { error: tr('busca desligada') });
+      else {
+        const text = (url.searchParams.get('q') ?? '').slice(0, 200);
+        const limit = Number(url.searchParams.get('limit') ?? 20);
+        deps.search(text, Number.isFinite(limit) ? limit : 20).then(
+          (hits) => sendJson(res, 200, { hits }),
+          (err) => fail(res, err),
+        );
+      }
       return true;
     }
     if (path === '/api/styles' || path.startsWith('/api/styles/')) {
