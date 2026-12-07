@@ -1,0 +1,36 @@
+// Poses on the move or standing still: idle (stand, sit), walk and run.
+import { armPath, SHOULDER, type Rig } from './types';
+
+/** Standing or sitting still: the head sinks 1px on the second frame, as if breathing. */
+export function idle(rig: Rig, frame: number): void {
+  if (frame === 1) rig.headDy = 1;
+}
+
+/**
+ * Walking and running share one four-frame cycle. Running swings legs and arms wider and, in profile, leans the body forward.
+ * Frames 1 and 3 are the "passing" frames, when the body is 1px higher.
+ */
+export function walkCycle(rig: Rig, frame: number, running: boolean): void {
+  const amp = running ? 2 : 1;
+  if (frame === 1 || frame === 3) rig.bodyDy -= 1;
+  if (rig.view === 'side') {
+    // Legs swing forward and back; one lifts off the ground on its way (frames 1 and 3).
+    const stride = [amp + 2, 0, -(amp + 2), 0][frame];
+    rig.legRight = { dx: -stride, dy: frame === 3 ? -2 : 0 };
+    rig.legLeft = { dx: stride, dy: frame === 1 ? -2 : 0 };
+    // Arms swing against the legs.
+    const swing = [-2 - (running ? 1 : 0), 0, 2 + (running ? 1 : 0), 0][frame];
+    const handY = running ? 21 : 22;
+    rig.armRight = armPath(SHOULDER.near, [10 + swing, handY]);
+    rig.armLeft = armPath(SHOULDER.far, [12 - swing, handY]);
+    if (running) rig.leanX = -1;
+    return;
+  }
+  // Seen from the front or back the legs only rise and fall; the arms swing up and down against them.
+  rig.legLeft.dy = [1, 0, 0, -amp][frame];
+  rig.legRight.dy = [0, -amp, 1, 0][frame];
+  const armSwing = [-1, 0, 1, 0][frame] * (running ? 2 : 1);
+  const spread = running ? 1 : 0;
+  rig.armLeft = armPath(SHOULDER.left, [6 - spread, 22 + armSwing]);
+  rig.armRight = armPath(SHOULDER.right, [16 + spread, 22 - armSwing]);
+}

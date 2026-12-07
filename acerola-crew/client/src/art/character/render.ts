@@ -1,481 +1,19 @@
 // Renderização procedural dos personagens chibi (puro: desenha num PixelBuf).
 // Folha de 24x34 px com âncora (12, 31) no centro dos pés. Em pé: cabelo a partir de y≈5,
 // cabeça y 7–17, tronco 18–23, calça 24–28, sapatos 29–30. Sentado: tronco/cabeça 4px abaixo.
-import type { Appearance, CharacterFrameRequest, HeldItem, Pose } from '../api';
+import type { Appearance, CharacterFrameRequest } from '../api';
 import { luminance, mix, ramp, shade, type Ramp } from '../core/color';
 import { PixelBuf, type Palette } from '../core/pixbuf';
 import type { BufSprite } from '../core/sprite';
 import { HAIR, HEAD_BASE, TEXTURED, type HeadView, type Tpl } from './hair';
 import { CHAR_AX, CHAR_AY, CHAR_H, CHAR_W, HEAD_X, HEAD_Y, SEAT_DROP } from './render/geometry';
+import { HAND_GESTURES } from './render/held-items';
 import { type CharacterPalette, hairPaletteFor, paletteFor } from './render/palette';
-import { frameInLoop, isSeated, POSE_DURATION, POSE_FRAMES } from './render/poses';
+import { isSeated, POSE_DURATION, POSE_FRAMES } from './render/poses';
+import { buildRig, type ArmPath, type Point, type Rig } from './render/rig/build-rig';
 
 export { CHAR_AX, CHAR_AY, CHAR_H, CHAR_W, isSeated, POSE_DURATION, POSE_FRAMES, SEAT_DROP };
 
-/** Poses que posicionam as mãos (e o item) por conta própria: a lógica genérica de itens não mexe nelas. */
-const OWN_HANDS: ReadonlySet<Pose> = new Set<Pose>(['play', 'drink', 'raise_hand', 'stretch', 'cheer', 'laugh', 'game', 'rps', 'groom', 'sulk']);
-/** Gestos do jokenpô (a mão vira pedra, papel ou tesoura). */
-const GESTURES: ReadonlySet<HeldItem> = new Set<HeldItem>(['rock', 'paper', 'scissors']);
-
-// ---------------------------------------------------------------- rig (pose -> posições)
-
-type Pt = readonly [number, number];
-
-interface Arm {
-  /** Caminho do pincel 2x2: ombro -> ... -> mão (coordenadas em pé, sem deslocamento). */
-  pts: readonly Pt[];
-}
-
-interface Rig {
-  view: HeadView;
-  seated: boolean;
-  /** Deslocamento vertical do tronco/braços/cabeça (sentado, respiração, quique). */
-  ub: number;
-  /** Deslocamento extra só da cabeça (cochilo). */
-  hd: number;
-  /** Inclinação para frente no perfil (corrida): desloca cabeça/tronco em x. */
-  lean: number;
-  /** Pés: deslocamento vertical (frente/costas) ou horizontal (perfil) de cada perna. */
-  legA: { dx: number; dy: number };
-  legB: { dx: number; dy: number };
-  /** Braço A = esquerdo da tela (frente/costas) ou distante (perfil). B = direito/próximo. */
-  armA: Arm;
-  armB: Arm;
-  /** 'half' = pálpebras a meio mastro (tédio/impaciência); 'happy' = olhos fechados em arco (^ ^), rindo. */
-  eyes: 'open' | 'closed' | 'half' | 'happy';
-  /** 'wide' = gargalhada (boca larga com a língua aparecendo); 'frown' = boca triste (cantos para baixo). */
-  mouth: 'none' | 'open' | 'wide' | 'frown';
-  held: HeldItem;
-  /** Item atrás do corpo (costas). */
-  itemBehind: boolean;
-  /** Mãos que seguram o item com as duas mãos (desenhadas por cima do item). */
-  twoHands: boolean;
-  /**
-   * Posição FIXA do item (coordenadas em pé, sem ub/lean), independente da mão — ex.: o balde de
-   * pipoca no colo enquanto a mão vai do balde à boca. null = o item acompanha a mão do braço B.
-   */
-  itemAt: Pt | null;
-  /** Sentado: a ponta do sapato direito sobe 1px (pé batendo, impaciência). */
-  toeTap: boolean;
-  /** Pontas dos dedos (2 px de pele) batendo sobre o braço — de costas, nos braços cruzados. */
-  tapAt: Pt | null;
-  /** Uma pipoca entre os dedos (2 px), a caminho da boca. */
-  kernelAt: Pt | null;
-  /** De frente: braços cruzados desenhados à mão (ver drawCrossedArms); 1 = dedos levantados. */
-  crossFront: 0 | 1 | null;
-}
-
-/** Braços retos ao lado do corpo (frente/costas). */
-const DOWN_A: Arm = { pts: [[6, 18], [6, 22]] };
-const DOWN_B: Arm = { pts: [[16, 18], [16, 22]] };
-
-function arm(...pts: Pt[]): Arm {
-  return { pts };
-}
-
-const TWO_HANDED: ReadonlySet<HeldItem> = new Set<HeldItem>(['box', 'laptop', 'papers', 'book']);
-
-function makeRig(req: CharacterFrameRequest, view: HeadView): Rig {
-  const pose = req.pose;
-  const f = frameInLoop(pose, req.frame);
-  const seated = isSeated(pose, req.seated);
-  const held: HeldItem = req.held ?? 'none';
-  const rig: Rig = {
-    view,
-    seated,
-    ub: seated ? SEAT_DROP : 0,
-    hd: 0,
-    lean: 0,
-    legA: { dx: 0, dy: 0 },
-    legB: { dx: 0, dy: 0 },
-    armA: view === 'side' ? arm([12, 18], [12, 22]) : DOWN_A,
-    armB: view === 'side' ? arm([10, 18], [10, 22]) : DOWN_B,
-    eyes: 'open',
-    mouth: 'none',
-    held,
-    itemBehind: view === 'up',
-    twoHands: false,
-    itemAt: null,
-    toeTap: false,
-    tapAt: null,
-    kernelAt: null,
-    crossFront: null,
-  };
-  const side = view === 'side';
-
-  switch (pose) {
-    case 'stand':
-    case 'sit':
-      // Respiração: a cabeça desce 1px no segundo quadro.
-      if (f === 1) rig.hd = 1;
-      break;
-    case 'walk':
-    case 'run': {
-      const run = pose === 'run';
-      const amp = run ? 2 : 1;
-      if (f === 1 || f === 3) rig.ub -= 1;
-      if (side) {
-        const sw = [amp + 2, 0, -(amp + 2), 0][f];
-        rig.legB = { dx: -sw, dy: f === 3 ? -2 : 0 };
-        rig.legA = { dx: sw, dy: f === 1 ? -2 : 0 };
-        const hs = [-2 - (run ? 1 : 0), 0, 2 + (run ? 1 : 0), 0][f];
-        rig.armB = arm([10, 18], [10 + hs, run ? 21 : 22]);
-        rig.armA = arm([12, 18], [12 - hs, run ? 21 : 22]);
-        if (run) rig.lean = -1;
-      } else {
-        rig.legA.dy = [1, 0, 0, -amp][f];
-        rig.legB.dy = [0, -amp, 1, 0][f];
-        const sA = [-1, 0, 1, 0][f] * (run ? 2 : 1);
-        rig.armA = arm([6, 18], [6 - (run ? 1 : 0), 22 + sA]);
-        rig.armB = arm([16, 18], [16 + (run ? 1 : 0), 22 - sA]);
-      }
-      break;
-    }
-    case 'type': {
-      const up = f % 2 === 0;
-      if (view === 'up') {
-        rig.armA = arm([7, 19], [5, 21], [6, 18 + (up ? -1 : 0)]);
-        rig.armB = arm([15, 19], [17, 21], [16, 18 + (up ? 0 : -1)]);
-      } else if (view === 'down') {
-        rig.armA = arm([6, 18], [6, 21], [8, 22 + (up ? 0 : 1)]);
-        rig.armB = arm([16, 18], [16, 21], [14, 22 + (up ? 1 : 0)]);
-      } else {
-        rig.armB = arm([10, 18], [9, 21], [6, 21 + (up ? 0 : -1)]);
-        rig.armA = arm([12, 18], [11, 21], [7, 21 + (up ? -1 : 0)]);
-      }
-      break;
-    }
-    case 'sleep':
-      rig.hd = f === 0 ? 2 : 3;
-      rig.eyes = 'closed';
-      if (view === 'down') {
-        rig.armA = arm([6, 18], [7, 21], [9, 22]);
-        rig.armB = arm([16, 18], [15, 21], [13, 22]);
-      }
-      break;
-    case 'raise_hand': {
-      const wave = f === 1 ? 1 : 0;
-      if (side) {
-        rig.armB = arm([10, 18], [4, 14], [3 - wave, 6]);
-      } else {
-        rig.armB = arm([16, 18], [19, 14], [19 + wave, 7 + wave]);
-      }
-      rig.mouth = view === 'down' && f === 0 ? 'open' : 'none';
-      break;
-    }
-    case 'talk':
-      rig.mouth = f === 0 ? 'open' : 'none';
-      if (side) {
-        rig.armB = arm([10, 18], [9, 21], f === 0 ? [6, 19] : [7, 21]);
-      } else if (f === 0) {
-        rig.armB = arm([16, 18], [17, 21], [18, 19]);
-      } else {
-        rig.armA = arm([6, 18], [5, 21], [4, 19]);
-      }
-      break;
-    case 'stretch':
-      rig.eyes = 'closed';
-      rig.mouth = view === 'down' ? 'open' : 'none';
-      if (f === 1) rig.ub -= 1;
-      if (side) {
-        rig.armB = arm([10, 18], [5, 13], [5, f === 0 ? 4 : 3]);
-        rig.armA = arm([12, 18], [17, 12], [16, f === 0 ? 4 : 3]);
-      } else {
-        rig.armA = arm([6, 18], [4, 13], f === 0 ? [5, 5] : [4, 4]);
-        rig.armB = arm([16, 18], [18, 13], f === 0 ? [17, 5] : [18, 4]);
-      }
-      break;
-    case 'read': {
-      rig.held = held === 'none' ? 'book' : held;
-      if (f === 1) rig.hd = 1;
-      break;
-    }
-    case 'play':
-      rig.held = 'paddle';
-      if (side) {
-        rig.armB = f === 0 ? arm([10, 18], [13, 20], [15, 18]) : arm([10, 18], [8, 19], [5, 18]);
-      } else {
-        rig.armB = f === 0 ? arm([16, 18], [18, 20], [19, 18]) : arm([16, 18], [18, 17], [19, 14]);
-      }
-      break;
-    case 'use': {
-      const p = f === 1 ? 1 : 0;
-      if (view === 'up') rig.armB = arm([16, 18], [17, 15], [16, 12 - p]);
-      else if (view === 'down') rig.armB = arm([16, 18], [16, 21], [14, 23 + p]);
-      else rig.armB = arm([10, 18], [8, 20], [5 - p, 20]);
-      break;
-    }
-    case 'wait':
-      waitRig(rig, view, f, held);
-      break;
-    case 'drink': {
-      if (held === 'none') rig.held = 'coffee';
-      const up = f === 1;
-      if (side) rig.armB = up ? arm([10, 18], [8, 19], [6, 15]) : arm([10, 18], [10, 21], [8, 21]);
-      else if (view === 'down') rig.armB = up ? arm([16, 18], [16, 19], [13, 15]) : arm([16, 18], [17, 21], [16, 21]);
-      else rig.armB = up ? arm([16, 18], [18, 17], [16, 14]) : arm([16, 18], [17, 21], [16, 21]);
-      break;
-    }
-    case 'cheer':
-      cheerRig(rig, view, f);
-      break;
-    case 'laugh':
-      laughRig(rig, view, f);
-      break;
-    case 'game':
-      gameRig(rig, view, f);
-      break;
-    case 'rps':
-      rpsRig(rig, view, f, held);
-      break;
-    case 'groom':
-      groomRig(rig, view, f, held);
-      break;
-    case 'sulk':
-      sulkRig(rig, view, f);
-      break;
-  }
-
-  // Itens segurados: braços e posição do item (exceto poses que já posicionam a mão).
-  const h = rig.held;
-  if (h !== 'none' && !rig.itemAt && !OWN_HANDS.has(pose)) {
-    if (TWO_HANDED.has(h) || pose === 'read') {
-      rig.twoHands = true;
-      if (side) {
-        rig.armB = arm([10, 18], [10, 21], [7, 21]);
-        rig.armA = arm([12, 18], [12, 21], [8, 20]);
-      } else {
-        rig.armA = arm([6, 18], [6, 20], [8, 21]);
-        rig.armB = arm([16, 18], [16, 20], [14, 21]);
-      }
-    } else if (pose !== 'type' && pose !== 'use' && pose !== 'sleep' && pose !== 'talk') {
-      // Copo, garrafa ou raquete numa mão só, braço dobrado à frente.
-      if (side) rig.armB = arm([10, 18], [10, 21], [8, 21]);
-      else rig.armB = arm([16, 18], [17, 21], [16, 21]);
-    }
-  }
-  if (h === 'paddle' && pose !== 'play') rig.held = pose === 'stand' || pose === 'walk' || pose === 'run' ? 'paddle' : 'none';
-  return rig;
-}
-
-/**
- * Pose 'wait' (esperando um shell terminar): sentado e recostado 1px para trás — para cima de frente
- * (o encosto fica ao norte), para baixo de costas (encosto ao sul) e para trás no perfil.
- * - Com pipoca: balde no colo/abraçado e a mão alternando entre o balde (quadro 0) e a boca (1).
- *   De costas o balde fica apoiado ao lado do quadril (fora do encosto) para continuar legível.
- * - Sem item: braços cruzados, dedos batendo no braço e a ponta do pé batendo; olhar entediado.
- * - Outros itens: como 'sit' segurando o item (a lógica genérica de itens cuida dos braços).
- */
-function waitRig(rig: Rig, view: HeadView, f: number, held: HeldItem): void {
-  if (view === 'down') rig.ub -= 1;
-  else if (view === 'up') rig.ub += 1;
-  else rig.lean = 1;
-  const eat = f === 1;
-  if (held === 'popcorn') {
-    rig.itemBehind = false;
-    if (view === 'down') {
-      // Balde abraçado colado ao queixo: a desk_back (verso do monitor) esconde o sprite a partir de
-      // y≈26, então pipoca, aro e três listras precisam caber acima disso. A mão vai da lateral do
-      // balde (mastigando, boca aberta) até a boca (cobrindo-a, com uma pipoca entre os dedos).
-      rig.itemAt = [9, 17];
-      rig.armA = arm([6, 18], [6, 21], [9, 21]);
-      rig.armB = eat ? arm([16, 18], [17, 19], [11, 15]) : arm([16, 18], [16, 20], [15, 20]);
-      rig.mouth = eat ? 'none' : 'open';
-      if (eat) rig.kernelAt = [11, 14];
-    } else if (view === 'up') {
-      // De costas: balde ao lado do quadril esquerdo; o braço esquerdo mergulha nele e leva à boca
-      // (a mão some atrás da cabeça, o cotovelo aparece para fora).
-      rig.itemAt = [0, 18];
-      rig.armB = arm([16, 18], [16, 22]);
-      rig.armA = eat ? arm([6, 18], [3, 16], [6, 13]) : arm([6, 18], [4, 20], [3, 18]);
-    } else {
-      // Perfil (virado à esquerda): balde no colo, à frente da barriga.
-      rig.itemAt = [3, 18];
-      rig.armA = arm([12, 18], [12, 21], [8, 22]);
-      rig.armB = eat ? arm([10, 18], [9, 21], [5, 16]) : arm([10, 18], [10, 21], [6, 19]);
-      rig.mouth = eat ? 'none' : 'open';
-      if (eat) rig.kernelAt = [5, 15];
-    }
-    return;
-  }
-  if (held !== 'none') return;
-  // Braços cruzados, batendo os dedos (no 2º quadro a mão de cima sobe 1px) e o pé.
-  const lifted = f === 1;
-  rig.eyes = 'half';
-  rig.toeTap = lifted;
-  const tap = lifted ? -1 : 0;
-  if (view === 'down') {
-    rig.crossFront = lifted ? 1 : 0;
-  } else if (view === 'up') {
-    // De costas só aparecem os cotovelos para fora; a ponta dos dedos bate no braço esquerdo.
-    rig.armA = arm([6, 18], [4, 20], [6, 22]);
-    rig.armB = arm([16, 18], [18, 20], [16, 22]);
-    rig.tapAt = [3, 19 + tap];
-  } else {
-    rig.armA = arm([12, 18], [12, 21], [9, 21]);
-    rig.armB = arm([10, 18], [10, 21], [7, 20 + tap]);
-  }
-}
-
-// ---------------------------------------------------------------- vida social
-
-/**
- * 'cheer' (comemorando): os dois braços para o alto em V com os punhos fechados e a boca aberta.
- * No quadro 1, pulinho (o corpo inteiro sobe 2 px; sentado, só um quique) e olhos de alegria.
- * De perfil o braço de trás passa por trás da cabeça e aparece acima dela.
- */
-function cheerRig(rig: Rig, view: HeadView, f: number): void {
-  const jump = f === 1;
-  rig.mouth = 'open';
-  if (jump) rig.eyes = 'happy';
-  if (jump) {
-    if (rig.seated) rig.ub -= 1;
-    else {
-      rig.ub -= 2;
-      rig.legA = { dx: 0, dy: -2 };
-      rig.legB = { dx: 0, dy: -2 };
-    }
-  }
-  // Punhos acima do topo da cabeça: sentado de costas (sofá diante da TV) só a cabeça e as mãos
-  // passam do encosto.
-  if (view === 'side') {
-    rig.armB = jump ? arm([10, 18], [5, 13], [3, 3]) : arm([10, 18], [6, 13], [4, 4]);
-    rig.armA = jump ? arm([12, 18], [17, 12], [18, 2]) : arm([12, 18], [16, 12], [17, 3]);
-    return;
-  }
-  rig.armA = jump ? arm([6, 18], [3, 12], [2, 3]) : arm([6, 18], [4, 12], [3, 4]);
-  rig.armB = jump ? arm([16, 18], [19, 12], [20, 3]) : arm([16, 18], [18, 12], [19, 4]);
-}
-
-/**
- * 'laugh' (gargalhando): olhos fechados em arco, boca larga, uma mão na barriga e o corpo
- * sacudindo 1 px; no quadro 1 a outra mão bate na coxa e, de perfil, o corpo dobra para a frente.
- */
-function laughRig(rig: Rig, view: HeadView, f: number): void {
-  rig.eyes = 'happy';
-  rig.mouth = f === 0 ? 'wide' : 'open';
-  if (f === 0) rig.ub -= 1;
-  if (view === 'side') {
-    rig.lean = f === 0 ? 1 : -1;
-    rig.armB = arm([10, 18], [10, 21], [7, 22]);
-    rig.armA = f === 0 ? arm([12, 18], [12, 22]) : arm([12, 18], [11, 21], [9, 23]);
-    return;
-  }
-  if (view === 'up') {
-    // De costas: cotovelos para fora (as mãos estão na barriga, escondidas pelo corpo).
-    rig.armA = arm([6, 18], [4, 21], [7, 22]);
-    rig.armB = arm([16, 18], [18, 21], [15, 22]);
-    return;
-  }
-  rig.armB = arm([16, 18], [17, 21], [14, 22]);
-  rig.armA = f === 0 ? arm([6, 18], [6, 22]) : arm([6, 18], [5, 21], [4, 23]);
-}
-
-/**
- * 'game' (videogame): controle nas duas mãos à frente do peito, polegares alternando (uma mão sobe
- * 1 px a cada quadro). De perfil o corpo inclina para a tela; de costas só os cotovelos para fora,
- * mexendo — o controle fica escondido pelo corpo.
- */
-function gameRig(rig: Rig, view: HeadView, f: number): void {
-  rig.held = 'controller';
-  rig.twoHands = true;
-  const a = f === 0 ? 0 : 1;
-  const b = 1 - a;
-  if (view === 'down') {
-    rig.itemAt = [9, 20];
-    rig.armA = arm([6, 18], [6, 20], [8, 20 + a]);
-    rig.armB = arm([16, 18], [16, 20], [15, 20 + b]);
-    return;
-  }
-  if (view === 'side') {
-    rig.lean = -1;
-    rig.itemAt = [4, 19];
-    rig.armA = arm([12, 18], [11, 21], [7, 20 + a]);
-    rig.armB = arm([10, 18], [10, 21], [6, 20 + b]);
-    return;
-  }
-  rig.held = 'none';
-  rig.twoHands = false;
-  rig.armA = arm([6, 18], [4, 20], [7, 21 + a]);
-  rig.armB = arm([16, 18], [18, 20], [15, 21 + b]);
-}
-
-/**
- * 'rps' (pedra-papel-tesoura). Sem gesto: o punho sobe (quadro 0, gritando) e desce (1) na
- * contagem. Com gesto: braço estendido para o adversário mostrando a mão — de perfil para a frente,
- * de frente diante do peito e de costas para o lado (para continuar legível).
- */
-function rpsRig(rig: Rig, view: HeadView, f: number, held: HeldItem): void {
-  const reveal = GESTURES.has(held);
-  rig.held = reveal ? held : 'rock';
-  rig.itemBehind = false;
-  if (!reveal) {
-    const up = f === 0;
-    if (view !== 'up') rig.mouth = up ? 'open' : 'none';
-    if (view === 'side') {
-      rig.armB = up ? arm([10, 18], [6, 16], [3, 12]) : arm([10, 18], [6, 18], [3, 16]);
-      rig.armA = arm([12, 18], [12, 22]);
-    } else if (view === 'down') {
-      rig.armB = up ? arm([16, 18], [18, 15], [18, 11]) : arm([16, 18], [18, 18], [18, 15]);
-      rig.armA = arm([6, 18], [5, 21], [6, 22]);
-    } else {
-      rig.armB = up ? arm([16, 18], [19, 15], [20, 11]) : arm([16, 18], [19, 18], [20, 15]);
-      rig.armA = arm([6, 18], [6, 22]);
-    }
-    return;
-  }
-  const bob = f === 1 ? -1 : 0;
-  if (view === 'side') {
-    rig.armB = arm([10, 18], [7, 19], [4, 19 + bob]);
-    rig.armA = arm([12, 18], [12, 22]);
-  } else if (view === 'down') {
-    rig.armB = arm([16, 18], [16, 20], [13, 20 + bob]);
-    rig.armA = arm([6, 18], [6, 22]);
-  } else {
-    rig.armB = arm([16, 18], [19, 18], [21, 17 + bob]);
-    rig.armA = arm([6, 18], [6, 22]);
-  }
-}
-
-/**
- * 'groom' (diante do espelho): uma mão perto do rosto/cabelo indo e voltando. De costas (o normal,
- * virado para o espelho) o cotovelo fica levantado para fora e a mão aparece na lateral da cabeça;
- * de frente a mão passa o batom/pente na altura da boca/cabelo.
- */
-function groomRig(rig: Rig, view: HeadView, f: number, held: HeldItem): void {
-  rig.itemBehind = false;
-  const comb = held === 'comb';
-  if (view === 'up') {
-    rig.armB = f === 0 ? arm([16, 18], [20, 15], [18, 11]) : arm([16, 18], [20, 14], [17, 9]);
-    return;
-  }
-  if (view === 'side') {
-    rig.armB = comb
-      ? f === 0 ? arm([10, 18], [8, 15], [9, 9]) : arm([10, 18], [8, 14], [11, 8])
-      : f === 0 ? arm([10, 18], [9, 17], [6, 15]) : arm([10, 18], [9, 16], [6, 14]);
-    return;
-  }
-  rig.armB = comb
-    ? f === 0 ? arm([16, 18], [19, 14], [18, 9]) : arm([16, 18], [19, 13], [16, 8])
-    : f === 0 ? arm([16, 18], [18, 17], [14, 15]) : arm([16, 18], [18, 17], [13, 15]);
-  if (!comb) rig.mouth = 'none';
-}
-
-/** 'sulk' (chateado): ombros caídos, cabeça baixa, olhos semicerrados e braços pendurados. */
-function sulkRig(rig: Rig, view: HeadView, f: number): void {
-  rig.eyes = 'half';
-  rig.mouth = 'frown';
-  rig.hd = f === 0 ? 1 : 2;
-  if (!rig.seated) rig.ub += 1;
-  if (view === 'side') {
-    rig.lean = -1;
-    rig.armB = arm([10, 18], [10, 22]);
-    rig.armA = arm([12, 18], [12, 22]);
-    return;
-  }
-  rig.armA = arm([6, 18], [7, 22]);
-  rig.armB = arm([16, 18], [15, 22]);
-}
 
 /**
  * Braços cruzados de frente (pixel a pixel: com mangas compridas o pincel 2x2 some na blusa).
@@ -484,7 +22,7 @@ function sulkRig(rig: Rig, view: HeadView, f: number): void {
  */
 function drawCrossedArms(dc: Dc, sleeveCol: Ramp, sleeve: number, fingersUp: boolean): void {
   const { b, p, r } = dc;
-  const y = r.ub;
+  const y = r.bodyDy;
   const sl = sleeveCol;
   const fa = sleeve < 4 ? p.skin : sl; // antebraço: pele em mangas curtas
   const sk = p.skin;
@@ -527,7 +65,7 @@ interface Dc {
 
 function stampTpl(dc: Dc, tpl: Tpl, pal: Palette, dy: number, textured = false): void {
   const { b } = dc;
-  const ox = HEAD_X + tpl.x + dc.r.lean;
+  const ox = HEAD_X + tpl.x + dc.r.leanX;
   const oy = HEAD_Y + tpl.y + dy;
   if (!textured) {
     b.stamp(tpl.rows, ox, oy, pal);
@@ -552,7 +90,7 @@ function stampTpl(dc: Dc, tpl: Tpl, pal: Palette, dy: number, textured = false):
 function drawHead(dc: Dc): void {
   const { p, r } = dc;
   const tpl = HEAD_BASE[r.view];
-  const dy = r.ub + r.hd;
+  const dy = r.bodyDy + r.headDy;
   const closed = r.eyes === 'closed' || r.eyes === 'happy';
   const half = r.eyes === 'half';
   // Semicerrado: a linha de cima vira pálpebra e a de baixo usa o tom mais escuro do olho
@@ -568,8 +106,8 @@ function drawHead(dc: Dc): void {
     m: r.mouth === 'open' || r.mouth === 'wide' ? p.mouthOpen : dc.a.look === 'f' ? mix(p.mouth, '#c0505a', 0.25) : p.mouth,
     r: p.skin.dk,
   };
-  dc.b.stamp(tpl.rows, HEAD_X + tpl.x + r.lean, HEAD_Y + tpl.y + dy, pal);
-  const ox = HEAD_X + tpl.x + r.lean;
+  dc.b.stamp(tpl.rows, HEAD_X + tpl.x + r.leanX, HEAD_Y + tpl.y + dy, pal);
+  const ox = HEAD_X + tpl.x + r.leanX;
   const oy = HEAD_Y + tpl.y + dy;
   if (r.eyes === 'happy' && r.view !== 'up') {
     // Olhos de riso: arco "^" de 3 px no lugar de cada olho (a pupila vira pele).
@@ -603,15 +141,15 @@ function drawHead(dc: Dc): void {
     }
   }
   // Brilho na testa (luz de cima/esquerda).
-  if (r.view !== 'up') dc.b.set(HEAD_X + 3 + r.lean, HEAD_Y + 7 + dy, p.skin.lt);
+  if (r.view !== 'up') dc.b.set(HEAD_X + 3 + r.leanX, HEAD_Y + 7 + dy, p.skin.lt);
 }
 
 function drawFacialHair(dc: Dc): void {
   const style = dc.a.facialHair ?? 'none';
   if (style === 'none' || dc.r.view === 'up') return;
   const { b, p, r } = dc;
-  const ox = HEAD_X + r.lean;
-  const oy = HEAD_Y + r.ub + r.hd;
+  const ox = HEAD_X + r.leanX;
+  const oy = HEAD_Y + r.bodyDy + r.headDy;
   const c = style === 'stubble' ? p.stubble : p.hair.base;
   const cd = style === 'stubble' ? shade(p.stubble, -0.04) : p.hair.dk;
   const put = (cx: number, cy: number, col = c) => b.set(ox + cx, oy + cy, col);
@@ -658,13 +196,13 @@ function drawHair(dc: Dc, layer: 'front' | 'back'): void {
   // Boné/gorro escondem a parte de cima do cabelo.
   const pal = hairPaletteFor(dc.p, style === 'buzz');
   const pal2: Palette = { ...pal, a: dc.a.accessory === 'bow' ? dc.p.accessory.base : shade(dc.a.top, 0.05) };
-  stampTpl(dc, tpl, pal2, dc.r.ub + dc.r.hd, TEXTURED.has(style));
+  stampTpl(dc, tpl, pal2, dc.r.bodyDy + dc.r.headDy, TEXTURED.has(style));
 }
 
 function drawAccessory(dc: Dc): void {
   const { b, p, r, a } = dc;
-  const ox = HEAD_X + r.lean;
-  const oy = HEAD_Y + r.ub + r.hd;
+  const ox = HEAD_X + r.leanX;
+  const oy = HEAD_Y + r.bodyDy + r.headDy;
   const put = (cx: number, cy: number, col: string) => b.set(ox + cx, oy + cy, col);
   const it = p.accessory;
   const v = r.view;
@@ -785,20 +323,20 @@ function drawAccessory(dc: Dc): void {
 // ----- corpo
 
 /** Pincel 2x2 ao longo do caminho do braço: manga até `sleeve` pontos, depois pele; mão no fim. */
-function drawArm(dc: Dc, a: Arm, sleeveCol: Ramp, sleeve: number, dim = 0, backShadow = false): void {
+function drawArm(dc: Dc, a: ArmPath, sleeveCol: Ramp, sleeve: number, dim = 0, backShadow = false): void {
   const { b, p, r } = dc;
   const pts: [number, number][] = [];
-  for (let i = 0; i < a.pts.length - 1; i++) {
-    const [x0, y0] = a.pts[i];
-    const [x1, y1] = a.pts[i + 1];
+  for (let i = 0; i < a.points.length - 1; i++) {
+    const [x0, y0] = a.points[i];
+    const [x1, y1] = a.points[i + 1];
     const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
     for (let s = i === 0 ? 0 : 1; s <= steps; s++) {
       pts.push([Math.round(x0 + ((x1 - x0) * s) / Math.max(1, steps)), Math.round(y0 + ((y1 - y0) * s) / Math.max(1, steps))]);
     }
   }
-  if (a.pts.length === 1) pts.push([a.pts[0][0], a.pts[0][1]]);
-  const dy = r.ub;
-  const lean = r.lean;
+  if (a.points.length === 1) pts.push([a.points[0][0], a.points[0][1]]);
+  const dy = r.bodyDy;
+  const lean = r.leanX;
   const sk = dim ? ramp(shade(p.skin.base, -dim), 0.07) : p.skin;
   const sl = dim ? ramp(shade(sleeveCol.base, -dim), 0.08) : sleeveCol;
   if (backShadow) {
@@ -849,7 +387,7 @@ function drawLegs(dc: Dc): void {
   if (r.seated) {
     if (r.view === 'down') {
       // Colo (coxas em direção à câmera) e pontas dos sapatos.
-      const y0 = 24 + r.ub;
+      const y0 = 24 + r.bodyDy;
       const lapTop = style === 'skirt' ? p.bottom : pants;
       b.rect(8, y0, 8, 1, lapTop.lt);
       b.rect(8, y0 + 1, 8, 1, lapTop.base);
@@ -875,7 +413,7 @@ function drawLegs(dc: Dc): void {
         b.set(13, 30, sh.lt);
       }
     } else {
-      const y0 = 24 + r.ub;
+      const y0 = 24 + r.bodyDy;
       b.rect(8, y0, 8, 2, pants.base);
       b.rect(8, y0 + 1, 8, 1, pants.dk);
       b.set(11, y0, pants.dk);
@@ -884,7 +422,7 @@ function drawLegs(dc: Dc): void {
     return;
   }
   // Em pé (frente/costas). Quadril/cintura.
-  const top = 24 + r.ub;
+  const top = 24 + r.bodyDy;
   b.rect(8, top, 8, 2, pants.base);
   b.set(15, top, pants.dk);
   b.set(15, top + 1, pants.dk);
@@ -909,8 +447,8 @@ function drawLegs(dc: Dc): void {
     b.set(x, y1 + 1, sh.lt);
     b.rect(x, y1 + 2, 3, 1, sh.dk);
   };
-  const a1 = r.view === 'up' ? r.legB.dy : r.legA.dy;
-  const b1 = r.view === 'up' ? r.legA.dy : r.legB.dy;
+  const a1 = r.view === 'up' ? r.legRight.dy : r.legLeft.dy;
+  const b1 = r.view === 'up' ? r.legLeft.dy : r.legRight.dy;
   leg(8, a1, true);
   leg(13, b1, true);
   if (!skinLeg || style === 'shorts') {
@@ -923,7 +461,7 @@ function drawLegsSide(dc: Dc, pants: Ramp, sh: Ramp, skinLeg: boolean): void {
   const { b, p, r, a } = dc;
   const style = a.bottomStyle ?? 'pants';
   if (r.seated) {
-    const y0 = 24 + r.ub; // linha do quadril
+    const y0 = 24 + r.bodyDy; // linha do quadril
     // Coxa horizontal para a frente (esquerda) e canela para baixo.
     b.rect(7, y0 - 1, 7, 2, pants.base);
     b.rect(7, y0 - 1, 6, 1, pants.lt);
@@ -942,7 +480,7 @@ function drawLegsSide(dc: Dc, pants: Ramp, sh: Ramp, skinLeg: boolean): void {
     }
     return;
   }
-  const top = 24 + r.ub;
+  const top = 24 + r.bodyDy;
   b.rect(9, top, 5, 2, pants.base);
   b.set(9, top, pants.lt);
   b.set(13, top, pants.dk);
@@ -972,16 +510,16 @@ function drawLegsSide(dc: Dc, pants: Ramp, sh: Ramp, skinLeg: boolean): void {
     b.set(fx - 1, y1 + 1, shc.lt);
     b.rect(fx - 1, y1 + 2, 4, 1, shc.dk);
   };
-  leg(r.legA.dx, -r.legA.dy, true);
-  leg(r.legB.dx, -r.legB.dy, false);
+  leg(r.legLeft.dx, -r.legLeft.dy, true);
+  leg(r.legRight.dx, -r.legRight.dy, false);
 }
 
 function drawTorso(dc: Dc): void {
   const { b, p, r, a } = dc;
-  const y = 18 + r.ub;
+  const y = 18 + r.bodyDy;
   const t = p.top;
   const ac = p.accent;
-  const lx = r.lean;
+  const lx = r.leanX;
   if (r.view === 'side') {
     // Tronco de perfil (x 8..14), frente à esquerda.
     b.rect(8 + lx, y, 7, 6, t.base);
@@ -1132,9 +670,9 @@ function drawLanyard(dc: Dc): void {
   const col = dc.a.lanyard;
   if (!col) return;
   const { b, r } = dc;
-  const y = 18 + r.ub;
+  const y = 18 + r.bodyDy;
   const card = '#f6f4ee';
-  const lx = r.lean;
+  const lx = r.leanX;
   if (r.view === 'down') {
     b.set(10, y, col);
     b.set(13, y, col);
@@ -1191,7 +729,7 @@ function drawItem(dc: Dc, x: number, y: number): void {
       if (side) {
         b.rect(x, y, 2, 6, '#3f63a8');
         b.vline(x + 1, y + 1, y + 4, '#f2efe6');
-      } else if (r.view === 'down' && r.twoHands) {
+      } else if (r.view === 'down' && r.bothHands) {
         // Livro aberto diante do peito.
         b.rect(x, y, 8, 5, '#f6f3ea');
         b.vline(x + 3, y, y + 4, '#cfc8b8');
@@ -1362,18 +900,18 @@ const POPCORN_PAL: Palette = {
 };
 
 /** Posição do item em relação à mão (mão = último ponto do braço B, em coordenadas desenhadas). */
-function itemPos(dc: Dc): Pt | null {
+function itemPos(dc: Dc): Point | null {
   const { r } = dc;
   const it = r.held;
   if (it === 'none') return null;
-  if (r.itemAt) return [r.itemAt[0] + r.lean, r.itemAt[1] + r.ub];
-  const hand = r.armB.pts[r.armB.pts.length - 1];
-  const hx = hand[0] + r.lean;
-  const hy = hand[1] + r.ub;
-  if (GESTURES.has(it)) return [hx, hy];
-  if (r.twoHands) {
+  if (r.heldAt) return [r.heldAt[0] + r.leanX, r.heldAt[1] + r.bodyDy];
+  const hand = r.armRight.points[r.armRight.points.length - 1];
+  const hx = hand[0] + r.leanX;
+  const hy = hand[1] + r.bodyDy;
+  if (HAND_GESTURES.has(it)) return [hx, hy];
+  if (r.bothHands) {
     if (r.view === 'side') return [hx - 2, hy - 3];
-    const y = 18 + r.ub + 1;
+    const y = 18 + r.bodyDy + 1;
     if (it === 'phone') return [10, y];
     if (it === 'box') return [7, y];
     if (it === 'laptop') return [8, y + 1];
@@ -1409,8 +947,8 @@ function itemPos(dc: Dc): Pt | null {
 function drawCostume(dc: Dc, costume: CharacterFrameRequest['costume']): void {
   if (!costume) return;
   const { b, r } = dc;
-  const x = HEAD_X + r.lean;
-  const y = HEAD_Y + r.ub + r.hd;
+  const x = HEAD_X + r.leanX;
+  const y = HEAD_Y + r.bodyDy + r.headDy;
   if (costume === 'santa') {
     b.rect(x + 2, y, 9, 4, '#c93945');
     b.rect(x + 4, y - 2, 5, 2, '#e95452');
@@ -1447,7 +985,7 @@ export function renderCharacter(req: CharacterFrameRequest): BufSprite {
   const view: HeadView = req.dir === 'up' ? 'up' : req.dir === 'down' ? 'down' : 'side';
   const b = new PixelBuf(CHAR_W, CHAR_H);
   const a = req.appearance;
-  const dc: Dc = { b, a, p: paletteFor(a), r: makeRig(req, view) };
+  const dc: Dc = { b, a, p: paletteFor(a), r: buildRig(req, view) };
   const r = dc.r;
   const sleeve = sleeveLength(a);
   const sr = dc.p.top;
@@ -1455,11 +993,11 @@ export function renderCharacter(req: CharacterFrameRequest): BufSprite {
 
   // 1) Atrás de tudo: cabelo longo (frente), item nas costas.
   if (req.costume === 'vampire') {
-    b.rect(5 + r.lean, 18 + r.ub, 14, 8, '#35283e');
-    b.rect(6 + r.lean, 19 + r.ub, 12, 6, '#702743');
+    b.rect(5 + r.leanX, 18 + r.bodyDy, 14, 8, '#35283e');
+    b.rect(6 + r.leanX, 19 + r.bodyDy, 12, 6, '#702743');
   }
   drawHair(dc, 'back');
-  if (ip && r.itemBehind) drawItem(dc, ip[0], ip[1]);
+  if (ip && r.heldBehind) drawItem(dc, ip[0], ip[1]);
 
   const headStack = () => {
     drawHead(dc);
@@ -1469,24 +1007,24 @@ export function renderCharacter(req: CharacterFrameRequest): BufSprite {
     drawCostume(dc, req.costume);
   };
 
-  if (view !== 'side' && r.itemAt) {
+  if (view !== 'side' && r.heldAt) {
     // Item em posição fixa (pipoca na pose 'wait'). De costas: balde e braços antes da cabeça (a mão
     // que vai à boca some atrás dela). De frente: cabeça, balde, braço que abraça e a mão por cima.
     drawLegs(dc);
     drawTorso(dc);
     if (view === 'up') {
       if (ip) drawItem(dc, ip[0], ip[1]);
-      drawArm(dc, r.armA, sr, sleeve);
-      drawArm(dc, r.armB, sr, sleeve);
+      drawArm(dc, r.armLeft, sr, sleeve);
+      drawArm(dc, r.armRight, sr, sleeve);
       headStack();
     } else {
       headStack();
       if (ip) drawItem(dc, ip[0], ip[1]);
-      drawArm(dc, r.armA, sr, sleeve);
-      drawArm(dc, r.armB, sr, sleeve);
+      drawArm(dc, r.armLeft, sr, sleeve);
+      drawArm(dc, r.armRight, sr, sleeve);
     }
   } else if (view === 'side') {
-    drawArm(dc, r.armA, sr, sleeve, 0.08);
+    drawArm(dc, r.armLeft, sr, sleeve, 0.08);
     drawLegs(dc);
     drawTorso(dc);
     drawHead(dc);
@@ -1494,20 +1032,20 @@ export function renderCharacter(req: CharacterFrameRequest): BufSprite {
     drawHair(dc, 'front');
     drawAccessory(dc);
     drawCostume(dc, req.costume);
-    if (ip && !r.itemBehind) drawItem(dc, ip[0], ip[1]);
-    drawArm(dc, r.armB, sr, sleeve, 0, true);
+    if (ip && !r.heldBehind) drawItem(dc, ip[0], ip[1]);
+    drawArm(dc, r.armRight, sr, sleeve, 0, true);
   } else {
     drawLegs(dc);
     const armsBehindHead = r.view === 'up' && (req.pose === 'type' || req.pose === 'use' || req.pose === 'drink');
     drawTorso(dc);
     if (armsBehindHead) {
-      drawArm(dc, r.armA, sr, sleeve);
-      drawArm(dc, r.armB, sr, sleeve);
+      drawArm(dc, r.armLeft, sr, sleeve);
+      drawArm(dc, r.armRight, sr, sleeve);
     }
-    const raisedHigh = (arm: Arm) => arm.pts[arm.pts.length - 1][1] < 16;
-    if (r.crossFront === null && !armsBehindHead) {
-      if (!raisedHigh(r.armA)) drawArm(dc, r.armA, sr, sleeve);
-      if (!raisedHigh(r.armB) && !(ip && !r.itemBehind && r.twoHands)) drawArm(dc, r.armB, sr, sleeve);
+    const raisedHigh = (arm: ArmPath) => arm.points[arm.points.length - 1][1] < 16;
+    if (r.crossedArms === null && !armsBehindHead) {
+      if (!raisedHigh(r.armLeft)) drawArm(dc, r.armLeft, sr, sleeve);
+      if (!raisedHigh(r.armRight) && !(ip && !r.heldBehind && r.bothHands)) drawArm(dc, r.armRight, sr, sleeve);
     }
     drawHead(dc);
     drawFacialHair(dc);
@@ -1515,29 +1053,29 @@ export function renderCharacter(req: CharacterFrameRequest): BufSprite {
     drawAccessory(dc);
     drawCostume(dc, req.costume);
     // Braços cruzados por cima do cabelo comprido que cai no peito (a mão que bate fica visível).
-    if (r.crossFront !== null) drawCrossedArms(dc, sr, sleeve, r.crossFront === 1);
-    if (ip && !r.itemBehind) {
+    if (r.crossedArms !== null) drawCrossedArms(dc, sr, sleeve, r.crossedArms.fingersUp);
+    if (ip && !r.heldBehind) {
       drawItem(dc, ip[0], ip[1]);
-      if (r.twoHands) {
+      if (r.bothHands) {
         // Mãos por cima das bordas do item.
-        drawArm(dc, r.armA, sr, sleeve);
-        drawArm(dc, r.armB, sr, sleeve);
+        drawArm(dc, r.armLeft, sr, sleeve);
+        drawArm(dc, r.armRight, sr, sleeve);
       }
     }
-    if (!armsBehindHead && r.crossFront === null) {
-      if (raisedHigh(r.armA)) drawArm(dc, r.armA, sr, sleeve);
-      if (raisedHigh(r.armB)) drawArm(dc, r.armB, sr, sleeve);
+    if (!armsBehindHead && r.crossedArms === null) {
+      if (raisedHigh(r.armLeft)) drawArm(dc, r.armLeft, sr, sleeve);
+      if (raisedHigh(r.armRight)) drawArm(dc, r.armRight, sr, sleeve);
     }
   }
-  if (r.tapAt) {
-    const [tx, ty] = r.tapAt;
-    b.set(tx + r.lean, ty + r.ub, dc.p.skin.base);
-    b.set(tx + r.lean, ty + 1 + r.ub, dc.p.skin.dk);
+  if (r.fingerTapAt) {
+    const [tx, ty] = r.fingerTapAt;
+    b.set(tx + r.leanX, ty + r.bodyDy, dc.p.skin.base);
+    b.set(tx + r.leanX, ty + 1 + r.bodyDy, dc.p.skin.dk);
   }
   if (r.kernelAt) {
     const [kx, ky] = r.kernelAt;
-    b.set(kx + r.lean, ky + r.ub, POPCORN_PAL.p);
-    b.set(kx + 1 + r.lean, ky + r.ub, POPCORN_PAL.y);
+    b.set(kx + r.leanX, ky + r.bodyDy, POPCORN_PAL.p);
+    b.set(kx + 1 + r.leanX, ky + r.bodyDy, POPCORN_PAL.y);
   }
 
   b.outline();
