@@ -1919,11 +1919,6 @@ export const EN: Readonly<Record<string, string>> = {
   "mesma trava do terminal: {0}": "same lock as the terminal: {0}",
 
   // server/history/daystats.ts
-  "Não foi possível ler {0} ({1}).": "Couldn't read {0} ({1}).",
-  "{0} está ilegível; guardado como .corrupt e o dia recomeça do zero.": "{0} is unreadable; kept as .corrupt and the day starts over from zero.",
-  "Não foi possível gravar {0} ({1}); as estatísticas seguem só na memória.": "Couldn't write {0} ({1}); stats are kept in memory only.",
-  "Não foi possível apagar {0} ({1}).": "Couldn't delete {0} ({1}).",
-  "Falha nas estatísticas do dia ({0}): {1}": "Day stats failed ({0}): {1}",
 
   // server/history/timeline.ts
   "Snapshot ignorado pela linha do tempo: {0}": "Snapshot ignored by the timeline: {0}",

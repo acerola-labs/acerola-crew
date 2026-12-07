@@ -1,12 +1,10 @@
 // "Onde foi meu dia": amostra o escritório a cada segundo, acumula as estatísticas (shared/daystats.ts) e as
-// persiste em ${dataDir}/stats/AAAA-MM-DD.json (um arquivo por dia no fuso do servidor), a cada 30 s e ao
-// encerrar. No boot recarrega os arquivos recentes (o dia sobrevive a reinícios), apaga os de mais de 30 dias e
-// monta um índice das horas com dados. Erros de disco só viram aviso no log: o servidor nunca cai por isso.
+// persiste, um dia por vez (o dia no fuso do servidor), por um DayStatsStorage (Postgres: history.day_stats*), a cada
+// 30 s e ao encerrar. No boot recarrega os dias guardados (o dia sobrevive a reinícios), apaga os de mais de 30 dias e
+// monta um índice das horas com dados. Erro de gravação só vira aviso no log: o servidor nunca cai por isso.
 //
 // Agentes do demo (prefixo "demo:") nunca entram nos dados reais: com o demo ligado eles alimentam um balde
 // separado, só em memória, semeado com um histórico fictício (shared/demo/daystats.ts) para o painel e os prints.
-import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { AgentInfo, OfficeSnapshot } from '../../shared/types';
 import {
   addDays,
@@ -21,25 +19,50 @@ import {
   StatsTracker,
   systemTimeZone,
   type DayStatsResponse,
+  type StatsDayFile,
   type StatsDaysResponse,
   type StatsSource,
   type StatsView,
 } from '../../shared/daystats';
 import { seedDemoHistory } from '../../shared/demo/daystats';
 import { errMsg, log } from '../log';
-import { tr } from '../../shared/i18n';
 
 /** Prefixo dos ids dos agentes do modo demonstração no servidor (ver Office.setDemo). */
 export const DEMO_ID_PREFIX = 'demo:';
-const FILE_RE = /^(\d{4}-\d{2}-\d{2})\.json$/;
+
+/** Where the days live between runs. A day is stored whole: saving replaces whatever was stored for it. */
+export interface DayStatsStorage {
+  /** Every stored day. */
+  loadAll(): Promise<StatsDayFile[]>;
+  saveDay(day: StatsDayFile): Promise<void>;
+  /** Deletes the days before `key` (YYYY-MM-DD). */
+  deleteBefore(key: string): Promise<void>;
+}
+
+/** Storage that lives only in this process (tests). It goes through the file format, so it also proves (de)serialization. */
+export class MemoryDayStatsStorage implements DayStatsStorage {
+  readonly days = new Map<string, string>();
+
+  async loadAll(): Promise<StatsDayFile[]> {
+    return [...this.days.values()].map((json) => JSON.parse(json) as StatsDayFile);
+  }
+
+  async saveDay(day: StatsDayFile): Promise<void> {
+    this.days.set(day.day, JSON.stringify(day));
+  }
+
+  async deleteBefore(key: string): Promise<void> {
+    for (const k of [...this.days.keys()]) if (k < key) this.days.delete(k);
+  }
+}
 
 export interface DayStatsDeps {
-  /** Pasta dos arquivos (`${dataDir}/stats`); null = só em memória (testes). */
-  dir: string | null;
+  /** Where the days are kept; null = memory only. */
+  storage: DayStatsStorage | null;
   /** Estado atual do escritório (agentes reais e do demo, salas e contas). */
   snapshot: () => Pick<OfficeSnapshot, 'agents' | 'rooms' | 'accounts' | 'meta'>;
   now?: () => number;
-  /** Fuso dos arquivos e da virada do dia (padrão: o do processo; no Docker, UTC). */
+  /** Fuso dos dias guardados e da virada do dia (padrão: o do processo; no Docker, UTC). */
   tz?: string;
   sampleMs?: number;
   flushMs?: number;
@@ -52,8 +75,12 @@ export class DayStatsService {
   private readonly book: StatsBook;
   private readonly tracker: StatsTracker;
   private demo: { book: StatsBook; tracker: StatsTracker } | null = null;
-  /** Horas com dados de cada arquivo em disco (para listar os dias sem abrir todos). */
+  /** Horas com dados de cada dia guardado (para listar os dias sem abrir todos). */
   private readonly index = new Map<string, number[]>();
+  /** Os dias guardados, lidos no boot: a consulta de um dia que o livro já soltou lê daqui. */
+  private readonly archive = new Map<string, DayData>();
+  /** One storage operation at a time, in the order they were asked for. */
+  private queue: Promise<void> = Promise.resolve();
   private sampleTimer: ReturnType<typeof setInterval> | null = null;
   private flushTimer: ReturnType<typeof setInterval> | null = null;
   private retentionDay = '';
@@ -64,41 +91,46 @@ export class DayStatsService {
     this.startedAt = this.now();
     this.book = new StatsBook(
       (t) => dayKeyOf(t, this.tz),
-      (key) => this.readDay(key),
+      (key) => this.archive.get(key) ?? null,
     );
     this.tracker = new StatsTracker(this.book, { startedAt: this.startedAt });
   }
 
-  /** Boot: apaga o que passou da retenção, indexa os arquivos e carrega ontem e hoje na memória. */
-  load(): void {
+  /** Boot: lê os dias guardados, apaga o que passou da retenção e carrega ontem e hoje no livro. */
+  async load(): Promise<void> {
     const today = this.today();
-    this.cleanup(today);
-    if (this.deps.dir) {
-      for (const name of this.listFiles()) {
-        const key = FILE_RE.exec(name)![1];
-        const d = this.readDay(key);
-        if (d) this.index.set(key, d.hoursWithData());
+    if (this.deps.storage) {
+      try {
+        for (const file of await this.deps.storage.loadAll()) {
+          const d = parseDayFile(file, file.day);
+          if (d) this.archive.set(d.key, d);
+          else log.warnOnce(`stats-corrupt:${file.day}`, `the stored stats of ${file.day} cannot be read; the day starts over.`);
+        }
+      } catch (err) {
+        log.warnOnce('stats-read', `could not read the stored stats (${errMsg(err)}); starting empty.`);
       }
     }
+    this.cleanup(today);
+    for (const [key, d] of this.archive) this.index.set(key, d.hoursWithData());
     this.book.day(addDays(today, -1));
     this.book.day(today);
   }
 
   start(): void {
     this.sampleTimer = setInterval(() => this.safely('sample', () => this.sample()), this.deps.sampleMs ?? 1_000);
-    this.flushTimer = setInterval(() => this.safely('flush', () => this.flush()), this.deps.flushMs ?? 30_000);
+    this.flushTimer = setInterval(() => this.safely('flush', () => void this.flush()), this.deps.flushMs ?? 30_000);
     this.sampleTimer.unref?.();
     this.flushTimer.unref?.();
   }
 
-  /** Para os relógios, faz a última amostra e grava (chame antes de desligar o hub). */
-  stop(): void {
+  /** Para os relógios, faz a última amostra e grava (espere antes de fechar o banco). */
+  async stop(): Promise<void> {
     if (this.sampleTimer) clearInterval(this.sampleTimer);
     if (this.flushTimer) clearInterval(this.flushTimer);
     this.sampleTimer = null;
     this.flushTimer = null;
     this.safely('sample', () => this.sample());
-    this.flush();
+    await this.flush();
   }
 
   /** Uma amostra do escritório (o relógio chama a cada segundo). */
@@ -123,20 +155,34 @@ export class DayStatsService {
     }
   }
 
-  /** Grava os dias que mudaram, aplica a retenção na virada do dia e libera da memória os dias antigos. */
-  flush(): void {
+  /**
+   * Grava os dias que mudaram, aplica a retenção na virada do dia e libera da memória os dias antigos. Resolve quando
+   * tudo o que foi pedido até aqui terminou (um dia que não gravou volta a ficar "sujo" e vai de novo no próximo ciclo).
+   */
+  flush(): Promise<void> {
     const today = this.today();
     if (today !== this.retentionDay) this.cleanup(today);
     for (const d of this.book.list()) {
       if (!d.dirty) continue;
-      if (this.writeDay(d)) {
-        d.dirty = false;
-        this.index.set(d.key, d.hoursWithData());
-      }
+      // A cópia sai agora: o que mudar enquanto grava vai no próximo ciclo.
+      const file = d.toFile();
+      d.dirty = false;
+      this.index.set(d.key, d.hoursWithData());
+      this.archive.set(d.key, d);
+      this.enqueue('stats-write', async (storage) => {
+        try {
+          await storage.saveDay(file);
+          log.clearOnce('stats-write');
+        } catch (err) {
+          d.dirty = true;
+          log.warnOnce('stats-write', `could not save the stats of ${d.key} (${errMsg(err)}); they stay in memory and are retried.`);
+        }
+      });
     }
-    // Sem disco, nada é tirado da memória (o que ficou sujo continua lá até gravar).
-    this.book.evictBefore(addDays(today, -1));
+    // Sem armazenamento, nada é tirado da memória (o que ficou sujo continua lá).
+    if (this.deps.storage) this.book.evictBefore(addDays(today, -1));
     this.demo?.book.evictBefore(addDays(today, -1));
+    return this.queue;
   }
 
   isDemo(): boolean {
@@ -180,86 +226,28 @@ export class DayStatsService {
     const book = src === 'demo' ? this.demo!.book : this.book;
     const datas: DayData[] = [];
     for (const key of fileDaysForQuery(day, tz, this.tz)) {
-      const d = book.peek(key) ?? (src === 'real' && this.index.has(key) ? this.readDay(key) : null);
+      const d = book.peek(key) ?? (src === 'real' && this.index.has(key) ? this.archive.get(key) : null);
       if (d) datas.push(d);
     }
     return { source: src, demoAvailable: this.demo !== null, today, serverTime: now, stats: queryDay(datas, day, tz, now) };
   }
 
-  // ---------------------------------------------------------------- disco
+  // ---------------------------------------------------------------- armazenamento
 
-  private file(key: string): string | null {
-    return this.deps.dir ? join(this.deps.dir, `${key}.json`) : null;
+  /** Pede uma operação ao armazenamento, depois das anteriores; sem armazenamento não faz nada. */
+  private enqueue(what: string, op: (storage: DayStatsStorage) => Promise<void>): void {
+    const storage = this.deps.storage;
+    if (!storage) return;
+    this.queue = this.queue.then(() => op(storage)).catch((err) => log.warnOnce(`${what}-fail`, `stats storage failed (${errMsg(err)}).`));
   }
 
-  private listFiles(): string[] {
-    if (!this.deps.dir) return [];
-    try {
-      return readdirSync(this.deps.dir).filter((n) => FILE_RE.test(n));
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') log.warnOnce('stats-dir', tr('Não foi possível ler {0} ({1}).', [this.deps.dir, errMsg(err)]));
-      return [];
-    }
-  }
-
-  /** Lê um dia do disco; arquivo ilegível é posto de lado (`.corrupt`) e o dia recomeça vazio. */
-  private readDay(key: string): DayData | null {
-    const file = this.file(key);
-    if (!file) return null;
-    let raw: string;
-    try {
-      raw = readFileSync(file, 'utf8');
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') log.warnOnce(`stats-read:${key}`, tr('Não foi possível ler {0} ({1}).', [file, errMsg(err)]));
-      return null;
-    }
-    let data: DayData | null = null;
-    try {
-      data = parseDayFile(JSON.parse(raw), key);
-    } catch {
-      data = null;
-    }
-    if (data) return data;
-    log.warnOnce(`stats-corrupt:${key}`, tr('{0} está ilegível; guardado como .corrupt e o dia recomeça do zero.', [file]));
-    try {
-      renameSync(file, `${file}.corrupt`);
-    } catch {
-      // sem permissão: será sobrescrito na próxima gravação
-    }
-    this.index.delete(key);
-    return null;
-  }
-
-  private writeDay(d: DayData): boolean {
-    const file = this.file(d.key);
-    if (!file) return false;
-    try {
-      mkdirSync(this.deps.dir!, { recursive: true });
-      const tmp = `${file}.${process.pid}.tmp`;
-      writeFileSync(tmp, JSON.stringify(d.toFile()));
-      renameSync(tmp, file);
-      log.clearOnce('stats-write');
-      return true;
-    } catch (err) {
-      log.warnOnce('stats-write', tr('Não foi possível gravar {0} ({1}); as estatísticas seguem só na memória.', [file, errMsg(err)]));
-      return false;
-    }
-  }
-
-  /** Apaga os arquivos de mais de RETENTION_DAYS dias. */
+  /** Esquece (e manda apagar) os dias de mais de RETENTION_DAYS dias. */
   private cleanup(today: string): void {
     this.retentionDay = today;
     const oldest = addDays(today, -RETENTION_DAYS);
+    for (const key of [...this.archive.keys()]) if (key < oldest) this.archive.delete(key);
     for (const key of [...this.index.keys()]) if (key < oldest) this.index.delete(key);
-    for (const name of this.listFiles()) {
-      const key = FILE_RE.exec(name)![1];
-      if (key >= oldest) continue;
-      try {
-        unlinkSync(join(this.deps.dir!, name));
-      } catch (err) {
-        log.warnOnce(`stats-rm:${key}`, tr('Não foi possível apagar {0} ({1}).', [name, errMsg(err)]));
-      }
-    }
+    this.enqueue('stats-rm', (storage) => storage.deleteBefore(oldest));
   }
 
   private safely(what: string, fn: () => void): void {
@@ -267,8 +255,7 @@ export class DayStatsService {
       fn();
       log.clearOnce(`stats-${what}-fail`);
     } catch (err) {
-      log.warnOnce(`stats-${what}-fail`, tr('Falha nas estatísticas do dia ({0}): {1}', [what, errMsg(err)]));
+      log.warnOnce(`stats-${what}-fail`, `stats ${what} failed: ${errMsg(err)}`);
     }
   }
 }
-

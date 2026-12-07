@@ -10,6 +10,7 @@ import { AccountsService } from './accounts/service';
 import { connectDatabase } from './db';
 import { importLegacyFiles } from './db/import-legacy';
 import { PgAccountNameStorage, PgEngineStorage } from './db/repositories/engines';
+import { PgDayStatsStorage } from './db/repositories/daystats';
 import { PgNamesStorage, PgRoomAliasStorage } from './db/repositories/names';
 import { PgStyleStorage } from './db/repositories/styles';
 import { StyleStore } from './model/styles';
@@ -155,8 +156,8 @@ const hub = new Hub(office, {
   canAnswer: (req) => isLoopbackHost(req.headers.host),
 });
 // "Meu dia": amostra o escritório a cada segundo e persiste em <dataDir>/stats/ (ver history/daystats.ts).
-const stats = new DayStatsService({ dir: join(config.dataDir, 'stats'), snapshot: () => hub.current() });
-stats.load();
+const stats = new DayStatsService({ storage: new PgDayStatsStorage(database.db), snapshot: () => hub.current() });
+await stats.load();
 // Terminal: só existe com bind local (ver terminalOffReason em config.ts).
 // Cada agente com o parser da ferramenta dele (o do Claude Code por padrão).
 const terminals = config.terminal
@@ -527,7 +528,7 @@ function shutdown(signal: string): void {
   shuttingDown = true;
   log.info(tr('Encerrando ({0})…', [signal]));
   clearInterval(ticker);
-  stats.stop();
+  const statsStopped = stats.stop();
   agents.stop();
   accounts.stop();
   hub.stop();
@@ -538,7 +539,7 @@ function shutdown(signal: string): void {
   messages?.stop();
   ptys?.stopAll();
   // Pending writes go out before the connections close.
-  void Promise.all([names.flush(), roomAliases.flush(), accountNames.flush(), engines.flush(), styles.flush()]).finally(() => database.close());
+  void Promise.all([statsStopped, names.flush(), roomAliases.flush(), accountNames.flush(), engines.flush(), styles.flush()]).finally(() => database.close());
   void closeVite?.();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1_500).unref();

@@ -2,3 +2,4 @@
 // hold are documented in the migrations (COMMENT ON SCHEMA).
 export * from './namespaces';
 export * from './app';
+export * from './history';
