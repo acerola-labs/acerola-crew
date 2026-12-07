@@ -1,36 +1,61 @@
-// Nomes de sala escolhidos pelo usuário (botão direito > Renomear), persistidos por pasta em <dataDir>/rooms.json.
-// Sem apelido, a sala usa o nome da pasta (model/rooms.ts roomDisplayNames); `defaults` dá nomes fixos a pastas
-// conhecidas (a pasta de assets aparece como "Arquiteto").
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+// Room names chosen by the user (right click > Rename), kept per folder. Without an alias the room uses the folder name
+// (model/rooms.ts roomDisplayNames); `defaults` gives fixed names to known folders (the assets folder shows as "Arquiteto").
 import { errMsg, log } from '../log';
-import { tr } from '../../shared/i18n';
 
 export const ROOM_NAME_MAX = 40;
 
-/** Chave comparável de um caminho (barras normais, sem barra final, sem diferença de maiúsculas). */
+/** Comparable key of a path (forward slashes, no trailing slash, case-insensitive). */
 export function pathKey(p: string): string {
   return p.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+
+export interface RoomAliasStorage {
+  /** Every alias, by `pathKey`. */
+  load(): Promise<Map<string, string>>;
+  /** Stores the alias of `path`; null removes it. */
+  save(path: string, name: string | null): Promise<void>;
+}
+
+/** Storage that lives only in this process: tests. */
+export class MemoryRoomAliasStorage implements RoomAliasStorage {
+  readonly data = new Map<string, string>();
+
+  async load(): Promise<Map<string, string>> {
+    return new Map(this.data);
+  }
+
+  async save(path: string, name: string | null): Promise<void> {
+    if (name) this.data.set(pathKey(path), name);
+    else this.data.delete(pathKey(path));
+  }
+}
+
+/** Reads the legacy rooms.json (before the database). Throws if the JSON is unreadable. */
+export function parseAliasesFile(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const j = JSON.parse(text) as { aliases?: Record<string, unknown> };
+  for (const [k, v] of Object.entries(j.aliases ?? {})) if (typeof v === 'string' && v.trim()) out.set(pathKey(k), v.trim().slice(0, ROOM_NAME_MAX));
+  return out;
 }
 
 export class RoomAliases {
   private aliases = new Map<string, string>();
   private readonly defaults = new Map<string, string>();
+  private queue: Promise<void> = Promise.resolve();
 
-  /** `file` null = só em memória (testes). */
-  constructor(private readonly file: string | null) {}
+  /** `storage` null = memory only (tests). */
+  constructor(private readonly storage: RoomAliasStorage | null) {}
 
-  load(): void {
-    if (!this.file) return;
+  async load(): Promise<void> {
+    if (!this.storage) return;
     try {
-      const j = JSON.parse(readFileSync(this.file, 'utf8')) as { aliases?: Record<string, unknown> };
-      for (const [k, v] of Object.entries(j.aliases ?? {})) if (typeof v === 'string' && v.trim()) this.aliases.set(pathKey(k), v.trim().slice(0, ROOM_NAME_MAX));
+      this.aliases = await this.storage.load();
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') log.warn(tr('rooms.json ilegível ({0}); sem nomes de sala personalizados.', [errMsg(err)]));
+      log.warn(`could not read the room names (${errMsg(err)}); no custom room names.`);
     }
   }
 
-  /** Nome fixo para uma pasta quando o usuário não escolheu outro. */
+  /** Fixed name for a folder when the user has not picked another. */
   setDefault(path: string, name: string): void {
     this.defaults.set(pathKey(path), name);
   }
@@ -40,24 +65,20 @@ export class RoomAliases {
     return this.aliases.get(k) ?? this.defaults.get(k);
   }
 
-  /** Define o nome da sala da pasta; vazio volta ao padrão. Devolve o nome em uso. */
+  /** Sets the room name of the folder; empty goes back to the default. Returns the name in use. */
   set(path: string, name: string): string | undefined {
     const k = pathKey(path);
     const clean = name.replace(/\s+/g, ' ').trim().slice(0, ROOM_NAME_MAX);
     if (clean) this.aliases.set(k, clean);
     else this.aliases.delete(k);
-    this.save();
+    const storage = this.storage;
+    // One write at a time, in the order the user made them.
+    if (storage) this.queue = this.queue.then(() => storage.save(path, clean || null)).catch((err) => log.warn(`could not save the room name (${errMsg(err)}).`));
     return this.get(path);
   }
 
-  private save(): void {
-    if (!this.file) return;
-    try {
-      mkdirSync(dirname(this.file), { recursive: true });
-      writeFileSync(`${this.file}.tmp`, JSON.stringify({ version: 1, aliases: Object.fromEntries(this.aliases) }, null, 2));
-      renameSync(`${this.file}.tmp`, this.file);
-    } catch (err) {
-      log.warn(tr('Não consegui gravar {0}: {1}', [this.file, errMsg(err)]));
-    }
+  /** Resolves when every write made so far has finished (shutdown, tests). */
+  flush(): Promise<void> {
+    return this.queue;
   }
 }
