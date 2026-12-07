@@ -7,10 +7,12 @@ import { appearanceFromSeed } from '../art';
 import type { Appearance } from '../art/api';
 import { AppearanceFields } from './appearance-fields';
 import { canEditCharacter, changedParts } from './character-model';
+import { applyStyle, CharacterStyles } from './character-styles';
 import type { UiContext } from './context';
 import { h, iconButton, setAttr, setHidden, setText } from './dom';
 import { ICONS } from './icons';
 import { access } from '../net/access';
+import type { SavedStyle } from '../net/styles';
 import { tr } from '../../../shared/i18n';
 
 function randomSeed(): number {
@@ -32,6 +34,7 @@ export class CharacterEditor {
   /** Aparência sorteada pela seed (sem peças): o que não mudar não vai em `parts`. */
   private base: Appearance | null = null;
   private readonly fields = new AppearanceFields();
+  private readonly styles: CharacterStyles;
   private readonly nameInput: HTMLInputElement;
   private readonly error: HTMLElement;
   private readonly saveBtn: HTMLButtonElement;
@@ -42,6 +45,14 @@ export class CharacterEditor {
     setAttr(this.button, 'aria-expanded', 'false');
     this.button.hidden = true;
 
+    this.styles = new CharacterStyles(
+      () => {
+        const draft = this.fields.value;
+        return this.editing && this.base && draft ? { look: this.look, seed: this.seed, parts: changedParts(this.base, draft) } : null;
+      },
+      (style) => this.useStyle(style),
+      (text) => ctx.announce(text),
+    );
     this.nameInput = h('input', { class: 'ui-char__name', type: 'text', attrs: { maxlength: NAME_MAX, autocomplete: 'off', spellcheck: 'false' } });
     const roll = h('button', { class: 'ui-btn ui-btn--sm', type: 'button', text: tr('Sortear'), title: tr('Sortear outra aparência (desfaz as peças escolhidas)'), on: { click: () => this.roll() } });
     this.error = h('p', { class: 'ui-char__error', role: 'alert', hidden: true });
@@ -77,7 +88,7 @@ export class CharacterEditor {
           roll,
           h('p', { class: 'ui-muted ui-small', text: tr('Vale para o projeto: a próxima sessão nesta sala chega com este personagem.') }),
         ),
-        this.fields.groups,
+        h('div', { class: 'ui-char__main' }, this.styles.el, h('hr', { class: 'ui-char__divider' }), this.fields.groups),
       ),
       h('div', { class: 'ui-char__footer' }, this.error, h('div', { class: 'ui-char__actions' }, this.saveBtn, cancel, this.resetBtn)),
     );
@@ -123,6 +134,7 @@ export class CharacterEditor {
     if (!this.el.open) this.el.showModal();
     setAttr(this.button, 'aria-expanded', 'true');
     this.fields.set({ ...this.base, ...a.parts });
+    void this.styles.refresh();
     this.nameInput.focus();
     this.nameInput.select();
   }
@@ -146,6 +158,15 @@ export class CharacterEditor {
     this.seed = randomSeed();
     this.base = appearanceFromSeed(this.seed, { look: this.look });
     this.fields.set({ ...this.base });
+  }
+
+  /** Aplica um estilo salvo ao rascunho: as peças e cores dele; o nome e o corpo do agente ficam. */
+  private useStyle(style: SavedStyle): void {
+    const applied = applyStyle(style, this.look);
+    this.seed = applied.seed;
+    this.base = applied.base;
+    this.fields.set(applied.draft);
+    this.ctx.announce(tr('Estilo aplicado: {0}.', [style.name]));
   }
 
   private async save(): Promise<void> {

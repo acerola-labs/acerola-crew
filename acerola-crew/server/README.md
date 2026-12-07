@@ -74,6 +74,7 @@ festa) ou 10 min. Push só avisa. O mesmo CI visto de novo em 2 min não repete 
 | `GET /api/sessions/recent` | `RecentSessionsResponse`: sessões dos últimos 7 dias de todas as contas (até 150); mesma trava do terminal |
 | `GET /api/sessions/:conta/:sessionId/terminal` | SSE da conversa de uma sessão do histórico (mesmo protocolo do terminal); mesma trava |
 | `GET /api/stats?day=AAAA-MM-DD&tz=<IANA>&source=real\|demo` | `DayStatsResponse` do "Meu dia" (ver abaixo); padrões: hoje, fuso do servidor, demo se ligado e o dia é hoje |
+| `GET /api/styles`, `POST /api/styles {name, look, seed, parts}`, `DELETE /api/styles/:id` | estilos de personagem salvos no editor (`app.character_styles`): `{styles:[{id, name, look, seed, parts}]}`; escrever exige acesso local e `Content-Type: application/json` (também no DELETE); 400 para estilo inválido, 409 no limite de 60, 404 para id desconhecido |
 | `POST /api/accounts/rename {id, name}` | nome que você escolhe para a conta (até 40 caracteres; vazio volta ao nome detectado); devolve `{name}`; mesma trava do terminal (acesso local); 404 se a conta não existe. Grava em `app.accounts` |
 | `POST /api/engines/update {id, name?, color?}` | nome (1 a 24 caracteres) e/ou cor (`#rrggbb`) de uma engine (`claude`, `codex`, `opencode`); devolve a engine; mesma trava; 400 para valor inválido, 404 para engine desconhecida. Grava em `app.engines`; as engines vão em `engines` no snapshot |
 | `GET /api/stats/days?tz=<IANA>` | `StatsDaysResponse`: dias com dados reais (e do demo, se ligado), mais recente primeiro |
