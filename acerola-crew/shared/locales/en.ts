@@ -1921,12 +1921,6 @@ export const EN: Readonly<Record<string, string>> = {
   // server/history/daystats.ts
 
   // server/history/timeline.ts
-  "Snapshot ignorado pela linha do tempo: {0}": "Snapshot ignored by the timeline: {0}",
-  "Falha no gravador da linha do tempo: {0}": "Timeline recorder failed: {0}",
-  "Linha do tempo de {0} chegou a {1} MB: a gravação para até a virada do dia.": "Timeline for {0} reached {1} MB: recording stops until the day rolls over.",
-  "Não foi possível gravar a linha do tempo em {0} ({1}); tento de novo em {2} s.": "Couldn't write the timeline to {0} ({1}); retrying in {2} s.",
-  "Linha do tempo: voltou a gravar.": "Timeline: recording again.",
-  "Não foi possível apagar {0} da linha do tempo ({1}).": "Couldn't delete {0} from the timeline ({1}).",
 
   // server/http/app.ts
   "agente não encontrado: só o agente principal de uma sessão aberta tem personagem editável": "agent not found: only the main agent of an open session has an editable character",
@@ -1996,7 +1990,6 @@ export const EN: Readonly<Record<string, string>> = {
 
   // server/http/timeline.ts
   "dia inválido: use AAAA-MM-DD": "invalid day: use YYYY-MM-DD",
-  "não é arquivo": "not a file",
   "nada gravado neste dia": "nothing recorded on this day",
 
   // server/index.ts
@@ -2027,7 +2020,6 @@ export const EN: Readonly<Record<string, string>> = {
   "   Terminal: desligado ({0}).": "   Terminal: off ({0}).",
   "   Terminal interativo: ligado ({0}).": "   Interactive terminal: on ({0}).",
   "   Terminal interativo: {0}.": "   Interactive terminal: {0}.",
-  "   Linha do tempo (timelapse): gravando em {0}.": "   Timeline (timelapse): recording to {0}.",
   "   Linha do tempo (timelapse): gravação desligada (CREW_TIMELINE).": "   Timeline (timelapse): recording off (CREW_TIMELINE).",
   "   Responder pelo escritório: {0}.": "   Reply from the office: {0}.",
   "desligado (mesma trava do terminal)": "off (same lock as the terminal)",
@@ -2851,4 +2843,6 @@ export const EN: Readonly<Record<string, string>> = {
   "estilo não encontrado": "style not found",
   "limite de estilos salvos atingido: apague algum": "saved styles limit reached: delete one",
   "estilo inválido: nome de 1 a 24 caracteres, corpo, seed e peças do editor": "invalid style: a name of 1 to 24 characters, a body, a seed and the editor's parts",
+  "não foi possível ler a linha do tempo": "could not read the timeline",
+  "   Linha do tempo (timelapse): gravando no banco.": "   Timeline (timelapse): recording to the database.",
 };

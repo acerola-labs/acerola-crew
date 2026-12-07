@@ -106,7 +106,7 @@ describe.skipIf(!adminUrl)('names and rooms in Postgres', () => {
       );
       writeFileSync(join(dir, 'rooms.json'), JSON.stringify({ version: 1, aliases: { [API]: 'API', '/p/web': 'Web' } }));
 
-      expect(await importLegacyFiles(database.db, dir)).toEqual({ names: 1, characters: 1, aliases: 2, statsDays: 0 });
+      expect(await importLegacyFiles(database.db, dir)).toEqual({ names: 1, characters: 1, aliases: 2, statsDays: 0, timelineDays: 0 });
       expect(existsSync(join(dir, 'names.json'))).toBe(false);
       expect(existsSync(join(dir, 'names.json.imported'))).toBe(true);
       expect(existsSync(join(dir, 'rooms.json.imported'))).toBe(true);
@@ -121,7 +121,7 @@ describe.skipIf(!adminUrl)('names and rooms in Postgres', () => {
       expect(aliases.get('/p/web')).toBe('Web');
 
       // Second boot: nothing left to import.
-      expect(await importLegacyFiles(database.db, dir)).toEqual({ names: 0, characters: 0, aliases: 0, statsDays: 0 });
+      expect(await importLegacyFiles(database.db, dir)).toEqual({ names: 0, characters: 0, aliases: 0, statsDays: 0, timelineDays: 0 });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -131,7 +131,7 @@ describe.skipIf(!adminUrl)('names and rooms in Postgres', () => {
     const dir = mkdtempSync(join(tmpdir(), 'crew-import-'));
     try {
       writeFileSync(join(dir, 'names.json'), '{ not json');
-      expect(await importLegacyFiles(database.db, dir)).toEqual({ names: 0, characters: 0, aliases: 0, statsDays: 0 });
+      expect(await importLegacyFiles(database.db, dir)).toEqual({ names: 0, characters: 0, aliases: 0, statsDays: 0, timelineDays: 0 });
       expect(existsSync(join(dir, 'names.json'))).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });

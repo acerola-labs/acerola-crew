@@ -79,7 +79,7 @@ festa) ou 10 min. Push só avisa. O mesmo CI visto de novo em 2 min não repete 
 | `POST /api/engines/update {id, name?, color?}` | nome (1 a 24 caracteres) e/ou cor (`#rrggbb`) de uma engine (`claude`, `codex`, `opencode`); devolve a engine; mesma trava; 400 para valor inválido, 404 para engine desconhecida. Grava em `app.engines`; as engines vão em `engines` no snapshot |
 | `GET /api/stats/days?tz=<IANA>` | `StatsDaysResponse`: dias com dados reais (e do demo, se ligado), mais recente primeiro |
 | `GET /api/timeline/days` | `{recording, days:[{day, bytes, from, to}]}`: dias gravados para o timelapse, do mais recente ao mais antigo |
-| `GET /api/timeline/:dia` | o arquivo do dia (`AAAA-MM-DD`) em JSONL (`application/x-ndjson`, gzip se aceito); 400 para dia inválido, 404 sem gravação |
+| `GET /api/timeline/:dia` | os registros do dia (`AAAA-MM-DD`) em JSONL (`application/x-ndjson`, gzip se aceito); 400 para dia inválido, 404 sem gravação |
 | `GET /api/health` | `{ok, version, demo, docker, terminal, permissions, messages, sources, accounts:[{id, usageStatus}]}` |
 | `POST /api/demo` | `{enabled: boolean}` liga/desliga agentes simulados (misturados aos reais) |
 | `GET /api/mod/summary?account=&session=` | `ModSummary` para o mod do Claude Code: `{version, agents, working, waiting:[{id, name, room, account, waitingFor, since, answerable}]}`, sem o demo e sem a sessão de quem pergunta (ver abaixo) |
@@ -135,8 +135,9 @@ local), 404 (agente ou transcript desconhecido), 405 (método que não é `GET`)
 
 ## Linha do tempo (timelapse)
 
-`history/timeline.ts` grava o escritório para o timelapse do cliente em `<CREW_DATA_DIR>/timeline/AAAA-MM-DD.jsonl`
-(dia local do servidor; no Docker, `/data/timeline`). Formato e reconstrução em `shared/timeline.ts`; um registro por linha:
+`history/timeline.ts` grava o escritório para o timelapse do cliente no Postgres, na tabela `history.timeline_frames` (uma
+linha por registro: dia local do servidor, instante, tipo, tamanho e o JSON). Formato e reconstrução em `shared/timeline.ts`;
+um registro por linha (a rota entrega o dia como linhas JSON):
 
 - `{"t":"k", at, v, every, boot?, rooms, agents, accounts}`: **keyframe**, o estado completo. Abre cada arquivo, se
   repete a cada 5 min (`every`) e marca o boot do servidor;
@@ -151,15 +152,15 @@ background, título e shells resumidos (sem o comando); agentes, salas e contas 
 `demo: true`. Contas sem e-mail, organização nem pasta. Nada de transcript: é a mesma exposição do `/api/snapshot`,
 por isso as rotas valem com qualquer bind.
 
-- **Limites:** acima de 20 MB no dia, delta a cada 15 s e keyframe a cada 15 min; acima de 30 MB, para até a virada.
-- **Retenção:** os últimos 7 dias (contando hoje); só arquivos `AAAA-MM-DD.jsonl` são apagados.
-- **Falhas de disco:** nunca derrubam o servidor: um aviso no log, nova tentativa em 1 min, recomeçando com keyframe.
+- **Limites:** acima de 20 MB no dia (soma da coluna `bytes`), delta a cada 15 s e keyframe a cada 15 min; acima de 30 MB, para até a virada.
+- **Retenção:** os últimos 7 dias (contando hoje); os dias anteriores são apagados ao virar o dia.
+- **Gravação:** os registros saem em lote, na ordem. **Falhas do banco** nunca derrubam o servidor: um aviso no log, nova tentativa em 1 min, recomeçando com keyframe (o lote que falhou se perde, como se perdia o disco).
+- **Importação:** os `timeline/AAAA-MM-DD.jsonl` de versões anteriores entram uma vez no banco e viram `.imported`; um dia que o banco já tem não é importado de novo.
 - **Lacunas:** sem nenhum registro por mais de ~1,5× `every` (ou depois de um `end`), o player mostra "sem dados".
 - `CREW_TIMELINE=0` desliga a gravação (as rotas continuam servindo os dias gravados).
 
-O dia na URL só é aceito como `AAAA-MM-DD` de uma data válida e o caminho do arquivo é montado só a partir dele
-(nada de `..`, barras codificadas ou bytes nulos). `scripts/demo-timeline.ts` (`npm run demo:timeline`) usa o mesmo
-gravador, com relógio simulado e o `DemoSimulator`, para gerar dias inteiros só com dados fictícios.
+O dia na URL só é aceito como `AAAA-MM-DD` de uma data válida (nada de `..`, barras codificadas ou bytes nulos chega ao banco).
+
 ## Meu dia (estatísticas do dia)
 
 `history/daystats.ts` amostra o snapshot do escritório a cada 1 s e passa os agentes ao rastreador puro de
@@ -484,7 +485,7 @@ Ligado só com `CREW_OPENCODE_URL`. A fonte (`sources/opencode/`, `provider: 'op
 | `CREW_CODEX_HOOK_KEY` | — (Docker: `/keys/codex-hook.key`) | só Docker: caminho da chave do hook do Codex montada pelo `docker:up` (precisa terminar em `codex-hook.key`); fora do Docker vale `~/.crew/codex-hook.key`, criada se faltar |
 | `CREW_MENSAGENS` | ligado (com o terminal) | `0`, `false`, `off` ou `no` desligam só as mensagens pelo escritório |
 | `CREW_CLAUDE_DIRS` | — | config dirs separados por vírgula; substitui a detecção (`~/.claude*` com `projects/` ou `sessions/` + `CLAUDE_CONFIG_DIR`) |
-| `CREW_DATA_DIR` | `~/.crew` (Docker: `/data`) | estado do Crew em arquivos (linha do tempo em `timeline/`, última verificação de versão em `updates.json`); as estatísticas do Meu dia ficam no banco (um `stats/` antigo é importado no boot) |
+| `CREW_DATA_DIR` | `~/.crew` (Docker: `/data`) | estado do Crew em arquivos (a última verificação de versão em `updates.json`); nomes, estatísticas do Meu dia e linha do tempo ficam no banco (um `stats/` ou `timeline/` antigo é importado no boot) |
 | `CREW_DATABASE_URL` | `postgres://crew:crew@127.0.0.1:5432/crew` | Postgres 19 onde ficam nomes, personagens, salas, contas e engines; o servidor não sobe sem ele e aplica as migrações no boot. Um `names.json` ou `rooms.json` antigo na `CREW_DATA_DIR` é importado uma vez e renomeado para `.imported` |
 | `CREW_TIMELINE` | ligado | `0` desliga a gravação da linha do tempo do timelapse |
 | `CREW_LANG` | idioma do sistema (`LC_ALL`/`LANG`/Intl) | idioma dos textos montados pelo servidor: `pt-BR` ou `fr` (shared/i18n.ts) |

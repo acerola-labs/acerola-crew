@@ -1,10 +1,9 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseTimeline } from '../../shared/timeline';
+import { MemoryTimelineStorage } from '../history/timeline';
 import { AccountsService } from '../accounts/service';
 import { setQuiet } from '../log';
 import { NameStore } from '../model/names';
@@ -25,21 +24,18 @@ const DAY = [
 
 interface Env {
   base: string;
-  dir: string;
   close: () => Promise<void>;
   cleanup: () => void;
 }
 
 async function start(): Promise<Env> {
   const tmp = tempDir('crew-tlapi-');
-  const dir = join(tmp.dir, 'timeline');
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, '2026-10-07.jsonl'), `${DAY}\n`);
-  writeFileSync(join(tmp.dir, 'segredo.jsonl'), 'não pode sair');
+  const storage = new MemoryTimelineStorage();
+  await storage.append(DAY.split('\n').map((line) => ({ day: '2026-10-07', at: JSON.parse(line).at as number, record: JSON.parse(line), bytes: Buffer.byteLength(line) + 1 })));
   const accounts = new AccountsService({ dirs: [], home: tmp.dir, env: {}, onChange: () => {} });
   const office = new Office({ names: new NameStore(null), version: 't', startedAt: Date.now(), accounts: (s) => accounts.list(s), sources: () => [], accountName: () => undefined });
   const hub = new Hub(office, { throttleMs: 10 });
-  const api = createApiHandler({ office, hub, accounts, sources: () => [], version: 't', inDocker: false, timeline: createTimelineHandler({ dir, recording: true }) });
+  const api = createApiHandler({ office, hub, accounts, sources: () => [], version: 't', inDocker: false, timeline: createTimelineHandler({ storage, recording: true }) });
   const guard = createRequestGuard({ allowedHosts: new Set() });
   const server = http.createServer((req, res) => {
     if (guard(req, res)) return;
@@ -52,7 +48,6 @@ async function start(): Promise<Env> {
   const port = (server.address() as AddressInfo).port;
   return {
     base: `http://127.0.0.1:${port}`,
-    dir,
     close: () =>
       new Promise((ok) => {
         hub.stop();

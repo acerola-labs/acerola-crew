@@ -11,6 +11,7 @@ import { connectDatabase } from './db';
 import { importLegacyFiles } from './db/import-legacy';
 import { PgAccountNameStorage, PgEngineStorage } from './db/repositories/engines';
 import { PgDayStatsStorage } from './db/repositories/daystats';
+import { PgTimelineStorage } from './db/repositories/timeline';
 import { PgNamesStorage, PgRoomAliasStorage } from './db/repositories/names';
 import { PgStyleStorage } from './db/repositories/styles';
 import { StyleStore } from './model/styles';
@@ -24,7 +25,7 @@ import { createBrandHandler } from './http/brand';
 import { createStaticHandler } from './http/static';
 import { TerminalStreams } from './http/terminal';
 import { createTimelineHandler } from './http/timeline';
-import { TIMELINE_DIR, TimelineRecorder } from './history/timeline';
+import { TimelineRecorder } from './history/timeline';
 import { DayStatsService } from './history/daystats';
 import { errMsg, log } from './log';
 import { NameStore } from './model/names';
@@ -206,9 +207,10 @@ const deliveryFiles = deliveries
       },
     })
   : undefined;
-// Linha do tempo do timelapse: grava cada snapshot novo (com throttle) em <dataDir>/timeline.
-const timelineDir = join(config.dataDir, TIMELINE_DIR);
-const timeline = config.timeline ? new TimelineRecorder({ dir: timelineDir }) : undefined;
+// Linha do tempo do timelapse: grava cada snapshot novo (com throttle) no Postgres (history.timeline_frames).
+const timelineStorage = new PgTimelineStorage(database.db);
+const timeline = config.timeline ? new TimelineRecorder({ storage: timelineStorage }) : undefined;
+await timeline?.init();
 if (timeline) hub.onSnapshot((snap) => timeline.ingest(snap));
 // Explicação em linguagem de leigo dos pedidos (shared/explain.ts) refinada pelo Claude Code local: opt-in com
 // CREW_EXPLICAR=claude (usa o plano de quem roda o Crew; sem o `claude`, fica só a explicação automática).
@@ -389,7 +391,7 @@ const api = createApiHandler({
   terminal: config.terminal,
   terminals,
   sessions: history,
-  timeline: createTimelineHandler({ dir: timelineDir, recording: !!timeline }),
+  timeline: createTimelineHandler({ storage: timelineStorage, recording: !!timeline }),
   permissions: permissions ? createPermissionRoutes(permissions) : undefined,
   messages: messages ? createMessageRoutes(messages, deliveryFiles ? (root) => deliveryFiles.list(root) : undefined, messageFiles) : undefined,
   pty: ptys ? createPtyRoutes(ptys) : undefined,
@@ -504,7 +506,7 @@ server.listen(config.port, config.host, () => {
           ? tr('   Novo agente: ligado ({0} --bg; pasta ainda não confiável abre no app do Claude).', [spawnBin])
           : tr('   Novo agente: ligado, só pelo app do Claude (claude não encontrado no PATH).'),
   );
-  log.info(timeline ? tr('   Linha do tempo (timelapse): gravando em {0}.', [timelineDir]) : tr('   Linha do tempo (timelapse): gravação desligada (CREW_TIMELINE).'));
+  log.info(timeline ? tr('   Linha do tempo (timelapse): gravando no banco.') : tr('   Linha do tempo (timelapse): gravação desligada (CREW_TIMELINE).'));
   log.info(tr('   Responder pelo escritório: {0}.', [config.terminal ? tr('ligado (precisa do mod: npm run mod:install)') : tr('desligado (mesma trava do terminal)')]));
   log.info(
     config.messages
@@ -533,13 +535,13 @@ function shutdown(signal: string): void {
   accounts.stop();
   hub.stop();
   terminals?.stop();
-  timeline?.stop();
+  const timelineStopped = timeline?.stop();
   codexAppServer?.stop();
   permissions?.stop();
   messages?.stop();
   ptys?.stopAll();
   // Pending writes go out before the connections close.
-  void Promise.all([statsStopped, names.flush(), roomAliases.flush(), accountNames.flush(), engines.flush(), styles.flush()]).finally(() => database.close());
+  void Promise.all([statsStopped, timelineStopped, names.flush(), roomAliases.flush(), accountNames.flush(), engines.flush(), styles.flush()]).finally(() => database.close());
   void closeVite?.();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1_500).unref();
