@@ -1,8 +1,9 @@
-// Dados fictícios da caixa de mensagem para o modo demonstração (?mock=1 e o demo): os comandos de barra de uma
-// sessão e os arquivos de um projeto. Assim o menu de comandos e o `@` aparecem nas capturas sem sessão nem projeto
-// de verdade. As descrições dos comandos vêm em inglês, como o Claude Code as manda.
+// Fake data of the message box for the demo mode (?mock=1 and the demo): the slash commands of a session and the files of
+// a project. This way the command menu and the `@` show up in screenshots without a real session or project. The command
+// descriptions come in English, the way Claude Code sends them.
 import type { SessionCommand } from '../types.type';
 
+/** Fake slash commands of a session (built-in, plugin and user ones). */
 export const DEMO_COMMANDS: readonly SessionCommand[] = [
   { name: 'clear', description: 'Start a new session with empty context', source: 'builtin' },
   { name: 'compact', description: 'Free up context by summarizing the conversation so far', source: 'builtin' },
@@ -18,7 +19,7 @@ export const DEMO_COMMANDS: readonly SessionCommand[] = [
   { name: 'revisar-pr', description: 'Revisa o pull request aberto no branch atual', source: 'user' },
 ];
 
-/** Arquivos de um projeto fictício, para o `@` da caixa. */
+/** Files of a fake project, for the `@` of the message box. */
 export const DEMO_FILES: readonly string[] = [
   'README.md',
   'package.json',

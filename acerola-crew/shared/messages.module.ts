@@ -1,50 +1,50 @@
-// Mensagens pelo escritório (POST /api/messages): o que o servidor, o demo e a página têm em comum.
-// Código puro: sem APIs de Node nem de DOM.
+// Messages sent through the office (POST /api/messages): what the server, the demo and the page have in common.
+// Pure code: no Node or DOM APIs.
 import { maskedCut, type ActivityDescription } from './activity.module';
 import { tr } from './i18n.module';
 import type { SessionCommand } from './types.type';
 
-/** Tamanho máximo de uma mensagem (caracteres). */
+/** Maximum size of a message (characters). */
 export const MESSAGE_MAX = 20_000;
-/** `Activity.tool` da atividade "Mensagem pelo Crew" (não é uma ferramenta do agente: é o seu texto entrando). */
+/** `Activity.tool` of the "Message through Crew" activity (not an agent tool: it is its text arriving). */
 export const MESSAGE_TOOL = 'CrewMessage';
-/** Detalhe da atividade: o começo do texto, mascarado e cortado (o texto inteiro vai só para a sessão). */
+/** Activity detail: the start of the text, masked and cut (the whole text goes only to the session). */
 const DETAIL_MAX = 300;
 
 /**
- * Atividade "Mensagem pelo Crew" de uma mensagem entregue à sessão (entrou nela ou na fila dela: não quer dizer
- * que o agente já leu).
+ * The "Message through Crew" activity of a message delivered to the session (it entered the session or its queue: it
+ * does not mean the agent has read it yet).
  */
 export function describeMessage(text: string): ActivityDescription & { tool: string } {
   const detail = maskedCut(text, DETAIL_MAX);
   return { kind: 'communicate', icon: '✉️', text: tr('Mensagem pelo Crew'), tool: MESSAGE_TOOL, ...(detail ? { detail } : {}) };
 }
 
-/** Um comando de barra: o nome sem a barra e o que veio depois dele. */
+/** A slash command: the name without the slash and what came after it. */
 export interface SlashCommand {
   command: string;
   args: string;
 }
 
 /**
- * Mensagem que é um comando de barra (`/compact`, `/model opus`), lida como o plugin crew-mensagens a lê
- * (mod/crew-mensagens/hooks/register.ts, parseCommand): a barra é o primeiro caractere, o nome vai até o primeiro
- * espaço e o resto são os argumentos.
+ * A message that is a slash command (`/compact`, `/model opus`), read the way the crew-mensagens plugin reads it
+ * (mod/crew-mensagens/hooks/register.ts, parseCommand): the slash is the first character, the name goes up to the first
+ * space and the rest are the arguments.
  */
 export function slashCommandOf(text: string): SlashCommand | undefined {
-  const m = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(text);
-  if (!m) return undefined;
-  return { command: m[1] ?? '', args: (m[2] ?? '').trim() };
+  const match = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(text);
+  if (!match) return undefined;
+  return { command: match[1] ?? '', args: (match[2] ?? '').trim() };
 }
 
-// Comandos do Claude Code que respondem com um painel desenhado no terminal da sessão (um menu, um seletor, um
-// diálogo). O plugin só recebe a saída em texto de um comando: mandado pelo escritório, o painel ficaria aberto num
-// terminal que ninguém está olhando, até alguém fechá-lo lá. A lista é do que o Claude Code traz de fábrica; um
-// comando de painel que ela não conhece passa (e abre no terminal).
+// Claude Code commands that answer with a panel drawn in the session terminal (a menu, a picker, a dialog). The plugin
+// only receives the text output of a command: sent through the office, the panel would stay open in a terminal nobody is
+// looking at, until someone closes it there. The list is what Claude Code ships with; a panel command it does not know
+// goes through (and opens in the terminal).
 /**
- * Sempre abrem um painel (um menu, um seletor, um assistente de configuração ou de login). Revisada com a lista de
- * comandos nativos do Claude Code 2.1.296, pelo que cada descrição diz: a API diz o nome, a descrição e a origem de
- * cada comando, mas não se ele desenha um painel. Os nomes antigos (settings, allowed-tools, checkpoint) ficam.
+ * Always open a panel (a menu, a picker, a setup or login wizard). Reviewed against the list of native Claude Code 2.1.296
+ * commands, by what each description says: the API gives the name, the description and the origin of each command, but
+ * not whether it draws a panel. The old names (settings, allowed-tools, checkpoint) stay.
  */
 const PANEL_ALWAYS = new Set([
   'artifacts',
@@ -86,14 +86,14 @@ const PANEL_ALWAYS = new Set([
   'usage-credits',
   'web-setup',
 ]);
-/** Abrem um painel só sem argumentos (`/model` abre o seletor; `/model opus` troca direto). */
+/** Open a panel only without arguments (`/model` opens the picker; `/model opus` switches directly). */
 const PANEL_WITHOUT_ARGS = new Set(['add-dir', 'effort', 'export', 'mcp', 'model', 'output-style', 'plugin', 'resume', 'continue']);
 
 /**
- * Por que este comando de barra não vai pelo escritório (undefined = vai): ele abriria um painel no terminal da
- * sessão. Texto comum e comandos que respondem com texto (ou que a lista não conhece) passam. `source` é a origem do
- * comando na sessão, quando se sabe (a lista que o plugin manda): só os nativos do Claude Code abrem esses painéis, e
- * um comando de plugin, do usuário ou de um servidor MCP com o mesmo nome passa.
+ * Why this slash command does not go through the office (undefined = it goes): it would open a panel in the session
+ * terminal. Plain text and commands that answer with text (or that the list does not know) go through. `source` is the
+ * origin of the command in the session, when known (the list the plugin sends): only Claude Code built-ins open these
+ * panels, and a plugin, user or MCP server command with the same name goes through.
  */
 export function panelCommandReason(text: string, source?: SessionCommand['source']): string | undefined {
   const slash = slashCommandOf(text);
@@ -106,34 +106,42 @@ export function panelCommandReason(text: string, source?: SessionCommand['source
   return undefined;
 }
 
-// ---------------------------------------------------------------- arquivos citados com `@`
+// ---------------------------------------------------------------- files cited with `@`
 
-/** Quantos arquivos o menu do `@` recebe por busca. */
+/** How many files the `@` menu receives per search. */
 export const FILE_MATCHES_MAX = 50;
 
-const foldPath = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const foldPath = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/** As letras de `q` aparecem em `s`, nessa ordem (busca aproximada: "cmpts" casa com "composer.ts"). */
-function subsequence(s: string, q: string): boolean {
-  let i = 0;
-  for (let k = 0; k < s.length && i < q.length; k++) if (s[k] === q[i]) i++;
-  return i === q.length;
+/** The letters of `query` appear in `text`, in that order (fuzzy search: "cmpts" matches "composer.ts"). */
+function subsequence(text: string, query: string): boolean {
+  let matched = 0;
+  for (let k = 0; k < text.length && matched < query.length; k++) if (text[k] === query[matched]) matched++;
+  return matched === query.length;
+}
+
+/** Rank of a folded path for a folded query (lower is better; -1 = no match). With no query, shallower paths rank first. */
+function rankOf(path: string, query: string): number {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  if (!query) return path.split('/').length;
+  if (name.startsWith(query)) return 0;
+  if (name.includes(query)) return 1;
+  if (path.includes(query)) return 2;
+  return subsequence(path, query) ? 3 : -1;
 }
 
 /**
- * Os arquivos que casam com o que foi digitado depois do `@`, sem diferenciar maiúsculas nem acentos, do melhor para o
- * pior: o nome do arquivo começa assim; o nome tem o trecho; o caminho tem o trecho; as letras aparecem no caminho
- * nessa ordem. No empate, o caminho mais curto e depois a ordem alfabética. Sem nada digitado, os mais rasos.
+ * The files that match what was typed after the `@`, ignoring case and accents, from best to worst: the file name starts
+ * with it; the name contains it; the path contains it; its letters appear in the path in that order. On a tie, the
+ * shorter path and then alphabetical order. With nothing typed, the shallowest ones.
  */
 export function rankFiles(files: readonly string[], query: string, limit = FILE_MATCHES_MAX): string[] {
-  const q = foldPath(query);
+  const folded = foldPath(query);
   const scored: Array<{ path: string; rank: number }> = [];
   for (const path of files) {
-    const p = foldPath(path);
-    const name = p.slice(p.lastIndexOf('/') + 1);
-    const rank = !q ? p.split('/').length : name.startsWith(q) ? 0 : name.includes(q) ? 1 : p.includes(q) ? 2 : subsequence(p, q) ? 3 : -1;
+    const rank = rankOf(foldPath(path), folded);
     if (rank >= 0) scored.push({ path, rank });
   }
-  scored.sort((a, b) => a.rank - b.rank || a.path.length - b.path.length || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return scored.slice(0, limit).map((x) => x.path);
+  scored.sort((first, second) => first.rank - second.rank || first.path.length - second.path.length || (first.path < second.path ? -1 : first.path > second.path ? 1 : 0));
+  return scored.slice(0, limit).map((entry) => entry.path);
 }

@@ -10,14 +10,16 @@ export const DEFAULT_ENGINES: readonly EngineInfo[] = [
   { id: 'opencode', name: 'OpenCode', color: '#8a7fd8' },
 ];
 
-let current: ReadonlyMap<Provider, EngineInfo> = new Map(DEFAULT_ENGINES.map((e) => [e.id, e]));
+let current: ReadonlyMap<Provider, EngineInfo> = new Map(DEFAULT_ENGINES.map((info) => [info.id, info]));
 
 /** Uses the engines of a snapshot; an engine the list does not carry keeps its built-in values. No list = built-in. */
 export function setEngines(list: readonly EngineInfo[] | undefined): void {
-  const next = new Map(DEFAULT_ENGINES.map((e) => [e.id, e] as const));
-  for (const e of list ?? []) if (next.has(e.id)) next.set(e.id, e);
+  const next = new Map(DEFAULT_ENGINES.map((info) => [info.id, info] as const));
+  for (const info of list ?? []) if (next.has(info.id)) next.set(info.id, info);
   current = next;
 }
+
+/** The full info (id, name, color) of an engine, as currently configured. */
 
 export function engine(provider: Provider): EngineInfo {
   return current.get(provider)!;

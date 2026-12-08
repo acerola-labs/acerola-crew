@@ -1,36 +1,38 @@
-// Pedidos de permissão (e perguntas) fictícios do modo demonstração (responder pelo escritório sem sessões reais),
-// do Claude Code e do Codex (só aprovação, sem "sempre permitir"; pelo hook, com prazo, ou pelo canal paralelo).
-// Puro: usado pelo simulador no servidor (CREW_DEMO=1) e no navegador (?mock=1).
+// Fake permission requests (and questions) of the demo mode (answering through the office without real sessions), from
+// Claude Code and Codex (approval only, no "always allow"; through the hook, with a deadline, or the parallel channel).
+// Pure: used by the simulator on the server (CREW_DEMO=1) and in the browser (?mock=1).
 import type { CodexDecision, PermissionRequestInfo } from '../types.type';
 import { describeTool } from '../activity.module';
 import { explainForLayperson } from '../explain.module';
 import { tr } from '../i18n.module';
 
+/** The fake project a request is drawn for. */
 export interface DemoPermissionSource {
-  /** Arquivos do projeto fictício (relativos à raiz). */
+  /** Files of the fake project (relative to the root). */
   files: readonly string[];
-  /** Comandos de terminal do projeto fictício. */
+  /** Terminal commands of the fake project. */
   commands: readonly string[];
-  /** Pasta do projeto fictício (para a explicação dizer "no projeto X"). */
+  /** Folder of the fake project (so the explanation can say "in project X"). */
   cwd?: string;
 }
 
-/** Explicação em linguagem de leigo de um pedido fictício (a mesma função do servidor). */
-function withPlain(p: PermissionRequestInfo, input: unknown, src: DemoPermissionSource): PermissionRequestInfo {
-  const plain = explainForLayperson(p.tool, input, { project: src.cwd ?? '/projetos/demo', home: '/Users/voce' });
-  return plain ? { ...p, plain } : p;
+/** Adds the layperson explanation of a fake request (the same function the server uses). */
+function withPlain(request: PermissionRequestInfo, input: unknown, source: DemoPermissionSource): PermissionRequestInfo {
+  const plain = explainForLayperson(request.tool, input, { project: source.cwd ?? '/projetos/demo', home: '/Users/voce' });
+  return plain ? { ...request, plain } : request;
 }
 
-/** Quanto tempo o "hook" fictício espera antes de devolver o pedido ao terminal. */
+/** How long the fake "hook" waits before handing the request back to the terminal. */
 export const DEMO_PERMISSION_MS = 5 * 60_000;
 
-/** Linhas de um diff fictício, no formato do terminal ("- antiga" / "+ nova"). */
+/** Lines of a fake diff, in the terminal format ("- old" / "+ new"). */
 const DEMO_DIFFS: readonly string[][] = [
   ['- const total = items.reduce((s, i) => s + i.price, 0);', '+ const total = items.reduce((s, i) => s + i.price * i.qty, 0);', '+ if (total < 0) throw new Error("total inválido");'],
   ['- export const TIMEOUT = 5_000;', '+ export const TIMEOUT = 15_000;'],
   ['- <button onClick={save}>Salvar</button>', '+ <button onClick={save} disabled={saving}>', '+   {saving ? "Salvando…" : "Salvar"}', '+ </button>'],
 ];
 
+/** A fake AskUserQuestion question. */
 interface DemoQuestion {
   header: string;
   question: string;
@@ -38,7 +40,7 @@ interface DemoQuestion {
   options: Array<{ label: string; description?: string }>;
 }
 
-/** Perguntas fictícias do AskUserQuestion: uma de escolha única e uma em que dá para marcar várias. */
+/** Fake AskUserQuestion questions: one single-choice and one where several can be ticked. */
 const DEMO_QUESTIONS: readonly DemoQuestion[][] = [
   [
     {
@@ -80,130 +82,209 @@ const DEMO_QUESTIONS: readonly DemoQuestion[][] = [
   ],
 ];
 
-/** As perguntas em texto, como o terminal mostra os argumentos do AskUserQuestion. */
-function questionsText(qs: readonly DemoQuestion[]): string {
-  return qs.map((q) => [q.question, ...q.options.map((o) => `  - ${o.label}${o.description ? `: ${o.description}` : ''}`)].join('\n')).join('\n\n');
+/** The questions as text, the way the terminal shows the AskUserQuestion arguments. */
+function questionsText(questions: readonly DemoQuestion[]): string {
+  const lines = (question: DemoQuestion): string =>
+    [question.question, ...question.options.map((option) => `  - ${option.label}${option.description ? `: ${option.description}` : ''}`)].join('\n');
+  return questions.map(lines).join('\n\n');
 }
 
-/** Tipo de pedido fictício: permissão (comando, edição, página) ou pergunta do AskUserQuestion. */
+/** Kind of fake request: permission (command, edit, page) or an AskUserQuestion question. */
 export type DemoPermissionKind = 'permission' | 'question';
 
-/**
- * Um pedido fictício (comando no terminal, edição de arquivo, leitura de página ou pergunta do AskUserQuestion),
- * com a sugestão de "sempre permitir" que o Claude Code costuma oferecer para comandos. `kind` força o tipo
- * (testes e capturas de tela); sem ele, é sorteado.
- */
-export function demoPermission(id: string, src: DemoPermissionSource, rng: () => number, now: number, kind?: DemoPermissionKind): PermissionRequestInfo {
-  const pick = <T>(arr: readonly T[]): T => arr[Math.floor(rng() * arr.length)];
-  const roll = kind === 'question' ? 1 : kind === 'permission' ? rng() * 0.9 : rng();
-  const base = { id, createdAt: now, expiresAt: now + DEMO_PERMISSION_MS };
-  if (roll >= 0.9) {
-    const qs = pick(DEMO_QUESTIONS);
-    const d = describeTool('AskUserQuestion', { questions: qs });
-    return { ...base, tool: 'AskUserQuestion', title: `AskUserQuestion(${qs[0].question})`, text: d.text, icon: d.icon, input: questionsText(qs), inputKind: 'text', questions: d.questions };
-  }
-  if (roll < 0.55 && src.commands.length) {
-    const command = pick(src.commands);
-    const d = describeTool('Bash', { command });
-    const prefix = command.split(/\s+/).slice(0, 2).join(' ');
-    return withPlain(
-      {
-        ...base,
-        tool: 'Bash',
-        title: `Bash(${command})`,
-        text: d.text,
-        icon: d.icon,
-        input: command,
-        inputKind: 'command',
-        suggestions: [{ index: 0, rules: [`Bash(${prefix}:*)`], destination: 'localSettings' }],
-      },
-      { command },
-      src,
-    );
-  }
-  if (roll < 0.8 && src.files.length) {
-    const file = pick(src.files);
-    const d = describeTool('Edit', { file_path: file });
-    return withPlain({ ...base, tool: 'Edit', title: `Edit(${file})`, text: d.text, icon: d.icon, input: pick(DEMO_DIFFS).join('\n'), inputKind: 'diff' }, { file_path: file }, src);
-  }
-  const url = 'https://developer.mozilla.org/pt-BR/docs/Web/API/Fetch_API';
-  const d = describeTool('WebFetch', { url });
-  return withPlain(
-    {
-      ...base,
-      tool: 'WebFetch',
-      title: `WebFetch(${url})`,
-      text: d.text,
-      icon: d.icon,
-      input: tr('Resuma como tratar erros de rede com fetch'),
-      inputKind: 'text',
-      suggestions: [{ index: 0, rules: ['WebFetch(domain:developer.mozilla.org)'], destination: 'localSettings' }],
-    },
-    { url },
-    src,
-  );
+/** Where the roll lands for each kind of Claude Code request. */
+const QUESTION_ROLL_FROM = 0.9;
+const COMMAND_ROLL_BELOW = 0.55;
+const EDIT_ROLL_BELOW = 0.8;
+const FETCH_URL = 'https://developer.mozilla.org/pt-BR/docs/Web/API/Fetch_API';
+
+/** What every fake request of one channel shares. */
+interface RequestBase {
+  id: string;
+  createdAt: number;
+  expiresAt: number;
+}
+
+/** Draws one item uniformly with the given generator. */
+function pickFrom<T>(items: readonly T[], rng: () => number): T {
+  return items[Math.floor(rng() * items.length)];
+}
+
+/** A fake AskUserQuestion request. */
+function questionRequest(base: RequestBase, rng: () => number): PermissionRequestInfo {
+  const questions = pickFrom(DEMO_QUESTIONS, rng);
+  const description = describeTool('AskUserQuestion', { questions });
+  return {
+    ...base,
+    tool: 'AskUserQuestion',
+    title: `AskUserQuestion(${questions[0].question})`,
+    text: description.text,
+    icon: description.icon,
+    input: questionsText(questions),
+    inputKind: 'text',
+    questions: description.questions,
+  };
+}
+
+/** A fake Bash request, with the "always allow" suggestion Claude Code usually offers for commands. */
+function commandRequest(base: RequestBase, source: DemoPermissionSource, rng: () => number): PermissionRequestInfo {
+  const command = pickFrom(source.commands, rng);
+  const description = describeTool('Bash', { command });
+  const prefix = command.split(/\s+/).slice(0, 2).join(' ');
+  const request: PermissionRequestInfo = {
+    ...base,
+    tool: 'Bash',
+    title: `Bash(${command})`,
+    text: description.text,
+    icon: description.icon,
+    input: command,
+    inputKind: 'command',
+    suggestions: [{ index: 0, rules: [`Bash(${prefix}:*)`], destination: 'localSettings' }],
+  };
+  return withPlain(request, { command }, source);
+}
+
+/** A fake Edit request with a fake diff. */
+function editRequest(base: RequestBase, source: DemoPermissionSource, rng: () => number): PermissionRequestInfo {
+  const file = pickFrom(source.files, rng);
+  const description = describeTool('Edit', { file_path: file });
+  const request: PermissionRequestInfo = {
+    ...base,
+    tool: 'Edit',
+    title: `Edit(${file})`,
+    text: description.text,
+    icon: description.icon,
+    input: pickFrom(DEMO_DIFFS, rng).join('\n'),
+    inputKind: 'diff',
+  };
+  return withPlain(request, { file_path: file }, source);
+}
+
+/** A fake WebFetch request. */
+function fetchRequest(base: RequestBase, source: DemoPermissionSource): PermissionRequestInfo {
+  const description = describeTool('WebFetch', { url: FETCH_URL });
+  const request: PermissionRequestInfo = {
+    ...base,
+    tool: 'WebFetch',
+    title: `WebFetch(${FETCH_URL})`,
+    text: description.text,
+    icon: description.icon,
+    input: tr('Resuma como tratar erros de rede com fetch'),
+    inputKind: 'text',
+    suggestions: [{ index: 0, rules: ['WebFetch(domain:developer.mozilla.org)'], destination: 'localSettings' }],
+  };
+  return withPlain(request, { url: FETCH_URL }, source);
+}
+
+/** The roll that picks the kind of request: forced by `kind` (tests and screenshots) or drawn. */
+function rollFor(rng: () => number, kind?: DemoPermissionKind): number {
+  if (kind === 'question') return 1;
+  return kind === 'permission' ? rng() * QUESTION_ROLL_FROM : rng();
 }
 
 /**
- * Quanto o "hook" do Codex espera pela decisão do escritório (CREW_CODEX_PERMISSION_TIMEOUT, padrão 25 s). Depois
- * disso o Codex segue o fluxo normal e a aprovação aparece no terminal.
+ * A fake request (terminal command, file edit, page read or AskUserQuestion question), with the "always allow"
+ * suggestion Claude Code usually offers for commands. `kind` forces the kind (tests and screenshots); without it, it is drawn.
+ */
+// quality-allow: positional signature kept, the existing permission.module.test.ts and the simulator call it this way
+export function demoPermission(id: string, src: DemoPermissionSource, rng: () => number, now: number, kind?: DemoPermissionKind): PermissionRequestInfo {
+  const roll = rollFor(rng, kind);
+  const base = { id, createdAt: now, expiresAt: now + DEMO_PERMISSION_MS };
+  if (roll >= QUESTION_ROLL_FROM) return questionRequest(base, rng);
+  if (roll < COMMAND_ROLL_BELOW && src.commands.length) return commandRequest(base, src, rng);
+  if (roll < EDIT_ROLL_BELOW && src.files.length) return editRequest(base, src, rng);
+  return fetchRequest(base, src);
+}
+
+/**
+ * How long the Codex "hook" waits for the office decision (CREW_CODEX_PERMISSION_TIMEOUT, default 25 s). After that
+ * Codex follows the normal flow and the approval shows up in the terminal.
  */
 export const DEMO_CODEX_PERMISSION_MS = 25_000;
 
-/** Destinos de rede fictícios (o Codex pede acesso à rede como um Bash com a descrição "network-access <alvo>"). */
+/** Fake network destinations (Codex asks for network access as a Bash with the description "network-access <target>"). */
 const DEMO_NETWORK: ReadonlyArray<[host: string, command: string]> = [
   ['registry.npmjs.org', 'npm install'],
   ['pypi.org', 'pip install -r requirements.txt'],
   ['api.github.com', 'gh pr view --json title'],
 ];
 
-/** O diff de um apply_patch no formato do Codex (Begin/End Patch, linhas "-antiga" e "+nova"). */
+/** The diff of an apply_patch in the Codex format (Begin/End Patch, "-old" and "+new" lines). */
 export function demoPatchText(file: string, lines: readonly string[], add = false): string {
-  const body = lines.map((l) => (l.startsWith('- ') ? `-${l.slice(2)}` : l.startsWith('+ ') ? `+${l.slice(2)}` : add ? `+${l}` : ` ${l}`));
+  const body = lines.map((line) => (line.startsWith('- ') ? `-${line.slice(2)}` : line.startsWith('+ ') ? `+${line.slice(2)}` : add ? `+${line}` : ` ${line}`));
   return ['*** Begin Patch', `*** ${add ? 'Add' : 'Update'} File: ${file}`, ...(add ? [] : ['@@']), ...body, '*** End Patch'].join('\n');
 }
 
-/** Canal paralelo: as decisões que o app-server oferece num apply_patch (fileChange). */
+/** Parallel channel: the decisions the app-server offers on an apply_patch (fileChange). */
 const DEMO_PATCH_DECISIONS: readonly CodexDecision[] = ['accept', 'acceptForSession', 'decline', 'cancel'];
 /**
- * Canal paralelo: num comando, o Codex oferece a emenda de execpolicy no lugar do "nesta sessão", e o Crew só
- * conhece as quatro decisões (a emenda fica de fora).
+ * Parallel channel: on a command, Codex offers the execpolicy amendment in place of "for this session", and Crew only
+ * knows the four decisions (the amendment is left out).
  */
 const DEMO_COMMAND_DECISIONS: readonly CodexDecision[] = ['accept', 'decline', 'cancel'];
 
-/**
- * Um pedido de aprovação fictício do Codex: comando no terminal, apply_patch ou acesso à rede. Sem sugestões de
- * "sempre permitir" e nunca uma pergunta. `mode` = por onde o pedido chega: 'blocking' (padrão) = hook
- * PermissionRequest, com prazo curto; 'parallel' = canal paralelo do app-server (TUI ligado ao daemon), sem prazo, com
- * as decisões do canal e o comando como `exec_command` (o acesso à rede chega como o próprio comando). Os sorteios
- * são os mesmos nos dois modos.
- */
-export function demoCodexPermission(id: string, src: DemoPermissionSource, rng: () => number, now: number, mode: 'blocking' | 'parallel' = 'blocking'): PermissionRequestInfo {
-  const pick = <T>(arr: readonly T[]): T => arr[Math.floor(rng() * arr.length)];
-  const roll = rng();
+const CODEX_PATCH_ROLL_BELOW = 0.3;
+const CODEX_NETWORK_ROLL_BELOW = 0.45;
+const DEFAULT_CODEX_COMMAND = 'npm test';
+
+/** The channel a Codex request arrives through: the blocking hook (with a deadline) or the parallel channel (without). */
+type CodexMode = 'blocking' | 'parallel';
+
+/** What every Codex request of one channel shares; the parallel channel has no deadline, as in the registry. */
+function codexBase(id: string, now: number, mode: CodexMode): RequestBase & Pick<PermissionRequestInfo, 'provider' | 'mode'> {
+  // 'parallel': no deadline, like the registry (neither the clock nor the page read the expiresAt of these requests).
+  return mode === 'parallel'
+    ? { id, provider: 'codex', mode: 'parallel', createdAt: now, expiresAt: Number.MAX_SAFE_INTEGER }
+    : { id, provider: 'codex', createdAt: now, expiresAt: now + DEMO_CODEX_PERMISSION_MS };
+}
+
+/** A Codex shell command request (`exec_command` on the parallel channel, with its decisions). */
+function codexCommandRequest(base: ReturnType<typeof codexBase>, command: string, mode: CodexMode): PermissionRequestInfo {
+  const description = describeTool('Bash', { command });
   const parallel = mode === 'parallel';
-  // 'parallel': sem prazo, como o registro (nem o relógio nem a página leem o expiresAt desses pedidos).
-  const base = parallel
-    ? { id, provider: 'codex' as const, mode: 'parallel' as const, createdAt: now, expiresAt: Number.MAX_SAFE_INTEGER }
-    : { id, provider: 'codex' as const, createdAt: now, expiresAt: now + DEMO_CODEX_PERMISSION_MS };
-  const command = (cmd: string): PermissionRequestInfo => {
-    const d = describeTool('Bash', { command: cmd });
-    const req: PermissionRequestInfo = { ...base, tool: parallel ? 'exec_command' : 'Bash', title: `Bash(${cmd})`, text: d.text, icon: d.icon, input: cmd, inputKind: 'command' };
-    return parallel ? { ...req, decisions: [...DEMO_COMMAND_DECISIONS] } : req;
+  const request: PermissionRequestInfo = {
+    ...base,
+    tool: parallel ? 'exec_command' : 'Bash',
+    title: `Bash(${command})`,
+    text: description.text,
+    icon: description.icon,
+    input: command,
+    inputKind: 'command',
   };
-  if (roll < 0.3 && src.files.length) {
-    const file = pick(src.files);
-    const d = describeTool('Edit', { file_path: file });
-    const patch = demoPatchText(file, pick(DEMO_DIFFS));
-    const req = withPlain({ ...base, tool: 'apply_patch', title: `apply_patch(${file})`, text: d.text, icon: d.icon, input: patch, inputKind: 'diff' }, { command: patch }, src);
-    return parallel ? { ...req, decisions: [...DEMO_PATCH_DECISIONS] } : req;
-  }
-  if (roll < 0.45) {
-    const [host, cmd] = pick(DEMO_NETWORK);
-    if (parallel) return command(cmd);
-    return withPlain({ ...base, tool: 'Bash', title: `Bash(${cmd})`, text: tr('Acesso à rede: {0}', [host]), icon: '🌐', input: cmd, inputKind: 'command' }, { command: cmd, description: `network-access ${host}` }, src);
-  }
-  const cmd = src.commands.length ? pick(src.commands) : 'npm test';
-  const built = command(cmd);
-  return parallel ? built : withPlain(built, { command: cmd }, src);
+  return parallel ? { ...request, decisions: [...DEMO_COMMAND_DECISIONS] } : request;
+}
+
+/** A Codex apply_patch request (the patch is what gets approved). */
+function codexPatchRequest(base: ReturnType<typeof codexBase>, source: DemoPermissionSource, rng: () => number, mode: CodexMode): PermissionRequestInfo {
+  const file = pickFrom(source.files, rng);
+  const description = describeTool('Edit', { file_path: file });
+  const patch = demoPatchText(file, pickFrom(DEMO_DIFFS, rng));
+  const request = withPlain({ ...base, tool: 'apply_patch', title: `apply_patch(${file})`, text: description.text, icon: description.icon, input: patch, inputKind: 'diff' }, { command: patch }, source);
+  return mode === 'parallel' ? { ...request, decisions: [...DEMO_PATCH_DECISIONS] } : request;
+}
+
+/** A Codex network access request: a Bash with the "network-access <host>" description (on the parallel channel it is just the command). */
+function codexNetworkRequest(base: ReturnType<typeof codexBase>, source: DemoPermissionSource, rng: () => number, mode: CodexMode): PermissionRequestInfo {
+  const [host, command] = pickFrom(DEMO_NETWORK, rng);
+  if (mode === 'parallel') return codexCommandRequest(base, command, mode);
+  const request: PermissionRequestInfo = { ...base, tool: 'Bash', title: `Bash(${command})`, text: tr('Acesso à rede: {0}', [host]), icon: '🌐', input: command, inputKind: 'command' };
+  return withPlain(request, { command, description: `network-access ${host}` }, source);
+}
+
+/**
+ * A fake Codex approval request: terminal command, apply_patch or network access. No "always allow" suggestions and
+ * never a question. `mode` = how the request arrives: 'blocking' (default) = PermissionRequest hook, with a short
+ * deadline; 'parallel' = the app-server parallel channel (TUI linked to the daemon), without a deadline, with the
+ * channel decisions and the command as `exec_command` (network access arrives as the command itself). The draws
+ * are the same in both modes.
+ */
+// quality-allow: positional signature kept, the existing permission.module.test.ts and the simulator call it this way
+export function demoCodexPermission(id: string, src: DemoPermissionSource, rng: () => number, now: number, mode: CodexMode = 'blocking'): PermissionRequestInfo {
+  const roll = rng();
+  const base = codexBase(id, now, mode);
+  if (roll < CODEX_PATCH_ROLL_BELOW && src.files.length) return codexPatchRequest(base, src, rng, mode);
+  if (roll < CODEX_NETWORK_ROLL_BELOW) return codexNetworkRequest(base, src, rng, mode);
+  const command = src.commands.length ? pickFrom(src.commands, rng) : DEFAULT_CODEX_COMMAND;
+  const request = codexCommandRequest(base, command, mode);
+  return mode === 'parallel' ? request : withPlain(request, { command }, src);
 }

@@ -1,189 +1,254 @@
-// GitHub no escritório: PR aberto ou mergeado, push, CI e release viram avisos e efeitos na sala do
-// projeto (festa ou alarme). Código puro, usado pelo servidor (eventos detectados nos transcripts, ver
-// server/sources/github.ts) e pelo simulador de demonstração.
+// GitHub in the office: an opened or merged PR, a push, CI and releases become notices and effects in the project's
+// room (party or alarm). Pure code, used by the server (events detected in the transcripts, see
+// server/sources/github.ts) and by the demo simulator.
 import { maskedCut, type MarkedDescription } from './activity.module';
 import type { NoticeLevel, RoomEffect } from './types.type';
 import { tr } from './i18n.module';
 
+/** The kinds of GitHub events the office reacts to. */
 export type GitHubEventKind = 'pr_opened' | 'pr_merged' | 'push' | 'ci_failed' | 'ci_passed' | 'release';
 
-/** Um evento do GitHub visto num transcript (ou inventado pelo demo). */
+/** A GitHub event seen in a transcript (or made up by the demo). */
 export interface GitHubEvent {
   kind: GitHubEventKind;
-  /** Número do PR (aberto, mergeado ou cujas checagens rodaram). */
+  /** PR number (opened, merged or whose checks ran). */
   number?: number;
-  /** "dono/repo", quando aparece na URL ou nos argumentos. */
+  /** "owner/repo", when it shows in the URL or the arguments. */
   repo?: string;
-  /** Branch do push ou do CI. */
+  /** Branch of the push or the CI. */
   branch?: string;
-  /** Tag da release. */
+  /** Release tag. */
   tag?: string;
-  /** Workflow ou checagem do CI (ex.: "CI", "build-test"). */
+  /** CI workflow or check (e.g. "CI", "build-test"). */
   workflow?: string;
   url?: string;
 }
 
-/** Marcador (Activity.tool) das atividades sintetizadas a partir de eventos do GitHub. */
+/** Marker (Activity.tool) of the activities synthesized from GitHub events. */
 export const GITHUB_TOOL = 'GitHub';
-/** Duração da festa (PR, merge, release). */
+/** Duration of the party (PR, merge, release). */
 export const PARTY_MS = 12_000;
-/** O alarme de CI vermelho acaba com um CI verde na sala ou depois disto. */
+/** The red-CI alarm ends with a green CI in the room or after this long. */
 export const ALARM_MS = 600_000;
 
 const MAX_TEXT = 46;
 const MAX_BANNER = 30;
+const MAX_WHERE = 28;
+const MAX_TAG = 24;
+const MAX_DETAIL = 300;
 
-function clean(s: string, max: number): string {
-  return maskedCut(s, max);
+function clean(text: string, max: number): string {
+  return maskedCut(text, max);
 }
 
-/** Onde o CI rodou, para os textos: branch, PR ou workflow. */
-function ciWhere(ev: GitHubEvent): string | undefined {
-  if (ev.branch) return clean(ev.branch, 28);
-  if (ev.number !== undefined) return `PR #${ev.number}`;
-  return ev.workflow ? clean(ev.workflow, 28) : undefined;
+/** Where the CI ran, for the texts: branch, PR or workflow. */
+function ciWhere(event: GitHubEvent): string | undefined {
+  if (event.branch) return clean(event.branch, MAX_WHERE);
+  if (event.number !== undefined) return `PR #${event.number}`;
+  return event.workflow ? clean(event.workflow, MAX_WHERE) : undefined;
 }
 
-/** O que rodou, para a atividade: o workflow (se não for só "CI"), senão onde. */
-function ciWhat(ev: GitHubEvent): string | undefined {
-  return ev.workflow && !/^ci$/i.test(ev.workflow.trim()) ? ev.workflow : ciWhere(ev);
+/** What ran, for the activity: the workflow (if it is not just "CI"), else where. */
+function ciWhat(event: GitHubEvent): string | undefined {
+  return event.workflow && !/^ci$/i.test(event.workflow.trim()) ? event.workflow : ciWhere(event);
 }
 
-/** Faixa curta da festa/alarme na sala (undefined = o evento não mexe na sala, ex.: push). */
-export function bannerOf(ev: GitHubEvent): string | undefined {
-  const pr = ev.number !== undefined ? `PR #${ev.number}` : 'PR';
-  switch (ev.kind) {
-    case 'pr_opened':
-      return tr('{0} aberto!', [pr]);
-    case 'pr_merged':
-      return tr('{0} mergeado!', [pr]);
-    case 'release':
-      return ev.tag ? clean(tr('Release {0} no ar!', [ev.tag]), MAX_BANNER) : tr('Release no ar!');
-    case 'ci_failed': {
-      const where = ciWhere(ev);
-      return clean(where ? tr('CI falhou ({0})', [where]) : tr('CI falhou'), MAX_BANNER);
-    }
-    case 'ci_passed':
-      return tr('CI verde de novo!');
-    default:
-      return undefined;
-  }
+/** "PR #12", or just "PR" when the number is unknown. */
+function prLabel(event: GitHubEvent): string {
+  return event.number !== undefined ? `PR #${event.number}` : 'PR';
 }
 
-/** Chave de deduplicação dos avisos (o mesmo PR/branch visto por dois comandos seguidos). */
-export function githubEventKey(ev: GitHubEvent): string {
-  return `${ev.kind}:${ev.number ?? ''}:${ev.branch ?? ''}:${ev.tag ?? ''}`;
+/** How each kind of event builds its room banner (party or alarm text); undefined = it does not touch the room. */
+const BANNERS: Record<GitHubEventKind, (event: GitHubEvent) => string | undefined> = {
+  pr_opened: (event) => tr('{0} aberto!', [prLabel(event)]),
+  pr_merged: (event) => tr('{0} mergeado!', [prLabel(event)]),
+  release: (event) => (event.tag ? clean(tr('Release {0} no ar!', [event.tag]), MAX_BANNER) : tr('Release no ar!')),
+  ci_failed: (event) => {
+    const where = ciWhere(event);
+    return clean(where ? tr('CI falhou ({0})', [where]) : tr('CI falhou'), MAX_BANNER);
+  },
+  ci_passed: () => tr('CI verde de novo!'),
+  push: () => undefined,
+};
+
+/** Short banner of the party/alarm in the room (undefined = the event does not touch the room, e.g. push). */
+export function bannerOf(event: GitHubEvent): string | undefined {
+  return BANNERS[event.kind]?.(event);
 }
 
+/** Deduplication key of the notices (the same PR/branch seen by two consecutive commands). */
+export function githubEventKey(event: GitHubEvent): string {
+  return `${event.kind}:${event.number ?? ''}:${event.branch ?? ''}:${event.tag ?? ''}`;
+}
+
+/** The texts of a GitHub event: the notice (toast) and the agent activity. */
 export interface GitHubEventText {
-  /** Aviso (toast). Ex.: "🎉 Danilo abriu o PR #12 em crew". */
+  /** Notice (toast). E.g. "🎉 Danilo abriu o PR #12 em crew". */
   notice: string;
   level: NoticeLevel;
-  /** Atividade do agente (feed e linha do tempo), com o marcador GITHUB_TOOL. */
+  /** Agent activity (feed and timeline), with the GITHUB_TOOL marker. */
   activity: MarkedDescription;
 }
 
-/** Textos em PT-BR de um evento: aviso e atividade. */
-export function describeGitHubEvent(ev: GitHubEvent, agentName: string, roomName: string): GitHubEventText {
-  const pr = ev.number !== undefined ? tr('o PR #{0}', [ev.number]) : tr('um PR');
-  const act = (icon: string, text: string, detail?: string, error = false): MarkedDescription => {
-    const d: MarkedDescription = { kind: 'git', icon, text: clean(text, MAX_TEXT), tool: GITHUB_TOOL };
-    const det = detail ?? ev.url ?? ev.repo;
-    if (det) d.detail = clean(det, 300);
-    if (error) d.error = true;
-    return d;
-  };
-  switch (ev.kind) {
-    case 'pr_opened':
-      return { notice: tr('🎉 {0} abriu {1} em {2}', [agentName, pr, roomName]), level: 'success', activity: act('🎉', tr('Abriu {0}', [pr])) };
-    case 'pr_merged':
-      return { notice: tr('🎉 {0} mergeou {1} em {2}', [agentName, pr, roomName]), level: 'success', activity: act('🎉', tr('Mergeou {0}', [pr])) };
-    case 'release': {
-      const tag = ev.tag ? clean(ev.tag, 24) : undefined;
-      return {
-        notice: tr('🎉 {0} publicou {1} em {2}', [agentName, tag ? tr('a release {0}', [tag]) : tr('uma release'), roomName]),
-        level: 'success',
-        activity: act('🎉', tag ? tr('Publicou a release {0}', [tag]) : tr('Publicou uma release')),
-      };
-    }
-    case 'push': {
-      const branch = ev.branch ? clean(ev.branch, 28) : undefined;
-      return {
-        notice: tr('🚀 {0} enviou commits {1}em {2}', [agentName, branch ? tr('para {0} ', [branch]) : '', roomName]),
-        level: 'info',
-        activity: act('🚀', branch ? tr('Enviou commits para {0}', [branch]) : tr('Enviou commits ao GitHub')),
-      };
-    }
-    case 'ci_failed': {
-      const where = ciWhere(ev);
-      const what = ciWhat(ev);
-      return {
-        notice: tr('🚨 CI falhou em {0}{1}', [roomName, where ? ` (${where})` : '']),
-        level: 'warn',
-        activity: act('🚨', what ? tr('CI falhou: {0}', [what]) : tr('CI falhou'), [ev.workflow, ev.branch, ev.url].filter(Boolean).join(' — ') || undefined, true),
-      };
-    }
-    case 'ci_passed': {
-      const where = ciWhere(ev);
-      const what = ciWhat(ev);
-      return {
-        notice: tr('✅ CI passou em {0}{1}', [roomName, where ? ` (${where})` : '']),
-        level: 'success',
-        activity: act('✅', what ? tr('CI passou: {0}', [what]) : tr('CI passou'), [ev.workflow, ev.branch, ev.url].filter(Boolean).join(' — ') || undefined),
-      };
-    }
-  }
+/** Who and where of an event, for its texts. */
+interface EventActors {
+  agentName: string;
+  roomName: string;
 }
 
-// ------------------------------------------------------------------ efeitos das salas
+/** The marked activity of an event; the detail defaults to its URL or repo. */
+function eventActivity(event: GitHubEvent, icon: string, text: string, extra: { detail?: string; error?: boolean } = {}): MarkedDescription {
+  const description: MarkedDescription = { kind: 'git', icon, text: clean(text, MAX_TEXT), tool: GITHUB_TOOL };
+  const chosenDetail = extra.detail ?? event.url ?? event.repo;
+  if (chosenDetail) description.detail = clean(chosenDetail, MAX_DETAIL);
+  if (extra.error) description.error = true;
+  return description;
+}
+
+/** "o PR #12", or "um PR" when the number is unknown (the object of "abriu"/"mergeou"). */
+function prObject(event: GitHubEvent): string {
+  return event.number !== undefined ? tr('o PR #{0}', [event.number]) : tr('um PR');
+}
+
+/** The detail of a CI activity: workflow, branch and URL joined, if any. */
+function ciDetail(event: GitHubEvent): string | undefined {
+  return [event.workflow, event.branch, event.url].filter(Boolean).join(' — ') || undefined;
+}
+
+function describePrOpened(event: GitHubEvent, { agentName, roomName }: EventActors): GitHubEventText {
+  const prText = prObject(event);
+  return { notice: tr('🎉 {0} abriu {1} em {2}', [agentName, prText, roomName]), level: 'success', activity: eventActivity(event, '🎉', tr('Abriu {0}', [prText])) };
+}
+
+function describePrMerged(event: GitHubEvent, { agentName, roomName }: EventActors): GitHubEventText {
+  const prText = prObject(event);
+  return { notice: tr('🎉 {0} mergeou {1} em {2}', [agentName, prText, roomName]), level: 'success', activity: eventActivity(event, '🎉', tr('Mergeou {0}', [prText])) };
+}
+
+function describeRelease(event: GitHubEvent, { agentName, roomName }: EventActors): GitHubEventText {
+  const tag = event.tag ? clean(event.tag, MAX_TAG) : undefined;
+  return {
+    notice: tr('🎉 {0} publicou {1} em {2}', [agentName, tag ? tr('a release {0}', [tag]) : tr('uma release'), roomName]),
+    level: 'success',
+    activity: eventActivity(event, '🎉', tag ? tr('Publicou a release {0}', [tag]) : tr('Publicou uma release')),
+  };
+}
+
+function describePush(event: GitHubEvent, { agentName, roomName }: EventActors): GitHubEventText {
+  const branch = event.branch ? clean(event.branch, MAX_WHERE) : undefined;
+  return {
+    notice: tr('🚀 {0} enviou commits {1}em {2}', [agentName, branch ? tr('para {0} ', [branch]) : '', roomName]),
+    level: 'info',
+    activity: eventActivity(event, '🚀', branch ? tr('Enviou commits para {0}', [branch]) : tr('Enviou commits ao GitHub')),
+  };
+}
+
+function describeCiFailed(event: GitHubEvent, { roomName }: EventActors): GitHubEventText {
+  const where = ciWhere(event);
+  const what = ciWhat(event);
+  return {
+    notice: tr('🚨 CI falhou em {0}{1}', [roomName, where ? ` (${where})` : '']),
+    level: 'warn',
+    activity: eventActivity(event, '🚨', what ? tr('CI falhou: {0}', [what]) : tr('CI falhou'), { detail: ciDetail(event), error: true }),
+  };
+}
+
+function describeCiPassed(event: GitHubEvent, { roomName }: EventActors): GitHubEventText {
+  const where = ciWhere(event);
+  const what = ciWhat(event);
+  return {
+    notice: tr('✅ CI passou em {0}{1}', [roomName, where ? ` (${where})` : '']),
+    level: 'success',
+    activity: eventActivity(event, '✅', what ? tr('CI passou: {0}', [what]) : tr('CI passou'), { detail: ciDetail(event) }),
+  };
+}
+
+/** How each kind of event builds its texts. */
+const DESCRIBERS: Record<GitHubEventKind, (event: GitHubEvent, actors: EventActors) => GitHubEventText> = {
+  pr_opened: describePrOpened,
+  pr_merged: describePrMerged,
+  release: describeRelease,
+  push: describePush,
+  ci_failed: describeCiFailed,
+  ci_passed: describeCiPassed,
+};
+
+/** PT-BR texts of an event: notice and activity. */
+export function describeGitHubEvent(event: GitHubEvent, agentName: string, roomName: string): GitHubEventText {
+  return DESCRIBERS[event.kind](event, { agentName, roomName });
+}
+
+// ------------------------------------------------------------------ room effects
 
 interface RoomSlots {
   party?: RoomEffect;
   alarm?: RoomEffect;
 }
 
+/** What an event needs to change the effects of a room. */
+interface EffectContext {
+  slots: RoomSlots;
+  event: GitHubEvent;
+  now: number;
+  agentId?: string;
+}
+
+/** Builds a room effect of `kind` lasting `durationMs` from now, with the event banner as its text. */
+function makeEffect(context: EffectContext, kind: RoomEffect['kind'], durationMs: number): RoomEffect {
+  const effect: RoomEffect = { kind, text: bannerOf(context.event)!, at: context.now, until: context.now + durationMs };
+  if (context.agentId) effect.agentId = context.agentId;
+  return effect;
+}
+
+/** Starts a party in the room. */
+function startParty(context: EffectContext): boolean {
+  context.slots.party = makeEffect(context, 'party', PARTY_MS);
+  return true;
+}
+
+/** The newest red CI counts right away (it ends a party in progress). */
+function startAlarm(context: EffectContext): boolean {
+  context.slots.alarm = makeEffect(context, 'alarm', ALARM_MS);
+  delete context.slots.party;
+  return true;
+}
+
+/** A green CI only changes the room if it clears an alarm (which then becomes a party). */
+function clearAlarm(context: EffectContext): boolean {
+  const { alarm } = context.slots;
+  if (!alarm || alarm.until <= context.now) return false;
+  delete context.slots.alarm;
+  return startParty(context);
+}
+
+/** How each kind of event changes the effects of a room; returns whether the room's effects changed. */
+const EFFECT_RULES: Record<GitHubEventKind, (context: EffectContext) => boolean> = {
+  pr_opened: startParty,
+  pr_merged: startParty,
+  release: startParty,
+  ci_failed: startAlarm,
+  ci_passed: clearAlarm,
+  push: () => false,
+};
+
 /**
- * Ciclo de vida dos efeitos das salas: festa (PR aberto/mergeado, release; e CI verde que apaga um
- * alarme) por PARTY_MS; alarme (CI vermelho) até um CI verde na sala ou ALARM_MS. Uma festa passa na
- * frente do alarme enquanto dura (o alarme continua valendo por baixo); um CI vermelho novo encerra
- * a festa. Uma sala que sai e volta antes de o alarme vencer volta com ele (o CI continua vermelho).
+ * Life cycle of the room effects: party (PR opened/merged, release; and a green CI that clears an alarm) for PARTY_MS;
+ * alarm (red CI) until a green CI in the room or ALARM_MS. A party goes in front of the alarm while it lasts (the alarm
+ * still counts underneath); a new red CI ends the party. A room that leaves and returns before the alarm expires comes
+ * back with it (the CI is still red).
  */
 export class RoomEffects {
   private rooms = new Map<string, RoomSlots>();
 
-  /** Aplica um evento à sala; true se o efeito visível mudou. */
-  apply(roomId: string, ev: GitHubEvent, now: number, agentId?: string): boolean {
+  /** Applies an event to the room; true if the visible effect changed. */
+  apply(roomId: string, event: GitHubEvent, now: number, agentId?: string): boolean {
     const slots = this.rooms.get(roomId) ?? {};
-    const make = (kind: RoomEffect['kind'], text: string, ms: number): RoomEffect => {
-      const fx: RoomEffect = { kind, text, at: now, until: now + ms };
-      if (agentId) fx.agentId = agentId;
-      return fx;
-    };
-    switch (ev.kind) {
-      case 'pr_opened':
-      case 'pr_merged':
-      case 'release':
-        slots.party = make('party', bannerOf(ev)!, PARTY_MS);
-        break;
-      case 'ci_failed':
-        // o vermelho mais novo vale na hora (encerra uma festa em andamento)
-        slots.alarm = make('alarm', bannerOf(ev)!, ALARM_MS);
-        delete slots.party;
-        break;
-      case 'ci_passed':
-        // CI verde só muda a sala se apagar um alarme (aí vira festa).
-        if (!slots.alarm || slots.alarm.until <= now) return false;
-        delete slots.alarm;
-        slots.party = make('party', bannerOf(ev)!, PARTY_MS);
-        break;
-      default:
-        return false;
-    }
+    if (!EFFECT_RULES[event.kind]({ slots, event, now, agentId })) return false;
     this.rooms.set(roomId, slots);
     return true;
   }
 
-  /** Efeito visível da sala agora (a festa na frente do alarme), ou undefined. */
+  /** The visible effect of the room right now (the party in front of the alarm), or undefined. */
   get(roomId: string, now: number): RoomEffect | undefined {
     const slots = this.rooms.get(roomId);
     if (!slots) return undefined;
@@ -192,7 +257,7 @@ export class RoomEffects {
     return undefined;
   }
 
-  /** Esquece os efeitos vencidos; true se algum saiu (o snapshot precisa ser refeito). */
+  /** Forgets the expired effects; true if any left (the snapshot must be rebuilt). */
   prune(now: number): boolean {
     let changed = false;
     for (const [id, slots] of this.rooms) {

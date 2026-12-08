@@ -1,0 +1,1138 @@
+{
+ "banners": [
+  "PR aberto!",
+  "PR #12 aberto!",
+  "PR aberto!",
+  "PR aberto!",
+  "PR aberto!",
+  "PR aberto!",
+  "PR #3 aberto!",
+  "PR aberto!",
+  "PR mergeado!",
+  "PR #12 mergeado!",
+  "PR mergeado!",
+  "PR mergeado!",
+  "PR mergeado!",
+  "PR mergeado!",
+  "PR #3 mergeado!",
+  "PR mergeado!",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  "CI falhou",
+  "CI falhou (PR #12)",
+  "CI falhou (feat/checkout)",
+  "CI falhou",
+  "CI falhou (CI)",
+  "CI falhou (build-test)",
+  "CI falhou (a-very-long-branch…",
+  "CI falhou",
+  "CI verde de novo!",
+  "CI verde de novo!",
+  "CI verde de novo!",
+  "CI verde de novo!",
+  "CI verde de novo!",
+  "CI verde de novo!",
+  "CI verde de novo!",
+  "CI verde de novo!",
+  "Release no ar!",
+  "Release no ar!",
+  "Release no ar!",
+  "Release v1.2.3 no ar!",
+  "Release no ar!",
+  "Release no ar!",
+  "Release no ar!",
+  "Release v10.20.30-release-can…"
+ ],
+ "keys": [
+  "pr_opened:::",
+  "pr_opened:12::",
+  "pr_opened::feat/checkout:",
+  "pr_opened:::v1.2.3",
+  "pr_opened:::",
+  "pr_opened:::",
+  "pr_opened:3:a-very-long-branch-name-that-needs-cutting-somewhere:",
+  "pr_opened:::v10.20.30-release-candidate-with-a-long-name",
+  "pr_merged:::",
+  "pr_merged:12::",
+  "pr_merged::feat/checkout:",
+  "pr_merged:::v1.2.3",
+  "pr_merged:::",
+  "pr_merged:::",
+  "pr_merged:3:a-very-long-branch-name-that-needs-cutting-somewhere:",
+  "pr_merged:::v10.20.30-release-candidate-with-a-long-name",
+  "push:::",
+  "push:12::",
+  "push::feat/checkout:",
+  "push:::v1.2.3",
+  "push:::",
+  "push:::",
+  "push:3:a-very-long-branch-name-that-needs-cutting-somewhere:",
+  "push:::v10.20.30-release-candidate-with-a-long-name",
+  "ci_failed:::",
+  "ci_failed:12::",
+  "ci_failed::feat/checkout:",
+  "ci_failed:::v1.2.3",
+  "ci_failed:::",
+  "ci_failed:::",
+  "ci_failed:3:a-very-long-branch-name-that-needs-cutting-somewhere:",
+  "ci_failed:::v10.20.30-release-candidate-with-a-long-name",
+  "ci_passed:::",
+  "ci_passed:12::",
+  "ci_passed::feat/checkout:",
+  "ci_passed:::v1.2.3",
+  "ci_passed:::",
+  "ci_passed:::",
+  "ci_passed:3:a-very-long-branch-name-that-needs-cutting-somewhere:",
+  "ci_passed:::v10.20.30-release-candidate-with-a-long-name",
+  "release:::",
+  "release:12::",
+  "release::feat/checkout:",
+  "release:::v1.2.3",
+  "release:::",
+  "release:::",
+  "release:3:a-very-long-branch-name-that-needs-cutting-somewhere:",
+  "release:::v10.20.30-release-candidate-with-a-long-name"
+ ],
+ "texts": [
+  {
+   "notice": "🎉 Ana abriu um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Abriu um PR",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana abriu o PR #12 em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Abriu o PR #12",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana abriu um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Abriu um PR",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana abriu um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Abriu um PR",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana abriu um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Abriu um PR",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana abriu um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Abriu um PR",
+    "tool": "GitHub",
+    "detail": "https://github.com/a/b/actions/runs/1"
+   }
+  },
+  {
+   "notice": "🎉 Ana abriu o PR #3 em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Abriu o PR #3",
+    "tool": "GitHub",
+    "detail": "a/b"
+   }
+  },
+  {
+   "notice": "🎉 Ana abriu um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Abriu um PR",
+    "tool": "GitHub",
+    "detail": "u"
+   }
+  },
+  {
+   "notice": "🎉 Ana mergeou um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Mergeou um PR",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana mergeou o PR #12 em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Mergeou o PR #12",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana mergeou um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Mergeou um PR",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana mergeou um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Mergeou um PR",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana mergeou um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Mergeou um PR",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana mergeou um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Mergeou um PR",
+    "tool": "GitHub",
+    "detail": "https://github.com/a/b/actions/runs/1"
+   }
+  },
+  {
+   "notice": "🎉 Ana mergeou o PR #3 em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Mergeou o PR #3",
+    "tool": "GitHub",
+    "detail": "a/b"
+   }
+  },
+  {
+   "notice": "🎉 Ana mergeou um PR em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Mergeou um PR",
+    "tool": "GitHub",
+    "detail": "u"
+   }
+  },
+  {
+   "notice": "🚀 Ana enviou commits em loja",
+   "level": "info",
+   "activity": {
+    "kind": "git",
+    "icon": "🚀",
+    "text": "Enviou commits ao GitHub",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🚀 Ana enviou commits em loja",
+   "level": "info",
+   "activity": {
+    "kind": "git",
+    "icon": "🚀",
+    "text": "Enviou commits ao GitHub",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🚀 Ana enviou commits para feat/checkout em loja",
+   "level": "info",
+   "activity": {
+    "kind": "git",
+    "icon": "🚀",
+    "text": "Enviou commits para feat/checkout",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🚀 Ana enviou commits em loja",
+   "level": "info",
+   "activity": {
+    "kind": "git",
+    "icon": "🚀",
+    "text": "Enviou commits ao GitHub",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🚀 Ana enviou commits em loja",
+   "level": "info",
+   "activity": {
+    "kind": "git",
+    "icon": "🚀",
+    "text": "Enviou commits ao GitHub",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🚀 Ana enviou commits em loja",
+   "level": "info",
+   "activity": {
+    "kind": "git",
+    "icon": "🚀",
+    "text": "Enviou commits ao GitHub",
+    "tool": "GitHub",
+    "detail": "https://github.com/a/b/actions/runs/1"
+   }
+  },
+  {
+   "notice": "🚀 Ana enviou commits para a-very-long-branch-name-tha… em loja",
+   "level": "info",
+   "activity": {
+    "kind": "git",
+    "icon": "🚀",
+    "text": "Enviou commits para a-very-long-branch-name-t…",
+    "tool": "GitHub",
+    "detail": "a/b"
+   }
+  },
+  {
+   "notice": "🚀 Ana enviou commits em loja",
+   "level": "info",
+   "activity": {
+    "kind": "git",
+    "icon": "🚀",
+    "text": "Enviou commits ao GitHub",
+    "tool": "GitHub",
+    "detail": "u"
+   }
+  },
+  {
+   "notice": "🚨 CI falhou em loja",
+   "level": "warn",
+   "activity": {
+    "kind": "git",
+    "icon": "🚨",
+    "text": "CI falhou",
+    "tool": "GitHub",
+    "error": true
+   }
+  },
+  {
+   "notice": "🚨 CI falhou em loja (PR #12)",
+   "level": "warn",
+   "activity": {
+    "kind": "git",
+    "icon": "🚨",
+    "text": "CI falhou: PR #12",
+    "tool": "GitHub",
+    "error": true
+   }
+  },
+  {
+   "notice": "🚨 CI falhou em loja (feat/checkout)",
+   "level": "warn",
+   "activity": {
+    "kind": "git",
+    "icon": "🚨",
+    "text": "CI falhou: feat/checkout",
+    "tool": "GitHub",
+    "detail": "feat/checkout",
+    "error": true
+   }
+  },
+  {
+   "notice": "🚨 CI falhou em loja",
+   "level": "warn",
+   "activity": {
+    "kind": "git",
+    "icon": "🚨",
+    "text": "CI falhou",
+    "tool": "GitHub",
+    "error": true
+   }
+  },
+  {
+   "notice": "🚨 CI falhou em loja (CI)",
+   "level": "warn",
+   "activity": {
+    "kind": "git",
+    "icon": "🚨",
+    "text": "CI falhou: CI",
+    "tool": "GitHub",
+    "detail": "CI",
+    "error": true
+   }
+  },
+  {
+   "notice": "🚨 CI falhou em loja (build-test)",
+   "level": "warn",
+   "activity": {
+    "kind": "git",
+    "icon": "🚨",
+    "text": "CI falhou: build-test",
+    "tool": "GitHub",
+    "detail": "build-test — https://github.com/a/b/actions/runs/1",
+    "error": true
+   }
+  },
+  {
+   "notice": "🚨 CI falhou em loja (a-very-long-branch-name-tha…)",
+   "level": "warn",
+   "activity": {
+    "kind": "git",
+    "icon": "🚨",
+    "text": "CI falhou: Testes",
+    "tool": "GitHub",
+    "detail": "Testes — a-very-long-branch-name-that-needs-cutting-somewhere",
+    "error": true
+   }
+  },
+  {
+   "notice": "🚨 CI falhou em loja",
+   "level": "warn",
+   "activity": {
+    "kind": "git",
+    "icon": "🚨",
+    "text": "CI falhou",
+    "tool": "GitHub",
+    "detail": "u",
+    "error": true
+   }
+  },
+  {
+   "notice": "✅ CI passou em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "✅",
+    "text": "CI passou",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "✅ CI passou em loja (PR #12)",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "✅",
+    "text": "CI passou: PR #12",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "✅ CI passou em loja (feat/checkout)",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "✅",
+    "text": "CI passou: feat/checkout",
+    "tool": "GitHub",
+    "detail": "feat/checkout"
+   }
+  },
+  {
+   "notice": "✅ CI passou em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "✅",
+    "text": "CI passou",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "✅ CI passou em loja (CI)",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "✅",
+    "text": "CI passou: CI",
+    "tool": "GitHub",
+    "detail": "CI"
+   }
+  },
+  {
+   "notice": "✅ CI passou em loja (build-test)",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "✅",
+    "text": "CI passou: build-test",
+    "tool": "GitHub",
+    "detail": "build-test — https://github.com/a/b/actions/runs/1"
+   }
+  },
+  {
+   "notice": "✅ CI passou em loja (a-very-long-branch-name-tha…)",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "✅",
+    "text": "CI passou: Testes",
+    "tool": "GitHub",
+    "detail": "Testes — a-very-long-branch-name-that-needs-cutting-somewhere"
+   }
+  },
+  {
+   "notice": "✅ CI passou em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "✅",
+    "text": "CI passou",
+    "tool": "GitHub",
+    "detail": "u"
+   }
+  },
+  {
+   "notice": "🎉 Ana publicou uma release em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Publicou uma release",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana publicou uma release em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Publicou uma release",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana publicou uma release em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Publicou uma release",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana publicou a release v1.2.3 em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Publicou a release v1.2.3",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana publicou uma release em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Publicou uma release",
+    "tool": "GitHub"
+   }
+  },
+  {
+   "notice": "🎉 Ana publicou uma release em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Publicou uma release",
+    "tool": "GitHub",
+    "detail": "https://github.com/a/b/actions/runs/1"
+   }
+  },
+  {
+   "notice": "🎉 Ana publicou uma release em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Publicou uma release",
+    "tool": "GitHub",
+    "detail": "a/b"
+   }
+  },
+  {
+   "notice": "🎉 Ana publicou a release v10.20.30-release-candi… em loja",
+   "level": "success",
+   "activity": {
+    "kind": "git",
+    "icon": "🎉",
+    "text": "Publicou a release v10.20.30-release-candi…",
+    "tool": "GitHub",
+    "detail": "u"
+   }
+  }
+ ],
+ "effects": [
+  true,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 1000,
+   "until": 13000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 1000,
+   "until": 13000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR #12 aberto!",
+   "at": 128000,
+   "until": 140000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR #12 aberto!",
+   "at": 128000,
+   "until": 140000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 255000,
+   "until": 267000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 255000,
+   "until": 267000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 382000,
+   "until": 394000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 382000,
+   "until": 394000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 509000,
+   "until": 521000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 509000,
+   "until": 521000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 636000,
+   "until": 648000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 636000,
+   "until": 648000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR #3 aberto!",
+   "at": 763000,
+   "until": 775000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR #3 aberto!",
+   "at": 763000,
+   "until": 775000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 890000,
+   "until": 902000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR aberto!",
+   "at": 890000,
+   "until": 902000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1017000,
+   "until": 1029000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1017000,
+   "until": 1029000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR #12 mergeado!",
+   "at": 1144000,
+   "until": 1156000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR #12 mergeado!",
+   "at": 1144000,
+   "until": 1156000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1271000,
+   "until": 1283000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1271000,
+   "until": 1283000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1398000,
+   "until": 1410000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1398000,
+   "until": 1410000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1525000,
+   "until": 1537000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1525000,
+   "until": 1537000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1652000,
+   "until": 1664000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1652000,
+   "until": 1664000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR #3 mergeado!",
+   "at": 1779000,
+   "until": 1791000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR #3 mergeado!",
+   "at": 1779000,
+   "until": 1791000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1906000,
+   "until": 1918000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "PR mergeado!",
+   "at": 1906000,
+   "until": 1918000
+  },
+  false,
+  null,
+  true,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  true,
+  {
+   "kind": "alarm",
+   "text": "CI falhou",
+   "at": 3049000,
+   "until": 3649000
+  },
+  false,
+  {
+   "kind": "alarm",
+   "text": "CI falhou",
+   "at": 3049000,
+   "until": 3649000
+  },
+  true,
+  {
+   "kind": "alarm",
+   "text": "CI falhou (PR #12)",
+   "at": 3176000,
+   "until": 3776000
+  },
+  false,
+  {
+   "kind": "alarm",
+   "text": "CI falhou (PR #12)",
+   "at": 3176000,
+   "until": 3776000
+  },
+  true,
+  {
+   "kind": "alarm",
+   "text": "CI falhou (feat/checkout)",
+   "at": 3303000,
+   "until": 3903000
+  },
+  false,
+  {
+   "kind": "alarm",
+   "text": "CI falhou (feat/checkout)",
+   "at": 3303000,
+   "until": 3903000
+  },
+  true,
+  {
+   "kind": "alarm",
+   "text": "CI falhou",
+   "at": 3430000,
+   "until": 4030000
+  },
+  false,
+  {
+   "kind": "alarm",
+   "text": "CI falhou",
+   "at": 3430000,
+   "until": 4030000
+  },
+  true,
+  {
+   "kind": "alarm",
+   "text": "CI falhou (CI)",
+   "at": 3557000,
+   "until": 4157000
+  },
+  false,
+  {
+   "kind": "alarm",
+   "text": "CI falhou (CI)",
+   "at": 3557000,
+   "until": 4157000
+  },
+  true,
+  {
+   "kind": "alarm",
+   "text": "CI falhou (build-test)",
+   "at": 3684000,
+   "until": 4284000
+  },
+  false,
+  {
+   "kind": "alarm",
+   "text": "CI falhou (build-test)",
+   "at": 3684000,
+   "until": 4284000
+  },
+  true,
+  {
+   "kind": "alarm",
+   "text": "CI falhou (a-very-long-branch…",
+   "at": 3811000,
+   "until": 4411000
+  },
+  false,
+  {
+   "kind": "alarm",
+   "text": "CI falhou (a-very-long-branch…",
+   "at": 3811000,
+   "until": 4411000
+  },
+  true,
+  {
+   "kind": "alarm",
+   "text": "CI falhou",
+   "at": 3938000,
+   "until": 4538000
+  },
+  false,
+  {
+   "kind": "alarm",
+   "text": "CI falhou",
+   "at": 3938000,
+   "until": 4538000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "CI verde de novo!",
+   "at": 4065000,
+   "until": 4077000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "CI verde de novo!",
+   "at": 4065000,
+   "until": 4077000
+  },
+  false,
+  null,
+  true,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  false,
+  null,
+  true,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5081000,
+   "until": 5093000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5081000,
+   "until": 5093000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5208000,
+   "until": 5220000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5208000,
+   "until": 5220000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5335000,
+   "until": 5347000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5335000,
+   "until": 5347000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "Release v1.2.3 no ar!",
+   "at": 5462000,
+   "until": 5474000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "Release v1.2.3 no ar!",
+   "at": 5462000,
+   "until": 5474000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5589000,
+   "until": 5601000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5589000,
+   "until": 5601000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5716000,
+   "until": 5728000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5716000,
+   "until": 5728000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5843000,
+   "until": 5855000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "Release no ar!",
+   "at": 5843000,
+   "until": 5855000
+  },
+  true,
+  {
+   "kind": "party",
+   "text": "Release v10.20.30-release-can…",
+   "at": 5970000,
+   "until": 5982000
+  },
+  false,
+  {
+   "kind": "party",
+   "text": "Release v10.20.30-release-can…",
+   "at": 5970000,
+   "until": 5982000
+  }
+ ]
+}

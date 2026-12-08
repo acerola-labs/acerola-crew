@@ -1,18 +1,19 @@
-// Traços de personalidade: os mesmos para os personagens do escritório (client/src/world/social/persona.ts, que sorteia
-// 2 ou 3 por semente) e para o jogador do Crew World (que escolhe 2 ou 3). Os ids e os pares que não combinam
-// vêm do protocolo; aqui ficam os rótulos (tr) e a validação da escolha do jogador. Puro: sem Node nem DOM.
+// Personality traits: the same for the office characters (client/src/world/social/persona.ts, which draws 2 or 3 per
+// seed) and for the Crew World player (who picks 2 or 3). The ids and the clashing pairs come from the protocol; here
+// live the labels (tr) and the validation of the player's choice. Pure: no Node and no DOM.
 //
-// Os rótulos são substantivos ("Competição", "Vaidade"): não dependem do gênero de ninguém.
+// The labels are nouns (competition, vanity): they do not depend on anyone's gender.
 import { tr } from './i18n.module';
 
-/** A ordem entra no sorteio de personaFor (client/src/world/social/persona.ts): não reordene. */
+/** The order feeds the personaFor draw (client/src/world/social/persona.ts): do not reorder. */
 export const TRAIT_IDS = [
   'competicao', 'apostas', 'games', 'series', 'fofoca', 'vaidade', 'cafeina', 'piadas', 'esporte', 'timidez',
   'economia', 'sonecas', 'calma', 'leitura',
 ] as const;
+/** The id of a personality trait. */
 export type TraitId = (typeof TRAIT_IDS)[number];
 
-/** Pares de traços que não combinam na mesma pessoa. */
+/** Pairs of traits that do not fit in the same person. */
 export const TRAIT_CLASHES: readonly (readonly [TraitId, TraitId])[] = [
   ['timidez', 'piadas'],
   ['timidez', 'fofoca'],
@@ -21,18 +22,19 @@ export const TRAIT_CLASHES: readonly (readonly [TraitId, TraitId])[] = [
   ['calma', 'competicao'],
 ];
 
-/** Quantos traços uma pessoa tem. */
+/** How many traits a person has. */
 export const PLAYER_TRAITS = { min: 2, max: 3 } as const;
 
+/** A personality trait: id, emoji, label and a one-line description of its effect. */
 export interface Trait {
   id: TraitId;
   emoji: string;
   label: string;
-  /** Uma frase explicando o efeito no escritório (dica na interface). */
+  /** One sentence explaining the effect in the office (UI hint). */
   desc: string;
 }
 
-/** Na ordem de TRAIT_IDS (um teste confere: o sorteio de personaFor depende dela). */
+/** In TRAIT_IDS order (a test checks it: the personaFor draw depends on it). */
 export const TRAITS: Readonly<Record<TraitId, Trait>> = {
   competicao: { id: 'competicao', emoji: '🏆', label: tr('Competição'), desc: tr('Adora competir: desafia os colegas no ping-pong, no videogame e no jokenpô.') },
   apostas: { id: 'apostas', emoji: '🎲', label: tr('Apostas'), desc: tr('Topa qualquer aposta e aposta alto no jokenpô.') },
@@ -50,25 +52,26 @@ export const TRAITS: Readonly<Record<TraitId, Trait>> = {
   leitura: { id: 'leitura', emoji: '📚', label: tr('Leitura'), desc: tr('Sempre com um livro da estante (ou o celular) na mão.') },
 };
 
-export function isTraitId(v: unknown): v is TraitId {
-  return typeof v === 'string' && (TRAIT_IDS as readonly string[]).includes(v);
+/** Whether the value is a known trait id. */
+export function isTraitId(value: unknown): value is TraitId {
+  return typeof value === 'string' && (TRAIT_IDS as readonly string[]).includes(value);
 }
 
-/** Os dois traços não combinam na mesma pessoa (TRAIT_CLASHES, nos dois sentidos). */
-export function traitsClash(a: TraitId, b: TraitId): boolean {
-  return TRAIT_CLASHES.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+/** Whether the two traits do not fit in the same person (TRAIT_CLASHES, in both directions). */
+export function traitsClash(first: TraitId, second: TraitId): boolean {
+  return TRAIT_CLASHES.some(([x, y]) => (x === first && y === second) || (x === second && y === first));
 }
 
 /**
- * Traços escolhidos pelo jogador: 2 ou 3 ids conhecidos, sem repetir e sem par que não combina. Devolve a lista (na
- * ordem recebida) ou null.
+ * Traits chosen by the player: 2 or 3 known ids, without repeats and without a clashing pair. Returns the list (in
+ * the received order) or null.
  */
 export function parsePlayerTraits(raw: unknown): TraitId[] | null {
   if (!Array.isArray(raw) || raw.length < PLAYER_TRAITS.min || raw.length > PLAYER_TRAITS.max) return null;
   const out: TraitId[] = [];
-  for (const t of raw) {
-    if (!isTraitId(t) || out.includes(t) || out.some((o) => traitsClash(o, t))) return null;
-    out.push(t);
+  for (const trait of raw) {
+    if (!isTraitId(trait) || out.includes(trait) || out.some((chosen) => traitsClash(chosen, trait))) return null;
+    out.push(trait);
   }
   return out;
 }
