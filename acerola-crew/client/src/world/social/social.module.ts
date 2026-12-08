@@ -3,11 +3,11 @@
 // picks the gathering and the partners by personality, takes each one to their place (steps of the queue) and runs the script
 // (lines, celebrations, score, bets). The simulation calls update() every frame. The pieces live in the modules next to this one;
 // this class is the door the simulation and the interface use.
-import type { AgentInfo } from '../../../../shared/types';
+import type { AgentInfo } from '../../../../shared/types.type';
 import type { AgentSocial, SocialEvent } from '../api.module';
 import type { Character } from '../sim/character.module';
 import type { Sim } from '../sim/sim.module';
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import { announceDeparture, leaveGathering } from './gathering-exit.module';
 import { endGathering, updateGatherings } from './gathering-flow.module';
 import { forceGathering, hasCompany, tryInitiate } from './gathering-initiate.module';

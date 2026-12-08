@@ -1,9 +1,9 @@
 // "Technical details" of the permission card: the technical summary, the tool name with its path and the preview (command/diff).
-import type { PermissionRequestInfo } from '../../../shared/types';
+import type { PermissionRequestInfo } from '../../../shared/types.type';
 import { h, setHidden, setText, setTitle } from './dom.component';
 import { commandPreview, previewBlock } from './permission-preview.component';
 import { splitToolTitle } from './terminal.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What the details need to draw one request. */
 export interface DetailsView {

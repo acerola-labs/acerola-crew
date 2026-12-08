@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo, ShellJob, TaskItem, TerminalEntry } from '../../../shared/types';
+import type { AgentInfo, ShellJob, TaskItem, TerminalEntry } from '../../../shared/types.type';
 import {
   currentTaskText,
   diffLineKind,

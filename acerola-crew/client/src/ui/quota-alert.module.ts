@@ -1,9 +1,9 @@
 // Usage limit warning: decides, for each account and window (5 h session or week), whether a threshold (80% and 95%)
 // was crossed just now and has not been warned about in this cycle. Pure functions: no DOM, clock or storage
 // (the quota-watch.module.ts component handles the storage and the push). Tests in ui/quota-alert.module.test.ts.
-import { tr } from '../../../shared/i18n';
-import { isDemoId } from '../../../shared/timeline';
-import type { AccountInfo, Notice } from '../../../shared/types';
+import { tr } from '../../../shared/i18n.module';
+import { isDemoId } from '../../../shared/timeline.module';
+import type { AccountInfo, Notice } from '../../../shared/types.type';
 import { FIVE_HOURS_MS, formatResetAt, usageWindowView, WEEK_MS } from './format.module';
 import { providerOf, showsProviderTag } from './provider.module';
 import { cardState } from './usage-card-state.module';

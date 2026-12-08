@@ -2,7 +2,7 @@
 // (POST /api/dictation) and returns the text transcribed by the Mac's local Whisper, with the language detected on its
 // own (Portuguese or English; see server/dictation/whisper.ts). It lives in "New agent" and in the message box (drawer
 // and terminal). The microphone only exists on a secure page (HTTPS or localhost): elsewhere the button goes away.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import { canRecord, dictationAvailable, transcribeRecording } from './dictation-api.module';
 import { dictationDone, insertDictation, pickMimeType } from './dictation-text.util';
 import { h, setText } from './dom.component';

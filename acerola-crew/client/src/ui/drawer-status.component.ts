@@ -7,7 +7,7 @@ import { formatClock, relativeTime } from './format.module';
 import { ICONS } from './icons.module';
 import { statusLabel, type ShellWait } from './model.module';
 import { createStatusDot, updateStatusDot } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What the buttons of the row trigger. */
 export interface StatusActions {

@@ -1,12 +1,12 @@
 // Timeline section of the agent view: the agent's long history (fetched from the server) merged with the recent
 // activities of the snapshot, newest first, with "Show more" and "Show less".
-import type { Activity, AgentInfo } from '../../../shared/types';
+import type { Activity, AgentInfo } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { section } from './drawer-parts.component';
 import { createTimelineItem, updateTimelineItem } from './drawer-timeline-item.component';
 import { h, KeyedList, setHidden, setText } from './dom.component';
 import { mergeHistory } from './model.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Timeline items shown at first; "Show more" adds this many again. */
 const TIMELINE_STEP = 15;

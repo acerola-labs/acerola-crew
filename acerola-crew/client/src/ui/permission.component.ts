@@ -8,7 +8,7 @@
 // badge; the technical name, path and command/diff are collapsed in "Technical details". Codex parallel channel (`mode: 'parallel'`): Approve, Approve for this session (if offered) and Deny (no reason), with no
 // deadline nor "Answer in the terminal"; the card closes when the request is resolved elsewhere.
 import { access } from '../net/access.module';
-import type { AgentInfo, PermissionDecision, PermissionRequestInfo } from '../../../shared/types';
+import type { AgentInfo, PermissionDecision, PermissionRequestInfo } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { h, setAttr, setHidden, setText, setTitle } from './dom.component';
 import { scrollAndFocus, watchFocusRequests } from './permission-focus.module';
@@ -31,7 +31,7 @@ import { loadPermissionDetail, submitDecision } from './permission-send.service'
 import { makeCardView, type CardView } from './permission-view.module';
 import { PlainExplanation } from './permission-plain.component';
 import { RuleSuggestions } from './permission-rules.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 export {
   answerFor,

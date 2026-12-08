@@ -1,5 +1,5 @@
 // Exterior area: grass, trees, sidewalk and street; patio/garden in the slots without a room.
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 import { BUILDING_H, COL_W, coreCols, CORRIDOR_Y, EXT_EAST, EXT_NORTH, EXT_SOUTH, EXT_WEST, TILE } from '../constants.data';
 import { slotAt } from './geometry.util';
 import type { ExteriorProp, FloorPatch, TileRect } from './types.type';

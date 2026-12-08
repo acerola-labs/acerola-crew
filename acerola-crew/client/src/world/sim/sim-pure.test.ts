@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 import type { SpotDef } from '../layout/types.type';
 import {
   canDismantle,
@@ -17,7 +17,7 @@ import {
   shouldRun,
 } from './behavior.module';
 import { RoomState } from './room-state.module';
-import type { RoomInfo } from '../../../../shared/types';
+import type { RoomInfo } from '../../../../shared/types.type';
 import type { RoomTheme } from '../../art/api.type';
 import type { AreaLayout } from '../layout/types.type';
 import { SpotRegistry } from './spots.module';

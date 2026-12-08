@@ -7,7 +7,7 @@
 // F6 toggles the focus between the terminal and the window bar; with the focus outside the terminal, Esc closes the
 // window, and the focus goes back to whoever opened it.
 // Closing the window does not end the session; "Encerrar" does.
-import type { AgentInfo, PtyInfo } from '../../../shared/types';
+import type { AgentInfo, PtyInfo } from '../../../shared/types.type';
 import type { UiComponent, UiContext } from './context.type';
 import { maximizeButton, Movable } from './movable.component';
 import { closePty, createPty, stopAgent, takeoverAgent } from './ptyapi.module';
@@ -15,7 +15,7 @@ import type { PaneLink, PtyPane } from './ptypane.component';
 import { PtyView, type WhoView } from './ptyview.component';
 import { TermActions } from './termactions.component';
 import { TermTabs } from './termtabs.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What the drawer and the shortcuts use of the interactive terminal. */
 export interface PtyControl {

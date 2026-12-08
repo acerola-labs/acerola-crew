@@ -1,6 +1,6 @@
 // Progress of the task lists of agents: how many are done, running and in total. Pure functions (no DOM), tested in
 // ui/model.module.test.ts.
-import type { AgentInfo, TaskItem } from '../../../shared/types';
+import type { AgentInfo, TaskItem } from '../../../shared/types.type';
 
 /** Counts of a task list. */
 export interface TaskProgress {

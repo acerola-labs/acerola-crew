@@ -1,8 +1,8 @@
 // Calls to the interactive terminal API (server/http/pty.ts). Errors become an Error with the server's message.
-import { isDemoId } from '../../../shared/timeline';
-import type { AgentInfo, PtyInfo } from '../../../shared/types';
+import { isDemoId } from '../../../shared/timeline.module';
+import type { AgentInfo, PtyInfo } from '../../../shared/types.type';
 import { providerOf } from './provider.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Size of a new pty, in character cells. */
 const PTY_SIZE = { cols: 120, rows: 32 };

@@ -1,6 +1,6 @@
 // Shell scenarios of the world debug API: shells running, ageing the wait and finishing with success/failure.
-import type { Activity, AgentInfo, AgentStatus, ShellJob } from '../../../shared/types';
-import { SPECIAL, type ShellOutcome } from '../../../shared/activity';
+import type { Activity, AgentInfo, AgentStatus, ShellJob } from '../../../shared/types.type';
+import { SPECIAL, type ShellOutcome } from '../../../shared/activity.module';
 import { now, reapply } from './debug-context.util';
 import type { DebugContext, FinishShellOptions, ShellJobInput, SpawnShellOptions, WorldDebug } from './debug.type';
 import { oldestShell } from './sim/shell.module';

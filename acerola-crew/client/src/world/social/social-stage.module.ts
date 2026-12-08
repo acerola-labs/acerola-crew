@@ -4,7 +4,7 @@ import type { HeldItem, Pose } from '../../art/api.type';
 import type { SocialEvent } from '../api.module';
 import type { Character } from '../sim/character.module';
 import type { Sim } from '../sim/sim.module';
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import { FLOATER_MS, MAX_EVENTS, MAX_FLOATERS, PLACES, SAY_MS } from './social.config';
 import type { Gathering, Member } from './gathering.module';
 import { randomOf } from './social-random.util';

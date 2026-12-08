@@ -1,6 +1,6 @@
 // Delivery of a composer message (ui/composer.component.ts): uploading the attachments, posting the message, remembering
 // the state of each agent last send, and polling the server until the delivery is resolved (or the deadline passes).
-import type { OutboxMessage, Provider } from '../../../shared/types';
+import type { OutboxMessage, Provider } from '../../../shared/types.type';
 import type { OfficeStore } from '../net/store.component';
 import { isSettled, LOST_ERROR, OFFLINE_ERROR, POLL_LIMIT_MS, pollDelay, timeoutError, type SendState } from './composer-model.module';
 import { fileToBase64 } from './spawn.component';

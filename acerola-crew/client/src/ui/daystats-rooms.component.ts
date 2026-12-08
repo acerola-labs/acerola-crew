@@ -1,5 +1,5 @@
 // "Meu dia": the per-project card, with one thin stacked bar per project (or the table that mirrors it).
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import { createCard, createTable } from './daystats-card.component';
 import type { DaySectionEnv } from './daystats-env.type';
 import { statusTable, type RoomRow } from './daystats-rows.module';

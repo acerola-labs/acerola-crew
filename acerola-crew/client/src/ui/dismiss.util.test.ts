@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import { activeDismissals, canDismiss, expandDismissed } from './dismiss.util';
 
 function agent(id: string, extra: Partial<AgentInfo> = {}): AgentInfo {

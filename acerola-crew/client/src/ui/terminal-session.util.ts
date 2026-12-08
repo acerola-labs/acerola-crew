@@ -1,7 +1,7 @@
 // Helpers for sessions of the history shown in the terminal window.
-import type { RecentSession } from '../../../shared/types';
+import type { RecentSession } from '../../../shared/types.type';
 import { calendarDayDiff, formatClock } from './format.module';
-import { intlLocale, tr } from '../../../shared/i18n';
+import { intlLocale, tr } from '../../../shared/i18n.module';
 
 const dayFormat = new Intl.DateTimeFormat(intlLocale(), { day: '2-digit', month: 'short' });
 

@@ -1,6 +1,6 @@
 // Joining a gathering that is already going on (TV, audience of a game, pantry chat): which one a character likes best, and the
 // arrival itself. The rng is consumed once per candidate gathering, in the order of the set.
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import type { Character } from '../sim/character.module';
 import { active, KINDS, type GatherKind, type Gathering, type Role } from './gathering.module';
 import { dispatchMember } from './gathering-dispatch.module';

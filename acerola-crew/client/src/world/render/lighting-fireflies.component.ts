@@ -1,5 +1,5 @@
 // Fireflies blinking over the lawn and the gardens on the deepest nights.
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 import type { ExteriorLayout } from '../layout/exterior.module';
 import type { LightScene, View } from './lighting-types.type';
 import { glowSprite } from './props.component';

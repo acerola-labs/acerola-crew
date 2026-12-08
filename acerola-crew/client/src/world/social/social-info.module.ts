@@ -1,6 +1,6 @@
 // What the interface shows about the social life of an agent: what they are doing in a gathering, their traits, wallet, bonds and
 // ledger.
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import type { AgentSocial } from '../api.module';
 import { active, KINDS, type Program } from './gathering.module';
 import { bondBetween, personaFor, TRAITS } from './persona.module';

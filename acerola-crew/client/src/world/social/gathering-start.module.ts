@@ -1,7 +1,7 @@
 // Forming a gathering: who may take part, how many guests the host wants, who is chosen, which seats are reserved and how the
 // members are placed. The order in which the rng is consumed (partner scores, sleepy guests, the TV program, the bet) is part of
 // the behaviour and must not change.
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 import type { SpotDef } from '../layout/types.type';
 import type { Character } from '../sim/character.module';
 import type { Sim } from '../sim/sim.module';

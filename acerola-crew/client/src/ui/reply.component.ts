@@ -3,10 +3,10 @@
 // not a permission request (ui/permission.component.ts), the session is not stuck waiting.
 // It shows at the bottom of the terminal and in the agent drawer, always right above the message box, which shows the delivery.
 // An action of the Claude Code app itself (commit, open PR...) becomes a disabled button: it can only be done there.
-import type { Activity, AgentInfo, PendingReply, ReplyOption } from '../../../shared/types';
+import type { Activity, AgentInfo, PendingReply, ReplyOption } from '../../../shared/types.type';
 import type { MessageComposer } from './composer.component';
 import { h, setAttr, setHidden, setText, setTitle } from './dom.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Where the reply box is placed. */
 type ReplyVariant = 'drawer' | 'terminal';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo, RecentSession } from '../../../shared/types';
+import type { AgentInfo, RecentSession } from '../../../shared/types.type';
 import {
   agentSession,
   FAVORITES_KEY,

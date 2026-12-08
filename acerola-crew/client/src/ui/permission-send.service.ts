@@ -1,7 +1,7 @@
 // Server calls of the permission card: sending a decision and loading the full request for the details.
-import type { PermissionDecision, PermissionRequestInfo } from '../../../shared/types';
+import type { PermissionDecision, PermissionRequestInfo } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Sends the decision; returns the error text, or undefined on success. */
 export async function submitDecision(ctx: UiContext, requestId: string, decision: PermissionDecision): Promise<string | undefined> {

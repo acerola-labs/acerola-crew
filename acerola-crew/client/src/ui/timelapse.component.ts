@@ -13,7 +13,7 @@ import { setHidden } from './dom.component';
 import { TimelapseBar, type BarActions, type BarView } from './timelapse-bar.component';
 import { TimelapseLoader } from './timelapse-loader.module';
 import { DEFAULT_SPEED, type Speed } from './timelapse-model.util';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 export { dayLabel, hourTicks, SPEEDS, type Speed } from './timelapse-model.util';
 

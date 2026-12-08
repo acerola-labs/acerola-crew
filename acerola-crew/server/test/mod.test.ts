@@ -6,8 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MAX_TIMEOUT_MS } from '../permissions/registry';
-import { posixShell } from './fixtures';
+import { MAX_TIMEOUT_MS } from '../permissions/registry.module';
+import { posixShell } from './fixtures.module';
 
 const ROOT = resolve(__dirname, '../..');
 /** A .claude/ do repositório: a raiz do marketplace. */
@@ -126,7 +126,12 @@ describe('plugin crew-permissoes', () => {
   });
 
   it.skipIf(!SH)('o comando do plugin roda de verdade: com o Crew fora do ar, sai rápido e sem decisão', () => {
-    const input = JSON.stringify({ session_id: 's', hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'ls' } });
+    const input = JSON.stringify({
+      session_id: 's',
+      hook_event_name: 'PermissionRequest',
+      tool_name: 'Bash',
+      tool_input: { command: 'ls' },
+    });
     const t0 = Date.now();
     // O Claude Code troca ${CLAUDE_PLUGIN_ROOT} no comando e também o exporta; o sh expande do ambiente igual.
     const r = spawnSync(SH!, ['-c', String(hooks[0]?.hook.command)], {
@@ -139,5 +144,4 @@ describe('plugin crew-permissoes', () => {
     expect(r.stdout).toBe('');
     expect(Date.now() - t0).toBeLessThan(5_000);
   });
-
 });

@@ -1,6 +1,6 @@
 // "Meu dia": the per-hour card, with one stacked column per hour of the day (keyboard navigable) or the table that mirrors it.
-import type { DayStatsResponse } from '../../../shared/daystats';
-import { tr } from '../../../shared/i18n';
+import type { DayStatsResponse } from '../../../shared/daystats.module';
+import { tr } from '../../../shared/i18n.module';
 import { createCard, createTable } from './daystats-card.component';
 import type { DaySectionEnv } from './daystats-env.type';
 import { axisLabel, hourColumns, type AxisScale, type HourColumn } from './daystats-model.module';

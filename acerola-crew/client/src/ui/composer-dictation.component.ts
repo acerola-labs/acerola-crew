@@ -1,7 +1,7 @@
 // Dictation of the message composer (ui/composer.component.ts): the microphone button, the status line (recording,
 // transcribing, language, error) and where the dictated text goes: at the caret of the box, or at the end of the draft
 // of the agent that was dictated for (the agent may change while the Mac transcribes).
-import { MESSAGE_MAX } from '../../../shared/messages';
+import { MESSAGE_MAX } from '../../../shared/messages.module';
 import { DictationButton, dictationAvailable, insertDictation } from './dictation.component';
 import { h, setHidden, setText } from './dom.component';
 

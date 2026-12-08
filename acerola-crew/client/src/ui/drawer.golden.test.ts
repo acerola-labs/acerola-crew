@@ -5,8 +5,8 @@
 //
 //   UPDATE_GOLDEN=1 npx vitest run client/src/ui/drawer.golden.test.ts
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setLocale } from '../../../shared/i18n';
-import type { Activity, AgentInfo, OfficeSnapshot, PermissionRequestInfo, RoomInfo } from '../../../shared/types';
+import { setLocale } from '../../../shared/i18n.module';
+import type { Activity, AgentInfo, OfficeSnapshot, PermissionRequestInfo, RoomInfo } from '../../../shared/types.type';
 import { setAccess } from '../net/access.module';
 import type { UiContext } from './context.type';
 import { Drawer } from './drawer.component';

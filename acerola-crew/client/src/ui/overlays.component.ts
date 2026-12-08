@@ -4,7 +4,7 @@ import { h, prefersReducedMotion, setHidden, setText } from './dom.component';
 import { FALLBACK_MARK } from './icons.module';
 import { emptyOfficeHint } from './provider.module';
 import { wordmark } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** How long without a connection before the notice shows. */
 const DISCONNECTED_BANNER_MS = 8_000;

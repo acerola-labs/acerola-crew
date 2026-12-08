@@ -1,10 +1,10 @@
 // Notifications (opt-in): the browser Notification for alerts while the tab is hidden, notice sounds (the "needs you" bell and
 // the completion pop, through the UI sound board) and the counter in the tab title when agents are waiting for you.
-import type { Notice } from '../../../shared/types';
+import type { Notice } from '../../../shared/types.type';
 import type { SoundBoard } from '../audio/board.component';
 import type { UiComponent, UiContext } from './context.type';
 import { computeCounters } from './model.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 const BASE_TITLE = 'Crew';
 const NOTIFICATION_ICON = '/assets/brand/favicon-32.png';

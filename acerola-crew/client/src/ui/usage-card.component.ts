@@ -1,7 +1,7 @@
 // One usage card of the top bar: the account chip and name, the plan meters, the "no data" message with its help button and
 // the tooltip. Built once per account and updated in place.
-import { tr } from '../../../shared/i18n';
-import type { AccountInfo } from '../../../shared/types';
+import { tr } from '../../../shared/i18n.module';
+import type { AccountInfo } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { h, iconButton, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom.component';
 import { relativeTime } from './format.module';

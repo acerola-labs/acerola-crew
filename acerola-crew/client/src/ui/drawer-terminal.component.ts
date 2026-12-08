@@ -1,7 +1,7 @@
 // "Open terminal" button of the agent view and the line that explains why it is disabled.
 import { access } from '../net/access.module';
-import { engineName } from '../../../shared/engines';
-import type { AgentInfo } from '../../../shared/types';
+import { engineName } from '../../../shared/engines.module';
+import type { AgentInfo } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import type { AgentRef } from './drawer.type';
 import { h, setAttr, setHidden, setText, setTitle } from './dom.component';
@@ -10,7 +10,7 @@ import { providerOf } from './provider.module';
 import type { PtyControl } from './pty.component';
 import { ptyControllable } from './ptyapi.module';
 import { TERMINAL_UNAVAILABLE_HINT, type TerminalControl } from './terminal.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 const WHY_VISIBLE_MS = 8_000;
 

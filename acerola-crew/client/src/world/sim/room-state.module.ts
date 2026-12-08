@@ -1,5 +1,5 @@
 // State of a project room in the world: life cycle (construction/dismantling) and light.
-import type { RoomInfo } from '../../../../shared/types';
+import type { RoomInfo } from '../../../../shared/types.type';
 import type { RoomTheme } from '../../art/api.type';
 import { BUILD_MS, DISMANTLE_MS } from '../constants.data';
 import type { AreaLayout } from '../layout/types.type';

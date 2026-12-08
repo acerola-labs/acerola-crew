@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ACCESSORIES, BOTTOM_STYLES, FACIAL_HAIR, HAIR_STYLES, PART_KEYS, TOP_STYLES } from '../../../shared/appearance';
+import { ACCESSORIES, BOTTOM_STYLES, FACIAL_HAIR, HAIR_STYLES, PART_KEYS, TOP_STYLES } from '../../../shared/appearance.module';
 import { appearanceFromSeed } from '../art/character/appearance.util';
 import { canEditCharacter, changedParts, EDITOR_GROUPS, rowVisible, styleLabel } from './character-model.module';
 import { CharacterEditor } from './character-editor.component';

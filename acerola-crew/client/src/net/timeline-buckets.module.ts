@@ -1,6 +1,6 @@
 // The day at a glance: how many agents were present, working and waiting minute by minute (for the timelapse chart), and the
 // peak moments picked from it.
-import { applyChanges, emptyFrame, frameOf, type TimelineFrame, type TimelineRecord } from '../../../shared/timeline';
+import { applyChanges, emptyFrame, frameOf, type TimelineFrame, type TimelineRecord } from '../../../shared/timeline.module';
 
 /** One minute of the timeline: the most agents present, working and waiting for you. */
 export interface TimelineBucket {

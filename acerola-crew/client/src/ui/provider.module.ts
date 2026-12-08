@@ -3,10 +3,10 @@
 //
 // Visual identity of Codex (no one's logo): the account chip is "hollow" (dark background, border and letter in the account
 // color, stepped corners) and, where there is room, a "Codex" text tag next to the name.
-import { engineName } from '../../../shared/engines';
-import type { AccountInfo, OfficeSnapshot, Provider } from '../../../shared/types';
+import { engineName } from '../../../shared/engines.module';
+import type { AccountInfo, OfficeSnapshot, Provider } from '../../../shared/types.type';
 import { shortcutHint } from './model.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Anything that may carry the tool it belongs to. */
 type MaybeProvided = { provider?: Provider } | null | undefined;

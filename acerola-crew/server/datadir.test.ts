@@ -11,7 +11,7 @@
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from './config';
+import { loadConfig } from './config.util';
 
 describe('diretório de dados nos testes', () => {
   it('as duas variáveis apontam para uma pasta descartável', () => {

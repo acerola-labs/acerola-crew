@@ -1,7 +1,7 @@
 // Following the agents of the snapshot: spawning their characters, updating them when the snapshot changes, deriving their mode
 // (work, wait, idle, shell, deliver, leave) and the shell-wait bookkeeping.
-import { partsKey } from '../../../../shared/appearance';
-import type { ActivityKind, AgentInfo } from '../../../../shared/types';
+import { partsKey } from '../../../../shared/appearance.module';
+import type { ActivityKind, AgentInfo } from '../../../../shared/types.type';
 import type { IconName } from '../../art/api.type';
 import type { SpotDef } from '../layout/types.type';
 import { MISSING_DEBOUNCE_MS } from '../constants.data';

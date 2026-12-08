@@ -1,0 +1,38 @@
+{
+  "seed1-default": {
+    "hash": "46079354ca8c3f3daa26a8100ab8e2bfc3c4671d706e1c24d152d20d5e14d720",
+    "feed": 1068,
+    "notices": 137,
+    "changed": 932
+  },
+  "seed2-fast-5": {
+    "hash": "ca7a4c539dd1fd4ce2228eff450fbb1b374a7beb1590a9515390cd6a6f9b0aa9",
+    "feed": 11062,
+    "notices": 1863,
+    "changed": 4673
+  },
+  "seed3-prefix": {
+    "hash": "c6a419d7c9451752b84fe646753b3c20014b2d3c34b737bc6fe427c118aa77d6",
+    "feed": 15847,
+    "notices": 3102,
+    "changed": 4425
+  },
+  "seed4-noquota": {
+    "hash": "bdbae47bf2cbafc30a5eb81a2fb1d89f40167593328ff7373e400f9406fc29ba",
+    "feed": 4557,
+    "notices": 730,
+    "changed": 2888
+  },
+  "seed99-big": {
+    "hash": "5fea9f5f8dcbc173d5ef4e1f6d02254d5540e471f0f2d88ff5bbad78d543a250",
+    "feed": 25108,
+    "notices": 5903,
+    "changed": 5646
+  },
+  "seed7-slow": {
+    "hash": "0bf3856395b80f4fe1040f78e8bfc3bc435338a474fc625f47b453e83d0f1301",
+    "feed": 527,
+    "notices": 74,
+    "changed": 506
+  }
+}

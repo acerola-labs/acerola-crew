@@ -1,13 +1,13 @@
 // Character personalities: PURE, deterministic functions (same seed = same person in any browser). Each agent has 2 or 3 traits,
 // which change what it prefers to do when idle, who it hangs out with and what it says; pairs of agents may be friends or rivals.
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 import { IDLE_WEIGHTS, type IdleActivity } from '../sim/behavior.module';
-import { tr } from '../../../../shared/i18n';
-import { TRAIT_IDS, traitsClash, type TraitId } from '../../../../shared/traits';
+import { tr } from '../../../../shared/i18n.module';
+import { TRAIT_IDS, traitsClash, type TraitId } from '../../../../shared/traits.module';
 
 // The ids, labels and clashing pairs live in shared/traits.ts (the same ones as the Crew World player); re-exported here for
 // everyone who already imported them from this module.
-export { TRAIT_IDS, TRAITS, type Trait, type TraitId } from '../../../../shared/traits';
+export { TRAIT_IDS, TRAITS, type Trait, type TraitId } from '../../../../shared/traits.module';
 
 /** Catchphrases: each character has one (it shows up now and then in what they say). */
 export const CATCHPHRASES = [

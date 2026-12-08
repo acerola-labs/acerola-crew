@@ -1,7 +1,7 @@
 // Office simulation: reconciles snapshots of the server with the characters and rooms of the world, plans behaviors and runs
 // the step queues every frame. `Sim` is the stable facade: it owns the state and delegates each responsibility to a module
 // (snapshot, agents, rooms, layout, planning, outings, steps, poses, visit, fast-forward, frame loop).
-import type { AgentInfo, OfficeSnapshot } from '../../../../shared/types';
+import type { AgentInfo, OfficeSnapshot } from '../../../../shared/types.type';
 import type { ArtModule } from '../../art/api.type';
 import type { WorldOptions } from '../api.module';
 import { assembleBuilding, type BuildingLayout } from '../layout/building.util';

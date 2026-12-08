@@ -4,8 +4,8 @@
 //
 //   npx vitest run client/src/ui/create-ui.golden.test.ts -u
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setLocale } from '../../../shared/i18n';
-import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../shared/types';
+import { setLocale } from '../../../shared/i18n.module';
+import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../shared/types.type';
 import { createUI } from './create-ui.module';
 import { FakeElement, installFakeDom, runFrames, serializeTree } from './fake-dom.test';
 

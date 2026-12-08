@@ -1,5 +1,5 @@
 // Leaving a gathering before it ends (work called, the agent left): the others carry on, win by walkover or the gathering folds.
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import type { Character } from '../sim/character.module';
 import { active, KINDS, players, type Gathering, type Member } from './gathering.module';
 import { endGathering } from './gathering-flow.module';

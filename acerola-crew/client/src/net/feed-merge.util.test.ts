@@ -1,6 +1,6 @@
 // Merging incoming feed items into the held feed.
 import { describe, expect, it } from 'vitest';
-import type { FeedItem } from '../../../shared/types';
+import type { FeedItem } from '../../../shared/types.type';
 import { appendLimited, classifyFeed, replaceUpdated } from './feed-merge.util';
 
 const item = (id: string, text: string): FeedItem =>

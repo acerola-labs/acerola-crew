@@ -1,8 +1,8 @@
 // Integração da vida social com a simulação (sem DOM): rodas que se formam sozinhas, quem é chamado
 // de volta ao trabalho, apostas, moedinhas pelo trabalho e quem espera shell.
 import { describe, expect, it } from 'vitest';
-import { setLocale } from '../../../../shared/i18n';
-import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/types';
+import { setLocale } from '../../../../shared/i18n.module';
+import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/types.type';
 import type { Appearance, ArtModule, RoomTheme } from '../../art/api.type';
 import { DEFAULT_WORLD_OPTIONS } from '../api.module';
 import { Sim } from '../sim/sim.module';

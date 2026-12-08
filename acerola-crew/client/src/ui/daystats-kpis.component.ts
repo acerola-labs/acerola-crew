@@ -1,6 +1,6 @@
 // "Meu dia": the highlight tiles at the top of the panel and the legend that turns each status on and off in every chart.
-import { TIMED_STATUSES, type TimedStatus } from '../../../shared/daystats';
-import { tr } from '../../../shared/i18n';
+import { TIMED_STATUSES, type TimedStatus } from '../../../shared/daystats.module';
+import { tr } from '../../../shared/i18n.module';
 import type { Highlights } from './daystats-highlights.module';
 import { STATUS_TEXT, type Visible } from './daystats-status.module';
 import { h } from './dom.component';

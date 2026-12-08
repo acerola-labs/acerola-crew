@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AccountDayStats, DayStats, HourDayStats, RoomDayStats, StatusMs, WaitDayStats } from '../../../shared/daystats';
+import type { AccountDayStats, DayStats, HourDayStats, RoomDayStats, StatusMs, WaitDayStats } from '../../../shared/daystats.module';
 import {
   accountCards,
   ALL_VISIBLE,

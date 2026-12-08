@@ -1,6 +1,6 @@
 // The end of a match: the winner celebrates, the loser sulks, the bet is paid, the score is recorded and the feed is told.
 import type { HeldItem } from '../../art/api.type';
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import { active, KINDS, type GatherKind, type Gathering, type Member } from './gathering.module';
 import * as Lines from './lines.module';
 import { COIN_COLOR, LOSS_COLOR, MATCH_WHAT } from './social.config';

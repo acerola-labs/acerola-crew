@@ -1,7 +1,7 @@
 // Terminal command that reopens an ended history session ("Copy command to resume" button). Pure function: it only
 // builds text, runs nothing, never talks to the server and never touches the DOM. The text targets POSIX shells (bash,
 // zsh): every path is wrapped in single quotes and only a UUID appears unquoted. Tested in ui/resume.util.test.ts.
-import type { AccountInfo, RecentSession } from '../../../shared/types';
+import type { AccountInfo, RecentSession } from '../../../shared/types.type';
 
 /** Kind of shell the session ran in, inferred from the project path. */
 export type ShellPlatform = 'posix' | 'windows';

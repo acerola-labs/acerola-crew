@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FileFetcher } from './fetcher';
+import { FileFetcher } from './fetcher.module';
 
 const ok = (p: string) => ({ path: p, size: 3 });
 const CACHE_MAX_BYTES = 80 * 1024 * 1024;

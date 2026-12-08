@@ -1,5 +1,5 @@
 // Server calls of the "New agent" panel: JSON requests, attachment upload, start-and-wait and the remembered folder.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import { LAST_FOLDER_KEY, POLL_MS, WAIT_MS } from './spawn.config';
 import type { SpawnInfo } from './spawn.type';
 

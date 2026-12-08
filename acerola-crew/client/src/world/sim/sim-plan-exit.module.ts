@@ -1,6 +1,6 @@
 // Plans that end a character's stay: going out through the elevator (turning the light off on the way) and a subagent
 // delivering its result to the main agent.
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import { FOOT_DX, FOOT_DY, TILE } from '../constants.data';
 import { isLastInRoom } from './behavior.module';
 import { facing, type Character } from './character.module';

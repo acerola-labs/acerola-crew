@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import { setAccess } from '../net/access.module';
 
 vi.mock('../art/art.module', async (importOriginal) => {

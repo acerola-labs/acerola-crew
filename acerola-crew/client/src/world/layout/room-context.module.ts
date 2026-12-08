@@ -1,7 +1,7 @@
 // What every step of a project room's layout shares: the area builder behind a mirroring facade, the seeded random picker and the theme.
 // Coordinates are written for the island on the left; when the room is mirrored the facade flips columns, directions and offsets.
 import { FURNITURE, type Dir, type FurnitureKind, type RoomTheme } from '../../art/api.type';
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 import { COL_W } from '../constants.data';
 import { AreaBuilder, type FurnOpts, type LocalRect, type SeatSpec, type SpotSpec, type WallItemOpts } from './builder.module';
 import { slotRect, slotSide, type Side } from './geometry.util';

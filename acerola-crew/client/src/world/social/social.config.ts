@@ -1,5 +1,5 @@
 // Tuning of the social life: how long things last and how many of them are kept.
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import { CAFE_ID, LOUNGE_ID, RECEPTION_ID, RESTROOM_ID } from '../layout/core.module';
 import type { GatherKind } from './gathering.module';
 

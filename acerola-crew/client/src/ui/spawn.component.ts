@@ -3,7 +3,7 @@
 // (GET /api/spawn/folders: session history + rooms), to pick with one tap; "Other folder" accepts a typed path. The
 // request can carry attachments (POST /api/spawn/attachments, one per file, before the request) and be dictated
 // (ui/dictation.component.ts, local Whisper on the Mac). A folder Claude Code does not know falls back to the app (Enter there).
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import type { UiContext } from './context.type';
 import { DictationButton, dictationAvailable, insertDictation } from './dictation.component';
 import { h, iconButton, setHidden, setText } from './dom.component';

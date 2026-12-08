@@ -3,7 +3,7 @@
 // driven on a fake DOM against a fake store, and everything observable (DOM, store calls) is recorded. Re-record with
 // UPDATE_GOLDEN=1 only when a behavior change is intended.
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
-import type { AgentInfo, OutboxMessage, SessionCommand } from '../../../shared/types';
+import type { AgentInfo, OutboxMessage, SessionCommand } from '../../../shared/types.type';
 import { MessageComposer } from './composer.component';
 import type { UiContext } from './context.type';
 import { installFakeDom, makeEvent, serialize, type FakeDomHandle, type FakeElement } from './fake-dom.util';

@@ -1,6 +1,6 @@
 // The search box of the session history: typing filters the list, arrows and Enter jump into it, Esc clears it.
 import { h } from './dom.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What the search box needs from the popover that owns it. */
 export interface HistorySearchHandlers {

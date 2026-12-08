@@ -1,8 +1,8 @@
 // "Approve and do not ask again" row of the permission card: one button per rule suggested by Claude Code.
-import type { PermissionSuggestionInfo } from '../../../shared/types';
+import type { PermissionSuggestionInfo } from '../../../shared/types.type';
 import { h, KeyedList, setHidden, setText, setTitle } from './dom.component';
 import { destinationLabel } from './permission-model.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The suggested "always allow" rules. */
 export class RuleSuggestions {

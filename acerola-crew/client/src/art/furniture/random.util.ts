@@ -1,5 +1,5 @@
 // Deterministic random numbers for furniture details.
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 
 /** A source of floats in [0, 1) that always yields the same sequence for the same seed. */
 export type Rng = () => number;

@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/types';
+import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/types.type';
 import type { Appearance, ArtModule, RoomTheme } from '../../art/api.type';
 import { DEFAULT_WORLD_OPTIONS } from '../api.module';
 import { Sim } from '../sim/sim.module';

@@ -2,9 +2,9 @@
 // the filter (all / prompts only / no tools) and the text copied from each entry.
 // The model functions are pure and tested in ui/termtools.component.test.ts. Highlighting a result swaps text nodes
 // for spans created with createElement/textContent: no text of the transcript goes through innerHTML.
-import type { TerminalEntry } from '../../../shared/types';
+import type { TerminalEntry } from '../../../shared/types.type';
 import type { SearchRef, TerminalItem } from './terminal-entry.type';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 // ---------------------------------------------------------------- filter
 

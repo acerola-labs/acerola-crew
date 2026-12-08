@@ -1,5 +1,5 @@
 // Types shared by the pieces of the details drawer.
-import type { AccountInfo, AgentInfo, Provider, RoomInfo } from '../../../shared/types';
+import type { AccountInfo, AgentInfo, Provider, RoomInfo } from '../../../shared/types.type';
 
 /** What one render of the agent view derives from the selected agent. */
 export interface AgentViewData {

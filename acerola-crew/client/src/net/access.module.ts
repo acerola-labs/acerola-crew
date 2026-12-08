@@ -1,7 +1,7 @@
 // What this page may do, according to the server (GET /api/access, see AccessInfo). Read before connecting and again on every
 // reconnection (app.component.ts). Without an answer (old server, network), only a page opened from the computer itself may act,
 // and never "New agent" (opt-in on the server).
-import type { AccessInfo } from '../../../shared/types';
+import type { AccessInfo } from '../../../shared/types.type';
 
 /** Flags the server must send as booleans for the answer to be trusted (`spawn` is optional and defaults to false). */
 const REQUIRED_FLAGS = ['local', 'permissions', 'messages', 'terminal'] as const;

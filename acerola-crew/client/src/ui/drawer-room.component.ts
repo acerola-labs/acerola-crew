@@ -1,6 +1,6 @@
 // Room view of the details drawer: the room hero (name, path, rename), accounts in the room, its agents, tasks and the
 // recent activity feed.
-import type { AgentInfo, FeedItem, RoomInfo, TaskItem } from '../../../shared/types';
+import type { AgentInfo, FeedItem, RoomInfo, TaskItem } from '../../../shared/types.type';
 import { roomTheme } from '../art/art.module';
 import type { UiContext } from './context.type';
 import { copyButton, section } from './drawer-parts.component';
@@ -17,7 +17,7 @@ import { ptyControllable } from './ptyapi.module';
 import { canRenameRoom } from './rename.component';
 import { createAgentRow, updateAgentRow } from './rows.component';
 import { createAccountChip, createProgress, createTaskItem, updateAccountChip, updateProgress, updateTaskItem } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 const ROOM_FEED_LIMIT = 15;
 const RENAME_FIELD_OFFSET = 6;

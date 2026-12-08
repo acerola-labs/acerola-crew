@@ -1,11 +1,11 @@
 // The window of the interactive terminal as DOM: title bar, tabs, the xterm body and the "open in another terminal" notice.
-import type { AccountInfo } from '../../../shared/types';
+import type { AccountInfo } from '../../../shared/types.type';
 import { h, iconButton, setHidden, setText } from './dom.component';
 import { ICONS } from './icons.module';
 import type { TermActions } from './termactions.component';
 import type { TermTabs } from './termtabs.component';
 import { createAccountChip, updateAccountChip } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The components the window hosts but other modules own. */
 export interface PtyViewParts {

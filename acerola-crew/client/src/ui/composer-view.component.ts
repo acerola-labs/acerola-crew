@@ -1,9 +1,9 @@
 // View of the message composer (ui/composer.component.ts): the DOM skeleton (hint, attachments, menu, box row, dictation
 // line, status line, tip) and the updates that depend only on the mode of the box and on the send state.
-import type { AgentInfo, Provider } from '../../../shared/types';
+import type { AgentInfo, Provider } from '../../../shared/types.type';
 import { ATTACH_TIP, composerTip, type ComposerMode, type SendState } from './composer-model.module';
 import { h, setAttr, setHidden, setText, setTitle } from './dom.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The pieces the view puts together. */
 export interface ViewParts {

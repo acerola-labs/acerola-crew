@@ -11,7 +11,7 @@ import { createLookSegments, createOfficeSegments, type Segments } from './setti
 import { SoundSettingsGroup } from './settings-sound.component';
 import type { SoundControl } from './sound.component';
 import { AboutGroup } from './version.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 export { segmented, switchRow } from './settings-controls.component';
 

@@ -2,7 +2,7 @@
 import { h, setAttr, setText, setTitle } from './dom.component';
 import type { PreviewSplit } from './terminal-entry.type';
 import { moreLabel, diffLineKind, splitPreview } from './terminal-preview.util';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Writes a text into an element (plain text, or one element per diff line). */
 export type Fill = (target: HTMLElement, text: string) => void;

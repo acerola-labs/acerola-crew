@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo, FeedItem } from '../../../shared/types';
+import type { AgentInfo, FeedItem } from '../../../shared/types.type';
 import { feedItemOfSocialEvent, rowTitle } from './feed-items.util';
 
 const AGENT = { id: 'ana', roomId: '/p/loja', name: 'Ana', account: '.claude' } as AgentInfo;

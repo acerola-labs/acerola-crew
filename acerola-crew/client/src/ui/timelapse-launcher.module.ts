@@ -3,7 +3,7 @@
 // keeps following the normal clock.
 import type { UiComponent, UiContext } from './context.type';
 import type { TimelapsePlayer } from './timelapse.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Opens the timelapse player on demand, downloading its code the first time. */
 export class TimelapseLauncher implements UiComponent {

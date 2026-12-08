@@ -1,6 +1,6 @@
 // Shell of a project slot: the exterior wall that closes the corridor and the garden/patio shown while the slot has no room.
 import type { WallStyle } from '../../art/api.type';
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 import { BUILDING_H, COL_W, CORRIDOR_Y, SOUTH_Y, TILE } from '../constants.data';
 import { cellRect, slotColumn, slotSide } from './geometry.util';
 import type { ExteriorProp, FloorPatch, TileRect, WallItemPlacement, WallSegment } from './types.type';

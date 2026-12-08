@@ -1,6 +1,6 @@
 // Presentation of a plan usage window (5-hour and weekly limits) and the helpers that classify a usage percentage.
 // Pure functions (no DOM), tested through ui/format.module.test.ts.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import {
   calendarDayDiff,
   clockText,

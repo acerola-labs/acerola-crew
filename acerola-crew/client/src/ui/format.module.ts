@@ -1,6 +1,6 @@
 // Formatting in the active language (PT-BR by default): times, numbers, usage and labels. Pure functions (no DOM),
 // tested in ui/format.module.test.ts. Time and usage-window formatting live in their own modules and are re-exported here.
-import { intlLocale, tr } from '../../../shared/i18n';
+import { intlLocale, tr } from '../../../shared/i18n.module';
 
 export {
   calendarDayDiff,

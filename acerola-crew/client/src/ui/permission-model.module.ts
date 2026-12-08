@@ -1,11 +1,18 @@
 // Pure rules of the permission card: what it offers for each request, the plain-language view, the agent queue and the
 // answers of AskUserQuestion. No DOM, so everything here is testable on its own (see permission.component.test.ts).
-import { ANSWER_OTHER_MAX, ASK_TOOL, checkAnswers } from '../../../shared/answers';
-import { riskLabel } from '../../../shared/explain';
-import type { AgentInfo, AskQuestion, PermissionAnswer, PermissionDecision, PermissionRequestInfo, PlainRisk } from '../../../shared/types';
+import { ANSWER_OTHER_MAX, ASK_TOOL, checkAnswers } from '../../../shared/answers.module';
+import { riskLabel } from '../../../shared/explain.module';
+import type {
+  AgentInfo,
+  AskQuestion,
+  PermissionAnswer,
+  PermissionDecision,
+  PermissionRequestInfo,
+  PlainRisk,
+} from '../../../shared/types.type';
 import { isLoopbackHostname } from '../net/access.module';
 import { formatDuration } from './format.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 const MS_PER_SECOND = 1_000;
 const MS_PER_MINUTE = 60_000;

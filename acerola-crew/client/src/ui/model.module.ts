@@ -1,10 +1,10 @@
 // UI presentation model: grouping rooms -> agents -> subagents, filters, counters and labels. Pure functions (no DOM), tested
 // in ui/model.module.test.ts. The pieces live in their own modules and are re-exported here, so every caller keeps importing
 // from this file; what stays here is the office counters and two small helpers.
-import type { AccountInfo, OfficeSnapshot } from '../../../shared/types';
+import type { AccountInfo, OfficeSnapshot } from '../../../shared/types.type';
 import { isPresent } from './agent-status.module';
 import { shellWaitIn } from './shell-wait.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 export { activityFallback, isPresent, roleLabel, sortByUrgency, STATUS_LABEL, statusLabel, waitingAgents } from './agent-status.module';
 export {

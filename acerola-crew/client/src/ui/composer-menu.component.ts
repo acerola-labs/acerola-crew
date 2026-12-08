@@ -2,8 +2,8 @@
 // (the list comes from the plugin, GET /api/messages/commands/:id): filtered while typing, arrows walk, Enter or Tab
 // complete and Esc closes. With `@`, the project files of the agent that match what follows (GET /api/messages/files/:id);
 // the chosen one goes in as `@path`. The pure rules are in ui/composer-model.module.ts.
-import { MESSAGE_MAX } from '../../../shared/messages';
-import type { Provider, SessionCommand } from '../../../shared/types';
+import { MESSAGE_MAX } from '../../../shared/messages.module';
+import type { Provider, SessionCommand } from '../../../shared/types.type';
 import type { OfficeStore } from '../net/store.component';
 import {
   applyCommand,
@@ -22,7 +22,7 @@ import {
   type CommandOption,
 } from './composer-model.module';
 import { h, setAttr, setHidden } from './dom.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What the menu needs from the composer. */
 export interface MenuHost {

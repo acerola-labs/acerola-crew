@@ -1,5 +1,5 @@
 // The title bar of the terminal window: who is shown (agent or history session), the reconnecting notice and the buttons.
-import type { AgentInfo, RecentSession } from '../../../shared/types';
+import type { AgentInfo, RecentSession } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { h, iconButton, setAttr, setHidden, setText, setTitle, setVariant } from './dom.component';
 import { formatDateTime } from './format.module';
@@ -8,7 +8,7 @@ import { roleLabel } from './model.module';
 import { providerOf } from './provider.module';
 import { sessionProjectName } from './terminal-session.util';
 import { createAccountChip, createProviderTag, updateAccountChip, updateProviderTag } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The buttons the bar hosts but other components own. */
 export interface HeadButtons {

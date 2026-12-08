@@ -11,10 +11,10 @@
 // plan, no "5h —". Without `windows` (Claude Code), 5 h and week.
 // The card state, the meters, the tooltip and the card itself live in the usage-*.ts files next to this one; this file keeps
 // the row of cards and re-exports what the rest of the app imports from here.
-import type { AccountInfo } from '../../../shared/types';
+import type { AccountInfo } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { KeyedList, h, setStyleVar } from './dom.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import { createUsageCard, updateUsageCard, type CardRefs } from './usage-card.component';
 import { usageCardAccounts } from './usage-card-state.module';
 import { usageRowFits } from './usage-row.util';

@@ -1,7 +1,7 @@
 // Small building blocks of the details drawer: titled sections and the copy button.
 import { copyText, h, iconButton, setTitle } from './dom.component';
 import { ICONS } from './icons.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 const COPIED_FEEDBACK_MS = 1_400;
 

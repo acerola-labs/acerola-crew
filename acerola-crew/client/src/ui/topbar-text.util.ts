@@ -1,7 +1,7 @@
 // Texts of the top bar that depend on the state: connection pill, "needs you" counter and shells counter.
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import type { ConnectionState } from '../net/store-events.type';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import { formatDuration, formatInt } from './format.module';
 import { shellLine, shellWaitIn } from './model.module';
 import { WAITING_HINT } from './topbar-counters.data';

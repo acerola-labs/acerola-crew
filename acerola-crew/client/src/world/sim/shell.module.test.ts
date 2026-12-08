@@ -1,6 +1,6 @@
 // Regras puras da espera de shell: estágios da escalada, giros, bocejos, teia, balão e modos.
 import { describe, expect, it } from 'vitest';
-import type { ShellJob } from '../../../../shared/types';
+import type { ShellJob } from '../../../../shared/types.type';
 import { modeFor, shouldRun } from './behavior.module';
 import {
   cobwebScale,

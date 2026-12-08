@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RecentSession } from '../../../shared/types';
+import type { RecentSession } from '../../../shared/types.type';
 import { dayLabel, filterSessions, formatSize, groupSessionsByDay } from './history.component';
 import { parseRecentSessions } from './recent-sessions.util';
 

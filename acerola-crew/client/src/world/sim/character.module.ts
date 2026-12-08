@@ -1,7 +1,7 @@
 // State of a character: position, pose, animation, step queue and visual markers.
-import type { AgentInfo } from '../../../../shared/types';
+import type { AgentInfo } from '../../../../shared/types.type';
 import type { Appearance, Dir, HeldItem, IconName, Pose } from '../../art/api.type';
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 import { FOOT_DX, FOOT_DY, TILE } from '../constants.data';
 import type { Mode } from './behavior.module';
 import type { Gathering } from '../social/gathering.module';

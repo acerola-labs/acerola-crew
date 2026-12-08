@@ -1,5 +1,5 @@
 // Shared types of the office simulation (`Sim`): effects, run mode, visit lights and the debug injections.
-import type { AgentInfo, Provider, RoomInfo } from '../../../../shared/types';
+import type { AgentInfo, Provider, RoomInfo } from '../../../../shared/types.type';
 
 /**
  * One-off visual effect the simulation asks the renderer for (drained every frame): confetti (shell finished), coins flying

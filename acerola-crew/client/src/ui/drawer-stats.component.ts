@@ -1,5 +1,5 @@
 // "Statistics" section of the agent view: a fixed key/value list (tools, tokens, cost, lines, model, branch, session...).
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { copyButton, section } from './drawer-parts.component';
 import { h, setHidden, setText, setTitle } from './dom.component';
@@ -15,7 +15,7 @@ import {
   prettyModel,
 } from './format.module';
 import { codexApprovalLabel, providerOf } from './provider.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The rows of the statistics list. */
 type StatKey =

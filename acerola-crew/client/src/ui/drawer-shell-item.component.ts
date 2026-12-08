@@ -1,10 +1,10 @@
 // One row of the "running shells" list: icon, label, elapsed time, kind badge, start time and the collapsible command.
-import type { ShellJob } from '../../../shared/types';
+import type { ShellJob } from '../../../shared/types.type';
 import { copyButton } from './drawer-parts.component';
 import { h, setAttr, setHidden, setText, setTitle, setVariant } from './dom.component';
 import { formatClock, formatDateTime, formatDuration, formatElapsed } from './format.module';
 import { shellKindLabel } from './model.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The parts of a shell row that get updated. */
 interface ShellRefs {

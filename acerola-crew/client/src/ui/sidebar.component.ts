@@ -1,7 +1,7 @@
 // Sidebar: search, filter by account and the list of rooms -> agents -> sub-agents.
 // A dismissed agent (ui/dismiss.ts) leaves the list and the room counts; at the end of the list there is how many they are and the
 // button that brings them all back.
-import type { AccountInfo } from '../../../shared/types';
+import type { AccountInfo } from '../../../shared/types.type';
 import type { UiComponent, UiContext } from './context.type';
 import { orderRooms } from './roomorder.util';
 import { h, iconButton, KeyedList, setAttr, setHidden, setText, setTitle } from './dom.component';
@@ -13,7 +13,7 @@ import { SidebarReorder } from './sidebar-drag.module';
 import { AgentNodes } from './sidebar-node.component';
 import { RoomItems } from './sidebar-room.component';
 import { createAccountChip, updateAccountChip } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What the list says when no room shows: the search found nothing, the filter hides everyone or nobody is connected. */
 function emptyMessage(input: { filtering: boolean; total: number; query: string }): string {

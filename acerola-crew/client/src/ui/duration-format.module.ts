@@ -1,6 +1,6 @@
 // Time formatting in the active language (PT-BR by default): relative times, durations, countdowns, clocks and dates.
 // Pure functions (no DOM), tested through ui/format.module.test.ts.
-import { intlLocale, tr } from '../../../shared/i18n';
+import { intlLocale, tr } from '../../../shared/i18n.module';
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;

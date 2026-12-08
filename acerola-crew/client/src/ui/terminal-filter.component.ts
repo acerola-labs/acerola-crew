@@ -1,7 +1,7 @@
 // The segmented filter of the terminal (all / prompts only / no tools): a radio group with arrow-key navigation.
 import { h, setAttr } from './dom.component';
 import { TERMINAL_FILTERS, type TerminalFilter } from './termtools.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The radio group that chooses which part of the conversation shows. */
 export class TerminalFilterBar {

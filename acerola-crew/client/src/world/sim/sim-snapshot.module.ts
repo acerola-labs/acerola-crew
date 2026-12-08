@@ -1,6 +1,6 @@
 // Reconciling a snapshot of the office with the world: rooms appear/disappear, characters are created, updated or marked as
 // missing, and the first load places everybody.
-import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/types';
+import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/types.type';
 import type { Character } from './character.module';
 import type { RoomState } from './room-state.module';
 import { modeOf, refreshShell, spawn, updateAgent } from './sim-agent.module';

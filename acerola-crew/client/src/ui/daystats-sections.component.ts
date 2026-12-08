@@ -1,7 +1,7 @@
 // "Meu dia": the sections of a day, top to bottom (highlights, legend, hours, projects, waits, accounts), or the note of an
 // empty day.
-import type { DayStatsResponse, TimedStatus } from '../../../shared/daystats';
-import { tr } from '../../../shared/i18n';
+import type { DayStatsResponse, TimedStatus } from '../../../shared/daystats.module';
+import { tr } from '../../../shared/i18n.module';
 import type { DaySectionEnv } from './daystats-env.type';
 import { hoursCard } from './daystats-hours.component';
 import { kpisSection, legendSection } from './daystats-kpis.component';

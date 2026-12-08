@@ -6,5 +6,5 @@
   },
   // Os scripts do host em TypeScript (instaladores do mod e dos hooks do Codex, publicação de versão) também são
   // verificados.
-  "include": [".", "../shared", "../scripts/install/mod-install.ts", "../scripts/install/codex-install.ts", "../scripts/release/release.ts"]
+  "include": [".", "../shared", "../scripts/install/mod-install.module.ts", "../scripts/install/codex-install.module.ts", "../scripts/release/release.util.ts"]
 }

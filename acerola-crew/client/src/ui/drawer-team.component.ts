@@ -1,6 +1,6 @@
 // Task and team sections of the agent view: the task list with progress, the subagents (or the responsible main agent)
 // and, for a Codex subagent that spawned others, its own children.
-import type { AgentInfo, TaskItem } from '../../../shared/types';
+import type { AgentInfo, TaskItem } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { section } from './drawer-parts.component';
 import { h, KeyedList, setHidden, setText } from './dom.component';
@@ -8,7 +8,7 @@ import { plural } from './format.module';
 import { subagentsOf, taskProgress } from './model.module';
 import { createAgentRow, updateAgentRow } from './rows.component';
 import { createProgress, createTaskItem, updateProgress, updateTaskItem } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** A list of agent rows that selects the agent on click. */
 function agentRowList(ctx: UiContext, container: HTMLElement): KeyedList<AgentInfo> {

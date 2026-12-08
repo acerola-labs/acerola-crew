@@ -1,5 +1,5 @@
 // Decides which bubble (if any) a character shows right now: waiting, delivery, speech, shell wait or activity.
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import type { WorldOptions } from '../api.module';
 import type { Character } from '../sim/character.module';
 import { shellAgeKey, shellBubbleAlpha, shellBubbleText, unitHash } from '../sim/shell.module';

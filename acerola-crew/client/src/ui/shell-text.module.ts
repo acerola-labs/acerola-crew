@@ -1,7 +1,7 @@
 // Texts and phases of the wait for a shell: the command kind badge, the activity line, the explanation box and the "comic
 // escalation" of the office character. Pure functions (no DOM), tested in ui/model.module.test.ts.
-import type { Activity, ShellJob } from '../../../shared/types';
-import { tr } from '../../../shared/i18n';
+import type { Activity, ShellJob } from '../../../shared/types.type';
+import { tr } from '../../../shared/i18n.module';
 import { formatElapsed } from './format.module';
 import type { ShellWait } from './shell-wait.module';
 

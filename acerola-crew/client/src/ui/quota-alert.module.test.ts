@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AccountUsage, UsageWindow } from '../../../shared/types';
+import type { AccountUsage, UsageWindow } from '../../../shared/types.type';
 import { formatResetAt } from './format.module';
 import {
   CYCLE_TOLERANCE_MS,

@@ -1,5 +1,5 @@
 // The live connection of the terminal: the SSE stream of a conversation (`init` replaces everything, `append` adds).
-import type { TerminalEntry, TerminalInit } from '../../../shared/types';
+import type { TerminalEntry, TerminalInit } from '../../../shared/types.type';
 import { ES_CLOSED } from './terminal.config';
 import { parseAppend, parseInit } from './terminal-parse.util';
 

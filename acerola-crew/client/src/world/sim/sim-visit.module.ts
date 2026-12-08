@@ -1,6 +1,6 @@
 // The Visit scene: the visitor character (arriving, walking by keyboard or click, leaving through the elevator) and the
 // building lights while visiting.
-import type { AgentInfo } from '../../../../shared/types';
+import type { AgentInfo } from '../../../../shared/types.type';
 import { RUN_SPEED, WALK_SPEED } from '../constants.data';
 import { Character } from './character.module';
 import type { Elevator } from './elevator.module';

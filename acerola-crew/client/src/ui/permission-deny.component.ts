@@ -1,8 +1,8 @@
 // Deny form of the permission card: optional (or required, on Codex) reason, "interrupt the agent" and the submit button.
-import type { PermissionDecision } from '../../../shared/types';
+import type { PermissionDecision } from '../../../shared/types.type';
 import { h, setAttr, setHidden, setTitle } from './dom.component';
 import type { PermissionOptions } from './permission-model.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 const MESSAGE_MAX = 1_000;
 

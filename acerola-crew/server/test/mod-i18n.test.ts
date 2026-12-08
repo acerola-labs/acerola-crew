@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLanguage, tr } from '../../../.claude/plugins/crew/hooks/i18n';
-import { EN } from '../../shared/locales/en';
+import { EN } from '../../shared/locales/en.data';
 
 afterEach(() => setLanguage(undefined));
 

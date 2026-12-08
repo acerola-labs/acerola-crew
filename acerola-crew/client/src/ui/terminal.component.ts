@@ -4,7 +4,7 @@
 // The footer has the status line, the agent's task list, the end-of-turn question and the message box; search, filter and
 // the copy buttons come from ui/termtools.component.ts. The DOM uses only textContent (answers go through ui/markdown.component.ts).
 // This file is the window itself; its pieces live in ui/terminal-*.ts and everything they export is re-exported here.
-import type { AgentInfo, RecentSession } from '../../../shared/types';
+import type { AgentInfo, RecentSession } from '../../../shared/types.type';
 import type { UiComponent, UiContext } from './context.type';
 import { favorites } from './favorites.component';
 import { createFavStar, favoriteSessionOf, updateFavStar } from './favstar.component';
@@ -27,7 +27,7 @@ import { sessionKey } from './terminal-session.util';
 import { terminalShortcut, type TerminalShortcut } from './terminal-shortcut.util';
 import { TerminalStream } from './terminal-stream.module';
 import type { TerminalFilter } from './termtools.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 export * from './terminal-api.module';
 

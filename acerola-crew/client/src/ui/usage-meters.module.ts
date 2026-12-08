@@ -1,7 +1,7 @@
 // The meters of a usage card: one per plan window, with the labels that come from the window duration. Pure functions (no DOM),
 // tested through ui/usage-source.test.ts.
-import { tr } from '../../../shared/i18n';
-import type { AccountInfo } from '../../../shared/types';
+import { tr } from '../../../shared/i18n.module';
+import type { AccountInfo } from '../../../shared/types.type';
 import { compactDuration, FIVE_HOURS_MS, formatDuration, usageWindowView, WEEK_MS, type UsageWindowView } from './format.module';
 
 const MINUTE_MS = 60_000;

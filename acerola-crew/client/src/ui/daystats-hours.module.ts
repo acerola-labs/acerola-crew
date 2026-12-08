@@ -1,6 +1,6 @@
 // "Meu dia": the per-hour columns and their "round" vertical axis. Pure functions (no DOM), tested through
 // ui/daystats-model.module.test.ts.
-import type { HourDayStats, StatusMs } from '../../../shared/daystats';
+import type { HourDayStats, StatusMs } from '../../../shared/daystats.module';
 import { segments, statusSummary, visibleTotal, type Segment, type Visible } from './daystats-status.module';
 
 const MINUTE_MS = 60_000;

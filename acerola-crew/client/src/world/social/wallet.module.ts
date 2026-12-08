@@ -3,7 +3,7 @@
 //
 // It lives in the browser (localStorage), per agent: each browser has its own economy (the bets are drawn in the local simulation).
 // Without localStorage (tests, blocked private window) it only lives in memory.
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import { LEDGER_MAX, loadWallets, saveWallets } from './wallet-storage.module';
 import type { LedgerEntry, StorageLike, WalletAgent, WalletEntry } from './wallet.type';
 

@@ -1,9 +1,9 @@
 // Questions form of the permission card (AskUserQuestion): option boxes and an "Other" box with free text per question.
-import { ANSWER_OTHER_MAX } from '../../../shared/answers';
-import type { AskQuestion, PermissionAnswer, PermissionRequestInfo } from '../../../shared/types';
+import { ANSWER_OTHER_MAX } from '../../../shared/answers.module';
+import type { AskQuestion, PermissionAnswer, PermissionRequestInfo } from '../../../shared/types.type';
 import { h } from './dom.component';
 import { buildAnswers, type AskChoice } from './permission-model.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** One question on the card: the option boxes and "Other" (box and text). */
 interface AskRefs {

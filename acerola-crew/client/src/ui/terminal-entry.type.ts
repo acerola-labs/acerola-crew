@@ -1,5 +1,5 @@
 // Types of the conversation shown in the terminal window.
-import type { RecentSession, TerminalEntry } from '../../../shared/types';
+import type { RecentSession, TerminalEntry } from '../../../shared/types.type';
 
 /** A tool call entry of the transcript. */
 export type ToolEntry = Extract<TerminalEntry, { kind: 'tool' }>;

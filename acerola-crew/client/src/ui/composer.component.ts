@@ -7,8 +7,8 @@
 // from here. The `/` and `@` menu lives in ui/composer-menu.component.ts, the attachments (pasted or dropped images and
 // files, one list per agent like the draft) in ui/composer-attachments.component.ts, and the delivery and its polling in
 // ui/composer-delivery.module.ts. The pure logic is in ui/composer-model.module.ts.
-import { MESSAGE_MAX } from '../../../shared/messages';
-import type { AgentInfo, Provider } from '../../../shared/types';
+import { MESSAGE_MAX } from '../../../shared/messages.module';
+import type { AgentInfo, Provider } from '../../../shared/types.type';
 import { ComposerAttachments } from './composer-attachments.component';
 import { postMessage, SendTracker } from './composer-delivery.module';
 import { ComposerDictation } from './composer-dictation.component';
@@ -18,7 +18,7 @@ import { canSend, composerMode, enterSends, isSettled, messageText, sendStatusTe
 import type { UiContext } from './context.type';
 import { h } from './dom.component';
 import { access } from '../net/access.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Where the box lives: in the agent drawer or in the terminal footer. */
 export type ComposerVariant = 'drawer' | 'terminal';

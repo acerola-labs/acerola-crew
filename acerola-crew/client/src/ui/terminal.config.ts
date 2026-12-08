@@ -1,5 +1,5 @@
 // Fixed numbers, glyphs and texts of the terminal window.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Most items kept in the DOM: the oldest leave first. */
 export const TERMINAL_DOM_LIMIT = 1500;

@@ -1,5 +1,5 @@
 // Plain-language explanation block of the permission card: risk badge, what, why and context.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import { h, setHidden, setText, setTitle } from './dom.component';
 import type { PlainView } from './permission-model.module';
 

@@ -6,7 +6,7 @@ import type { SearchRef } from './terminal-entry.type';
 import type { TerminalScroll } from './terminal-scroll.component';
 import { SEARCH_DEBOUNCE_MS } from './terminal.config';
 import { clearHits, foldQuery, globalIndex, highlightHits, refAt, searchCounter, stepMatch, type HitCounts } from './termtools.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Distance (px) from the edge of the view that a result must keep to count as visible. */
 const HIT_MARGIN_PX = 8;

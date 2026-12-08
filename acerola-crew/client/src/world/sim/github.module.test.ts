@@ -1,7 +1,7 @@
 // GitHub no escritório (mundo): efeitos das salas vindos do snapshot (relógio, expiração, troca) e a
 // comemoração dos personagens na festa. Sem DOM.
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo, OfficeSnapshot, RoomEffect, RoomInfo } from '../../../../shared/types';
+import type { AgentInfo, OfficeSnapshot, RoomEffect, RoomInfo } from '../../../../shared/types.type';
 import type { Appearance, ArtModule, RoomTheme } from '../../art/api.type';
 import { DEFAULT_WORLD_OPTIONS } from '../api.module';
 import { beaconFacing, beaconFrame, fxFade } from '../render/github-fx.component';

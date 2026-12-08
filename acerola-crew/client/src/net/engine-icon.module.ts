@@ -1,7 +1,7 @@
 // An engine's icon, stored on the server (PUT/DELETE /api/engines/:id/icon; server/storage/engine-icons.ts). The PNG goes as
 // JSON {data: base64}: the server only accepts writes with a JSON Content-Type (CSRF barrier: server/http/guard.ts).
-import { tr } from '../../../shared/i18n';
-import type { Provider } from '../../../shared/types';
+import { tr } from '../../../shared/i18n.module';
+import type { Provider } from '../../../shared/types.type';
 import { failureMessage, JSON_HEADERS, noConnectionMessage } from './http-failure.util';
 
 /** Largest icon accepted (the server checks again). */

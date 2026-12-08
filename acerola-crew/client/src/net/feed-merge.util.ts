@@ -1,5 +1,5 @@
 // Pure rules to merge feed items arriving from the server into the feed the page already holds.
-import type { FeedItem } from '../../../shared/types';
+import type { FeedItem } from '../../../shared/types.type';
 
 /** Splits incoming items into new ones and known ones whose content changed (same id; identical repeats, e.g. on reconnection, are dropped). */
 export function classifyFeed(current: readonly FeedItem[], incoming: readonly FeedItem[]): { fresh: FeedItem[]; updated: FeedItem[] } {

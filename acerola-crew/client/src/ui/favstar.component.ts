@@ -1,10 +1,10 @@
 // Star to favorite a session (drawer and terminal): toggles the same "Favorites" list as the History (favorites.component.ts).
-import type { AgentInfo, RecentSession } from '../../../shared/types';
+import type { AgentInfo, RecentSession } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { iconButton, setAttr, setHidden, setTitle } from './dom.component';
 import { agentSession, favorites, sessionKey } from './favorites.component';
 import { ICONS } from './icons.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Snapshot of the agent's session for the star (null: subagent or demo, no star). */
 export function favoriteSessionOf(ctx: UiContext, agent: AgentInfo): RecentSession | null {

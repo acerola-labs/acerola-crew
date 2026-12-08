@@ -1,8 +1,8 @@
 // Preview of the tool arguments in the permission card (command, diff, JSON, text), with the terminal's own classes.
-import type { PermissionRequestInfo } from '../../../shared/types';
+import type { PermissionRequestInfo } from '../../../shared/types.type';
 import { h, setAttr, setText } from './dom.component';
 import { diffLineKind, moreLabel, previewText, showToolInput } from './terminal.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 const PREVIEW_LINES = 12;
 

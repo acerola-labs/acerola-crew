@@ -2,15 +2,15 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { setQuiet } from '../log';
-import { EngineStore, MemoryEngineStorage } from '../model/engines';
-import { fakePng, PNG_1X1 } from '../test/png';
-import { BRAND_MAX_BYTES, BrandStore } from './brand';
-import { ENGINE_ICON_MAX_BYTES, EngineIcons } from './engine-icons';
-import { FileStore, MemoryFileRegistry } from './file-store';
-import { importBrandFiles } from './import-brand';
-import { MAX_SIDE, parsePngUpload, uploadBodyLimit } from './images';
-import { MemoryObjectStore, parseS3Config } from './object-store';
+import { setQuiet } from '../log.module';
+import { EngineStore, MemoryEngineStorage } from '../model/engines.module';
+import { fakePng, PNG_1X1 } from '../test/png.module';
+import { BRAND_MAX_BYTES, BrandStore } from './brand.module';
+import { ENGINE_ICON_MAX_BYTES, EngineIcons } from './engine-icons.module';
+import { FileStore, MemoryFileRegistry } from './file-store.module';
+import { importBrandFiles } from './import-brand.util';
+import { MAX_SIDE, parsePngUpload, uploadBodyLimit } from './images.module';
+import { MemoryObjectStore, parseS3Config } from './object-store.module';
 
 setQuiet(true);
 

@@ -3,7 +3,7 @@
 // beat modules next to social.module.ts.
 import type { Dir, HeldItem, Pose } from '../../art/api.type';
 import { hasTrait, type Bond, type Persona, type TraitId } from './persona.module';
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 
 /** The kinds of gathering. */
 export type GatherKind = 'tv' | 'videogame' | 'arcade' | 'pingpong' | 'kitchen' | 'talk' | 'rps' | 'mirror';

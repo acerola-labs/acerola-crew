@@ -1,8 +1,8 @@
 // POST /api/accounts/rename and POST /api/engines/update: the local lock, validation and the effect on the snapshot.
 import { afterEach, describe, expect, it } from 'vitest';
-import { AccountNames, MemoryAccountNameStorage } from '../accounts/names';
-import { EngineStore } from '../model/engines';
-import { closeAll, startApi } from '../test/api-harness';
+import { AccountNames, MemoryAccountNameStorage } from '../accounts/names.module';
+import { EngineStore } from '../model/engines.module';
+import { closeAll, startApi } from '../test/api-harness.util';
 
 afterEach(closeAll);
 

@@ -1,5 +1,5 @@
 // Pure text and color rules of the overlay (tool badge, wait text, lift of the head icons, rationing).
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import type { Character } from '../sim/character.module';
 import { STORM_LIFT } from '../sim/shell.module';
 import type { Sim } from '../sim/sim.module';

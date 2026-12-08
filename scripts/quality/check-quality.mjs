@@ -32,6 +32,9 @@ const EXEMPT = (quality.exempt ?? ['\\.test\\.ts$', '\\.d\\.ts$']).map((pattern)
 const LIMITS = { fileLines: 300, functionLines: 40, parameters: 4, complexity: 10, nesting: 3, ...quality.limits };
 // File kinds, as in the other Acerola projects (`<name>.<kind>.ts`): the suffix says what the file is.
 const SUFFIXES = quality.suffixes ?? ['component', 'module', 'util', 'data', 'type', 'config', 'service'];
+// Entry points whose name is fixed by something outside the code (a plugin hook path written into installed settings, the server
+// bundle entry): exempt from the suffix rule only.
+const SUFFIX_EXEMPT = (quality.suffixExempt ?? []).map((pattern) => new RegExp(pattern));
 const FILE_NAME = new RegExp('^[a-z0-9]+(-[a-z0-9]+)*\.(' + SUFFIXES.join('|') + ')\.ts$');
 const SHORT_NAMES_ALLOWED = new Set(quality.shortNames ?? ['i', 'j', 'k', 'x', 'y', 'w', 'h', 'dx', 'dy', 'cx', 'cy', 'id']);
 
@@ -168,7 +171,7 @@ export function checkSource(source, file = 'source.ts') {
   };
 
   if (basename(file) === 'index.ts') report(1, 'no-index-file');
-  else if (!FILE_NAME.test(basename(file))) report(1, 'file-suffix', undefined, basename(file));
+  else if (!FILE_NAME.test(basename(file)) && !SUFFIX_EXEMPT.some((pattern) => pattern.test(file.split(sep).join('/')))) report(1, 'file-suffix', undefined, basename(file));
   if (lines.length > LIMITS.fileLines) report(1, 'file-too-long', lines.length);
 
   let ast;

@@ -27,8 +27,8 @@ import {
   windowsHookCommand,
   type RunContext,
   type RunOptions,
-} from '../../scripts/install/codex-install';
-import { posixShell, tempDir } from './fixtures';
+} from '../../scripts/install/codex-install.module';
+import { posixShell, tempDir } from './fixtures.module';
 
 const CMD = hookCommand('/repo/crew/mod/crew-codex/hook.mjs');
 const SH = posixShell();
@@ -47,7 +47,10 @@ const ORCA = {
   description: 'Hooks de outro app',
   hooks: {
     PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'orca-hook pre', timeout: 10 }] }],
-    PermissionRequest: [{ hooks: [{ type: 'command', command: 'orca-hook perm' }] }, { matcher: 'apply_patch', hooks: [{ type: 'command', command: 'orca-hook patch' }] }],
+    PermissionRequest: [
+      { hooks: [{ type: 'command', command: 'orca-hook perm' }] },
+      { matcher: 'apply_patch', hooks: [{ type: 'command', command: 'orca-hook patch' }] },
+    ],
     Stop: [{ hooks: [{ type: 'command', command: 'orca-hook stop', async: true }] }],
     PreCompact: [{ hooks: [{ type: 'command', command: 'orca-hook compact' }] }],
   },
@@ -75,7 +78,8 @@ describe('codex-install.ts (funções puras)', () => {
     const next = p.file as typeof ORCA & { hooks: Record<string, unknown[]> };
     expect(next.description).toBe(ORCA.description);
     expect(Object.keys(next).sort()).toEqual(['description', 'hooks']);
-    for (const [event, list] of Object.entries(ORCA.hooks)) list.forEach((g, i) => expect(orcaAt(next, event, i), `${event}[${i}]`).toEqual(g));
+    for (const [event, list] of Object.entries(ORCA.hooks))
+      list.forEach((g, i) => expect(orcaAt(next, event, i), `${event}[${i}]`).toEqual(g));
     expect(next.hooks.PreCompact).toEqual(ORCA.hooks.PreCompact);
     for (const event of EVENTS) {
       const list = next.hooks[event];
@@ -84,7 +88,12 @@ describe('codex-install.ts (funções puras)', () => {
     }
     expect(p.approve.sort()).toEqual([...EVENTS].sort());
     expect(planInstall(next, CMD, 25)).toEqual({ action: 'none', message: 'já instalado' });
-    expect(installState(next, CMD, 25)).toEqual({ ok: [...EVENTS], outdated: [], missing: [], paths: ['/repo/crew/mod/crew-codex/hook.mjs'] });
+    expect(installState(next, CMD, 25)).toEqual({
+      ok: [...EVENTS],
+      outdated: [],
+      missing: [],
+      paths: ['/repo/crew/mod/crew-codex/hook.mjs'],
+    });
   });
 
   it('atualizar (outra espera, outro caminho): troca o handler NO MESMO lugar, mesmo com um grupo alheio acrescentado depois', () => {
@@ -106,7 +115,9 @@ describe('codex-install.ts (funções puras)', () => {
         if (!isOurHandler(g.hooks[0])) expect(next.hooks[event][i], `${event}[${i}]`).toEqual(g);
       });
     }
-    expect(next.hooks.PermissionRequest[2]).toEqual({ hooks: [handlerFor('PermissionRequest', hookCommand('/novo/lugar/mod/crew-codex/hook.mjs'), 60)] });
+    expect(next.hooks.PermissionRequest[2]).toEqual({
+      hooks: [handlerFor('PermissionRequest', hookCommand('/novo/lugar/mod/crew-codex/hook.mjs'), 60)],
+    });
     expect(next.hooks.PermissionRequest[3]).toEqual(later);
     expect(installState(installed, CMD, 60)).toMatchObject({ outdated: ['PermissionRequest'], missing: [] });
   });
@@ -126,17 +137,36 @@ describe('codex-install.ts (funções puras)', () => {
   });
 
   it('cópias repetidas saem; formatos desconhecidos não são tocados', () => {
-    const dup = { hooks: { Stop: [{ hooks: [handlerFor('Stop', CMD, 25)] }, { hooks: [{ type: 'command', command: 'x' }, handlerFor('Stop', CMD, 25)] }] } };
+    const dup = {
+      hooks: {
+        Stop: [{ hooks: [handlerFor('Stop', CMD, 25)] }, { hooks: [{ type: 'command', command: 'x' }, handlerFor('Stop', CMD, 25)] }],
+      },
+    };
     const p = planInstall(dup, CMD, 25);
-    expect(p.action === 'install' && (p.file.hooks as Record<string, unknown[]>).Stop).toEqual([{ hooks: [handlerFor('Stop', CMD, 25)] }, { hooks: [{ type: 'command', command: 'x' }] }]);
+    expect(p.action === 'install' && (p.file.hooks as Record<string, unknown[]>).Stop).toEqual([
+      { hooks: [handlerFor('Stop', CMD, 25)] },
+      { hooks: [{ type: 'command', command: 'x' }] },
+    ]);
     expect(planInstall({ hooks: [] }, CMD, 25).action).toBe('skip');
     expect(planInstall({ hooks: { Stop: {} } }, CMD, 25).action).toBe('skip');
     expect(planUninstall({ hooks: 'x' }).action).toBe('skip');
   });
 
   it('parseArgs', () => {
-    expect(parseArgs(['install'], {})).toEqual({ command: 'install', dryRun: false, account: undefined, port: 4747, waitS: DEFAULT_WAIT_S });
-    expect(parseArgs(['status', '--port', '4851', '--espera', '60', '--conta', '.codex', '--dry-run'], {})).toEqual({ command: 'status', dryRun: true, account: '.codex', port: 4851, waitS: 60 });
+    expect(parseArgs(['install'], {})).toEqual({
+      command: 'install',
+      dryRun: false,
+      account: undefined,
+      port: 4747,
+      waitS: DEFAULT_WAIT_S,
+    });
+    expect(parseArgs(['status', '--port', '4851', '--espera', '60', '--conta', '.codex', '--dry-run'], {})).toEqual({
+      command: 'status',
+      dryRun: true,
+      account: '.codex',
+      port: 4851,
+      waitS: 60,
+    });
     expect(parseArgs(['install'], { CREW_PORT: '4848' })).toMatchObject({ port: 4848 });
     expect(parseArgs(['--help'], {})).toBe('help');
     expect(() => parseArgs([], {})).toThrow(/install, uninstall ou status/);
@@ -153,12 +183,18 @@ describe('codex-install.ts (funções puras)', () => {
     expect(nodeMajor(undefined)).toBeUndefined();
     const versions: Record<string, string> = { login: 'v18.12.1', '/opt/homebrew/bin/node': 'v25.8.2', '/usr/local/bin/node': 'v18.12.1' };
     const probe = (bin: string | undefined) => versions[bin ?? 'login'];
-    expect(chooseNode(probe, ['/usr/local/bin/node', '/opt/homebrew/bin/node'])).toEqual({ bin: '/opt/homebrew/bin/node', login: 'v18.12.1', chosen: 'v25.8.2' });
+    expect(chooseNode(probe, ['/usr/local/bin/node', '/opt/homebrew/bin/node'])).toEqual({
+      bin: '/opt/homebrew/bin/node',
+      login: 'v18.12.1',
+      chosen: 'v25.8.2',
+    });
     versions.login = 'v22.12.0';
     expect(chooseNode(probe, ['/opt/homebrew/bin/node'])).toEqual({ login: 'v22.12.0' });
     // Nenhum 22+: `node` mesmo (o instalador avisa).
     expect(chooseNode(() => undefined, ['/x/node'])).toEqual({ login: undefined });
-    expect(hookCommand('/repo/mod/crew-codex/hook.mjs', '/opt/homebrew/bin/node')).toBe('"/opt/homebrew/bin/node" "/repo/mod/crew-codex/hook.mjs"');
+    expect(hookCommand('/repo/mod/crew-codex/hook.mjs', '/opt/homebrew/bin/node')).toBe(
+      '"/opt/homebrew/bin/node" "/repo/mod/crew-codex/hook.mjs"',
+    );
     expect(scriptPathOf('"/opt/homebrew/bin/node" "/repo/mod/crew-codex/hook.mjs"')).toBe('/repo/mod/crew-codex/hook.mjs');
   });
 
@@ -167,7 +203,9 @@ describe('codex-install.ts (funções puras)', () => {
     const win = hookCommand(script, undefined, 'win32');
     expect(win).toBe('node "C:/Users/a/crew/mod/crew-codex/hook.mjs"');
     // Com um Node escolhido (fora do PATH): "<node>" "<hook>", sem & (o instalador avisa).
-    expect(hookCommand(script, 'C:\\Program Files\\nodejs\\node.exe', 'win32')).toBe('"C:/Program Files/nodejs/node.exe" "C:/Users/a/crew/mod/crew-codex/hook.mjs"');
+    expect(hookCommand(script, 'C:\\Program Files\\nodejs\\node.exe', 'win32')).toBe(
+      '"C:/Program Files/nodejs/node.exe" "C:/Users/a/crew/mod/crew-codex/hook.mjs"',
+    );
     expect(scriptPathOf(win)).toBe('C:/Users/a/crew/mod/crew-codex/hook.mjs');
     expect(isOurHandler({ type: 'command', command: win })).toBe(true);
     // Nos outros sistemas, como antes: caminho com `\` vai entre aspas simples (shell POSIX).
@@ -186,10 +224,18 @@ describe('codex-install.ts (funções puras)', () => {
   });
 
   it('Windows: o `node` do PATH é o que o PowerShell e o cmd rodariam (1ª pasta que tiver, ordem do PATHEXT, Path/PATH)', () => {
-    const files = new Set(['relativo\\node.exe', 'C:\\Program Files\\nodejs\\node.cmd', NODE_WIN, 'C:\\shims\\node.cmd', 'C:\\velho\\node.exe']);
+    const files = new Set([
+      'relativo\\node.exe',
+      'C:\\Program Files\\nodejs\\node.cmd',
+      NODE_WIN,
+      'C:\\shims\\node.cmd',
+      'C:\\velho\\node.exe',
+    ]);
     const isFile = (p: string) => files.has(p);
     // Pasta relativa e vazia não contam; aspas em volta da pasta saem; na mesma pasta, .EXE vem antes de .CMD.
-    expect(findOnPath('node', { Path: 'relativo;;"C:\\Program Files\\nodejs";C:\\velho', PATHEXT: '.COM;.EXE;.BAT;.CMD' }, isFile)).toBe(NODE_WIN);
+    expect(findOnPath('node', { Path: 'relativo;;"C:\\Program Files\\nodejs";C:\\velho', PATHEXT: '.COM;.EXE;.BAT;.CMD' }, isFile)).toBe(
+      NODE_WIN,
+    );
     // A 1ª pasta decide, mesmo que seja um script (.cmd): é ele que o `node "<hook>"` rodaria. Sem PATHEXT: o padrão.
     expect(findOnPath('node', { PATH: 'C:\\shims;C:\\velho' }, isFile)).toBe('C:\\shims\\node.cmd');
     expect(findOnPath('node', { PATH: 'C:\\velho', PATHEXT: '.CMD' }, isFile)).toBeUndefined();
@@ -199,7 +245,12 @@ describe('codex-install.ts (funções puras)', () => {
   it('versão do Node sem shell: no Windows, o do PATH (o $SHELL do Git Bash não conta); no macOS/Linux, o do shell de login', () => {
     const files = new Set(['C:\\velho\\node.exe', NODE_WIN, 'C:\\shims\\node.cmd']);
     const isFile = (p: string) => files.has(p);
-    const out: Record<string, string> = { 'C:\\velho\\node.exe': 'v18.12.1\r\n', [NODE_WIN]: 'v24.16.0\r\n', '/bin/zsh': 'v22.12.0\n', '/bin/sh': 'v18.0.0\n' };
+    const out: Record<string, string> = {
+      'C:\\velho\\node.exe': 'v18.12.1\r\n',
+      [NODE_WIN]: 'v24.16.0\r\n',
+      '/bin/zsh': 'v22.12.0\n',
+      '/bin/sh': 'v18.0.0\n',
+    };
     const calls: string[][] = [];
     const exec = (bin: string, args: string[]): string => {
       calls.push([bin, ...args]);
@@ -209,7 +260,10 @@ describe('codex-install.ts (funções puras)', () => {
       return v;
     };
     // Rodado pelo PowerShell (sem $SHELL) ou pelo Git Bash (com): a mesma resposta.
-    for (const env of [{ PATH: `C:\\velho;C:\\Program Files\\nodejs` }, { PATH: `C:\\velho;C:\\Program Files\\nodejs`, SHELL: '/usr/bin/bash' }]) {
+    for (const env of [
+      { PATH: `C:\\velho;C:\\Program Files\\nodejs` },
+      { PATH: `C:\\velho;C:\\Program Files\\nodejs`, SHELL: '/usr/bin/bash' },
+    ]) {
       calls.length = 0;
       const probe = createNodeProbe({ platform: 'win32', env, exec, isFile });
       expect(probe(undefined)).toBe('v18.12.1');
@@ -220,7 +274,9 @@ describe('codex-install.ts (funções puras)', () => {
       ]);
     }
     // node.cmd na frente do PATH: sem shell não dá para conferir a versão (o chooseNode cai noutro Node 22+).
-    expect(createNodeProbe({ platform: 'win32', env: { PATH: 'C:\\shims;C:\\Program Files\\nodejs' }, exec, isFile })(undefined)).toBeUndefined();
+    expect(
+      createNodeProbe({ platform: 'win32', env: { PATH: 'C:\\shims;C:\\Program Files\\nodejs' }, exec, isFile })(undefined),
+    ).toBeUndefined();
     expect(createNodeProbe({ platform: 'win32', env: { PATH: 'C:\\nada' }, exec, isFile })(undefined)).toBeUndefined();
     calls.length = 0;
     expect(createNodeProbe({ platform: 'darwin', env: { SHELL: '/bin/zsh' }, exec, isFile })(undefined)).toBe('v22.12.0');
@@ -242,7 +298,11 @@ describe('codex-install.ts (funções puras)', () => {
         // Cópia na frente do handler de outro app, no mesmo grupo: tirá-la mudaria o índice dele.
         PreToolUse: [{ hooks: [h('PreToolUse')] }, { matcher: 'Bash', hooks: [copy('PreToolUse'), other('pre')] }],
         // Cópias depois de tudo que é de outro app (fim de um grupo misto, último grupo): saem.
-        SessionStart: [{ hooks: [h('SessionStart')] }, { hooks: [other('start'), copy('SessionStart')] }, { hooks: [copy('SessionStart')] }],
+        SessionStart: [
+          { hooks: [h('SessionStart')] },
+          { hooks: [other('start'), copy('SessionStart')] },
+          { hooks: [copy('SessionStart')] },
+        ],
       },
     };
     const p = planInstall(file, CMD, 25);
@@ -306,10 +366,25 @@ describe('codex-install.ts (arquivos, HOME falso)', () => {
   afterEach(() => tmp.cleanup());
 
   /** `ctx` troca a plataforma (padrão: linux, para o resultado não depender de onde a suíte roda) e o Node dos hooks. */
-  const exec = (command: RunOptions['command'], extra: Partial<RunOptions> = {}, env: NodeJS.ProcessEnv = {}, health?: object, ctx: Partial<RunContext> = {}) =>
+  const exec = (
+    command: RunOptions['command'],
+    extra: Partial<RunOptions> = {},
+    env: NodeJS.ProcessEnv = {},
+    health?: object,
+    ctx: Partial<RunContext> = {},
+  ) =>
     run(
       { command, dryRun: false, port: 4747, waitS: DEFAULT_WAIT_S, ...extra },
-      { env: { HOME: home, ...env }, home, now: new Date(2026, 9, 9, 9, 30, 0), hookPath: HOOK_SCRIPT, out: (l) => out.push(l), health: async () => health, platform: 'linux', ...ctx },
+      {
+        env: { HOME: home, ...env },
+        home,
+        now: new Date(2026, 9, 9, 9, 30, 0),
+        hookPath: HOOK_SCRIPT,
+        out: (l) => out.push(l),
+        health: async () => health,
+        platform: 'linux',
+        ...ctx,
+      },
     );
   const read = (acc: string) => JSON.parse(readFileSync(join(home, acc, 'hooks.json'), 'utf8'));
   const cmd = hookCommand(HOOK_SCRIPT);
@@ -325,7 +400,10 @@ describe('codex-install.ts (arquivos, HOME falso)', () => {
     expect(discoverCodexHomes({ CODEX_HOME: extra }, home).dirs).toEqual([join(home, '.codex'), join(home, '.codex-trabalho')]);
     mkdirSync(join(extra, 'thread-writer-locks'));
     expect(discoverCodexHomes({ CODEX_HOME: extra }, home).dirs).toEqual([extra, join(home, '.codex'), join(home, '.codex-trabalho')]);
-    expect(discoverCodexHomes({ CREW_CODEX_DIRS: `${extra}, ~/.claude, /nao/existe` }, home)).toEqual({ dirs: [extra], refused: [join(home, '.claude')] });
+    expect(discoverCodexHomes({ CREW_CODEX_DIRS: `${extra}, ~/.claude, /nao/existe` }, home)).toEqual({
+      dirs: [extra],
+      refused: [join(home, '.claude')],
+    });
   });
 
   it('install: backup, grupos alheios intactos, config.toml intocado, ~/.crew/codex-hook.json gravado; de novo = nada a fazer', async () => {
@@ -384,7 +462,9 @@ describe('codex-install.ts (arquivos, HOME falso)', () => {
     expect(await exec('install')).toBe(0);
     out = [];
     expect(await exec('install', { account: '.codex', waitS: 60 })).toBe(0);
-    expect(out.join('\n')).toContain('! .codex-trabalho: o Crew está lá com outra espera; rode npm run codex:install sem --conta para alinhar.');
+    expect(out.join('\n')).toContain(
+      '! .codex-trabalho: o Crew está lá com outra espera; rode npm run codex:install sem --conta para alinhar.',
+    );
     out = [];
     expect(await exec('install', { waitS: 60 })).toBe(0);
     expect(out.join('\n')).not.toContain('outra espera');
@@ -413,7 +493,11 @@ describe('codex-install.ts (arquivos, HOME falso)', () => {
   });
 
   it('Windows com o node do PATH velho (ou um node.cmd): outro Node 22+ entre aspas, sem &, com aviso; o status concorda', async () => {
-    const old: Partial<RunContext> = { platform: 'win32', nodeProbe: versions({ PATH: 'v18.12.1', [NODE_WIN]: 'v24.16.0' }), nodeCandidates: [NODE_WIN] };
+    const old: Partial<RunContext> = {
+      platform: 'win32',
+      nodeProbe: versions({ PATH: 'v18.12.1', [NODE_WIN]: 'v24.16.0' }),
+      nodeCandidates: [NODE_WIN],
+    };
     expect(await exec('install', {}, {}, undefined, old)).toBe(0);
     expect(installed('.codex')).toBe(`"C:/Program Files/nodejs/node.exe" "${slash(HOOK_SCRIPT)}"`);
     let text = out.join('\n');
@@ -428,7 +512,13 @@ describe('codex-install.ts (arquivos, HOME falso)', () => {
 
     // node do PATH que não responde (ausente ou .cmd) e nenhum outro 22+: o comando curto, com aviso.
     out = [];
-    expect(await exec('install', { account: '.codex-trabalho' }, {}, undefined, { platform: 'win32', nodeProbe: () => undefined, nodeCandidates: [NODE_WIN] })).toBe(0);
+    expect(
+      await exec('install', { account: '.codex-trabalho' }, {}, undefined, {
+        platform: 'win32',
+        nodeProbe: () => undefined,
+        nodeCandidates: [NODE_WIN],
+      }),
+    ).toBe(0);
     expect(installed('.codex-trabalho')).toBe(winCmd);
     expect(out.join('\n')).toContain('não existe ou não respondeu e não achei um Node 22+');
 
@@ -469,7 +559,11 @@ describe('codex-install.ts (arquivos, HOME falso)', () => {
     const warning = /tem \$, crase ou %/;
     const win: Partial<RunContext> = { platform: 'win32', nodeProbe: versions({ PATH: 'v24.16.0' }) };
     const before = readFileSync(join(home, '.codex', 'hooks.json'), 'utf8');
-    for (const hookPath of ['C:\\Users\\a$b\\crew\\mod\\crew-codex\\hook.mjs', 'C:\\Users\\a`b\\crew\\mod\\crew-codex\\hook.mjs', 'C:\\Users\\50%\\crew\\mod\\crew-codex\\hook.mjs']) {
+    for (const hookPath of [
+      'C:\\Users\\a$b\\crew\\mod\\crew-codex\\hook.mjs',
+      'C:\\Users\\a`b\\crew\\mod\\crew-codex\\hook.mjs',
+      'C:\\Users\\50%\\crew\\mod\\crew-codex\\hook.mjs',
+    ]) {
       out = [];
       expect(await exec('install', {}, {}, undefined, { ...win, hookPath }), hookPath).toBe(1);
       expect(out.join('\n'), hookPath).toMatch(warning);
@@ -537,7 +631,13 @@ describe('codex-install.ts (arquivos, HOME falso)', () => {
     await exec('install', { port: 1 });
     const command: string = read('.codex').hooks.PermissionRequest.at(-1).hooks[0].command;
     for (const event of ['PreToolUse', 'PermissionRequest']) {
-      const input = JSON.stringify({ session_id: '0199b0c0-1234-7abc-8def-0123456789ab', hook_event_name: event, cwd: '/p', tool_name: 'Bash', tool_input: { command: 'ls' } });
+      const input = JSON.stringify({
+        session_id: '0199b0c0-1234-7abc-8def-0123456789ab',
+        hook_event_name: event,
+        cwd: '/p',
+        tool_name: 'Bash',
+        tool_input: { command: 'ls' },
+      });
       const t0 = Date.now();
       const r = spawnSync(SH!, ['-c', command], { input, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: home }, timeout: 10_000 });
       expect(r.status, event).toBe(0);
@@ -546,40 +646,63 @@ describe('codex-install.ts (arquivos, HOME falso)', () => {
     }
   });
 
-  const hookInput = JSON.stringify({ session_id: '0199b0c0-1234-7abc-8def-0123456789ab', hook_event_name: 'PreToolUse', cwd: '/p', tool_name: 'Bash', tool_input: { command: 'ls' } });
+  const hookInput = JSON.stringify({
+    session_id: '0199b0c0-1234-7abc-8def-0123456789ab',
+    hook_event_name: 'PreToolUse',
+    cwd: '/p',
+    tool_name: 'Bash',
+    tool_input: { command: 'ls' },
+  });
 
-  it.skipIf(!SH)('o comando do Windows (node "<hook com />") também roda no sh: sai com 0 e sem saída', async () => {
-    await exec('install', { port: 1 }, {}, undefined, { platform: 'win32', nodeProbe: versions({ PATH: 'v24.16.0' }) });
-    expect(installed('.codex')).toBe(winCmd);
-    const r = spawnSync(SH!, ['-c', winCmd], { input: hookInput, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: home }, timeout: 10_000 });
-    expect(r.status).toBe(0);
-    expect(r.stdout).toBe('');
-  }, 30_000);
-
-  it.skipIf(process.platform !== 'win32')('Windows: o comando gravado roda de verdade no PowerShell (-NoProfile -Command) e no cmd (/C): sai com 0 e sem saída', async () => {
-    await exec('install', { port: 1 }, {}, undefined, { platform: 'win32', nodeProbe: versions({ PATH: 'v24.16.0' }) });
-    const short = installed('.codex');
-    expect(short).toBe(winCmd);
-    // Node do PATH velho: o comando fica "<node>" "<hook>", sem &. O PowerShell não roda um caminho entre aspas no começo, então só o `node "<hook>"` é executado aqui.
-    await exec('install', { port: 1, account: '.codex-trabalho' }, {}, undefined, { platform: 'win32', nodeProbe: versions({ [process.execPath]: 'v24.16.0' }), nodeCandidates: [process.execPath] });
-    expect(installed('.codex-trabalho')).toBe(`"${slash(process.execPath)}" "${slash(HOOK_SCRIPT)}"`);
-    // O Codex usa o pwsh.exe; sem ele (Windows sem PowerShell 7), o powershell.exe 5.1 se comporta igual aqui.
-    const ps = findOnPath('pwsh', process.env) ?? findOnPath('powershell', process.env);
-    expect(ps).toBeDefined();
-    // HOME falso: o hook lê a porta 1 do ~/.crew/codex-hook.json falso (nunca o Crew de verdade).
-    const env = { PATH: process.env.PATH, PATHEXT: process.env.PATHEXT, SystemRoot: process.env.SystemRoot, HOME: home };
-    const runs: Array<[string, string[], boolean]> = [
-      [ps!, ['-NoProfile', '-Command', short], false],
-      // Sem shell configurado, o Codex roda `%COMSPEC% /C "<comando>"`.
-      [process.env.ComSpec ?? 'cmd.exe', ['/C', `"${short}"`], true],
-    ];
-    for (const [bin, args, verbatim] of runs) {
-      const t0 = Date.now();
-      const r = spawnSync(bin, args, { input: hookInput, encoding: 'utf8', env, timeout: 30_000, windowsVerbatimArguments: verbatim });
-      expect(r.status, `${bin} ${args.join(' ')}: ${r.stderr}`).toBe(0);
+  it.skipIf(!SH)(
+    'o comando do Windows (node "<hook com />") também roda no sh: sai com 0 e sem saída',
+    async () => {
+      await exec('install', { port: 1 }, {}, undefined, { platform: 'win32', nodeProbe: versions({ PATH: 'v24.16.0' }) });
+      expect(installed('.codex')).toBe(winCmd);
+      const r = spawnSync(SH!, ['-c', winCmd], {
+        input: hookInput,
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, HOME: home },
+        timeout: 10_000,
+      });
+      expect(r.status).toBe(0);
       expect(r.stdout).toBe('');
-      expect(Date.now() - t0).toBeLessThan(10_000);
-    }
-    // Dois processos (o PowerShell sobe devagar com a máquina carregada): mais que os 5 s padrão do Vitest.
-  }, 60_000);
+    },
+    30_000,
+  );
+
+  it.skipIf(process.platform !== 'win32')(
+    'Windows: o comando gravado roda de verdade no PowerShell (-NoProfile -Command) e no cmd (/C): sai com 0 e sem saída',
+    async () => {
+      await exec('install', { port: 1 }, {}, undefined, { platform: 'win32', nodeProbe: versions({ PATH: 'v24.16.0' }) });
+      const short = installed('.codex');
+      expect(short).toBe(winCmd);
+      // Node do PATH velho: o comando fica "<node>" "<hook>", sem &. O PowerShell não roda um caminho entre aspas no começo, então só o `node "<hook>"` é executado aqui.
+      await exec('install', { port: 1, account: '.codex-trabalho' }, {}, undefined, {
+        platform: 'win32',
+        nodeProbe: versions({ [process.execPath]: 'v24.16.0' }),
+        nodeCandidates: [process.execPath],
+      });
+      expect(installed('.codex-trabalho')).toBe(`"${slash(process.execPath)}" "${slash(HOOK_SCRIPT)}"`);
+      // O Codex usa o pwsh.exe; sem ele (Windows sem PowerShell 7), o powershell.exe 5.1 se comporta igual aqui.
+      const ps = findOnPath('pwsh', process.env) ?? findOnPath('powershell', process.env);
+      expect(ps).toBeDefined();
+      // HOME falso: o hook lê a porta 1 do ~/.crew/codex-hook.json falso (nunca o Crew de verdade).
+      const env = { PATH: process.env.PATH, PATHEXT: process.env.PATHEXT, SystemRoot: process.env.SystemRoot, HOME: home };
+      const runs: Array<[string, string[], boolean]> = [
+        [ps!, ['-NoProfile', '-Command', short], false],
+        // Sem shell configurado, o Codex roda `%COMSPEC% /C "<comando>"`.
+        [process.env.ComSpec ?? 'cmd.exe', ['/C', `"${short}"`], true],
+      ];
+      for (const [bin, args, verbatim] of runs) {
+        const t0 = Date.now();
+        const r = spawnSync(bin, args, { input: hookInput, encoding: 'utf8', env, timeout: 30_000, windowsVerbatimArguments: verbatim });
+        expect(r.status, `${bin} ${args.join(' ')}: ${r.stderr}`).toBe(0);
+        expect(r.stdout).toBe('');
+        expect(Date.now() - t0).toBeLessThan(10_000);
+      }
+      // Dois processos (o PowerShell sobe devagar com a máquina carregada): mais que os 5 s padrão do Vitest.
+    },
+    60_000,
+  );
 });

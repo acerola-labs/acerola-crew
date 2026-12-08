@@ -1,7 +1,7 @@
 // Grouping of the snapshot into rooms -> agents -> subagents, with the text search and the account filter. Pure functions
 // (no DOM), tested in ui/model.module.test.ts.
-import type { AccountInfo, AgentInfo, OfficeSnapshot, RoomInfo } from '../../../shared/types';
-import { engineName } from '../../../shared/engines';
+import type { AccountInfo, AgentInfo, OfficeSnapshot, RoomInfo } from '../../../shared/types.type';
+import { engineName } from '../../../shared/engines.module';
 import { byArrival, roleLabel, sortByUrgency, STATUS_LABEL } from './agent-status.module';
 import { normalizeSearch } from './format.module';
 import { aggregateTasks, type TaskProgress } from './task-progress.util';

@@ -1,5 +1,5 @@
 // Character styles saved by the user (GET/POST /api/styles, DELETE /api/styles/:id; server/model/styles.ts).
-import type { AppearanceParts } from '../../../shared/appearance';
+import type { AppearanceParts } from '../../../shared/appearance.module';
 import { failureMessage, JSON_HEADERS, noConnectionMessage } from './http-failure.util';
 
 /** A character style the user saved: look, seed and the chosen appearance parts. */

@@ -7,9 +7,9 @@ import type {
   PermissionDecision,
   PermissionRequestInfo,
   SessionCommand,
-} from '../../../shared/types';
-import type { AppearanceParts } from '../../../shared/appearance';
-import { tr } from '../../../shared/i18n';
+} from '../../../shared/types.type';
+import type { AppearanceParts } from '../../../shared/appearance.module';
+import { tr } from '../../../shared/i18n.module';
 import { JSON_HEADERS, noConnectionMessage } from './http-failure.util';
 
 /** HTTP status of a successfully created resource. */

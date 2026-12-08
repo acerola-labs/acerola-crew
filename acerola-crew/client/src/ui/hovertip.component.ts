@@ -1,5 +1,5 @@
 // Floating tip of the character under the cursor: follows the character frame by frame.
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import type { UiComponent, UiContext } from './context.type';
 import { h, setHidden, setText, setVariant } from './dom.component';
 import { formatDuration } from './format.module';
@@ -16,7 +16,7 @@ import {
   updateShellActivityLine,
   updateStatusDot,
 } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Distance kept from the window edges. */
 const EDGE_MARGIN_PX = 8;

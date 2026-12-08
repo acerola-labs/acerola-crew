@@ -1,9 +1,9 @@
 // Client entry point: first the dictionary of the active language (only it goes to the browser), then the app
 // (client/src/app.component.ts), because several modules call tr() while loading. If the dictionary fails to load, the UI stays in Portuguese.
-import { getLocale, registerDictionary, type Locale } from '../../shared/i18n';
+import { getLocale, registerDictionary, type Locale } from '../../shared/i18n.module';
 
 const DICTIONARY_LOADERS: Partial<Record<Locale, () => Promise<Readonly<Record<string, string>>>>> = {
-  en: () => import('../../shared/locales/en').then((module) => module.EN),
+  en: () => import('../../shared/locales/en.data').then((module) => module.EN),
 };
 
 /** Keeps the CSS variable --kb equal to the height the on-screen keyboard covers at the bottom of the page. */

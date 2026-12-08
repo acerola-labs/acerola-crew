@@ -1,7 +1,7 @@
 // "Meu dia": the status vocabulary of the panel and the stacked-bar arithmetic shared by every chart. Pure functions (no DOM),
 // tested through ui/daystats-model.module.test.ts.
-import { TIMED_STATUSES, type StatusMs, type TimedStatus } from '../../../shared/daystats';
-import { tr } from '../../../shared/i18n';
+import { TIMED_STATUSES, type StatusMs, type TimedStatus } from '../../../shared/daystats.module';
+import { tr } from '../../../shared/i18n.module';
 
 const SECOND_MS = 1_000;
 const MINUTE_MS = 60_000;

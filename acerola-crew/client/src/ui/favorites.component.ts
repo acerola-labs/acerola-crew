@@ -1,7 +1,7 @@
 // Favorite sessions: browser storage, shared by the History popover and the drawer (agent and room star). The pure model
 // lives in favorites-model.module.ts. Whoever draws subscribes to changes with favorites.subscribe; another tab
 // announces through the `storage` event.
-import type { RecentSession } from '../../../shared/types';
+import type { RecentSession } from '../../../shared/types.type';
 import { parseFavorites, sessionKey, toggleFavorite } from './favorites-model.module';
 
 export { agentSession, MAX_FAVORITES, parseFavorites, sessionKey, splitFavorites, toggleFavorite } from './favorites-model.module';

@@ -4,7 +4,7 @@
 import type { UiComponent, UiContext } from './context.type';
 import type { DayPanel } from './daystats.component';
 import { iconButton } from './dom.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Columns of a chart in pixels (the same stroke as the other top bar icons). */
 const DAY_ICON =

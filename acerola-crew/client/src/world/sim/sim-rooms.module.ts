@@ -1,6 +1,6 @@
 // Life of the rooms: creating them, advancing construction/dismantling, closing the gaps between rooms by moving the farthest
 // one in (leaving a ghost behind) and keeping each room's summary (accounts, kanban board).
-import type { AgentStatus, RoomInfo } from '../../../../shared/types';
+import type { AgentStatus, RoomInfo } from '../../../../shared/types.type';
 import { COMPACT_DELAY_MS, DISMANTLE_DELAY_MS } from '../constants.data';
 import { inRect } from '../layout/geometry.util';
 import { layoutProjectRoom } from '../layout/room.util';

@@ -3,14 +3,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PARTY_MS } from '../../shared/github';
-import type { Notice, RoomInfo } from '../../shared/types';
-import { AccountsService } from '../accounts/service';
-import { setQuiet } from '../log';
-import { NameStore } from '../model/names';
-import { Office } from '../model/office';
-import { appendLines, L, tempDir, writeLines } from '../test/fixtures';
-import { ClaudeWatcher, encodeCwd } from './watcher';
+import { PARTY_MS } from '../../shared/github.module';
+import type { Notice, RoomInfo } from '../../shared/types.type';
+import { AccountsService } from '../accounts/service.module';
+import { setQuiet } from '../log.module';
+import { NameStore } from '../model/names.module';
+import { Office } from '../model/office.module';
+import { appendLines, LineFixtures, tempDir, writeLines } from '../test/fixtures.module';
+import { ClaudeWatcher, encodeCwd } from './watcher.module';
 
 setQuiet(true);
 
@@ -69,8 +69,8 @@ function setup() {
 type Ctx = ReturnType<typeof setup>;
 
 const prCreate = (id: string, n: number, at: number) => [
-  L.assistant([L.tool(id, 'Bash', { command: 'gh pr create --fill', description: 'Abrir o PR' })], { at }),
-  L.result(id, `https://github.com/acme/loja/pull/${n}`, { at }),
+  LineFixtures.assistant([LineFixtures.tool(id, 'Bash', { command: 'gh pr create --fill', description: 'Abrir o PR' })], { at }),
+  LineFixtures.result(id, `https://github.com/acme/loja/pull/${n}`, { at }),
 ];
 
 describe('GitHub no escritório (watcher + office)', () => {
@@ -84,7 +84,7 @@ describe('GitHub no escritório (watcher + office)', () => {
   });
 
   function boot(lines: string[]): string {
-    writeLines(c.transcript('sess-a'), [L.prompt('Abre o PR', { at: c.now() - 5_000 }), ...lines]);
+    writeLines(c.transcript('sess-a'), [LineFixtures.prompt('Abre o PR', { at: c.now() - 5_000 }), ...lines]);
     c.openSession(100, 'sess-a');
     c.watcher.boot();
     c.notices.push(...c.office.commit().notices);
@@ -102,8 +102,8 @@ describe('GitHub no escritório (watcher + office)', () => {
   it('ao vivo: PR mergeado vira aviso, atividade e festa por ~12 s', () => {
     const id = boot([]);
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('m1', 'Bash', { command: 'gh pr merge 12 --squash --delete-branch' })], { at: c.now() }),
-      L.result('m1', 'Updating 1a2b3c4..5d6e7f8\nFast-forward', { at: c.now() }),
+      LineFixtures.assistant([LineFixtures.tool('m1', 'Bash', { command: 'gh pr merge 12 --squash --delete-branch' })], { at: c.now() }),
+      LineFixtures.result('m1', 'Updating 1a2b3c4..5d6e7f8\nFast-forward', { at: c.now() }),
     ]);
     c.poll();
     expect(c.notices.map((n) => n.text)).toContainEqual(expect.stringMatching(/^🎉 .+ mergeou o PR #12 em loja$/));
@@ -118,8 +118,8 @@ describe('GitHub no escritório (watcher + office)', () => {
     const id = boot([]);
     const fail = 'Exit code 1\nX feat/x CI · 55\nTriggered via push about 1 minute ago';
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('w1', 'Bash', { command: 'gh run watch 55 --exit-status' })], { at: c.now() }),
-      L.result('w1', fail, { at: c.now(), error: true }),
+      LineFixtures.assistant([LineFixtures.tool('w1', 'Bash', { command: 'gh run watch 55 --exit-status' })], { at: c.now() }),
+      LineFixtures.result('w1', fail, { at: c.now(), error: true }),
     ]);
     c.poll();
     expect(c.room()?.effect).toMatchObject({ kind: 'alarm', text: 'CI falhou (feat/x)', agentId: id });
@@ -127,8 +127,8 @@ describe('GitHub no escritório (watcher + office)', () => {
     // o mesmo vermelho visto de novo logo depois (gh run view): sem aviso repetido, alarme segue
     c.advance(20_000);
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('v1', 'Bash', { command: 'gh run view 55' })], { at: c.now() }),
-      L.result('v1', 'X feat/x CI · 55', { at: c.now() }),
+      LineFixtures.assistant([LineFixtures.tool('v1', 'Bash', { command: 'gh run view 55' })], { at: c.now() }),
+      LineFixtures.result('v1', 'X feat/x CI · 55', { at: c.now() }),
     ]);
     c.poll();
     expect(c.notices.filter((n) => n.text.startsWith('🚨'))).toHaveLength(1);
@@ -136,8 +136,8 @@ describe('GitHub no escritório (watcher + office)', () => {
     c.poll();
     expect(c.room()?.effect?.kind).toBe('alarm');
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('w2', 'Bash', { command: 'gh run watch 56 --exit-status' })], { at: c.now() }),
-      L.result('w2', '✓ feat/x CI · 56\nTriggered via push about 2 minutes ago', { at: c.now() }),
+      LineFixtures.assistant([LineFixtures.tool('w2', 'Bash', { command: 'gh run watch 56 --exit-status' })], { at: c.now() }),
+      LineFixtures.result('w2', '✓ feat/x CI · 56\nTriggered via push about 2 minutes ago', { at: c.now() }),
     ]);
     c.poll();
     expect(c.room()?.effect).toMatchObject({ kind: 'party', text: 'CI verde de novo!' });
@@ -155,8 +155,8 @@ describe('GitHub no escritório (watcher + office)', () => {
   it('push só avisa (sem efeito na sala)', () => {
     boot([]);
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('p1', 'Bash', { command: 'git push origin main' })], { at: c.now() }),
-      L.result('p1', 'To github.com:acme/loja.git\n   1a2b3c4..5d6e7f8  main -> main', { at: c.now() }),
+      LineFixtures.assistant([LineFixtures.tool('p1', 'Bash', { command: 'git push origin main' })], { at: c.now() }),
+      LineFixtures.result('p1', 'To github.com:acme/loja.git\n   1a2b3c4..5d6e7f8  main -> main', { at: c.now() }),
     ]);
     c.poll();
     expect(c.notices.map((n) => n.text)).toContainEqual(expect.stringMatching(/^🚀 .+ enviou commits para main em loja$/));
@@ -165,7 +165,7 @@ describe('GitHub no escritório (watcher + office)', () => {
 
   it('subagente novo que abre um PR: festa, com ele como responsável', () => {
     boot([]);
-    c.subFile('sess-a', 'abc123', [L.prompt('Abrir o PR', { at: c.now(), agentId: 'abc123' }), ...prCreate('s1', 31, c.now())]);
+    c.subFile('sess-a', 'abc123', [LineFixtures.prompt('Abrir o PR', { at: c.now(), agentId: 'abc123' }), ...prCreate('s1', 31, c.now())]);
     c.poll();
     expect(c.room()?.effect).toMatchObject({ kind: 'party', text: 'PR #31 aberto!', agentId: 'sess-a:abc123' });
   });

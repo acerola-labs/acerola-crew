@@ -73,6 +73,10 @@
 			"cx",
 			"cy",
 			"id"
+		],
+		"suffixExempt": [
+			"/\\.claude/plugins/[^/]+/hooks/[^/]+\\.ts$",
+			"/acerola-crew/server/main\\.ts$"
 		]
 	}
 }

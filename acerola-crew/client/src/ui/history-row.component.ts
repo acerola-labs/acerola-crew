@@ -1,5 +1,5 @@
 // One row of the session history: the session button, the favorite star and the button that copies the resume command.
-import type { AccountInfo, RecentSession } from '../../../shared/types';
+import type { AccountInfo, RecentSession } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { copyText, h, iconButton, setAttr, setTitle } from './dom.component';
 import { favorites, sessionKey } from './favorites.component';
@@ -10,8 +10,8 @@ import { isCodex } from './provider.module';
 import { resumeCommand } from './resume.util';
 import { sessionProjectName } from './terminal.component';
 import { createAccountChip, updateAccountChip } from './widgets.component';
-import { engineName } from '../../../shared/engines';
-import { tr } from '../../../shared/i18n';
+import { engineName } from '../../../shared/engines.module';
+import { tr } from '../../../shared/i18n.module';
 
 /** How long the copy button shows "copied" before going back to normal. */
 const COPY_FEEDBACK_MS = 1_400;

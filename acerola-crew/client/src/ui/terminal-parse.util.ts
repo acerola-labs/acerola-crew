@@ -1,5 +1,5 @@
 // Reading the stream of the terminal: URLs of the endpoints and validation of what arrives.
-import type { TerminalEntry, TerminalInit } from '../../../shared/types';
+import type { TerminalEntry, TerminalInit } from '../../../shared/types.type';
 
 type RawEntry = Record<string, unknown>;
 

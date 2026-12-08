@@ -1,11 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setQuiet } from '../log';
-import { tempDir } from '../test/fixtures';
-import { accountIds, codexDirsRefused, discoverClaudeDirs, discoverObservedClaudeDirs, detectAccounts, isClaudeDir, isCodexHome, parseClaudeAliases, shortcutsByDir } from './detect';
-import { AccountsService } from './service';
-import { rollover, STALE_AFTER_MS, usageFromCache, usageFromWindows, UsageStore } from './usage';
+import { setQuiet } from '../log.module';
+import { tempDir } from '../test/fixtures.module';
+import { accountIds, codexDirsRefused, discoverClaudeDirs, discoverObservedClaudeDirs, detectAccounts, isClaudeDir, isCodexHome, parseClaudeAliases, shortcutsByDir } from './detect.module';
+import { AccountsService } from './service.module';
+import { rollover, STALE_AFTER_MS, usageFromCache, usageFromWindows, UsageStore } from './usage.module';
 
 setQuiet(true);
 

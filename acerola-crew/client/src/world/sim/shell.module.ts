@@ -6,9 +6,9 @@
 // - 10-25 min ('cobweb'):   cobweb in the corner (grows to 2x after 20 min) and yawns;
 // - > 25 min  ('nap'):      naps on the desk, covered in cobwebs.
 // Always: hourglass flipping above the head, monitor on 'progress' and a bubble "⏳ <label> · <time>".
-import type { Activity, AgentStatus, ShellJob } from '../../../../shared/types';
+import type { Activity, AgentStatus, ShellJob } from '../../../../shared/types.type';
 import type { Dir, IconName } from '../../art/api.type';
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 
 /** Stage of the waiting gag, from relaxed to asleep. */
 export type ShellStage = 'popcorn' | 'restless' | 'cobweb' | 'nap';

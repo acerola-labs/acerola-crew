@@ -1,8 +1,8 @@
 // The tooltip of a usage card: account details, the plan windows, where the numbers came from and, when they are not live,
 // the steps to turn live usage on.
-import { engineName } from '../../../shared/engines';
-import { tr } from '../../../shared/i18n';
-import type { AccountInfo } from '../../../shared/types';
+import { engineName } from '../../../shared/engines.module';
+import { tr } from '../../../shared/i18n.module';
+import type { AccountInfo } from '../../../shared/types.type';
 import { h, setHidden, setText } from './dom.component';
 import { relativeTime, usageWindowView, WEEK_MS } from './format.module';
 import { cardState, codexUsageNote, hasWindows, sourceLabel, type CardState } from './usage-card-state.module';

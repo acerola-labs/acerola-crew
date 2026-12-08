@@ -1,10 +1,10 @@
 // Character editor, pure part (no DOM): when the drawer offers editing, how the parts are grouped, the Portuguese labels
 // and what goes to the server in `parts`. The interface lives in character-editor.component.ts.
-import { PART_KEYS, type AppearanceParts, type PartKey } from '../../../shared/appearance';
-import { isDemoId } from '../../../shared/timeline';
-import type { AgentInfo } from '../../../shared/types';
+import { PART_KEYS, type AppearanceParts, type PartKey } from '../../../shared/appearance.module';
+import { isDemoId } from '../../../shared/timeline.module';
+import type { AgentInfo } from '../../../shared/types.type';
 import type { Appearance } from '../art/api.type';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The facts about the page and the agent that decide whether the character can be edited. */
 export interface EditGate {

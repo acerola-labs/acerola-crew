@@ -2,8 +2,8 @@
 // is not set (see .config/docker/compose.dev.yml); CI always sets it. It also enforces the rule that every database
 // object is documented: a table or column added without a COMMENT fails here.
 import { describe, expect, it } from 'vitest';
-import { runMigrations } from './migrate';
-import { adminUrl, throwawayDatabase } from './test-database';
+import { runMigrations } from './migrate.util';
+import { adminUrl, throwawayDatabase } from './test-database.module';
 
 describe.skipIf(!adminUrl)('database', () => {
   const database = throwawayDatabase();

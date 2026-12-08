@@ -1,9 +1,9 @@
 // The status line at the bottom of the terminal window: what the agent is doing, imitating Claude Code.
-import type { AgentInfo, AgentStatus, Provider, TaskItem } from '../../../shared/types';
+import type { AgentInfo, AgentStatus, Provider, TaskItem } from '../../../shared/types.type';
 import { shellWaitIn } from './model.module';
 import { CODEX_SPINNER, SPINNER } from './terminal.config';
 import type { TerminalFooter, TerminalFooterKind } from './terminal-entry.type';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Glyph of the footer states that do not animate. */
 const STILL_GLYPHS: Record<Exclude<TerminalFooterKind, 'working'>, string> = { waiting: '✋', shell: '⏳', idle: '○', ended: '■' };

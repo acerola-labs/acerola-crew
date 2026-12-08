@@ -1,7 +1,7 @@
 // Texts of the permission card that depend on the request (title, tooltips, queue line). Pure: no DOM.
-import type { PermissionRequestInfo } from '../../../shared/types';
+import type { PermissionRequestInfo } from '../../../shared/types.type';
 import { formatClock } from './format.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The request facts that decide the card's wording. */
 export interface LabelContext {

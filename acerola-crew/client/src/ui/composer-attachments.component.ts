@@ -4,7 +4,7 @@ import { acceptFiles, fileBadge } from './composer-model.module';
 import { h, iconButton } from './dom.component';
 import { ICONS } from './icons.module';
 import { formatBytes } from './spawn.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** An attachment waiting to be sent: the file, the thumbnail (image) and its row in the list. */
 export interface PendingFile {

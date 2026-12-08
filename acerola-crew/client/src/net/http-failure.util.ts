@@ -1,5 +1,5 @@
 // What the user is told when a call to the Crew server fails. Shared by the styles and engine-icon clients.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Message shown when the request never reached the server (offline, server down). */
 export function noConnectionMessage(): string {

@@ -4,7 +4,7 @@ import type { UiContext } from './context.type';
 import { focusPermission, nextPermissionAgent } from './permission.component';
 import { TERMINAL_UNAVAILABLE_HINT } from './terminal.component';
 import type { UiRuntime } from './ui-runtime.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What a shortcut needs to act. */
 interface KeyContext {

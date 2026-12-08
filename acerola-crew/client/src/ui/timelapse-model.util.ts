@@ -1,8 +1,8 @@
 // Pure rules of the timelapse player (ui/timelapse.component.ts): the speeds, the labels of days and hours, and the hour
 // marks of the ruler. Tested in ui/timelapse.component.test.ts.
-import { dayStart, shiftDay } from '../../../shared/timeline';
+import { dayStart, shiftDay } from '../../../shared/timeline.module';
 import { formatClock } from './format.module';
-import { intlLocale, tr } from '../../../shared/i18n';
+import { intlLocale, tr } from '../../../shared/i18n.module';
 
 /** Playback speeds: seconds of the recorded day per second of real time. */
 export const SPEEDS = [60, 180, 600] as const;

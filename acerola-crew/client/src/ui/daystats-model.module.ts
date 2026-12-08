@@ -2,8 +2,8 @@
 // the API (shared/daystats.ts) and return what the screen draws: highlights, stacked bars with a common scale, per-hour
 // columns with a "round" axis, the share of each account, the ranking of waits and the labels. The pieces live in their own
 // modules and are re-exported here; this file keeps the day picker, the URLs and the refresh rules.
-import { totalMs, type DayStats, type StatsSource } from '../../../shared/daystats';
-import { intlLocale, tr } from '../../../shared/i18n';
+import { totalMs, type DayStats, type StatsSource } from '../../../shared/daystats.module';
+import { intlLocale, tr } from '../../../shared/i18n.module';
 
 export { highlights, type Highlights } from './daystats-highlights.module';
 export { axisLabel, hourColumns, niceAxis, type AxisScale, type HourColumn } from './daystats-hours.module';

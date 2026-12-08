@@ -1,5 +1,5 @@
 // Top bar: brand, connection, counters, per-account usage and control buttons.
-import type { OfficeSnapshot } from '../../../shared/types';
+import type { OfficeSnapshot } from '../../../shared/types.type';
 import { access } from '../net/access.module';
 import type { SpawnPanel } from './spawn.component';
 import type { UiComponent, UiContext } from './context.type';
@@ -22,7 +22,7 @@ import { connectionLabel, connectionTitle, shellsCounterTexts, waitingCounterTit
 import { UsageCards } from './usage.component';
 import { VersionChip } from './version.component';
 import { wordmark } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The top bar of the UI. */
 export class TopBar implements UiComponent {
