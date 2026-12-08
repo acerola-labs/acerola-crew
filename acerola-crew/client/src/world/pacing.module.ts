@@ -1,34 +1,49 @@
-// Ritmo do laço do escritório: 60 qps só quando a câmera se mexe ou há entrada; 30 (15 sem foco) quando algo anda
-// na tela; sem movimento ou com a economia de energia, 10 (5 sem foco).
-// Puro (sem DOM): testado em pacing.test.ts.
+// Office loop pacing: 60 fps only when the camera moves or there is input; 30 (15 unfocused) when something moves
+// on screen; with no motion or with power saving, 10 (5 unfocused).
+// Pure (no DOM): tested in pacing.module.test.ts.
 
-/** Algo andando na tela (personagem, montagem de sala, partículas), janela com foco. */
+/** Something moving on screen (character, room assembly, particles), window focused. */
 export const IDLE_FPS = 30;
-/** Algo andando na tela, janela sem foco (ex.: num segundo monitor). */
+/** Something moving on screen, window not focused (e.g. on a second monitor). */
 export const UNFOCUSED_FPS = 15;
-/** Nada andando na tela, ou economia de energia; janela com foco (digitar troca de pose a cada 120 ms). */
+/** Nothing moving on screen, or power saving; window focused (typing swaps pose every 120 ms). */
 export const STILL_FPS = 10;
-/** Nada andando na tela, ou economia de energia; janela sem foco. */
+/** Nothing moving on screen, or power saving; window not focused. */
 export const STILL_UNFOCUSED_FPS = 5;
-/** Por quanto tempo depois de uma entrada (mouse, roda, toque, teclado) o laço segue no ritmo do monitor. */
+/** How long after an input (mouse, wheel, touch, keyboard) the loop keeps the monitor's pace. */
 export const ACTIVE_GRACE_MS = 1000;
 
-/**
- * Limite de quadros por segundo (0 = o do monitor). `uiCap` é o limite pedido pela interface (`setFrameCap`, ex.: 30
- * com o terminal aberto); `active` = câmera em movimento, entrada recente ou timelapse; `powerSave` = preferência
- * "Economia de energia"; `motion` = o último quadro desenhou algo andando (personagem andando/correndo, sala em
- * montagem, partículas, pingue-pongue).
- */
-export function frameCapFor(s: { uiCap: number; active: boolean; focused: boolean; powerSave: boolean; motion: boolean }): number {
-  if (s.active) return s.uiCap;
-  const still = s.powerSave || !s.motion;
-  const idle = still ? (s.focused ? STILL_FPS : STILL_UNFOCUSED_FPS) : s.focused ? IDLE_FPS : UNFOCUSED_FPS;
-  return s.uiCap > 0 ? Math.min(s.uiCap, idle) : idle;
+/** Inputs that decide the frame cap. */
+export interface FrameCapState {
+  /** Cap requested by the UI (`setFrameCap`, e.g. 30 with the terminal open); 0 = none. */
+  uiCap: number;
+  /** Camera moving, recent input or timelapse. */
+  active: boolean;
+  /** Window has focus. */
+  focused: boolean;
+  /** "Power saving" preference. */
+  powerSave: boolean;
+  /** The last frame drew something moving (walking/running character, room assembly, particles, ping-pong). */
+  motion: boolean;
+}
+
+/** Frame rate for a window state that is not active, given whether motion is still on screen. */
+function relaxedFps(state: FrameCapState): number {
+  const still = state.powerSave || !state.motion;
+  if (still) return state.focused ? STILL_FPS : STILL_UNFOCUSED_FPS;
+  return state.focused ? IDLE_FPS : UNFOCUSED_FPS;
+}
+
+/** Frames-per-second limit (0 = the monitor's own). */
+export function frameCapFor(state: FrameCapState): number {
+  if (state.active) return state.uiCap;
+  const idle = relaxedFps(state);
+  return state.uiCap > 0 ? Math.min(state.uiCap, idle) : idle;
 }
 
 /**
- * Abaixo de 30 qps o laço dorme num setTimeout em vez de pular quadros do requestAnimationFrame: o rAF acorda a
- * página 60 vezes por segundo mesmo sem desenhar (medido: ~8% de CPU a 1 qps).
+ * Below 30 fps the loop sleeps in a setTimeout instead of skipping requestAnimationFrame frames: rAF wakes the
+ * page 60 times per second even without drawing (measured: ~8% CPU at 1 fps).
  */
 export function sleepsBetweenFrames(cap: number): boolean {
   return cap > 0 && cap < IDLE_FPS;

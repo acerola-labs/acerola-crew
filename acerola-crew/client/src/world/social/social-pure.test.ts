@@ -98,7 +98,13 @@ describe('carteira', () => {
     const sub = { id: 's1', name: 'Rui', kind: 'sub' as const, tasks: [] };
     expect(w.ensure(sub, T0).created).toBe(true);
     expect(w.coins('s1')).toBe(START_COINS.sub);
-    const done = { ...ana, tasks: [{ id: '1', title: 'Login', status: 'completed' }, { id: '2', title: 'Testes', status: 'pending' }] };
+    const done = {
+      ...ana,
+      tasks: [
+        { id: '1', title: 'Login', status: 'completed' },
+        { id: '2', title: 'Testes', status: 'pending' },
+      ],
+    };
     expect(w.ensure(done, T0).created).toBe(true);
     expect(w.coins('ana')).toBe(START_COINS.main + TASK_REWARD);
     expect(w.payTasks(done, T0)).toBe(0);
@@ -147,7 +153,6 @@ describe('carteira', () => {
     expect(new Wallets(st).get('velho')).toBeUndefined();
     expect(new Wallets({ getItem: () => '{lixo', setItem: () => undefined }).coins('ana')).toBe(0);
   });
-
 });
 
 describe('regras das rodas', () => {
@@ -184,7 +189,7 @@ describe('regras das rodas', () => {
     expect(kindWeight('tv', persona(['series']))).toBeGreaterThan(kindWeight('tv', persona(['calma'])));
     expect(kindWeight('rps', persona(['apostas']))).toBeGreaterThan(kindWeight('kitchen', persona(['apostas'])));
     let seq = 0;
-    const rng = () => ((seq = (seq * 9301 + 49297) % 233280) / 233280);
+    const rng = () => (seq = (seq * 9301 + 49297) % 233280) / 233280;
     const counts: Record<string, number> = {};
     for (let i = 0; i < 400; i++) {
       const k = pickKind(rng, persona(['games']), { videogame: true, kitchen: true, talk: true });

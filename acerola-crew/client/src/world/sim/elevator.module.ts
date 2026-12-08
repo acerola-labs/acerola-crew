@@ -1,18 +1,24 @@
-// Elevadores da recepção: portas animadas (estados 0..4) que abrem enquanto alguém entra/sai.
+// Reception elevators: animated doors (states 0..4) that open while someone gets in or out.
 
-/** Velocidade da porta: estados por segundo (0 -> 4 em ~0,45 s). */
+/** Door speed: states per second (0 -> 4 in about 0.45 s). */
 const DOOR_SPEED = 9;
-/** Tempo que a porta fica aberta depois do último uso. */
+/** How long the door stays open after the last use. */
 const HOLD_MS = 650;
-/** Intervalo entre pessoas saindo do mesmo elevador. */
+/** Interval between people coming out of the same elevator. */
 export const ELEVATOR_STAGGER_MS = 520;
+/** Fully closed and fully open door states. */
+const DOOR_CLOSED = 0;
+const DOOR_OPEN = 4;
+/** The door counts as open from this state on (almost fully open). */
+const OPEN_THRESHOLD = 3.95;
 
+/** One elevator of the reception: its door animation, who is using it and the queue of arrivals. */
 export class Elevator {
-  /** Abertura contínua da porta, 0 (fechada) .. 4 (aberta). */
-  door = 0;
+  /** Continuous door opening, 0 (closed) .. 4 (open). */
+  door = DOOR_CLOSED;
   private holdUntil = 0;
   private users = new Set<string>();
-  /** Próximo instante livre para alguém surgir (fila de chegada). */
+  /** Next free instant for someone to appear (arrival queue). */
   nextAppearAt = 0;
 
   constructor(
@@ -33,28 +39,28 @@ export class Elevator {
   }
 
   get isOpen(): boolean {
-    return this.door >= 3.95;
+    return this.door >= OPEN_THRESHOLD;
   }
 
   get state(): number {
-    return Math.max(0, Math.min(4, Math.round(this.door)));
+    return Math.max(DOOR_CLOSED, Math.min(DOOR_OPEN, Math.round(this.door)));
   }
 
-  update(dt: number, now: number): void {
-    const want = this.users.size > 0 || now < this.holdUntil;
-    this.door = Math.max(0, Math.min(4, this.door + (want ? 1 : -1) * DOOR_SPEED * dt));
+  update(deltaSeconds: number, now: number): void {
+    const wantOpen = this.users.size > 0 || now < this.holdUntil;
+    this.door = Math.max(DOOR_CLOSED, Math.min(DOOR_OPEN, this.door + (wantOpen ? 1 : -1) * DOOR_SPEED * deltaSeconds));
   }
 
-  /** Reserva um horário para surgir dentro do elevador (escalonando chegadas simultâneas). */
+  /** Reserves a time to appear inside the elevator (staggering simultaneous arrivals). */
   reserveAppear(now: number): number {
-    const at = Math.max(now, this.nextAppearAt);
-    this.nextAppearAt = at + ELEVATOR_STAGGER_MS;
-    return at;
+    const startAt = Math.max(now, this.nextAppearAt);
+    this.nextAppearAt = startAt + ELEVATOR_STAGGER_MS;
+    return startAt;
   }
 
   reset(): void {
     this.users.clear();
-    this.door = 0;
+    this.door = DOOR_CLOSED;
     this.holdUntil = 0;
     this.nextAppearAt = 0;
   }

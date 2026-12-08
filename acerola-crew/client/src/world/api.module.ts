@@ -1,171 +1,185 @@
-// CONTRATO do mundo (canvas do escritório) consumido pela UI (client/src/ui/**).
-// Implementação: client/src/world/create-world.module.ts -> createWorld().
-// Regra: mudanças aqui devem ser ADITIVAS.
+// CONTRACT of the world (the office canvas) consumed by the UI (client/src/ui/**).
+// Implementation: client/src/world/create-world.module.ts -> createWorld().
+// Rule: changes here must be ADDITIVE.
 
+/** What is selected in the world: an agent, a room or nothing. */
 export type Selection = { type: 'agent'; id: string } | { type: 'room'; id: string } | null;
 
+/** The user-facing options of the world; the UI changes them through `setOptions`. */
 export interface WorldOptions {
-  /** Mostrar etiquetas com os nomes dos personagens. */
+  /** Show labels with the characters' names. */
   showNames: boolean;
-  /** Balões de atividade: todos, só importantes (precisa de você, selecionado, mudanças recentes) ou nenhum. */
+  /** Activity bubbles: all, only the important ones (needs you, selected, recent changes) or none. */
   bubbles: 'all' | 'important' | 'none';
-  /** Frequência de passeios pelo escritório quando os agentes estão ociosos. */
+  /** How often idle agents wander around the office. */
   liveliness: 'calm' | 'normal' | 'lively';
-  /** Câmera acompanha o agente selecionado. */
+  /** The camera follows the selected agent. */
   followSelected: boolean;
-  /** Ciclo dia/noite pela hora local (janelas, iluminação). */
+  /** Day/night cycle by local time (windows, lighting). */
   dayNight: boolean;
-  /** (Opcional, aditivo) Ciclo dia/noite: automático, sempre dia ou sempre noite. Vale sobre `dayNight`. */
+  /** (Optional, additive) Day/night cycle: automatic, always day or always night. Takes precedence over `dayNight`. */
   daylight?: DaylightMode;
-  /** Tema visual: automático (segue o calendário; ver seasonalThemeFor), nenhum, Natal ou Halloween. */
+  /** Visual theme: automatic (follows the calendar; see seasonalThemeFor), none, Christmas or Halloween. */
   theme?: OfficeTheme;
   /**
-   * (Opcional, aditivo) Economia de energia: o cenário é desenhado em densidade 1 e ampliado; nomes e balões continuam
-   * na densidade da tela. Bem menos CPU em telas de densidade 2–3.
+   * (Optional, additive) Power save: the scene is drawn at density 1 and enlarged; names and bubbles stay at the screen's
+   * density. Much less CPU on screens of density 2-3.
    */
   powerSave?: boolean;
 }
 
-/** Núcleo do prédio: completo (recepção, banheiros, copa e lounge) ou compacto (recepção e um lounge com copa). */
+/** Building core: full (reception, restrooms, cafe and lounge) or compact (reception and a lounge with a cafe). */
 export type CoreLayout = 'full' | 'compact';
 
-/** Tema que o renderer desenha: o escritório original ('none') ou um dos sazonais. */
+/** Theme the renderer draws: the original office ('none') or one of the seasonal ones. */
 export type SeasonalTheme = 'none' | 'christmas' | 'halloween';
+/** Theme the user picks: automatic (by the calendar) or a fixed one. */
 export type OfficeTheme = 'auto' | SeasonalTheme;
 
+/** Month indexes (0-based) the automatic theme cares about. */
+const OCTOBER = 9;
+const NOVEMBER = 10;
+const DECEMBER = 11;
+/** Last day of December that is still Christmas. */
+const LAST_CHRISTMAS_DAY = 26;
+
 /**
- * Tema desenhado numa data (hora local). No automático: Halloween de 1º a 31 de outubro, Natal de 1º de novembro a
- * 26 de dezembro e, no resto do ano, o escritório original.
+ * Theme drawn on a date (local time). In automatic: Halloween from October 1st to 31st, Christmas from November 1st to
+ * December 26th and, the rest of the year, the original office.
  */
 export function seasonalThemeFor(theme: OfficeTheme | undefined, date: Date): SeasonalTheme {
   if (theme && theme !== 'auto') return theme;
   const month = date.getMonth();
-  if (month === 9) return 'halloween';
-  if (month === 10 || (month === 11 && date.getDate() <= 26)) return 'christmas';
+  if (month === OCTOBER) return 'halloween';
+  if (month === NOVEMBER || (month === DECEMBER && date.getDate() <= LAST_CHRISTMAS_DAY)) return 'christmas';
   return 'none';
 }
 
-/** Ciclo dia/noite: segue a hora local, ou fixa o dia ou a noite. */
+/** Day/night cycle: follows local time, or pins day or night. */
 export type DaylightMode = 'auto' | 'day' | 'night';
 
-/** Sons do ambiente que o mundo sugere (quem toca, e se toca, é a UI). */
+/** Ambient sounds the world suggests (who plays them, and whether they play, is up to the UI). */
 export type SoundCueKind = 'keys' | 'elevator' | 'pingpong' | 'table' | 'arcade';
 
+/** One ambient sound the world asks the UI to play. */
 export interface SoundCue {
   kind: SoundCueKind;
-  /** 0..1: proximidade (zoom, fora da tela...). */
+  /** 0..1: proximity (zoom, off screen...). */
   gain: number;
-  /** -1 (esquerda) .. 1 (direita): posição na tela. */
+  /** -1 (left) .. 1 (right): position on the screen. */
   pan: number;
-  /** Teclado: quantas teclas na rajada. */
+  /** Keyboard: how many keys in the burst. */
   count?: number;
 }
 
+/** What the UI can ask of the world and listen to; the optional members are additive extensions. */
 export interface WorldApi {
-  /** Seleciona (ou limpa) um agente/sala. `focus` move a câmera até ele. */
-  select(sel: Selection, opts?: { focus?: boolean }): void;
+  /** Selects (or clears) an agent/room. `focus` moves the camera to it. */
+  select(selection: Selection, options?: { focus?: boolean }): void;
   getSelection(): Selection;
-  /** Disparado quando a seleção muda (por clique no canvas ou por select()). */
-  onSelect(cb: (sel: Selection) => void): () => void;
-  /** Agente sob o cursor (para tooltips da UI). */
-  onHover(cb: (agentId: string | null) => void): () => void;
-  focusAgent(id: string, opts?: { follow?: boolean }): void;
+  /** Fired when the selection changes (by a click on the canvas or by select()). */
+  onSelect(callback: (selection: Selection) => void): () => void;
+  /** Agent under the cursor (for UI tooltips). */
+  onHover(callback: (agentId: string | null) => void): () => void;
+  focusAgent(id: string, options?: { follow?: boolean }): void;
   focusRoom(id: string): void;
-  /** Enquadra o prédio inteiro. */
+  /** Frames the whole building. */
   overview(): void;
   zoomBy(factor: number): void;
   getOptions(): WorldOptions;
-  setOptions(o: Partial<WorldOptions>): void;
-  /** Posição na tela (CSS px, relativo à viewport) logo acima da cabeça do personagem, ou null se não visível. */
+  setOptions(options: Partial<WorldOptions>): void;
+  /** Screen position (CSS px, relative to the viewport) right above the character's head, or null when not visible. */
   screenPositionOf(agentId: string): { x: number; y: number } | null;
   /**
-   * (Opcional, aditivo) Área da tela coberta por painéis da UI, em px CSS. O mundo passa a enquadrar
-   * (visão geral) e centralizar (focusAgent/focusRoom/seguir) dentro da área livre.
+   * (Optional, additive) Screen area covered by UI panels, in CSS px. The world frames (overview) and centers
+   * (focusAgent/focusRoom/follow) inside the free area.
    */
   setViewInsets?(insets: Partial<ViewInsets>): void;
   /**
-   * (Opcional, aditivo) Vida social de um agente presente no escritório: personalidade, carteira de
-   * moedinhas, amizades/rivalidades com quem está lá agora e a roda de que participa. null se não está.
+   * (Optional, additive) Social life of an agent present in the office: personality, coin wallet, friendships/rivalries with
+   * whoever is there now and the circle they take part in. null if not there.
    */
   social?(agentId: string): AgentSocial | null;
   /**
-   * (Opcional, aditivo) Agentes dispensados pelo usuário (ui/dismiss.ts): o personagem sai pelo elevador, como quem
-   * encerra a sessão, e some. Com todos os agentes de uma sala dispensados, ela apaga a luz e some junto. Só muda o
-   * que esta página desenha: a sessão continua aberta e o servidor continua contando com ela.
+   * (Optional, additive) Agents dismissed by the user (ui/dismiss.ts): the character leaves through the elevator, like
+   * someone ending the session, and disappears. With all of a room's agents dismissed, it turns off the light and goes
+   * away too. It only changes what this page draws: the session stays open and the server still counts on it.
    */
   setDismissed?(agentIds: readonly string[]): void;
-  /** (Opcional, aditivo) Botão direito numa sala do escritório: id da sala e o ponto do clique (px da janela). */
-  onRoomContextMenu?(cb: (roomId: string, at: { x: number; y: number }) => void): () => void;
-  /** (Opcional, aditivo) Acontecimentos sociais (partidas e apostas) para o feed. */
-  onSocialEvent?(cb: (e: SocialEvent) => void): () => void;
+  /** (Optional, additive) Right click on an office room: the room id and the click point (window px). */
+  onRoomContextMenu?(callback: (roomId: string, at: { x: number; y: number }) => void): () => void;
+  /** (Optional, additive) Social happenings (matches and bets) for the feed. */
+  onSocialEvent?(callback: (event: SocialEvent) => void): () => void;
   /**
-   * (Opcional, aditivo) Timelapse: com `p`, o mundo passa a desenhar o dia reproduzido (relógio e fator de
-   * animação de `p`); `null` volta ao vivo. Cada chamada recomeça o mundo do zero (ninguém anda até a mesa:
-   * todos já aparecem no lugar), então chame ao entrar, ao pular para outro ponto e ao sair; o próximo
-   * snapshot do store é aplicado como carga inicial.
+   * (Optional, additive) Timelapse: with `playback`, the world draws the replayed day (its clock and animation factor);
+   * `null` goes back to live. Each call restarts the world from scratch (nobody walks to the desk: everyone already
+   * appears in place), so call it on entering, on jumping to another point and on leaving; the next store snapshot is
+   * applied as the initial load.
    */
-  setPlayback?(p: WorldPlayback | null): void;
+  setPlayback?(playback: WorldPlayback | null): void;
   /**
-   * (Opcional, aditivo) Cidade dos projetos: com `root`, o escritório mostra só as salas daquele projeto (os worktrees
-   * inclusos; ver shared/projects.ts); null volta a mostrar todas. Recomeça o mundo, como setPlayback.
+   * (Optional, additive) Project city: with `root`, the office shows only that project's rooms (worktrees included; see
+   * shared/projects.ts); null goes back to showing all of them. Restarts the world, like setPlayback.
    */
   setProject?(root: string | null): void;
   getProject?(): string | null;
-  /** (Opcional, aditivo) Sons do ambiente: teclado de quem trabalha à vista, elevador, rodas. */
-  onSound?(cb: (cue: SoundCue) => void): () => void;
+  /** (Optional, additive) Ambient sounds: keyboard of whoever works in sight, elevator, circles. */
+  onSound?(callback: (cue: SoundCue) => void): () => void;
   /**
-   * (Opcional, aditivo) Escritório fora da tela (a cena da cidade está aberta): para o desenho e o teclado da
-   * câmera; ao voltar, a simulação avança o tempo que passou (como com a aba em segundo plano).
+   * (Optional, additive) Office off screen (the city scene is open): stops drawing and the camera keyboard; on return, the
+   * simulation advances the time that passed (as with the tab in the background).
    */
   setSuspended?(suspended: boolean): void;
   /**
-   * (Opcional, aditivo) Limite de quadros por segundo do desenho (0 = sem limite). Com o terminal aberto em janela o
-   * escritório continua à vista, mas a 30 qps gasta cerca de metade da CPU.
+   * (Optional, additive) Frames-per-second cap of the drawing (0 = no cap). With the terminal open in a window the office
+   * stays in sight, but at 30 fps it uses about half the CPU.
    */
   setFrameCap?(fps: number): void;
+  /** Stops the world and frees everything it holds. */
   destroy(): void;
 }
 
-/** Relógios do timelapse (ver world/playback.ts). */
+/** Clocks of the timelapse (see world/playback.ts). */
 export interface WorldPlayback {
-  /** Instante reproduzido (epoch ms): hora do céu, da iluminação e do relógio de parede. */
+  /** Replayed instant (epoch ms): the sky's, the lighting's and the wall clock's time. */
   clock(): number;
-  /** Fator de animação (1 = tempo real; 0 = pausado). */
+  /** Animation factor (1 = real time; 0 = paused). */
   scale(): number;
 }
 
+/** Social life of an agent in the office: traits, coins, bonds and what they are doing. */
 export interface AgentSocial {
   traits: { emoji: string; label: string; desc: string }[];
-  /** Bordão ("Tá pago!"). */
+  /** Catchphrase (a short saying of the character). */
   catchphrase: string;
-  /** Saldo de moedinhas (🪙). */
+  /** Coin balance (🪙). */
   coins: number;
-  /** Quanto já ganhou trabalhando (saldo inicial + tarefas + pedidos + entregas). */
+  /** How much they have earned working (initial balance + tasks + orders + deliveries). */
   earned: number;
   wins: number;
   losses: number;
-  /** Colegas presentes com quem tem amizade ou rivalidade; `record` = [vitórias, derrotas] contra ele. */
+  /** Present colleagues they have a friendship or rivalry with; `record` = [wins, losses] against them. */
   bonds: { id: string; name: string; kind: 'amizade' | 'rivalidade'; record: [number, number] | null }[];
-  /** O que está fazendo numa roda agora ("📺 Vendo futebol na TV com Rafaela"), ou null. */
+  /** What they are doing in a circle right now ("📺 Watching football on TV with Rafaela"), or null. */
   doing: string | null;
-  /** Extrato: movimentações mais recentes primeiro. */
+  /** Statement: most recent movements first. */
   ledger: { at: number; delta: number; icon: string; text: string }[];
 }
 
-/** Partida/aposta resolvida (vira uma linha do feed). */
+/** A resolved match/bet (becomes a line of the feed). */
 export interface SocialEvent {
   id: string;
   at: number;
   icon: string;
-  /** Protagonista (quem venceu). */
+  /** Protagonist (who won). */
   agentId: string;
-  /** Texto sem o nome do protagonista: "ganhou 🪙10 de Caio no jokenpô". */
+  /** Text without the protagonist's name: "won 🪙10 from Caio at rock-paper-scissors". */
   text: string;
-  /** Onde aconteceu ("Lounge", "Copa"...). */
+  /** Where it happened ("Lounge", "Copa"...). */
   place: string;
 }
 
-/** Margens da viewport cobertas pela UI (px CSS). */
+/** Viewport margins covered by the UI (CSS px). */
 export interface ViewInsets {
   top: number;
   right: number;
@@ -173,6 +187,7 @@ export interface ViewInsets {
   left: number;
 }
 
+/** The options the world starts with. */
 export const DEFAULT_WORLD_OPTIONS: WorldOptions = {
   showNames: true,
   bubbles: 'important',

@@ -108,12 +108,7 @@ describe('passeios', () => {
 });
 
 describe('assentos e reservas', () => {
-  const spots: SpotDef[] = [
-    spot('d0', 'desk', { rank: 0 }),
-    spot('d1', 'desk', { rank: 1 }),
-    spot('s0', 'stool'),
-    spot('p0', 'stand'),
-  ];
+  const spots: SpotDef[] = [spot('d0', 'desk', { rank: 0 }), spot('d1', 'desk', { rank: 1 }), spot('s0', 'stool'), spot('p0', 'stand')];
 
   it('principal e subagente pegam a primeira mesa livre; sem mesa, banqueta; depois em pé', () => {
     const reg = new SpotRegistry();
@@ -172,7 +167,15 @@ describe('salas, luz e elevador', () => {
   });
 
   it('sala em repouso fica à meia-luz (monitores acesos) e volta ao normal com alguém trabalhando', () => {
-    const room = new RoomState({ id: 'r', name: 'r', path: '', slot: 0, seed: 1, createdAt: 0 } as RoomInfo, {} as RoomTheme, {} as AreaLayout, 'ready', 0, true, 0);
+    const room = new RoomState(
+      { id: 'r', name: 'r', path: '', slot: 0, seed: 1, createdAt: 0 } as RoomInfo,
+      {} as RoomTheme,
+      {} as AreaLayout,
+      'ready',
+      0,
+      true,
+      0,
+    );
     expect(room.light(0)).toBe(1);
     room.setActivity('rest', 1000);
     expect(room.light(1000)).toBe(1);

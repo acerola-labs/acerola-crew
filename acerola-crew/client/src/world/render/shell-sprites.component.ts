@@ -1,172 +1,127 @@
-// Sprites pequenos da espera de shell desenhados pelo próprio mundo: o selo "×N" da ampulheta e
-// versões de reserva dos ícones novos (ampulheta, teia, chuva) — usadas só se o módulo de arte
-// ainda não os tiver. Gerados uma vez (canvas em cache), nunca por frame.
+// Small shell-wait sprites drawn by the world itself: the "xN" badge on the hourglass and fallback versions of the new icons
+// (hourglass, cobweb, rain) used only while the art module does not have them yet. Generated once (cached canvas), never per frame.
 import type { IconName, Sprite } from '../../art/api.type';
+import {
+  BADGE_BACKGROUND,
+  BADGE_EDGE,
+  BADGE_FOREGROUND,
+  BADGE_GLYPHS,
+  ICON_OUTLINE,
+  ICON_TEMPLATES,
+  type IconTemplate,
+} from './shell-sprites.data';
 
-/** Glifos 3x5 (linhas de 3 bits) para o selo. */
-const GLYPHS: Readonly<Record<string, readonly string[]>> = {
-  '×': ['000', '101', '010', '101', '000'],
-  '+': ['000', '010', '111', '010', '000'],
-  '0': ['111', '101', '101', '101', '111'],
-  '1': ['010', '110', '010', '010', '111'],
-  '2': ['110', '001', '010', '100', '111'],
-  '3': ['110', '001', '010', '001', '110'],
-  '4': ['101', '101', '111', '001', '001'],
-  '5': ['111', '100', '110', '001', '110'],
-  '6': ['011', '100', '111', '101', '111'],
-  '7': ['111', '001', '010', '010', '010'],
-  '8': ['111', '101', '111', '101', '111'],
-  '9': ['111', '101', '111', '001', '110'],
-};
-
-const BADGE_BG = '#2b3346';
-const BADGE_EDGE = '#151a26';
-const BADGE_FG = '#ffe08a';
+/** Glyph size and spacing of the badge digits, in px. */
+const GLYPH_WIDTH = 3;
+const GLYPH_HEIGHT = 5;
+const GLYPH_ADVANCE = GLYPH_WIDTH + 1;
+/** Badge padding and height, in px. */
+const BADGE_PADDING = 2;
+const BADGE_HEIGHT = 9;
+/** Largest count the badge shows exactly; above it the text reads "x9+". */
+const BADGE_MAX_COUNT = 9;
 
 const badges = new Map<number, Sprite>();
 
-function canvas(w: number, h: number): { c: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d')!;
+/** A fresh canvas with pixel-art (non-smoothed) drawing. */
+function createCanvas(width: number, height: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  return { c, ctx };
+  return { canvas, ctx };
 }
 
-/** Texto do selo: "×2" … "×9", "×9+" acima disso. */
-export function badgeText(n: number): string {
-  return n > 9 ? '×9+' : `×${Math.max(0, Math.floor(n))}`;
+/** Badge text: "x2" ... "x9", "x9+" above that. */
+export function badgeText(count: number): string {
+  return count > BADGE_MAX_COUNT ? '×9+' : `×${Math.max(0, Math.floor(count))}`;
+}
+
+/** Paints the dark rounded pill that holds the badge digits. */
+function paintBadgePill(ctx: CanvasRenderingContext2D, width: number): void {
+  ctx.fillStyle = BADGE_EDGE;
+  ctx.fillRect(1, 0, width - 2, BADGE_HEIGHT);
+  ctx.fillRect(0, 1, width, BADGE_HEIGHT - 2);
+  ctx.fillStyle = BADGE_BACKGROUND;
+  ctx.fillRect(1, 1, width - 2, BADGE_HEIGHT - 2);
+}
+
+/** Paints one glyph (rows of '0'/'1') with its top-left corner at column `left`. */
+function paintGlyph(ctx: CanvasRenderingContext2D, rows: readonly string[], left: number): void {
+  for (let row = 0; row < GLYPH_HEIGHT; row++) {
+    for (let column = 0; column < GLYPH_WIDTH; column++)
+      if (rows[row][column] === '1') ctx.fillRect(left + column, BADGE_PADDING + row, 1, 1);
+  }
+}
+
+/** Builds the badge sprite for a (clamped) count. */
+function buildBadge(count: number): Sprite {
+  const glyphs = [...badgeText(count)];
+  const width = glyphs.length * GLYPH_ADVANCE - 1 + BADGE_PADDING * 2;
+  const { canvas, ctx } = createCanvas(width, BADGE_HEIGHT);
+  paintBadgePill(ctx, width);
+  ctx.fillStyle = BADGE_FOREGROUND;
+  glyphs.forEach((glyph, index) => {
+    const rows = BADGE_GLYPHS[glyph];
+    if (rows) paintGlyph(ctx, rows, BADGE_PADDING + index * GLYPH_ADVANCE);
+  });
+  return { canvas, ax: 0, ay: BADGE_HEIGHT };
 }
 
 /**
- * Selo "×N" (pílula escura com dígitos claros) para quando há mais de um shell. Ancoragem no canto
- * inferior esquerdo (ax = 0, ay = altura).
+ * The "xN" badge (dark pill with light digits) for when there is more than one shell. Anchored at the bottom-left corner
+ * (ax = 0, ay = height).
  */
-export function countBadge(n: number): Sprite {
-  const key = Math.min(10, Math.max(2, Math.floor(n)));
-  let s = badges.get(key);
-  if (s) return s;
-  const text = badgeText(key);
-  const glyphs = [...text];
-  const tw = glyphs.length * 4 - 1;
-  const w = tw + 4;
-  const h = 9;
-  const { c, ctx } = canvas(w, h);
-  ctx.fillStyle = BADGE_EDGE;
-  ctx.fillRect(1, 0, w - 2, h);
-  ctx.fillRect(0, 1, w, h - 2);
-  ctx.fillStyle = BADGE_BG;
-  ctx.fillRect(1, 1, w - 2, h - 2);
-  ctx.fillStyle = BADGE_FG;
-  let x = 2;
-  for (const g of glyphs) {
-    const rows = GLYPHS[g];
-    if (rows) for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) if (rows[r][k] === '1') ctx.fillRect(x + k, 2 + r, 1, 1);
-    x += 4;
+export function countBadge(count: number): Sprite {
+  const key = Math.min(BADGE_MAX_COUNT + 1, Math.max(2, Math.floor(count)));
+  let sprite = badges.get(key);
+  if (!sprite) {
+    sprite = buildBadge(key);
+    badges.set(key, sprite);
   }
-  s = { canvas: c, ax: 0, ay: h };
-  badges.set(key, s);
-  return s;
+  return sprite;
 }
 
-// ------------------------------------------------------------------ ícones de reserva
-
-interface Template {
-  rows: readonly string[];
-  pal: Readonly<Record<string, string>>;
-  /** Contorno escuro de 1 px (a teia fica sem: fios finos). */
-  outline?: boolean;
-}
-
-const OUT = '#2a3142';
-
-const TEMPLATES: Partial<Record<IconName, Template>> = {
-  hourglass: {
-    rows: [
-      'oooooooo',
-      '.owwwwo.',
-      '.oyyyyo.',
-      '..oyyo..',
-      '...oo...',
-      '..owwo..',
-      '.owyywo.',
-      '.oyyyyo.',
-      'oooooooo',
-    ],
-    pal: { o: '#8a5a2b', w: '#e8f4ff', y: '#ffd166' },
-  },
-  hourglass_flip: {
-    rows: [
-      '...oo...',
-      '..owwo..',
-      '.owwyyo.',
-      'oowyyyoo',
-      'o.oyyo.o',
-      'oowwwwoo',
-      '.owwwwo.',
-      '..owwo..',
-      '...oo...',
-    ],
-    pal: { o: '#8a5a2b', w: '#e8f4ff', y: '#ffd166' },
-  },
-  cobweb: {
-    rows: [
-      'w....w....w.',
-      '.w...w...w..',
-      '..wwwwwww...',
-      '..w.w.w.w...',
-      '.wwwwwwwww..',
-      '..w.w.w.w...',
-      '...wwwwww...',
-      '....w.w.....',
-      '.....ww.....',
-      '......s.....',
-      '......s.....',
-      '.....kkk....',
-    ],
-    pal: { w: '#e9eef7', s: '#c9d1de', k: '#2b2b33' },
-    outline: false,
-  },
-  storm: {
-    rows: [
-      '...cccc....',
-      '.cccwwccc..',
-      'cwwwwwwwcc.',
-      'cwwwwwwwwwc',
-      '.cccccyccc.',
-      '.....yy....',
-      '....yy.....',
-      '.....y.....',
-    ],
-    pal: { c: '#7d8799', w: '#c3cad6', y: '#ffd23f' },
-  },
-};
+// ------------------------------------------------------------------ fallback icons
 
 const fallbacks = new Map<IconName, Sprite | null>();
 
-/** Ícone de reserva (com contorno de 1 px) ou null se não houver um para este nome. */
+/** Paints the 1 px outline: the 3x3 block around every filled pixel, drawn before the pixels themselves. */
+function paintOutline(ctx: CanvasRenderingContext2D, template: IconTemplate): void {
+  ctx.fillStyle = ICON_OUTLINE;
+  template.rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) if (template.palette[row[x]]) ctx.fillRect(x, y, 3, 3);
+  });
+}
+
+/** Paints the filled pixels of the template, offset by the outline margin. */
+function paintPixels(ctx: CanvasRenderingContext2D, template: IconTemplate): void {
+  template.rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const color = template.palette[row[x]];
+      if (!color) continue;
+      ctx.fillStyle = color;
+      ctx.fillRect(x + 1, y + 1, 1, 1);
+    }
+  });
+}
+
+/** Builds the sprite of one template (with a 1 px margin all around for the outline). */
+function buildIcon(template: IconTemplate): Sprite {
+  const width = Math.max(...template.rows.map((row) => row.length));
+  const height = template.rows.length;
+  const { canvas, ctx } = createCanvas(width + 2, height + 2);
+  if (template.outline !== false) paintOutline(ctx, template);
+  paintPixels(ctx, template);
+  return { canvas, ax: Math.floor((width + 2) / 2), ay: height + 2 };
+}
+
+/** Fallback icon (with a 1 px outline) or null if there is none for this name. */
 export function fallbackIcon(name: IconName): Sprite | null {
   if (fallbacks.has(name)) return fallbacks.get(name)!;
-  const t = TEMPLATES[name];
-  let s: Sprite | null = null;
-  if (t && typeof document !== 'undefined') {
-    const w = Math.max(...t.rows.map((r) => r.length));
-    const h = t.rows.length;
-    const { c, ctx } = canvas(w + 2, h + 2);
-    // contorno: pinta os vizinhos de cada pixel e depois o pixel
-    ctx.fillStyle = OUT;
-    if (t.outline !== false) for (let y = 0; y < h; y++) for (let x = 0; x < t.rows[y].length; x++) if (t.pal[t.rows[y][x]]) ctx.fillRect(x, y, 3, 3);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < t.rows[y].length; x++) {
-        const col = t.pal[t.rows[y][x]];
-        if (!col) continue;
-        ctx.fillStyle = col;
-        ctx.fillRect(x + 1, y + 1, 1, 1);
-      }
-    }
-    s = { canvas: c, ax: Math.floor((w + 2) / 2), ay: h + 2 };
-  }
-  fallbacks.set(name, s);
-  return s;
+  const template = ICON_TEMPLATES[name];
+  const sprite = template && typeof document !== 'undefined' ? buildIcon(template) : null;
+  fallbacks.set(name, sprite);
+  return sprite;
 }

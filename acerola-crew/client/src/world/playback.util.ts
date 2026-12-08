@@ -1,33 +1,38 @@
-// Timelapse no mundo: durante o replay a simulação roda num relógio próprio, acelerado por um fator
-// de animação moderado (andar 1 h de gravação em 6 s não caberia em passos de verdade), enquanto os
-// snapshots chegam no relógio da gravação, bem mais rápido. Para os limiares que comparam o snapshot
-// com o "agora" (cochilo depois de 10 min ocioso, estágios da espera de shell, comando em primeiro
-// plano demorado), as idades são preservadas: os horários do snapshot são deslocados para o relógio
-// do mundo no momento em que ele é aplicado (rebaseSnapshot).
-import type { OfficeSnapshot } from '../../../shared/types';
+// Timelapse in the world: during replay the simulation runs on its own clock, sped up by a moderate
+// animation factor (walking 1 h of recording in 6 s would not fit in real steps), while snapshots
+// arrive on the recording clock, much faster. For the thresholds that compare the snapshot with
+// "now" (nap after 10 idle min, shell wait stages, long foreground command), ages are preserved:
+// the snapshot's timestamps are shifted to the world clock at the moment it is applied (rebaseSnapshot).
+import type { AgentInfo, OfficeSnapshot } from '../../../shared/types';
+
+const MAX_ANIM_SCALE = 16;
+const ANIM_SCALE_FACTOR = 0.75;
 
 /**
- * Fator de animação do mundo para uma velocidade de reprodução: ~raiz da velocidade, entre 1 e 16
- * (60× -> 6, 180× -> 10, 600× -> 16). Acima disso os personagens só se teletransportariam.
+ * World animation factor for a playback speed: ~square root of the speed, between 1 and 16
+ * (60x -> 6, 180x -> 10, 600x -> 16). Above that the characters would just teleport.
  */
 export function animScale(speed: number): number {
   if (!Number.isFinite(speed) || speed <= 0) return 0;
-  return Math.min(16, Math.max(1, Math.round(Math.sqrt(speed) * 0.75)));
+  return Math.min(MAX_ANIM_SCALE, Math.max(1, Math.round(Math.sqrt(speed) * ANIM_SCALE_FACTOR)));
+}
+
+/** Shifts one agent's world-compared timestamps (`statusSince` and shell starts) by `delta`. */
+function rebaseAgent(agent: AgentInfo, delta: number): AgentInfo {
+  const out = { ...agent, statusSince: agent.statusSince + delta };
+  if (agent.shells) out.shells = agent.shells.map((job) => ({ ...job, startedAt: job.startedAt + delta }));
+  return out;
 }
 
 /**
- * Desloca para o relógio do mundo os horários do snapshot que o mundo compara com o "agora":
- * `statusSince` e o início dos shells. As atividades ficam como estão (o mundo só as compara entre si).
+ * Shifts to the world clock the snapshot timestamps that the world compares with "now":
+ * `statusSince` and shell starts. Activities stay as they are (the world only compares them to each other).
  */
 export function rebaseSnapshot(snap: OfficeSnapshot, delta: number): OfficeSnapshot {
   if (!delta) return snap;
   return {
     ...snap,
     serverTime: snap.serverTime + delta,
-    agents: snap.agents.map((a) => {
-      const out = { ...a, statusSince: a.statusSince + delta };
-      if (a.shells) out.shells = a.shells.map((j) => ({ ...j, startedAt: j.startedAt + delta }));
-      return out;
-    }),
+    agents: snap.agents.map((agent) => rebaseAgent(agent, delta)),
   };
 }

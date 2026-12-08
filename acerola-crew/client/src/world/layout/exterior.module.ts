@@ -1,36 +1,66 @@
-// Área externa: grama, árvores, calçada e rua; pátio/jardim nos slots sem sala.
-import type { WallStyle } from '../../art/api.type';
+// Exterior area: grass, trees, sidewalk and street; patio/garden in the slots without a room.
 import { mulberry32 } from '../../../../shared/hash';
-import { BUILDING_H, COL_W, coreCols, CORRIDOR_Y, EXT_EAST, EXT_NORTH, EXT_SOUTH, EXT_WEST, SOUTH_Y, TILE } from '../constants.data';
-import { cellRect, slotAt, slotColumn, slotSide } from './geometry.util';
-import type { ExteriorProp, FloorPatch, TileRect, WallItemPlacement, WallSegment } from './types.type';
+import { BUILDING_H, COL_W, coreCols, CORRIDOR_Y, EXT_EAST, EXT_NORTH, EXT_SOUTH, EXT_WEST, TILE } from '../constants.data';
+import { slotAt } from './geometry.util';
+import type { ExteriorProp, FloorPatch, TileRect } from './types.type';
 
-export const EXTERIOR_WALL: WallStyle = { base: '#cfc8bd', trim: '#8a8174', pattern: 'brick', exterior: true };
+export { EXTERIOR_WALL, slotShell, type SlotShell } from './slot-shell.module';
 
+/** Everything drawn outside the building: floors, props and the street lanes. */
 export interface ExteriorLayout {
-  /** Limites da área desenhada (tiles). */
+  /** Limits of the drawn area (tiles). */
   bounds: TileRect;
   floors: FloorPatch[];
   props: ExteriorProp[];
-  /** Faixas da rua (y em px) e sentido (+1 = leste, -1 = oeste). */
+  /** Street lanes (y in px) and direction (+1 = east, -1 = west). */
   lanes: { y: number; dir: 1 | -1 }[];
-  /** Linha central da rua (px), para as faixas tracejadas. */
+  /** Top of the street (px), where the dashed lane lines start. */
   streetY: number;
   streetH: number;
 }
 
-/** Fechamento do corredor e pátio de um slot sem sala. */
-export interface SlotShell {
-  slot: number;
-  rect: TileRect;
-  walls: WallSegment[];
-  windows: WallItemPlacement[];
-  floors: FloorPatch[];
-  props: ExteriorProp[];
-}
-
 /** Tiles between one tree of the forest and the next, on average: close enough that the crowns touch and nothing but the clearings shows. */
 const FOREST_SPACING = 2.4;
+/** How far, in tiles, a forest tree strays from its grid point (as a fraction of the jitter, centered on zero). */
+const FOREST_JITTER = 1.4;
+/** Chance that a forest tree is a pine. */
+const FOREST_PINE_CHANCE = 0.3;
+/** Chance that a bush grows next to a forest tree. */
+const FOREST_BUSH_CHANCE = 0.3;
+/** Range of the random seeds drawn for props. */
+const RANDOM_SEED_RANGE = 1e9;
+/** Rows below the building where the near sidewalk starts. */
+const NEAR_SIDEWALK_ROW = 2;
+/** Rows below the building where the street starts, and how many rows it has. */
+const STREET_ROW = 4;
+const STREET_ROWS = 5;
+/** Rows below the building where the far sidewalk starts. */
+const FAR_SIDEWALK_ROW = 9;
+/** How many rows each sidewalk has. */
+const SIDEWALK_ROWS = 2;
+/** Columns of the entrance path in front of the reception, west of the building. */
+const ENTRANCE_PATH_COLUMNS = 3;
+/** Rows of the entrance path (before it turns toward the sidewalk). */
+const ENTRANCE_PATH_ROWS = 5;
+/** Share of the street height where each lane runs, and the direction it flows. */
+const STREET_LANES = [
+  { share: 0.36, dir: 1 },
+  { share: 0.86, dir: -1 },
+] as const;
+/** Spacing, in tiles, of the lamp posts on the sidewalk. */
+const LAMP_SPACING = 10;
+/** Local columns of a project slot that the garden path crosses: the hedge opens there when the slot is empty. */
+const GARDEN_GATE_COLUMNS: readonly number[] = [6, 8];
+
+/** World px of a number of tiles. */
+function tiles(count: number): number {
+  return count * TILE;
+}
+
+/** A random seed for a prop. */
+function randomSeed(rng: () => number): number {
+  return Math.floor(rng() * RANDOM_SEED_RANGE);
+}
 
 /** Whether a tile must stay free of forest: the building with its gardens, the street and its sidewalks, and the entrance path. */
 function isClearing(tileX: number, tileY: number, buildingW: number): boolean {
@@ -49,127 +79,118 @@ function fillWithForest(props: ExteriorProp[], bounds: TileRect, buildingW: numb
     // Every other row is shifted half a step so the trees do not line up in columns.
     const shift = Math.round((tileY - bounds.y) / FOREST_SPACING) % 2 ? FOREST_SPACING / 2 : 0;
     for (let tileX = bounds.x + shift; tileX < bounds.x + bounds.w; tileX += FOREST_SPACING) {
-      const x = tileX + (rng() - 0.5) * 1.4;
-      const y = tileY + (rng() - 0.5) * 1.4;
+      const x = tileX + (rng() - 0.5) * FOREST_JITTER;
+      const y = tileY + (rng() - 0.5) * FOREST_JITTER;
       if (isClearing(Math.round(x), Math.round(y), buildingW)) continue;
-      props.push({ kind: rng() < 0.3 ? 'pine' : 'tree', x: Math.round(x * TILE), y: Math.round(y * TILE), seed: Math.floor(rng() * 1e9) });
-      if (rng() < 0.3) props.push({ kind: 'bush', x: Math.round((x + 1.2) * TILE), y: Math.round((y + 0.6) * TILE), seed: Math.floor(rng() * 1e9) });
+      props.push({
+        kind: rng() < FOREST_PINE_CHANCE ? 'pine' : 'tree',
+        x: Math.round(tiles(x)),
+        y: Math.round(tiles(y)),
+        seed: randomSeed(rng),
+      });
+      if (rng() < FOREST_BUSH_CHANCE)
+        props.push({ kind: 'bush', x: Math.round(tiles(x + 1.2)), y: Math.round(tiles(y + 0.6)), seed: randomSeed(rng) });
     }
   }
 }
 
+/** Grass over the whole map, the sidewalks and the street along the south, and the stone path to the entrance. */
+function exteriorFloors(bounds: TileRect): FloorPatch[] {
+  const left = tiles(bounds.x);
+  const width = tiles(bounds.w);
+  const strip = (kind: 'sidewalk' | 'street', row: number, rows: number, seed: number): FloorPatch => ({
+    kind,
+    x: left,
+    y: tiles(BUILDING_H + row),
+    w: width,
+    h: tiles(rows),
+    seed,
+  });
+  return [
+    { kind: 'grass', x: left, y: tiles(bounds.y), w: width, h: tiles(bounds.h), seed: 11 },
+    strip('sidewalk', NEAR_SIDEWALK_ROW, SIDEWALK_ROWS, 12),
+    strip('street', STREET_ROW, STREET_ROWS, 13),
+    strip('sidewalk', FAR_SIDEWALK_ROW, SIDEWALK_ROWS, 14),
+    // Stone path from the reception to the sidewalk.
+    {
+      kind: 'sidewalk',
+      x: tiles(-ENTRANCE_PATH_COLUMNS),
+      y: tiles(CORRIDOR_Y),
+      w: tiles(ENTRANCE_PATH_COLUMNS),
+      h: tiles(ENTRANCE_PATH_ROWS),
+      seed: 15,
+    },
+    {
+      kind: 'sidewalk',
+      x: tiles(-ENTRANCE_PATH_COLUMNS),
+      y: tiles(CORRIDOR_Y + ENTRANCE_PATH_ROWS),
+      w: tiles(2),
+      h: tiles(BUILDING_H + NEAR_SIDEWALK_ROW - CORRIDOR_Y - ENTRANCE_PATH_ROWS),
+      seed: 16,
+    },
+  ];
+}
+
+/** A row of trees (with some bushes) along the north edge, spaced irregularly. */
+function addNorthTrees(props: ExteriorProp[], bounds: TileRect, rng: () => number): void {
+  for (let x = bounds.x + 1; x < bounds.x + bounds.w - 1; x += 4 + Math.floor(rng() * 3)) {
+    props.push({
+      kind: rng() < 0.25 ? 'pine' : 'tree',
+      x: tiles(x) + Math.floor(rng() * 8),
+      y: tiles(-3) - Math.floor(rng() * 20),
+      seed: randomSeed(rng),
+    });
+    if (rng() < 0.6) props.push({ kind: 'bush', x: tiles(x + 2), y: tiles(-1) - 2, seed: randomSeed(rng) });
+  }
+}
+
+/**
+ * Hedge and flowers along the south facade. In front of each project slot, the stretch of the garden path only has a hedge when
+ * there is a room there.
+ */
+function addFacadeHedge(props: ExteriorProp[], buildingW: number): void {
+  for (let x = 0; x < buildingW; x += 2) {
+    const col = Math.floor(x / COL_W);
+    const localX = x - col * COL_W;
+    const gate = col >= coreCols() && GARDEN_GATE_COLUMNS.includes(localX) ? slotAt(col, 'south') : undefined;
+    props.push({
+      kind: (x / 2) % 3 === 1 ? 'flowers' : 'hedge',
+      x: tiles(x) + TILE,
+      y: tiles(BUILDING_H + 1) + 10,
+      seed: x * 7 + 3,
+      whenRoom: gate,
+    });
+  }
+}
+
+/** Lamp posts along the sidewalk. */
+function addLampPosts(props: ExteriorProp[], bounds: TileRect): void {
+  for (let x = bounds.x + 4; x < bounds.x + bounds.w; x += LAMP_SPACING) {
+    props.push({ kind: 'lamp', x: tiles(x), y: tiles(BUILDING_H + 3) + 6, seed: x });
+  }
+}
+
+/** The street lanes: where each runs and which way the traffic flows. */
+function streetLanes(streetY: number, streetH: number): ExteriorLayout['lanes'] {
+  return STREET_LANES.map((lane) => ({ y: streetY + Math.round(streetH * lane.share), dir: lane.dir }));
+}
+
+/** Everything outside the building for a building with `cols` columns. */
 export function layoutExterior(cols: number): ExteriorLayout {
-  const w = cols * COL_W;
-  const bounds: TileRect = { x: -EXT_WEST, y: -EXT_NORTH, w: w + EXT_WEST + EXT_EAST, h: BUILDING_H + EXT_NORTH + EXT_SOUTH };
-  const px = (t: number) => t * TILE;
-  const floors: FloorPatch[] = [];
+  const buildingW = cols * COL_W;
+  const bounds: TileRect = { x: -EXT_WEST, y: -EXT_NORTH, w: buildingW + EXT_WEST + EXT_EAST, h: BUILDING_H + EXT_NORTH + EXT_SOUTH };
   const props: ExteriorProp[] = [];
   const rng = mulberry32(0xc0de + cols);
 
-  floors.push({ kind: 'grass', x: px(bounds.x), y: px(bounds.y), w: px(bounds.w), h: px(bounds.h), seed: 11 });
-  // calçada em volta do prédio
-  const south = BUILDING_H;
-  floors.push({ kind: 'sidewalk', x: px(bounds.x), y: px(south + 2), w: px(bounds.w), h: px(2), seed: 12 });
-  floors.push({ kind: 'street', x: px(bounds.x), y: px(south + 4), w: px(bounds.w), h: px(5), seed: 13 });
-  floors.push({ kind: 'sidewalk', x: px(bounds.x), y: px(south + 9), w: px(bounds.w), h: px(2), seed: 14 });
-  // caminho de pedra até a calçada, na frente da recepção
-  floors.push({ kind: 'sidewalk', x: px(-3), y: px(CORRIDOR_Y), w: px(3), h: px(5), seed: 15 });
-  floors.push({ kind: 'sidewalk', x: px(-3), y: px(CORRIDOR_Y + 5), w: px(2), h: px(south + 2 - CORRIDOR_Y - 5), seed: 16 });
+  addNorthTrees(props, bounds, rng);
+  addFacadeHedge(props, buildingW);
+  addLampPosts(props, bounds);
+  fillWithForest(props, bounds, buildingW, rng);
+  props.push({ kind: 'bench', x: tiles(-4), y: tiles(CORRIDOR_Y + 3) + 6, seed: 1 });
+  // Totem with the brand at the main entrance (west).
+  props.push({ kind: 'totem', x: tiles(-3) + 6, y: tiles(CORRIDOR_Y + 1), seed: 2 });
 
-  // árvores ao norte (fileira com variação) e a oeste/leste
-  for (let x = bounds.x + 1; x < bounds.x + bounds.w - 1; x += 4 + Math.floor(rng() * 3)) {
-    props.push({ kind: rng() < 0.25 ? 'pine' : 'tree', x: px(x) + Math.floor(rng() * 8), y: px(-3) - Math.floor(rng() * 20), seed: Math.floor(rng() * 1e9) });
-    if (rng() < 0.6) props.push({ kind: 'bush', x: px(x + 2), y: px(-1) - 2, seed: Math.floor(rng() * 1e9) });
-  }
-  // cerca viva + flores ao longo da fachada sul e postes na calçada; diante de cada slot de
-  // projeto, o trecho do caminho do jardim só tem cerca quando há sala ali
-  for (let x = 0; x < w; x += 2) {
-    const col = Math.floor(x / COL_W);
-    const lx = x - col * COL_W;
-    const gate = col >= coreCols() && (lx === 6 || lx === 8) ? slotAt(col, 'south') : undefined;
-    props.push({ kind: (x / 2) % 3 === 1 ? 'flowers' : 'hedge', x: px(x) + TILE, y: px(south + 1) + 10, seed: x * 7 + 3, whenRoom: gate });
-  }
-  for (let x = bounds.x + 4; x < bounds.x + bounds.w; x += 10) {
-    props.push({ kind: 'lamp', x: px(x), y: px(south + 3) + 6, seed: x });
-  }
-  fillWithForest(props, bounds, w, rng);
-  props.push({ kind: 'bench', x: px(-4), y: px(CORRIDOR_Y + 3) + 6, seed: 1 });
-  // totem com a marca na entrada principal (oeste)
-  props.push({ kind: 'totem', x: px(-3) + 6, y: px(CORRIDOR_Y + 1), seed: 2 });
-
-  const streetY = px(south + 4);
-  const streetH = px(5);
-  return {
-    bounds,
-    floors,
-    props,
-    lanes: [
-      { y: streetY + Math.round(streetH * 0.36), dir: 1 },
-      { y: streetY + Math.round(streetH * 0.86), dir: -1 },
-    ],
-    streetY,
-    streetH,
-  };
-}
-
-/** Parede externa + jardim de um slot vazio: deck de madeira com mesas e guarda-sóis, canteiros e caminho. */
-export function slotShell(slot: number, lastColumn: boolean): SlotShell {
-  const col = slotColumn(slot);
-  const side = slotSide(slot);
-  const rect = cellRect(col, side);
-  const x0 = rect.x * TILE;
-  const rng = mulberry32(0x9a7d + slot * 31);
-  const walls: WallSegment[] = [];
-  const windows: WallItemPlacement[] = [];
-  const floors: FloorPatch[] = [];
-  const props: ExteriorProp[] = [];
-  const W = COL_W * TILE;
-  const T = (n: number) => n * TILE;
-  const seed = () => Math.floor(rng() * 1e9);
-  /** Deck de madeira com borda de pedra (tiles locais). */
-  const deck = (lx: number, ly: number, w: number, h: number) => {
-    floors.push({ kind: 'sidewalk', x: x0 + T(lx), y: T(rect.y + ly), w: T(w), h: T(h), seed: slot + 7 });
-    floors.push({ kind: 'wood', x: x0 + T(lx) + 4, y: T(rect.y + ly) + 4, w: T(w) - 8, h: T(h) - 8, seed: slot + 8 });
-  };
-
-  if (side === 'north') {
-    // fachada com janelas fechando o corredor (linhas 10–11)
-    const fy = (CORRIDOR_Y - 2) * TILE;
-    walls.push({ kind: 'face', x: x0, y: fy, w: W, style: EXTERIOR_WALL });
-    [3, 8, 13].forEach((cx, i) =>
-      windows.push({ id: `shell:${slot}:janela${i}`, kind: 'window', cx: x0 + cx * TILE, baseY: CORRIDOR_Y * TILE, on: 'face', order: 0 }),
-    );
-    if (lastColumn) walls.push({ kind: 'cap', x: x0 + W - TILE / 2, y: fy, w: TILE / 2, h: 2 * TILE, style: EXTERIOR_WALL });
-    // caminho do gramado até o deck, deck no meio e canteiros sob as janelas
-    floors.push({ kind: 'sidewalk', x: x0 + T(7), y: T(rect.y), w: T(2), h: T(3), seed: slot });
-    deck(3, 3, 10, 5);
-    props.push({ kind: 'parasol', x: x0 + T(5.5), y: T(rect.y + 6) + 4, seed: seed(), slot });
-    props.push({ kind: 'parasol', x: x0 + T(10.5), y: T(rect.y + 6) + 4, seed: seed(), slot });
-    props.push({ kind: 'bush', x: x0 + T(3.5), y: T(rect.y + 3) + 6, seed: seed(), slot });
-    props.push({ kind: 'bush', x: x0 + T(12.5), y: T(rect.y + 3) + 6, seed: seed(), slot });
-    for (const cx of [3, 8, 13]) props.push({ kind: 'flowers', x: x0 + T(cx), y: T(rect.y + 9) + 12, seed: slot * 3 + cx, slot });
-    props.push({ kind: 'tree', x: x0 + T(1) + 4, y: T(rect.y + 3), seed: seed(), slot });
-    props.push({ kind: rng() < 0.5 ? 'pine' : 'tree', x: x0 + T(15) - 4, y: T(rect.y + 3) + 6, seed: seed(), slot });
-    props.push({ kind: 'bush', x: x0 + T(1) + 8, y: T(rect.y + 8), seed: seed(), slot });
-    props.push({ kind: 'bush', x: x0 + T(15) - 8, y: T(rect.y + 8), seed: seed(), slot });
-  } else {
-    // mureta externa fechando o corredor (linha 17) e jardim abaixo, ligado à calçada da rua
-    walls.push({ kind: 'south', x: x0, y: SOUTH_Y * TILE, w: W, style: EXTERIOR_WALL });
-    if (lastColumn) walls.push({ kind: 'cap', x: x0 + W - TILE / 2, y: SOUTH_Y * TILE, w: TILE / 2, h: TILE, style: EXTERIOR_WALL });
-    floors.push({ kind: 'sidewalk', x: x0 + T(7), y: T(rect.y + 1), w: T(2), h: T(rect.h - 1), seed: slot });
-    // trecho entre a fachada e a calçada: só existe enquanto o slot está vazio (a cerca viva fecha)
-    props.push({ kind: 'paving', x: x0 + T(7), y: T(BUILDING_H), seed: slot, slot });
-    deck(3, 3.5, 10, 5);
-    props.push({ kind: 'parasol', x: x0 + T(5.5), y: T(rect.y + 6.5) + 4, seed: seed(), slot });
-    props.push({ kind: 'parasol', x: x0 + T(10.5), y: T(rect.y + 6.5) + 4, seed: seed(), slot });
-    props.push({ kind: 'bush', x: x0 + T(3.5), y: T(rect.y + 4) + 4, seed: seed(), slot });
-    props.push({ kind: 'bush', x: x0 + T(12.5), y: T(rect.y + 4) + 4, seed: seed(), slot });
-    for (const cx of [3, 13]) props.push({ kind: 'flowers', x: x0 + T(cx), y: T(rect.y + 2), seed: slot * 3 + cx, slot });
-    props.push({ kind: 'bench', x: x0 + T(4), y: T(rect.y + 10) + 6, seed: slot, slot });
-    props.push({ kind: 'bench', x: x0 + T(12), y: T(rect.y + 10) + 6, seed: slot + 1, slot });
-    props.push({ kind: 'tree', x: x0 + T(1) + 6, y: T(rect.y + 11), seed: seed(), slot });
-    props.push({ kind: rng() < 0.5 ? 'pine' : 'tree', x: x0 + T(15) - 6, y: T(rect.y + 11) + 4, seed: seed(), slot });
-    props.push({ kind: 'rock', x: x0 + T(14), y: T(rect.y + 2) + 4, seed: slot + 3, slot });
-  }
-  return { slot, rect, walls, windows, floors, props };
+  const streetY = tiles(BUILDING_H + STREET_ROW);
+  const streetH = tiles(STREET_ROWS);
+  return { bounds, floors: exteriorFloors(bounds), props, lanes: streetLanes(streetY, streetH), streetY, streetH };
 }

@@ -31,8 +31,8 @@
     "codex:uninstall": "tsx scripts/install/codex-install.ts uninstall",
     "codex:status": "tsx scripts/install/codex-install.ts status",
     "release": "tsx scripts/release/release.ts",
-    "format": "prettier --config ../.prettierrc.json --write client/src/art client/src/audio client/src/net client/src/app.component.ts client/src/main.module.ts client/src/world/render/seasonal-props.module.ts client/src/world/render/prop-kit.util.ts client/src/world/render/christmas-props.module.ts client/src/world/render/halloween-props.module.ts client/src/world/render/seasonal-shapes.util.ts",
-    "format:check": "prettier --config ../.prettierrc.json --check client/src/art client/src/audio client/src/net client/src/app.component.ts client/src/main.module.ts client/src/world/render/seasonal-props.module.ts client/src/world/render/prop-kit.util.ts client/src/world/render/christmas-props.module.ts client/src/world/render/halloween-props.module.ts client/src/world/render/seasonal-shapes.util.ts",
+    "format": "prettier --config ../.prettierrc.json --write client/src/art client/src/world client/src/audio client/src/net client/src/app.component.ts client/src/main.module.ts client/src/world/render/seasonal-props.module.ts client/src/world/render/prop-kit.util.ts client/src/world/render/christmas-props.module.ts client/src/world/render/halloween-props.module.ts client/src/world/render/seasonal-shapes.util.ts",
+    "format:check": "prettier --config ../.prettierrc.json --check client/src/art client/src/world client/src/audio client/src/net client/src/app.component.ts client/src/main.module.ts client/src/world/render/seasonal-props.module.ts client/src/world/render/prop-kit.util.ts client/src/world/render/christmas-props.module.ts client/src/world/render/halloween-props.module.ts client/src/world/render/seasonal-shapes.util.ts",
     "quality": "node ../scripts/quality/check-quality.mjs"
   },
   "devDependencies": {

@@ -1,27 +1,30 @@
-// Estado de uma sala de projeto no mundo: ciclo de vida (construção/desmontagem) e luz.
+// State of a project room in the world: life cycle (construction/dismantling) and light.
 import type { RoomInfo } from '../../../../shared/types';
 import type { RoomTheme } from '../../art/api.type';
 import { BUILD_MS, DISMANTLE_MS } from '../constants.data';
 import type { AreaLayout } from '../layout/types.type';
 import { lightLevel, type RoomActivity } from './behavior.module';
 
-/** Meia-luz da sala em repouso (acima de 0,3: os monitores continuam acesos). */
+/** Resting half-light of the room (above 0.3: the monitors stay lit). */
 const REST_LIGHT = 0.6;
 const REST_FADE_MS = 1_500;
+/** How long ago the light counts as switched when a room starts lit (the transition is already over). */
+const LIT_AGO_MS = 10_000;
 
 /**
- * - building: animação de construção;
- * - ready: sala pronta;
- * - dismantling: animação de desmontagem;
- * - gone: desmontada (será removida).
+ * - building: construction animation;
+ * - ready: room is finished;
+ * - dismantling: dismantling animation;
+ * - gone: dismantled (will be removed).
  */
 export type RoomPhase = 'building' | 'ready' | 'dismantling' | 'gone';
 
+/** Everything the world tracks about one room: its server info, theme, layout, phase, light and occupants' summary. */
 export class RoomState {
   info: RoomInfo;
-  /** Semente com que o tema e o layout foram gerados (fixa desde a criação, mesmo se info.seed mudar). */
+  /** Seed the theme and layout were generated with (fixed since creation, even if info.seed changes). */
   readonly seed: number;
-  /** Vaga no prédio escolhida pelo cliente (sem buracos; ver Sim.compact). Pode diferir de info.slot. */
+  /** Slot in the building chosen by the client (no gaps; see Sim.compact). May differ from info.slot. */
   slot: number;
   theme: RoomTheme;
   layout: AreaLayout;
@@ -31,25 +34,26 @@ export class RoomState {
   unlistedAt = 0;
   lightOn: boolean;
   lightAt = -1e9;
-  /** Personagem que se encarregou do interruptor (acender ao chegar / apagar ao sair). */
+  /** Character in charge of the switch (turn on when arriving / off when leaving). */
   switchClaim: string | null = null;
-  /** Quando todas as condições de desmontagem ficaram verdadeiras (0 = não estão). */
+  /** When all the dismantling conditions became true (0 = they are not). */
   readyToDismantleAt = 0;
-  /** Estado dos agentes da sala (placa e meia-luz), atualizado pelo mundo. */
+  /** State of the room's agents (sign and half-light), updated by the world. */
   activity: RoomActivity = 'busy';
   restAt = -1e9;
-  /** Contas presentes (para as bolinhas da placa), atualizadas pelo mundo. */
+  /** Accounts present (for the dots on the sign), updated by the world. */
   accounts: string[] = [];
-  /** Itens do quadro kanban. */
+  /** Kanban board items. */
   board: { status: 'pending' | 'in_progress' | 'completed' }[] = [];
-  /** Incrementa quando algo do cache estático muda (nome, tema). */
+  /** Increments when something of the static cache changes (name, theme). */
   version = 0;
   /**
-   * Endereço antigo de uma sala que se mudou: fica no lugar só até quem estava nela sair, apagar
-   * e ser desmontado. Ninguém pertence a ela e ela não aparece no snapshot.
+   * Old address of a room that moved: it stays in place only until whoever was in it leaves, turns the light off and it
+   * is dismantled. Nobody belongs to it and it does not show up in the snapshot.
    */
   ghost = false;
 
+  // quality-allow: positional constructor used by the simulation and by tests; the seven values are all required
   constructor(info: RoomInfo, theme: RoomTheme, layout: AreaLayout, phase: RoomPhase, now: number, lit: boolean, slot: number) {
     this.info = info;
     this.seed = info.seed;
@@ -59,14 +63,14 @@ export class RoomState {
     this.phase = phase;
     this.phaseAt = now;
     this.lightOn = lit;
-    if (lit) this.lightAt = now - 10_000;
+    if (lit) this.lightAt = now - LIT_AGO_MS;
   }
 
   get id(): string {
     return this.info.id;
   }
 
-  /** Progresso da animação da fase atual (0..1). */
+  /** Progress of the current phase animation (0..1). */
   progress(now: number): number {
     if (this.phase === 'building') return Math.min(1, (now - this.phaseAt) / BUILD_MS);
     if (this.phase === 'dismantling') return Math.min(1, (now - this.phaseAt) / DISMANTLE_MS);
@@ -74,7 +78,7 @@ export class RoomState {
     return 0;
   }
 
-  /** Ocupa a grade (caminhável) e é desenhada. */
+  /** Takes up grid space (walkable) and is drawn. */
   get present(): boolean {
     return this.phase === 'building' || this.phase === 'ready' || this.phase === 'dismantling';
   }
@@ -84,20 +88,20 @@ export class RoomState {
     this.phaseAt = now;
   }
 
-  /** Reverte uma desmontagem em andamento para construção, continuando do ponto visual equivalente. */
+  /** Reverts a dismantling in progress back to construction, continuing from the equivalent visual point. */
   rebuild(now: number): void {
     if (this.phase === 'dismantling') {
-      const p = this.progress(now);
+      const progress = this.progress(now);
       this.phase = 'building';
-      this.phaseAt = now - (1 - p) * BUILD_MS;
+      this.phaseAt = now - (1 - progress) * BUILD_MS;
     } else if (this.phase === 'gone') {
       this.setPhase('building', now);
     }
   }
 
-  setLight(on: boolean, now: number): void {
-    if (this.lightOn === on) return;
-    this.lightOn = on;
+  setLight(lit: boolean, now: number): void {
+    if (this.lightOn === lit) return;
+    this.lightOn = lit;
     this.lightAt = now;
   }
 
@@ -107,10 +111,10 @@ export class RoomState {
     this.activity = activity;
   }
 
-  /** Luz da sala: a do interruptor, mais fraca (meia-luz) quando todos estão ociosos. */
+  /** Room light: the switch's, dimmer (half-light) when everyone is idle. */
   light(now: number): number {
-    const t = Math.min(1, Math.max(0, (now - this.restAt) / REST_FADE_MS));
-    const dim = this.activity === 'rest' ? 1 - (1 - REST_LIGHT) * t : REST_LIGHT + (1 - REST_LIGHT) * t;
+    const fade = Math.min(1, Math.max(0, (now - this.restAt) / REST_FADE_MS));
+    const dim = this.activity === 'rest' ? 1 - (1 - REST_LIGHT) * fade : REST_LIGHT + (1 - REST_LIGHT) * fade;
     return lightLevel(this.lightOn, now - this.lightAt) * dim;
   }
 }
