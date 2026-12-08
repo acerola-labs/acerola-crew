@@ -2,7 +2,20 @@
 // migration (COMMENT ON), next to the DDL. A day is stored as rows, never as a JSON blob, so it can be queried:
 // per hour the time of every agent in each state and the counts, then the same split by room and by account.
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, date, doublePrecision, foreignKey, index, integer, jsonb, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  doublePrecision,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  primaryKey,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 import type { TimelineRecord } from '../../../shared/timeline.module';
 import { history } from './namespaces.data';
 
@@ -20,11 +33,13 @@ const measures = () => ({
   costUsd: doublePrecision('cost_usd').notNull().default(0),
 });
 
+/** One row per day of the statistics (the parent of the hours and the labels). */
 export const dayStats = history.table('day_stats', {
   day: date('day', { mode: 'string' }).primaryKey(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Totals per hour of a day: the measures and the wait time of each hour. */
 export const dayStatsHours = history.table(
   'day_stats_hours',
   {
@@ -35,9 +50,10 @@ export const dayStatsHours = history.table(
     waitWallMs: doublePrecision('wait_wall_ms').notNull().default(0),
     ...measures(),
   },
-  (t) => [primaryKey({ name: 'day_stats_hours_pkey', columns: [t.day, t.hourStart] })],
+  (table) => [primaryKey({ name: 'day_stats_hours_pkey', columns: [table.day, table.hourStart] })],
 );
 
+/** The totals of an hour split by room or by account (kind says which). */
 export const dayStatsParts = history.table(
   'day_stats_parts',
   {
@@ -47,13 +63,18 @@ export const dayStatsParts = history.table(
     itemKey: text('item_key').notNull(),
     ...measures(),
   },
-  (t) => [
-    primaryKey({ name: 'day_stats_parts_pkey', columns: [t.day, t.hourStart, t.kind, t.itemKey] }),
-    foreignKey({ name: 'day_stats_parts_hour_fk', columns: [t.day, t.hourStart], foreignColumns: [dayStatsHours.day, dayStatsHours.hourStart] }).onDelete('cascade'),
-    check('day_stats_parts_kind_valid', sql`${t.kind} in ('room', 'account')`),
+  (table) => [
+    primaryKey({ name: 'day_stats_parts_pkey', columns: [table.day, table.hourStart, table.kind, table.itemKey] }),
+    foreignKey({
+      name: 'day_stats_parts_hour_fk',
+      columns: [table.day, table.hourStart],
+      foreignColumns: [dayStatsHours.day, dayStatsHours.hourStart],
+    }).onDelete('cascade'),
+    check('day_stats_parts_kind_valid', sql`${table.kind} in ('room', 'account')`),
   ],
 );
 
+/** Which agent was in which room and account during each hour. */
 export const dayStatsPresence = history.table(
   'day_stats_presence',
   {
@@ -63,12 +84,17 @@ export const dayStatsPresence = history.table(
     roomKey: text('room_key').notNull(),
     accountKey: text('account_key').notNull(),
   },
-  (t) => [
-    primaryKey({ name: 'day_stats_presence_pkey', columns: [t.day, t.hourStart, t.agentKey] }),
-    foreignKey({ name: 'day_stats_presence_hour_fk', columns: [t.day, t.hourStart], foreignColumns: [dayStatsHours.day, dayStatsHours.hourStart] }).onDelete('cascade'),
+  (table) => [
+    primaryKey({ name: 'day_stats_presence_pkey', columns: [table.day, table.hourStart, table.agentKey] }),
+    foreignKey({
+      name: 'day_stats_presence_hour_fk',
+      columns: [table.day, table.hourStart],
+      foreignColumns: [dayStatsHours.day, dayStatsHours.hourStart],
+    }).onDelete('cascade'),
   ],
 );
 
+/** Display names of the rooms and accounts of a day (and the short name and color of each account). */
 export const dayStatsLabels = history.table(
   'day_stats_labels',
   {
@@ -81,9 +107,13 @@ export const dayStatsLabels = history.table(
     short: text('short'),
     color: text('color'),
   },
-  (t) => [primaryKey({ name: 'day_stats_labels_pkey', columns: [t.day, t.kind, t.itemKey] }), check('day_stats_labels_kind_valid', sql`${t.kind} in ('room', 'account')`)],
+  (table) => [
+    primaryKey({ name: 'day_stats_labels_pkey', columns: [table.day, table.kind, table.itemKey] }),
+    check('day_stats_labels_kind_valid', sql`${table.kind} in ('room', 'account')`),
+  ],
 );
 
+/** Each wait period of an agent in the day, with its start, end and reason (when known). */
 export const dayStatsWaits = history.table(
   'day_stats_waits',
   {
@@ -100,7 +130,7 @@ export const dayStatsWaits = history.table(
     reason: text('reason'),
     isOpen: boolean('is_open').notNull().default(false),
   },
-  (t) => [index('day_stats_waits_day_idx').on(t.day), check('day_stats_waits_range', sql`${t.endedAt} >= ${t.startedAt}`)],
+  (table) => [index('day_stats_waits_day_idx').on(table.day), check('day_stats_waits_range', sql`${table.endedAt} >= ${table.startedAt}`)],
 );
 
 /** The office timeline the timelapse plays: a keyframe now and then and a delta for every change in between. */
@@ -114,9 +144,9 @@ export const timelineFrames = history.table(
     bytes: integer('bytes').notNull(),
     payload: jsonb('payload').$type<TimelineRecord>().notNull(),
   },
-  (t) => [
-    index('timeline_frames_day_idx').on(t.day, t.id),
-    check('timeline_frames_kind_valid', sql`${t.kind} in ('k', 'd', 'end')`),
-    check('timeline_frames_bytes_positive', sql`${t.bytes} > 0`),
+  (table) => [
+    index('timeline_frames_day_idx').on(table.day, table.id),
+    check('timeline_frames_kind_valid', sql`${table.kind} in ('k', 'd', 'end')`),
+    check('timeline_frames_bytes_positive', sql`${table.bytes} > 0`),
   ],
 );

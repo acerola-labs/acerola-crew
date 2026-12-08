@@ -1,13 +1,13 @@
-// Eventos dos hooks do Codex (mod/crew-codex/hook.mjs, que npm run codex:install acrescenta em
-// <CODEX_HOME>/hooks.json): SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, Stop,
-// SubagentStart, SubagentStop e SessionEnd chegam aqui com a conta e vão para a fonte do Codex (CodexLive), que
-// atualiza o agente na hora, sem esperar a conversa chegar ao arquivo. Os eventos só observam (a resposta nunca volta
-// para a sessão), mas só valem vindos do próprio computador: Host local (http/app.ts) e a guarda de verifyHookCall,
-// abaixo. O hook roda no computador e fala com 127.0.0.1: fora do Docker, pelo loopback; no Docker, pela porta
-// publicada, com o endereço do gateway, e aí só vale com nonce e prova da chave local do hook (codex/key.ts). O guard
-// (http/guard.ts) já exigiu JSON.
+// Hook events of Codex (mod/crew-codex/hook.mjs, which `npm run codex:install` adds to <CODEX_HOME>/hooks.json): SessionStart,
+// UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, Stop, SubagentStart, SubagentStop and SessionEnd arrive here
+// with the account and go to the Codex source (CodexLive), which updates the agent right away, without waiting for the
+// conversation to reach the file. The events only observe (the response never goes back to the session), but they are only
+// valid when they come from the computer itself: local Host (http/app.ts) and the verifyHookCall guard, below. The hook runs
+// on the computer and talks to 127.0.0.1: outside Docker, through the loopback; in Docker, through the published port, with
+// the gateway's address, and then only with a nonce and proof of the hook's local key (codex/key.ts). The guard
+// (http/guard.ts) has already required JSON.
 //
-//   POST /api/codex/events   (hook)   {account?, codexHome?, event: <stdin do hook, textos cortados>}: 200 {ok}
+//   POST /api/codex/events   (hook)   {account?, codexHome?, event: <hook stdin, texts cut>}: 200 {ok}
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAbsolute, resolve } from 'node:path';
 import type { AccountEntry } from '../accounts/service.module';
@@ -19,30 +19,31 @@ import { keyProof, NONCE_HEADER, PROOF_HEADER } from './key.module';
 
 type Rec = Record<string, unknown>;
 
-/** Conexão vinda do próprio computador (127.x, ::1 ou ::ffff:127.x). */
+/** Connection coming from the computer itself (127.x, ::1 or ::ffff:127.x). */
 function isLoopbackAddress(addr: string | undefined): boolean {
   if (!addr) return false;
-  const a = addr.replace(/^::ffff:/i, '');
-  return a === '::1' || /^127\./.test(a);
+  const address = addr.replace(/^::ffff:/i, '');
+  return address === '::1' || /^127\./.test(address);
 }
 
-/** Guarda das chamadas do hook do Codex: uma por processo (http/app.ts cria), a mesma em todas as rotas que o hook usa. */
+/** Guard of the Codex hook's calls: one per process (http/app.ts creates it), the same for all the routes the hook uses. */
 export interface CodexHookAuth {
-  /** A chave local do hook (codex/key.ts); undefined = ausente ou ilegível. */
+  /** The hook's local key (codex/key.ts); undefined = missing or unreadable. */
   key: Buffer | undefined;
-  /** createProofChecker(key): um conjunto só de nonces vistos, para um nonce não valer duas vezes nem em rotas diferentes. */
+  /** createProofChecker(key): a single set of nonces already seen, so that a nonce does not count twice, nor in different routes. */
   check: (nonce: string | undefined, proof: string | undefined) => boolean;
   inDocker: boolean;
 }
 
 /**
- * Confere uma chamada do hook do Codex (o Host local a rota já conferiu). Só lê cabeçalhos e o socket: a rota dos eventos
- * chama antes de ler o corpo; uma rota que só sabe que a chamada é do Codex pelo corpo pode chamar depois do readJson.
- * - 'proof': nonce e prova do hook válidos; a resposta já leva `x-crew-proof` = keyProof(key, 'server', nonce);
- * - 'loopback': sem prova válida, mas pela conexão do próprio computador (aceita, sem a prova do servidor);
- * - 'denied': nem uma coisa nem outra (a rota responde 403).
- * Fora do Docker, conexão de fora do loopback é sempre recusada, com ou sem prova (o hook roda no mesmo computador).
- * A prova do servidor só sai para uma prova do hook válida: nunca para um nonce qualquer.
+ * Checks a call from the Codex hook (the local Host has already been checked by the route). It only reads headers and the
+ * socket: the events route calls it before reading the body; a route that only knows the call is from Codex by the body may
+ * call it after readJson.
+ * - 'proof': valid nonce and hook proof; the response already carries `x-crew-proof` = keyProof(key, 'server', nonce);
+ * - 'loopback': no valid proof, but through the computer's own connection (accepted, without the server's proof);
+ * - 'denied': neither (the route answers 403).
+ * Outside Docker, a connection from outside the loopback is always refused, with or without proof (the hook runs on the
+ * same computer). The server's proof only goes out for a valid hook proof: never for any nonce.
  */
 export function verifyHookCall(req: IncomingMessage, res: ServerResponse, auth: CodexHookAuth): 'proof' | 'loopback' | 'denied' {
   const local = isLoopbackAddress(req.socket.remoteAddress);
@@ -56,63 +57,69 @@ export function verifyHookCall(req: IncomingMessage, res: ServerResponse, auth: 
   return local ? 'loopback' : 'denied';
 }
 
+/** One hook event as the route receives it: the account, the CODEX_HOME and the hook's stdin. */
 export interface CodexHookEvent {
-  /** Conta calculada pelo hook (basename do CODEX_HOME). */
+  /** Account computed by the hook (basename of CODEX_HOME). */
   account?: string;
-  /** Pasta CODEX_HOME da sessão, no computador onde o hook roda. */
+  /** CODEX_HOME folder of the session, on the computer where the hook runs. */
   codexHome?: string;
-  /** O stdin do hook (hook_event_name, session_id...). */
+  /** The hook's stdin (hook_event_name, session_id...). */
   event: Rec;
 }
 
-function rec(v: unknown): Rec | undefined {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : undefined;
+function rec(value: unknown): Rec | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : undefined;
 }
 
-function shortStr(v: unknown, max: number): string | undefined {
-  return typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : undefined;
+function shortStr(value: unknown, max: number): string | undefined {
+  return typeof value === 'string' && value.trim() && value.length <= max ? value.trim() : undefined;
 }
 
-/** Corpo de POST /api/codex/events. Sem `event` (objeto com hook_event_name): 400. */
+/** Body of POST /api/codex/events. Without `event` (an object with hook_event_name): 400. */
 export function parseCodexEvent(raw: unknown): CodexHookEvent {
-  const r = rec(raw);
-  const event = rec(r?.event);
-  if (!r || !event || typeof event.hook_event_name !== 'string') throw new HttpError(400, 'esperado {account?, codexHome?, event: <JSON do hook do Codex>}');
+  const record = rec(raw);
+  const event = rec(record?.event);
+  if (!record || !event || typeof event.hook_event_name !== 'string')
+    throw new HttpError(400, 'esperado {account?, codexHome?, event: <JSON do hook do Codex>}');
   const out: CodexHookEvent = { event };
-  const account = shortStr(r.account, 200);
-  const codexHome = shortStr(r.codexHome, 4_096);
+  const account = shortStr(record.account, 200);
+  const codexHome = shortStr(record.codexHome, 4_096);
   if (account) out.account = account;
   if (codexHome) out.codexHome = codexHome;
   return out;
 }
 
 /**
- * Conta do Codex de um evento do hook: a da pasta CODEX_HOME que ele mandou (pelo caminho do host, AccountInfo.configDir,
- * ou pelo lido por este processo); senão a que ele calculou (o basename não sabe dos ids desambiguados, ex. ".codex~2").
+ * Codex account of a hook event: the one of the CODEX_HOME folder it sent (by the host path, AccountInfo.configDir, or the
+ * one read by this process); otherwise the one it computed (the basename does not know the disambiguated ids, e.g. ".codex~2").
  */
-export function codexAccountOf(entries: readonly AccountEntry[], account: string | undefined, codexHome: string | undefined): string | undefined {
+export function codexAccountOf(
+  entries: readonly AccountEntry[],
+  account: string | undefined,
+  codexHome: string | undefined,
+): string | undefined {
   if (codexHome && isAbsolute(codexHome)) {
     const abs = resolve(codexHome);
-    const e = entries.find((x) => resolve(x.detected.configDir) === abs || resolve(x.dir) === abs);
-    if (e) return e.id;
+    const entry = entries.find((x) => resolve(x.detected.configDir) === abs || resolve(x.dir) === abs);
+    if (entry) return entry.id;
   }
   return account;
 }
 
-/** Trata POST /api/codex/events (método e Host já conferidos). `ok` = a fonte do Codex aproveitou o evento. */
+/** Handles POST /api/codex/events (method and Host already checked). `ok` = the Codex source used the event. */
 export async function handleCodexEvent(
   req: IncomingMessage,
   res: ServerResponse,
   deps: { live?: CodexLive; entries: () => readonly AccountEntry[] },
 ): Promise<void> {
   const body = parseCodexEvent(await readJson(req));
-  let ok = false;
+  let applied = false;
   if (deps.live) {
     try {
-      ok = deps.live.applyHookEvent(codexAccountOf(deps.entries(), body.account, body.codexHome), body.event) === true;
+      applied = deps.live.applyHookEvent(codexAccountOf(deps.entries(), body.account, body.codexHome), body.event) === true;
     } catch (err) {
       log.warnOnce(`codex-event:${errMsg(err)}`, tr('Eventos do Codex: falha ao aplicar um evento ({0}).', [errMsg(err)]));
     }
   }
-  sendJson(res, 200, { ok });
+  sendJson(res, 200, { ok: applied });
 }

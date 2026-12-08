@@ -1,8 +1,8 @@
-// Histórico do terminal do Claude Code (o HistoryProvider 'claude', ver sources/source.ts): as sessões recentes
-// de cada conta (abertas ou já encerradas), listadas a partir dos transcripts
-// <config>/projects/<projeto>/<sessionId>.jsonl (no Docker, a pasta projects/ de cada conta montada só para leitura). De cada arquivo lê só o começo (projeto, primeira
-// atividade e o primeiro prompt) e o fim (título e última atividade), nunca o arquivo inteiro, e guarda o
-// resultado enquanto o mtime e o tamanho não mudam. Subagentes (<sessão>/subagents/) ficam de fora.
+// Terminal history of Claude Code (the 'claude' HistoryProvider, see sources/source.ts): the recent sessions of each
+// account (open or already closed), listed from the transcripts <config>/projects/<project>/<sessionId>.jsonl (in
+// Docker, the projects/ folder of each account mounted read-only). From each file it reads only the start (project,
+// first activity and the first prompt) and the end (title and last activity), never the whole file, and keeps the
+// result while the mtime and size do not change. Subagents (<session>/subagents/) are left out.
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
 import { join, sep } from 'node:path';
@@ -16,46 +16,49 @@ import { createTranscriptState, parseLine, titleOf } from './transcript.util';
 import { readCustomTitleFile } from './watcher.module';
 import { tr } from '../../shared/i18n.module';
 
-/** Janela da listagem: sessões com o transcript modificado nos últimos 7 dias. */
+/** Listing window: sessions whose transcript was modified in the last 7 days. */
 export const HISTORY_DAYS = 7;
+/** The same window in milliseconds (HISTORY_DAYS as ms). */
 export const HISTORY_MAX_AGE_MS = HISTORY_DAYS * 24 * 3600_000;
-/** Máximo de sessões listadas (as mais recentes). */
+/** Maximum number of sessions listed (the most recent ones). */
 export const HISTORY_LIMIT = 150;
-/** Começo do arquivo lido: projeto (cwd), primeira atividade e o primeiro prompt. */
+/** Start of the file that is read: project (cwd), first activity and the first prompt. */
 export const HEAD_BYTES = 64 * 1024;
-/** Fim do arquivo lido: o Claude Code regrava título e último prompt a cada turno, então eles ficam perto do fim. */
+/** End of the file that is read: Claude Code rewrites the title and last prompt on every turn, so they sit near the end. */
 export const TAIL_BYTES = 64 * 1024;
-/** Sem título nos últimos 64 KB (ex.: um resultado enorme no fim do arquivo): procura num trecho maior, uma vez. */
+/** No title in the last 64 KB (e.g. a huge result at the end of the file): looks in a larger stretch, once. */
 export const TAIL_RETRY_BYTES = 512 * 1024;
-/** Arquivos lidos ao mesmo tempo (a listagem é assíncrona: não trava o polling do escritório). */
+/** Files read at the same time (the listing is asynchronous: it does not block the office polling). */
 const READ_CONCURRENCY = 8;
 const TITLE_MAX = 90;
 
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Linhas que dão título à sessão (o mesmo formato compacto que transcript.ts procura no prefixo). */
+/** Lines that give the session its title (the same compact format that transcript.ts looks for in the prefix). */
 const TITLE_MARKERS = ['"type":"custom-title"', '"type":"agent-name"', '"type":"ai-title"', '"type":"last-prompt"'];
 
-/** O id de uma sessão do Claude Code tem formato de UUID (é também o nome do transcript). */
-export function isSessionId(v: string): boolean {
-  return SESSION_ID.test(v);
+/** The id of a Claude Code session has a UUID format (it is also the transcript's name). */
+export function isSessionId(value: string): boolean {
+  return SESSION_ID.test(value);
 }
 
+/** An account whose transcripts the history reads. */
 export interface HistoryAccount {
   id: string;
-  /** Config dir lido por este processo (no Docker, o caminho montado). */
+  /** Config dir read by this process (in Docker, the mounted path). */
   dir: string;
 }
 
+/** Settings for SessionHistory: the accounts, how to find the open agent of a session, and the listing limits. */
 export interface HistoryOptions {
   accounts: () => readonly HistoryAccount[];
-  /** Agente principal da sessão, se ela ainda estiver aberta no escritório. */
+  /** Main agent of the session, if it is still open in the office. */
   openAgentOf: (account: string, sessionId: string) => string | undefined;
   now?: () => number;
   maxAgeMs?: number;
   limit?: number;
 }
 
-/** O que o começo e o fim do transcript dizem sobre a sessão. */
+/** What the start and the end of the transcript say about the session. */
 export interface SessionMeta {
   project?: string;
   title?: string;
@@ -72,22 +75,25 @@ interface Candidate {
   size: number;
 }
 
-/** Resultado de resolve(): o caminho do transcript (com o parser do terminal do Claude Code) ou o erro HTTP. */
+/** Result of resolve(): the transcript path (with Claude Code's terminal parser) or the HTTP error. */
 export type ResolveResult = HistoryResolveResult;
 
-/** Agente principal (ainda no escritório e não encerrado) da sessão `sessionId` da conta. */
+/** Main agent (still in the office and not ended) of the account's session `sessionId`. */
 export function openMainAgent(agents: readonly AgentInfo[], account: string, sessionId: string): string | undefined {
-  return agents.find((a) => a.kind === 'main' && a.account === account && a.sessionId === sessionId && a.status !== 'offline')?.id;
+  return agents.find(
+    (agent) => agent.kind === 'main' && agent.account === account && agent.sessionId === sessionId && agent.status !== 'offline',
+  )?.id;
 }
 
+/** History provider for Claude Code: lists the recent sessions of each account and resolves their transcripts. */
 export class SessionHistory implements HistoryProvider {
   readonly provider = 'claude' as const;
-  /** Metadados por caminho, válidos enquanto mtime e tamanho forem os mesmos. */
+  /** Metadata per path, valid while the mtime and size stay the same. */
   private cache = new Map<string, { mtimeMs: number; size: number; meta: SessionMeta }>();
   private readonly now: () => number;
   private readonly maxAgeMs: number;
   private readonly limit: number;
-  /** Arquivos lidos de verdade (sem cache) desde o início: só para os testes. */
+  /** Files really read (without cache) since the start: only for the tests. */
   reads = 0;
 
   constructor(private readonly opts: HistoryOptions) {
@@ -97,51 +103,51 @@ export class SessionHistory implements HistoryProvider {
   }
 
   hasAccount(account: string): boolean {
-    return this.opts.accounts().some((a) => a.id === account);
+    return this.opts.accounts().some((entry) => entry.id === account);
   }
 
-  /** Sessões recentes de todas as contas, da atividade mais recente para a mais antiga. */
+  /** Recent sessions of all accounts, from the most recent activity to the oldest. */
   async list(): Promise<RecentSession[]> {
     const now = this.now();
     const all: Candidate[] = [];
     for (const acc of this.opts.accounts()) all.push(...(await this.candidates(acc, now)));
-    all.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    all.sort((first, second) => second.mtimeMs - first.mtimeMs);
     const picked = all.slice(0, this.limit);
-    const metas = await mapLimit(picked, READ_CONCURRENCY, (c) => this.metaOf(c));
-    // Esquece os arquivos que saíram da janela (o cache não cresce sem limite).
-    const keep = new Set(picked.map((c) => c.path));
+    const metas = await mapLimit(picked, READ_CONCURRENCY, (candidate) => this.metaOf(candidate));
+    // Forgets the files that left the window (the cache does not grow without limit).
+    const keep = new Set(picked.map((candidate) => candidate.path));
     for (const path of this.cache.keys()) if (!keep.has(path)) this.cache.delete(path);
 
     const out: RecentSession[] = [];
-    picked.forEach((c, i) => {
+    picked.forEach((candidate, i) => {
       const meta = metas[i];
-      const agentId = this.opts.openAgentOf(c.account, c.sessionId);
-      // Sem nenhuma linha com horário (sessão aberta e fechada sem conversa): não há o que mostrar.
+      const agentId = this.opts.openAgentOf(candidate.account, candidate.sessionId);
+      // Without any line with a time (a session opened and closed with no conversation): nothing to show.
       if (!agentId && meta.firstAt === undefined && meta.lastAt === undefined) return;
-      const s: RecentSession = {
-        account: c.account,
-        sessionId: c.sessionId,
-        projectDir: c.projectDir,
-        lastAt: meta.lastAt ?? c.mtimeMs,
-        size: c.size,
+      const session: RecentSession = {
+        account: candidate.account,
+        sessionId: candidate.sessionId,
+        projectDir: candidate.projectDir,
+        lastAt: meta.lastAt ?? candidate.mtimeMs,
+        size: candidate.size,
         open: !!agentId,
       };
-      if (meta.project) s.project = meta.project;
-      if (meta.title) s.title = meta.title;
-      if (meta.firstAt !== undefined) s.firstAt = meta.firstAt;
-      if (agentId) s.agentId = agentId;
-      out.push(s);
+      if (meta.project) session.project = meta.project;
+      if (meta.title) session.title = meta.title;
+      if (meta.firstAt !== undefined) session.firstAt = meta.firstAt;
+      if (agentId) session.agentId = agentId;
+      out.push(session);
     });
-    return out.sort((a, b) => b.lastAt - a.lastAt);
+    return out.sort((first, second) => second.lastAt - first.lastAt);
   }
 
   /**
-   * Transcript da sessão `sessionId` da conta, validado: a conta precisa ser uma das conhecidas, o id precisa
-   * ter formato de UUID e o arquivo (com links resolvidos) precisa ficar dentro da pasta projects/ da conta.
+   * Transcript of the account's session `sessionId`, validated: the account must be one of the known ones, the id must
+   * have a UUID format and the file (with links resolved) must stay inside the account's projects/ folder.
    */
   resolve(account: string, sessionId: string): ResolveResult {
     if (!isSessionId(sessionId)) return { status: 400, error: tr('id de sessão inválido') };
-    const acc = this.opts.accounts().find((a) => a.id === account);
+    const acc = this.opts.accounts().find((entry) => entry.id === account);
     if (!acc) return { status: 404, error: tr('conta desconhecida') };
     const projects = join(acc.dir, 'projects');
     const notFound: ResolveResult = { status: 404, error: tr('sessão não encontrada') };
@@ -154,30 +160,30 @@ export class SessionHistory implements HistoryProvider {
       return notFound;
     }
     const name = `${sessionId}.jsonl`;
-    for (const d of dirs) {
-      const candidate = join(projects, d, name);
+    for (const dirName of dirs) {
+      const candidate = join(projects, dirName, name);
       if (!existsSync(candidate)) continue;
       try {
         const real = realpathSync(candidate);
-        // Um link dentro de projects/ apontando para fora não serve.
+        // A link inside projects/ that points outside does not count.
         if (!real.startsWith(root + sep) || !statSync(real).isFile()) continue;
         return { path: real, createParser: createTerminalParser };
       } catch {
-        // sumiu entre a listagem e a leitura
+        // vanished between the listing and the read
       }
     }
     return notFound;
   }
 
-  /** Transcripts de primeiro nível (um por sessão) modificados dentro da janela. */
+  /** Top-level transcripts (one per session) modified inside the window. */
   private async candidates(acc: HistoryAccount, now: number): Promise<Candidate[]> {
     const projects = join(acc.dir, 'projects');
     const out: Candidate[] = [];
     let dirs: string[];
     try {
-      dirs = (await readdir(projects, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);
+      dirs = (await readdir(projects, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
     } catch {
-      return out; // conta sem projects/ (ainda)
+      return out; // account without projects/ (yet)
     }
     for (const projectDir of dirs) {
       let names: string[];
@@ -192,40 +198,40 @@ export class SessionHistory implements HistoryProvider {
         if (!isSessionId(sessionId)) continue;
         const path = join(projects, projectDir, name);
         try {
-          const st = await stat(path);
-          if (!st.isFile() || now - st.mtimeMs > this.maxAgeMs) continue;
-          out.push({ account: acc.id, sessionId, projectDir, path, mtimeMs: st.mtimeMs, size: st.size });
+          const stats = await stat(path);
+          if (!stats.isFile() || now - stats.mtimeMs > this.maxAgeMs) continue;
+          out.push({ account: acc.id, sessionId, projectDir, path, mtimeMs: stats.mtimeMs, size: stats.size });
         } catch {
-          // apagado no meio da listagem
+          // deleted in the middle of the listing
         }
       }
     }
     return out;
   }
 
-  private async metaOf(c: Candidate): Promise<SessionMeta> {
-    const hit = this.cache.get(c.path);
-    if (hit && hit.mtimeMs === c.mtimeMs && hit.size === c.size) return hit.meta;
+  private async metaOf(candidate: Candidate): Promise<SessionMeta> {
+    const hit = this.cache.get(candidate.path);
+    if (hit && hit.mtimeMs === candidate.mtimeMs && hit.size === candidate.size) return hit.meta;
     let meta: SessionMeta;
     try {
       this.reads++;
-      meta = await readSessionMeta(c.path, c.size);
+      meta = await readSessionMeta(candidate.path, candidate.size);
     } catch (err) {
       log.warnOnce(`history:${errMsg(err)}`, tr('Histórico de sessões: transcript ilegível ({0}).', [errMsg(err)]));
       meta = {};
     }
-    this.cache.set(c.path, { mtimeMs: c.mtimeMs, size: c.size, meta });
+    this.cache.set(candidate.path, { mtimeMs: candidate.mtimeMs, size: candidate.size, meta });
     return meta;
   }
 }
 
-/** Lê o começo e o fim do transcript (de tamanho `size`) e extrai projeto, título e horários. */
+/** Reads the start and the end of the transcript (of `size` bytes) and extracts the project, title and times. */
 export async function readSessionMeta(path: string, size: number): Promise<SessionMeta> {
-  const fh = await open(path, 'r');
+  const handle = await open(path, 'r');
   try {
     const read = async (start: number, length: number): Promise<string> => {
       const buf = Buffer.alloc(Math.max(0, length));
-      const { bytesRead } = await fh.read(buf, 0, buf.length, start);
+      const { bytesRead } = await handle.read(buf, 0, buf.length, start);
       return buf.toString('utf8', 0, bytesRead);
     };
     let head: string[];
@@ -233,7 +239,7 @@ export async function readSessionMeta(path: string, size: number): Promise<Sessi
     if (size <= HEAD_BYTES + TAIL_BYTES) {
       head = tail = splitLines(await read(0, size), false, false);
     } else {
-      // A última linha do começo e a primeira do fim saem cortadas: são descartadas.
+      // The last line of the start and the first line of the end come out cut: they are dropped.
       head = splitLines(await read(0, HEAD_BYTES), false, true);
       tail = splitLines(await read(size - TAIL_BYTES, TAIL_BYTES), true, false);
     }
@@ -247,9 +253,9 @@ export async function readSessionMeta(path: string, size: number): Promise<Sessi
     const project = projectOf(head);
     if (project) meta.project = project;
 
-    // Como no watcher: o /rename do transcript vale mais; o custom-title.json da sessão cobre o que o fim não trouxe.
+    // As in the watcher: the transcript's /rename counts for more; the session's custom-title.json covers what the end did not bring.
     state.customTitle ??= readCustomTitleFile(sessionDirOf(path));
-    // O fim não trouxe nenhuma linha de título (ex.: um resultado enorme por último): procura um pouco antes.
+    // The end did not bring any title line (e.g. a huge result last): looks a little earlier.
     if (size > HEAD_BYTES + TAIL_BYTES && !tail.some(isTitleLine) && !(state.customTitle ?? state.agentName ?? state.aiTitle)) {
       const len = Math.min(TAIL_RETRY_BYTES, size - HEAD_BYTES);
       for (const line of splitLines(await read(size - len, len), true, false)) if (isTitleLine(line)) parseLine(state, line, ctx);
@@ -258,22 +264,22 @@ export async function readSessionMeta(path: string, size: number): Promise<Sessi
     if (title) meta.title = title;
     return meta;
   } finally {
-    await fh.close();
+    await handle.close();
   }
 }
 
 function isTitleLine(line: string): boolean {
-  return TITLE_MARKERS.some((m) => line.includes(m));
+  return TITLE_MARKERS.some((marker) => line.includes(marker));
 }
 
 function splitLines(text: string, dropFirst: boolean, dropLast: boolean): string[] {
   const lines = text.split('\n');
   if (dropFirst) lines.shift();
   if (dropLast) lines.pop();
-  return lines.map((l) => l.replace(/\r$/, '')).filter((l) => l.trim());
+  return lines.map((entry) => entry.replace(/\r$/, '')).filter((entry) => entry.trim());
 }
 
-/** O `cwd` da primeira linha que o traz (as linhas de conversa trazem o diretório do projeto). */
+/** The `cwd` of the first line that has it (the conversation lines carry the project directory). */
 function projectOf(lines: readonly string[]): string | undefined {
   for (const line of lines) {
     if (!line.includes('"cwd"')) continue;
@@ -281,13 +287,13 @@ function projectOf(lines: readonly string[]): string | undefined {
       const cwd = (JSON.parse(line) as { cwd?: unknown }).cwd;
       if (typeof cwd === 'string' && cwd.trim()) return cwd.trim();
     } catch {
-      // linha inválida: tenta a próxima
+      // invalid line: tries the next one
     }
   }
   return undefined;
 }
 
-/** Sem nenhum título no transcript: o primeiro prompt (já limpo e com segredos mascarados pelo parser do terminal). */
+/** No title in the transcript: the first prompt (already cleaned and with secrets masked by the terminal parser). */
 function firstPrompt(lines: readonly string[]): string | undefined {
   const parser = createTerminalParser();
   for (const line of lines) {
@@ -297,20 +303,20 @@ function firstPrompt(lines: readonly string[]): string | undefined {
     } catch {
       continue;
     }
-    const user = entries.find((e) => e.kind === 'user');
+    const user = entries.find((entry) => entry.kind === 'user');
     if (user?.kind === 'user' && user.text.trim()) return truncate(user.text, TITLE_MAX);
   }
   return undefined;
 }
 
-/** map() assíncrono com no máximo `limit` tarefas ao mesmo tempo (mantém a ordem). */
-async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+/** Asynchronous map() with at most `limit` tasks at the same time (keeps the order). */
+async function mapLimit<T, R>(items: readonly T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> {
   const out = new Array<R>(items.length);
   let next = 0;
   const worker = async () => {
     while (next < items.length) {
       const i = next++;
-      out[i] = await fn(items[i]);
+      out[i] = await task(items[i]);
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));

@@ -20,9 +20,9 @@ export async function importBrandFiles(dirs: readonly string[], brand: BrandStor
           log.warn(`the object store already has the brand '${name}'; ${file} stays where it is.`);
           continue;
         }
-        const up = parsePngUpload({ data: readFileSync(file).toString('base64') }, BRAND_MAX_BYTES);
-        if ('error' in up) throw new Error(up.error);
-        await brand.set(name, up.png);
+        const upload = parsePngUpload({ data: readFileSync(file).toString('base64') }, BRAND_MAX_BYTES);
+        if ('error' in upload) throw new Error(upload.error);
+        await brand.set(name, upload.png);
         renameSync(file, `${file}.imported`);
         moved++;
       } catch (err) {

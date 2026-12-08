@@ -1,6 +1,6 @@
-// Comandos em segundo plano de cada árvore de threads do Codex (source.ts): o que cada linha do rollout começa ou
-// termina (o detector é o shells.ts), a soltura sem 'ShellDone' (novo turno, thread fechado, SHELL_EXPIRE_MS depois do
-// fim do turno) e a publicação no escritório. Os ShellTracker de cada árvore são da fonte, que os passa aqui.
+// Background commands of each Codex thread tree (source.ts): what each rollout line starts or ends (the detector is
+// shells.ts), the release without 'ShellDone' (new turn, closed thread, SHELL_EXPIRE_MS after the end of the turn) and the
+// publication to the office. The ShellTracker of each tree belongs to the source, which passes them here.
 import { shellsByOwner, ShellTracker, type ShellFinish } from '../shells.module';
 import type { CodexLineResult } from './rollout.util';
 import { scanShellLine } from './shells.util';
@@ -8,11 +8,12 @@ import type { CodexThreadTree } from './source-tree.module';
 import type { CodexSourceOptions, ThreadTracker } from './source-types.util';
 
 /**
- * Espera pelo shell depois do fim do turno: o Codex quase nunca grava o fim de um processo que sobreviveu ao turno
- * (e o fim não acorda o agente), então a espera vale por este tempo, contado do fim do turno do dono.
+ * Wait for the shell after the end of the turn: Codex almost never records the end of a process that outlived the turn
+ * (and the end does not wake the agent), so the wait lasts this long, counted from the end of the owner's turn.
  */
 export const SHELL_EXPIRE_MS = 30 * 60_000;
 
+/** Background shells of each Codex thread tree: starts and ends them from the rollout and publishes them to the office. */
 export class CodexShells {
   constructor(
     private readonly shellTrees: Map<string, ShellTracker>,
@@ -22,64 +23,71 @@ export class CodexShells {
     private readonly tree: CodexThreadTree,
   ) {}
 
-  /** Árvore dos processos de um thread: o principal dele (session_meta.session_id), senão o pai, senão ele mesmo. */
-  treeKey(t: ThreadTracker): string {
-    if (t.kind !== 'sub') return t.key;
-    return this.tree.rootKey(t) ?? (t.parentThreadId ? `${t.acc.id}:${t.parentThreadId}` : t.key);
+  /** Tree of the processes of a thread: its main one (session_meta.session_id), otherwise the parent, otherwise itself. */
+  treeKey(thread: ThreadTracker): string {
+    if (thread.kind !== 'sub') return thread.key;
+    return this.tree.rootKey(thread) ?? (thread.parentThreadId ? `${thread.acc.id}:${thread.parentThreadId}` : thread.key);
   }
 
   /**
-   * Shells de uma linha do rollout (antes dos sinais dela: o fim do turno já encontra o processo). O task_started
-   * encerra a espera pelos processos do próprio thread. Devolve os términos, ou undefined se nada mudou.
+   * Shells of a rollout line (before its signals: the end of the turn already finds the process). The task_started
+   * ends the wait for the processes of the thread itself. Returns the finishes, or undefined if nothing changed.
    */
-  trackShells(t: ThreadTracker, line: string, r: CodexLineResult): ShellFinish[] | undefined {
-    if (t.kind === 'internal') return undefined;
-    const root = this.treeKey(t);
-    const dropped = r.signals.some((s) => s.type === 'turnStart') && this.dropShells(t.key, root, r.at);
-    const events = scanShellLine(t.shellScan, line, { historyStart: t.state.meta?.historyStart });
+  trackShells(thread: ThreadTracker, line: string, result: CodexLineResult): ShellFinish[] | undefined {
+    if (thread.kind === 'internal') return undefined;
+    const root = this.treeKey(thread);
+    const dropped = result.signals.some((signal) => signal.type === 'turnStart') && this.dropShells(thread.key, root, result.at);
+    const events = scanShellLine(thread.shellScan, line, { historyStart: thread.state.meta?.historyStart });
     if (!events.length) return dropped ? [] : undefined;
     let tree = this.shellTrees.get(root);
     if (!tree) this.shellTrees.set(root, (tree = new ShellTracker()));
     const fins: ShellFinish[] = [];
-    // Pelo call_id do início (único), nunca pela sessão ("proc:7" se repete entre threads e volta depois que o processo
-    // morre): um id de tarefa já encerrado faria o ShellTracker descartar o processo novo.
-    for (const ev of events) {
-      if (ev.type === 'start') {
-        tree.start(t.key, { toolUseId: ev.callId, label: ev.label, ...(ev.command ? { command: ev.command } : {}), background: true, kind: 'shell', at: r.at });
-        tree.result(ev.callId, { error: false, at: r.at });
+    // By the call_id of the start (unique), never by the session ("proc:7" repeats between threads and comes back after the
+    // process dies): the id of a task already closed would make the ShellTracker discard the new process.
+    for (const event of events) {
+      if (event.type === 'start') {
+        tree.start(thread.key, {
+          toolUseId: event.callId,
+          label: event.label,
+          ...(event.command ? { command: event.command } : {}),
+          background: true,
+          kind: 'shell',
+          at: result.at,
+        });
+        tree.result(event.callId, { error: false, at: result.at });
         continue;
       }
-      const fin = tree.notify({ toolUseId: ev.callId, status: ev.status, summary: ev.summary, at: r.at });
+      const fin = tree.notify({ toolUseId: event.callId, status: event.status, summary: event.summary, at: result.at });
       if (fin) fins.push(fin);
     }
     return fins;
   }
 
-  /** Tira, sem ShellDone, os processos de um dono (novo turno ou thread fechado). */
-  dropShells(owner: string, root: string, at: number): boolean {
+  /** Drops, without ShellDone, the processes of an owner (new turn or closed thread). */
+  dropShells(owner: string, root: string, timestamp: number): boolean {
     const tree = this.shellTrees.get(root);
     if (!tree) return false;
     let changed = false;
     for (const job of tree.list()) {
       if (job.owner !== owner) continue;
-      tree.stop(job.taskId ?? job.toolUseId, at);
+      tree.stop(job.taskId ?? job.toolUseId, timestamp);
       changed = true;
     }
     return changed;
   }
 
-  /** Tira, sem ShellDone, os processos cujo dono terminou o turno há mais de SHELL_EXPIRE_MS. */
+  /** Drops, without ShellDone, the processes whose owner ended the turn more than SHELL_EXPIRE_MS ago. */
   expireShells(tree: ShellTracker, now: number): void {
     for (const job of tree.list()) {
       const owner = this.threads.get(job.owner);
-      if (owner && owner.status !== 'idle') continue; // turno aberto: o processo pode acabar a qualquer momento
+      if (owner && owner.status !== 'idle') continue; // turn still open: the process can end at any moment
       if (now - Math.max(job.startedAt, owner?.statusAt ?? 0) > SHELL_EXPIRE_MS) tree.stop(job.taskId ?? job.toolUseId, now);
     }
   }
 
   /**
-   * Publica os shells de uma árvore: cada subagente ativo mostra os dele; os de quem entregou ou saiu continuam rodando
-   * e passam ao principal. Devolve se o principal tem algum.
+   * Publishes the shells of a tree: each active subagent shows its own; those of whoever delivered or left keep running
+   * and pass to the main one. Returns whether the main one has any.
    */
   publishShells(root: string): boolean {
     const tree = this.shellTrees.get(root);
@@ -88,7 +96,9 @@ export class CodexShells {
     const office = this.opts.office;
     const byOwner = shellsByOwner(office, root, tree.list());
     office.setShells(root, byOwner.get(root) ?? []);
-    for (const t of this.threads.values()) if (t.kind === 'sub' && t.inOffice && this.treeKey(t) === root) office.setShells(t.key, byOwner.get(t.key) ?? []);
+    for (const thread of this.threads.values())
+      if (thread.kind === 'sub' && thread.inOffice && this.treeKey(thread) === root)
+        office.setShells(thread.key, byOwner.get(thread.key) ?? []);
     return byOwner.has(root);
   }
 }

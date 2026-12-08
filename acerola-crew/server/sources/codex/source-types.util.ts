@@ -1,5 +1,5 @@
-// Tipos da fonte do Codex (source.ts e os módulos source-* ao lado dela): as opções, a conta, o tracker de cada thread
-// e o tracker novo de um thread que acabou de aparecer.
+// Types of the Codex source (source.ts and the source-* modules next to it): the options, the account, the tracker of each
+// thread and the new tracker of a thread that has just appeared.
 import type { FSWatcher } from 'node:fs';
 import type { AccountUsage, AgentStatus } from '../../../shared/types.type';
 import type { AccountsService } from '../../accounts/service.module';
@@ -10,60 +10,63 @@ import type { LockProber } from './locks.util';
 import { createCodexState, type CodexLineResult, type CodexState, type RolloutMeta } from './rollout.util';
 import { createShellScan, type CodexShellScan } from './shells.util';
 
+/** Options of the Codex source (the reader of the Codex rollouts of each account). */
 export interface CodexSourceOptions {
   accounts: AccountsService;
   office: Office;
-  /** Pastas do Codex lidas por este processo (no Docker, as montadas), uma por conta. */
+  /** Codex folders read by this process (in Docker, the mounted ones), one per account. */
   dirs: string[];
   env?: NodeJS.ProcessEnv;
   home?: string;
   now?: () => number;
   pollMs?: number;
   /**
-   * Mínimo lido do fim de cada rollout ao abrir a sessão (padrão 1 MB, as atividades recentes); a leitura continua para
-   * trás até a fronteira de turno (no máximo SCAN_MAX_BYTES).
+   * Minimum read from the end of each rollout when the session opens (default 1 MB, the recent activity); the reading goes
+   * on backwards up to the turn boundary (at most SCAN_MAX_BYTES).
    */
   tailBytes?: number;
-  /** Teto dessa leitura (testes); padrão SCAN_MAX_BYTES. Sem a fronteira dentro dele, o turno sai do começo, lido depois. */
+  /** Ceiling of that read (tests); default SCAN_MAX_BYTES. Without the boundary inside it, the turn comes out of the start, read later. */
   scanMaxBytes?: number;
-  /** Desliga o fs.watch (testes). */
+  /** Turns off fs.watch (tests). */
   watch?: boolean;
-  /** Sondagem das travas (testes); padrão `createLockProber({ platform: process.platform, inDocker: detectDocker(env) })`. */
+  /** Probing of the locks (tests); default `createLockProber({ platform: process.platform, inDocker: detectDocker(env) })`. */
   lockProber?: LockProber;
   /**
-   * O turno de uma thread (principal, subagente ou interna) abriu ou fechou, para o canal paralelo soltar a thread de um
-   * TUI fechado. `account` = o id da conta (o prefixo do id do agente, `<conta>:<threadId>`); `threadId` como o Codex o
-   * grava (o `id` do session_meta). Ao abrir o rollout (e no thread ainda sem rollout) sai o estado do turno uma vez;
-   * depois só as mudanças: task_started, task_complete/turn_aborted ao vivo, SessionEnd do hook, a saída do escritório e
-   * o fim do thread. O mesmo valor seguido não sai de novo.
+   * A thread's turn (main, subagent or internal) opened or closed, so the parallel channel releases the thread of a closed
+   * TUI. `account` = the account id (the prefix of the agent id, `<account>:<threadId>`); `threadId` as Codex writes it (the
+   * `id` of the session_meta). When the rollout opens (and for a thread still without a rollout), the turn state comes out
+   * once; afterwards only the changes: task_started, task_complete/turn_aborted live, the hook's SessionEnd, leaving the
+   * office and the end of the thread. The same value in a row does not come out again.
    */
   onTurn?: (account: string, threadId: string, open: boolean) => void;
 }
 
+/** A Codex account: its folders, its rollout index and what was read from it. */
 export interface CodexAccount {
   id: string;
-  /** Pasta lida por este processo. */
+  /** Folder read by this process. */
   dir: string;
-  /** Pasta para exibir (no Docker, a do host). */
+  /** Folder to show (in Docker, the host's one). */
   configDir: string;
   index: RolloutIndex;
-  /** Locks vistos no último ciclo, com o estado da sondagem (null = sem a pasta de locks). */
+  /** Locks seen in the last cycle, with the probe state (null = no locks folder). */
   locks: Map<string, LockInfo> | null;
-  /** Modo sem locks: candidatos a abrir (rollouts com mtime recente), revistos a cada 10 s. */
+  /** No-locks mode: candidates to open (rollouts with a recent mtime), reviewed every 10 s. */
   recent: Set<string>;
   recentAt: number;
-  /** Última leitura do uso pelos rollouts (boot ou releitura de USAGE_RESCAN_MS). */
+  /** Last reading of the usage by the rollouts (boot or a reread every USAGE_RESCAN_MS). */
   usageScanAt: number;
   usage?: AccountUsage;
   plan?: string;
   error?: string;
 }
 
+/** The state the source keeps for one Codex thread (main, subagent or internal). */
 export interface ThreadTracker {
   key: string;
   acc: CodexAccount;
   threadId: string;
-  /** main/sub pelo session_meta (ou pelo hook); internal = fica fora do escritório. */
+  /** main/sub from the session_meta (or from the hook); internal = stays out of the office. */
   kind: 'main' | 'sub' | 'internal';
   parentThreadId?: string;
   meta?: RolloutMeta;
@@ -71,38 +74,39 @@ export interface ThreadTracker {
   nextResolveAt: number;
   tail?: FileTail;
   state: CodexState;
-  /** Chamadas de shell (exec_command, write_stdin, exec, wait) ainda sem saída, para achar os processos em segundo plano. */
+  /** Shell calls (exec_command, write_stdin, exec, wait) still without output, to find the background processes. */
   shellScan: CodexShellScan;
-  /** Resultados lidos antes de o agente entrar no escritório (vão como histórico, sem feed). */
+  /** Results read before the agent entered the office (they go as history, without a feed). */
   backlog: CodexLineResult[];
   inOffice: boolean;
   hookCwd?: string;
   hookRole?: string;
   status: AgentStatus;
-  /** Quando o status foi decidido (linha do rollout ou evento de hook): informação mais velha não o muda. */
+  /** When the status was decided (rollout line or hook event): older information does not change it. */
   statusAt: number;
   waitingFor?: string;
   lastHookAt?: number;
   /**
-   * Última escrita no rollout: o `timestamp` da última linha lida ao abrir, depois o momento em que o tail viu o
-   * arquivo crescer. Nunca o mtime.
+   * Last write to the rollout: the `timestamp` of the last line read when opening, then the moment the tail saw the file
+   * grow. Never the mtime.
    */
   lastWriteAt?: number;
-  /** Tamanho do rollout já visto (o que passar disto é escrita nova). */
+  /** Rollout size already seen (anything beyond it is a new write). */
   sizeSeen?: number;
   endedAt?: number;
   missingSince?: number;
-  /** Subagente que já entregou (turno concluído). */
+  /** Subagent that has already delivered (turn finished). */
   subDone: boolean;
-  /** Criado agora por um hook (SubagentStart): entra mesmo sem turno visto. */
+  /** Created now by a hook (SubagentStart): comes in even without a turn seen. */
   hookSpawned?: boolean;
-  /** Último estado do turno avisado ao onTurn por este tracker (undefined = nada ainda). */
+  /** Last turn state reported to onTurn by this tracker (undefined = nothing yet). */
   turnSent?: boolean;
-  /** Horário da última linha ao vivo que andou com o tracker ocioso e o turno aberto, na leitura em curso. */
+  /** Time of the last live line that moved with the tracker idle and the turn open, in the current reading. */
   reviveAt?: number;
   watcher?: FSWatcher;
 }
 
+/** Creates the tracker of a thread that has just appeared, with the initial (idle) state. */
 export function newTracker(acc: CodexAccount, threadId: string): ThreadTracker {
   return {
     key: `${acc.id}:${threadId}`,

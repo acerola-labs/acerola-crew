@@ -1,12 +1,12 @@
-// Detecção das contas do Claude Code (um config dir por conta) e dos seus metadados.
-// Node puro e sem dependências: também é importado por scripts/docker-up.ts (via tsx) no host.
-// Uma pasta do Codex (CODEX_HOME, ex.: ~/.codex) também tem `sessions/` e fica de fora (isCodexHome): as contas
-// do Codex são descobertas pela fonte do Codex e entram no AccountsService com `provider: 'codex'`.
+// Detection of the Claude Code accounts (one config dir per account) and their metadata.
+// Plain Node with no dependencies: also imported by scripts/docker-up.ts (via tsx) on the host.
+// A Codex folder (CODEX_HOME, e.g. ~/.codex) also has `sessions/` and is left out (isCodexHome): the Codex accounts
+// are discovered by the Codex source and join the AccountsService with `provider: 'codex'`.
 //
-// Privacidade: do .claude.json lemos SOMENTE o e-mail e a organização do perfil da conta
-// (oauthAccount.{emailAddress, organizationName}) e o cache de uso (cachedUsageUtilization);
-// dos arquivos de shell, SOMENTE as linhas `alias X='... claude ...'` (e `alias X='... codex ...'`, para as
-// contas do Codex: ver sources/codex/accounts.ts). Credenciais nunca são lidas e nada disso vai para o log.
+// Privacy: from .claude.json we read ONLY the account's profile e-mail and organization
+// (oauthAccount.{emailAddress, organizationName}) and the usage cache (cachedUsageUtilization);
+// from the shell files, ONLY the `alias X='... claude ...'` lines (and `alias X='... codex ...'`, for the Codex
+// accounts: see sources/codex/accounts.ts). Credentials are never read and none of this goes to the log.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -14,9 +14,10 @@ import type { Provider } from '../../shared/types.type';
 import { tr } from '../../shared/i18n.module';
 import { isWsl, WSL_MOUNTS } from '../wsl.module';
 
+/** A detected account (one config folder) with the data the UI shows for it. */
 export interface DetectedAccount {
   id: string;
-  /** Ferramenta da conta; ausente = 'claude' (detectAccounts só devolve contas do Claude Code). */
+  /** Tool of the account; absent = 'claude' (detectAccounts only returns Claude Code accounts). */
   provider?: Provider;
   configDir: string;
   short: string;
@@ -28,15 +29,15 @@ export interface DetectedAccount {
   cachedUsage?: unknown;
 }
 
-/** Paleta fixa e bem distinta, atribuída na ordem estável das contas. */
+/** Fixed, clearly distinct palette, assigned in the stable order of the accounts. */
 export const ACCOUNT_COLORS = ['#f08a3c', '#4aa8e8', '#5cc97b', '#a77bf3', '#f06fa0'] as const;
 
 const RC_FILES = ['.zshrc', '.bashrc', '.zprofile', '.bash_profile'];
 
-/** Override vindo de CREW_ACCOUNTS (o host passa os metadados prontos para o container). */
+/** Override coming from CREW_ACCOUNTS (the host passes the ready metadata to the container). */
 export interface AccountOverride {
   id?: string;
-  /** Ferramenta da conta; ausente = 'claude'. As do Codex ficam fora da descoberta das contas do Claude Code. */
+  /** Tool of the account; absent = 'claude'. The Codex ones stay out of the Claude Code account discovery. */
   provider?: Provider;
   configDir?: string;
   mountDir?: string;
@@ -49,26 +50,27 @@ export interface AccountOverride {
   cachedUsage?: unknown;
 }
 
+/** A shell alias that launches the tool, with the account folder it points to (if any). */
 export interface ClaudeAlias {
-  /** Nome do alias, como digitado no shell (ex.: "d"). */
+  /** Alias name, as typed in the shell (e.g. "d"). */
   name: string;
   /**
-   * Pasta absoluta da variável do alias (CLAUDE_CONFIG_DIR; no Codex, CODEX_HOME); ausente = conta padrão
-   * ($HOME/.claude; no Codex, a pasta padrão dele).
+   * Absolute folder from the alias variable (CLAUDE_CONFIG_DIR; in Codex, CODEX_HOME); absent = default account
+   * ($HOME/.claude; in Codex, its default folder).
    */
   configDir?: string;
 }
 
-function splitList(v: string | undefined): string[] {
-  return (v ?? '')
+function splitList(value: string | undefined): string[] {
+  return (value ?? '')
     .split(',')
-    .map((s) => s.trim())
+    .map((entry) => entry.trim())
     .filter(Boolean);
 }
 
-/** Expande `~`, `$HOME` e `${HOME}` e devolve o caminho absoluto sem barra final. */
-export function expandHome(p: string, home: string): string {
-  const expanded = p
+/** Expands `~`, `$HOME` and `${HOME}` and returns the absolute path without a trailing slash. */
+export function expandHome(input: string, home: string): string {
+  const expanded = input
     .trim()
     .replace(/^~(?=[\\/]|$)/, home)
     .replace(/\$\{HOME\}|\$HOME\b/g, home);
@@ -76,110 +78,112 @@ export function expandHome(p: string, home: string): string {
   return abs.length > 1 ? abs.replace(/\/+$/, '') : abs;
 }
 
-function isDir(p: string): boolean {
+function isDir(target: string): boolean {
   try {
-    return statSync(p).isDirectory();
+    return statSync(target).isDirectory();
   } catch {
     return false;
   }
 }
 
-/** Nomes das subpastas (e links) de uma pasta; ilegível ou inexistente = nenhuma. */
-function listDirs(p: string): string[] {
+/** Names of the subfolders (and links) of a folder; unreadable or missing = none. */
+function listDirs(target: string): string[] {
   try {
-    return readdirSync(p, { withFileTypes: true })
-      .filter((e) => e.isDirectory() || e.isSymbolicLink())
-      .map((e) => e.name);
+    return readdirSync(target, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
+      .map((entry) => entry.name);
   } catch {
     return [];
   }
 }
 
-function isFile(p: string): boolean {
+function isFile(target: string): boolean {
   try {
-    return statSync(p).isFile();
+    return statSync(target).isFile();
   } catch {
     return false;
   }
 }
 
-/** Pasta de ano (AAAA) dentro de sessions/: o Codex guarda os rollouts em sessions/AAAA/MM/DD/. */
+/** Year folder (YYYY) inside sessions/: Codex stores its rollouts in sessions/YYYY/MM/DD/. */
 const YEAR_DIR = /^\d{4}$/;
 
 /**
- * A pasta é do Codex (um CODEX_HOME, ex.: ~/.codex)? Ela também tem `sessions/`; sem esta checagem viraria uma
- * conta do Claude Code vazia e o watcher leria `sessions/` como o registro de sessões. Só marcas que o Claude Code
- * nunca grava, conferidas pela EXISTÊNCIA (nada é aberto, nem `auth.json` nem `config.toml`):
- * - `sessions/AAAA/` (rollouts por data; o Claude Code guarda `sessions/<pid>.json` direto ali);
- * - `thread-writer-locks/` ou `archived_sessions/`;
- * - `config.toml` ou `auth.json`.
- * Com `projects/` (que o Codex não cria) é sempre do Claude Code: nenhuma conta que já funcionava deixa de valer.
- * Pasta inexistente ou vazia não é do Codex.
+ * Is the folder a Codex one (a CODEX_HOME, e.g. ~/.codex)? It also has `sessions/`; without this check it would become an
+ * empty Claude Code account and the watcher would read `sessions/` as the session registry. Only markers that Claude Code
+ * never writes, checked by EXISTENCE (nothing is opened, neither `auth.json` nor `config.toml`):
+ * - `sessions/YYYY/` (rollouts by date; Claude Code keeps `sessions/<pid>.json` directly in there);
+ * - `thread-writer-locks/` or `archived_sessions/`;
+ * - `config.toml` or `auth.json`.
+ * With `projects/` (which Codex does not create) it is always Claude Code: no account that already worked stops counting.
+ * A missing or empty folder is not Codex.
  */
-export function isCodexHome(p: string): boolean {
-  if (isDir(join(p, 'projects'))) return false;
-  if (isDir(join(p, 'thread-writer-locks')) || isDir(join(p, 'archived_sessions'))) return true;
-  if (isFile(join(p, 'config.toml')) || isFile(join(p, 'auth.json'))) return true;
+export function isCodexHome(target: string): boolean {
+  if (isDir(join(target, 'projects'))) return false;
+  if (isDir(join(target, 'thread-writer-locks')) || isDir(join(target, 'archived_sessions'))) return true;
+  if (isFile(join(target, 'config.toml')) || isFile(join(target, 'auth.json'))) return true;
   try {
-    return readdirSync(join(p, 'sessions'), { withFileTypes: true }).some((e) => e.isDirectory() && YEAR_DIR.test(e.name));
+    return readdirSync(join(target, 'sessions'), { withFileTypes: true }).some((entry) => entry.isDirectory() && YEAR_DIR.test(entry.name));
   } catch {
     return false;
   }
 }
 
-/** Tem a cara de um config dir do Claude Code (`projects/` ou `sessions/`), sem olhar se é do Codex. */
-function hasClaudeLayout(p: string): boolean {
-  return isDir(join(p, 'projects')) || isDir(join(p, 'sessions'));
+/** Has the look of a Claude Code config dir (`projects/` or `sessions/`), without checking whether it is Codex. */
+function hasClaudeLayout(target: string): boolean {
+  return isDir(join(target, 'projects')) || isDir(join(target, 'sessions'));
 }
 
-/** Config dir do Claude Code: `projects/` ou `sessions/`, e não é uma pasta do Codex. */
-export function isClaudeDir(p: string): boolean {
-  return hasClaudeLayout(p) && !isCodexHome(p);
+/** Claude Code config dir: `projects/` or `sessions/`, and not a Codex folder. */
+export function isClaudeDir(target: string): boolean {
+  return hasClaudeLayout(target) && !isCodexHome(target);
 }
 
+/** Is the folder the default Claude Code account folder (`$HOME/.claude`)? */
 export function isDefaultDir(dir: string, home: string): boolean {
   return resolve(dir) === resolve(home, '.claude');
 }
 
+/** Parses CREW_ACCOUNTS (a JSON list of account overrides); anything invalid gives an empty list. */
 export function parseAccountOverrides(raw: string | undefined): AccountOverride[] {
   if (!raw?.trim()) return [];
   try {
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((o): o is AccountOverride => !!o && typeof o === 'object' && !Array.isArray(o));
+    return parsed.filter((entry): entry is AccountOverride => !!entry && typeof entry === 'object' && !Array.isArray(entry));
   } catch {
     return [];
   }
 }
 
-/** Overrides das contas do Claude Code (sem `provider` ou com 'claude'); os do Codex ficam com a fonte dele. */
+/** Overrides of the Claude Code accounts (without `provider` or with 'claude'); the Codex ones stay with their source. */
 function claudeOverrides(raw: string | undefined): AccountOverride[] {
-  return parseAccountOverrides(raw).filter((o) => o.provider === undefined || o.provider === 'claude');
+  return parseAccountOverrides(raw).filter((entry) => entry.provider === undefined || entry.provider === 'claude');
 }
 
 /**
- * Config dirs observados. CREW_CLAUDE_DIRS (lista separada por vírgula) substitui tudo;
- * senão: diretórios `$HOME/.claude*` com `projects/` ou `sessions/`, mais CLAUDE_CONFIG_DIR
- * (também aceita lista) e os `mountDir` de CREW_ACCOUNTS que existirem.
- * Em todos os caminhos, pastas do Codex ficam de fora (isCodexHome; ver codexDirsRefused).
- * Ordem estável: a conta padrão primeiro, depois alfabética.
+ * Observed config dirs. CREW_CLAUDE_DIRS (comma-separated list) replaces everything;
+ * otherwise: `$HOME/.claude*` directories with `projects/` or `sessions/`, plus CLAUDE_CONFIG_DIR
+ * (also accepts a list) and the `mountDir` values from CREW_ACCOUNTS that exist.
+ * On every path, Codex folders are left out (isCodexHome; see codexDirsRefused).
+ * Stable order: the default account first, then alphabetical.
  */
 export function discoverClaudeDirs(env: NodeJS.ProcessEnv = process.env, home: string = env.HOME || homedir()): string[] {
   return scanClaudeDirs(env, home).dirs;
 }
 
 /**
- * Pastas que a descoberta das contas do Claude Code encontrou (ou recebeu de CREW_CLAUDE_DIRS,
- * CLAUDE_CONFIG_DIR ou CREW_ACCOUNTS) e recusou por serem do Codex: para avisar quem as listou.
+ * Folders that the Claude Code account discovery found (or received from CREW_CLAUDE_DIRS,
+ * CLAUDE_CONFIG_DIR or CREW_ACCOUNTS) and refused for being Codex folders: to warn whoever listed them.
  */
 export function codexDirsRefused(env: NodeJS.ProcessEnv = process.env, home: string = env.HOME || homedir()): string[] {
   return scanClaudeDirs(env, home).codex;
 }
 
 /**
- * Config dirs do Claude Code do WINDOWS vistos do WSL: `<mounts>/<unidade>/Users/<perfil>/.claude*` com `projects/`
- * ou `sessions/`. Fora do WSL, nenhum. Só para OBSERVAR: os instaladores (hooks, mod, statusline) usam
- * discoverClaudeDirs e nunca gravam no Claude Code do Windows.
+ * Windows Claude Code config dirs seen from WSL: `<mounts>/<drive>/Users/<profile>/.claude*` with `projects/`
+ * or `sessions/`. Outside WSL, none. Only for OBSERVING: the installers (hooks, mod, statusline) use
+ * discoverClaudeDirs and never write to the Windows Claude Code.
  */
 export function discoverWindowsClaudeDirs(env: NodeJS.ProcessEnv = process.env, mounts: string = WSL_MOUNTS): string[] {
   if (!isWsl(env)) return [];
@@ -188,17 +192,17 @@ export function discoverWindowsClaudeDirs(env: NodeJS.ProcessEnv = process.env, 
     const users = join(mounts, drive, 'Users');
     for (const profile of listDirs(users)) {
       for (const name of listDirs(join(users, profile))) {
-        const p = join(users, profile, name);
-        if (name.startsWith('.claude') && isClaudeDir(p)) found.push(p);
+        const candidate = join(users, profile, name);
+        if (name.startsWith('.claude') && isClaudeDir(candidate)) found.push(candidate);
       }
     }
   }
-  return found.sort((a, b) => a.localeCompare(b));
+  return found.sort((first, second) => first.localeCompare(second));
 }
 
 /**
- * Config dirs que o SERVIDOR observa: os de discoverClaudeDirs e, no WSL, os do Claude Code do Windows
- * (discoverWindowsClaudeDirs). CREW_CLAUDE_DIRS continua substituindo tudo.
+ * Config dirs that the SERVER observes: those from discoverClaudeDirs and, on WSL, the Windows Claude Code ones
+ * (discoverWindowsClaudeDirs). CREW_CLAUDE_DIRS still replaces everything.
  */
 export function discoverObservedClaudeDirs(
   env: NodeJS.ProcessEnv = process.env,
@@ -212,17 +216,17 @@ export function discoverObservedClaudeDirs(
 
 function scanClaudeDirs(env: NodeJS.ProcessEnv, home: string): { dirs: string[]; codex: string[] } {
   const codex: string[] = [];
-  /** Fora se for do Codex (anotado em `codex`). */
-  const notCodex = (p: string) => {
-    if (!isCodexHome(p)) return true;
-    codex.push(p);
+  /** Keeps the folder unless it is a Codex one (in which case it is noted in `codex`). */
+  const notCodex = (target: string) => {
+    if (!isCodexHome(target)) return true;
+    codex.push(target);
     return false;
   };
   const unique = (list: string[]) => [...new Set(list)];
 
   const override = splitList(env.CREW_CLAUDE_DIRS);
   if (override.length) {
-    const dirs = unique(override.map((p) => expandHome(p, home)));
+    const dirs = unique(override.map((item) => expandHome(item, home)));
     return { dirs: dirs.filter(notCodex), codex };
   }
 
@@ -231,31 +235,32 @@ function scanClaudeDirs(env: NodeJS.ProcessEnv, home: string): { dirs: string[];
     for (const ent of readdirSync(home, { withFileTypes: true })) {
       if (!ent.name.startsWith('.claude')) continue;
       if (!ent.isDirectory() && !ent.isSymbolicLink()) continue;
-      const p = join(home, ent.name);
-      if (hasClaudeLayout(p) && notCodex(p)) found.push(p);
+      const entryPath = join(home, ent.name);
+      if (hasClaudeLayout(entryPath) && notCodex(entryPath)) found.push(entryPath);
     }
   } catch {
-    // $HOME ilegível (ex.: container sem home): segue com as outras fontes
+    // unreadable $HOME (e.g. a container without a home): carries on with the other sources
   }
-  for (const p of splitList(env.CLAUDE_CONFIG_DIR)) {
-    const abs = expandHome(p, home);
+  for (const item of splitList(env.CLAUDE_CONFIG_DIR)) {
+    const abs = expandHome(item, home);
     if (isDir(abs) && notCodex(abs)) found.push(abs);
   }
-  for (const o of claudeOverrides(env.CREW_ACCOUNTS)) {
-    if (typeof o.mountDir !== 'string') continue;
-    if (hasClaudeLayout(o.mountDir) && notCodex(o.mountDir)) found.push(expandHome(o.mountDir, home));
+  for (const accountOverride of claudeOverrides(env.CREW_ACCOUNTS)) {
+    if (typeof accountOverride.mountDir !== 'string') continue;
+    if (hasClaudeLayout(accountOverride.mountDir) && notCodex(accountOverride.mountDir))
+      found.push(expandHome(accountOverride.mountDir, home));
   }
-  const dirs = unique(found.map((p) => expandHome(p, home)));
-  dirs.sort((a, b) => {
-    const da = isDefaultDir(a, home) ? 0 : 1;
-    const db = isDefaultDir(b, home) ? 0 : 1;
-    return da - db || a.localeCompare(b);
+  const dirs = unique(found.map((item) => expandHome(item, home)));
+  dirs.sort((first, second) => {
+    const rankFirst = isDefaultDir(first, home) ? 0 : 1;
+    const rankSecond = isDefaultDir(second, home) ? 0 : 1;
+    return rankFirst - rankSecond || first.localeCompare(second);
   });
-  return { dirs, codex: unique(codex.map((p) => expandHome(p, home))) };
+  return { dirs, codex: unique(codex.map((item) => expandHome(item, home))) };
 }
 
 const ALIAS_RE = /^\s*alias\s+([A-Za-z0-9_][A-Za-z0-9_.-]*)=(?:'([^']*)'|"((?:[^"\\]|\\.)*)")\s*(?:#.*)?$/;
-/** O que identifica o alias de cada ferramenta: o comando invocado e a variável com a pasta da conta. */
+/** What identifies the alias of each tool: the command invoked and the variable with the account folder. */
 const ALIAS_TOOLS: Record<'claude' | 'codex', { invokes: RegExp; dir: RegExp }> = {
   claude: {
     invokes: /(?:^|[\s;&|(])(?:[\w.~/-]*\/)?claude(?=$|[\s;&|)])/,
@@ -268,54 +273,54 @@ const ALIAS_TOOLS: Record<'claude' | 'codex', { invokes: RegExp; dir: RegExp }> 
 };
 
 /**
- * Extrai os aliases de shell que invocam a ferramenta (`claude` ou `codex`), com a pasta da conta
- * (CLAUDE_CONFIG_DIR ou CODEX_HOME). Considera SOMENTE linhas `alias NOME='...'` (ou com aspas duplas);
- * qualquer outra linha é ignorada.
+ * Extracts the shell aliases that invoke the tool (`claude` or `codex`), with the account folder
+ * (CLAUDE_CONFIG_DIR or CODEX_HOME). Considers ONLY `alias NAME='...'` lines (or with double quotes);
+ * any other line is ignored.
  */
 export function parseToolAliases(text: string, home: string, tool: 'claude' | 'codex'): ClaudeAlias[] {
   const { invokes, dir: dirRe } = ALIAS_TOOLS[tool];
   const out: ClaudeAlias[] = [];
   for (const line of text.split(/\r?\n/)) {
-    const m = ALIAS_RE.exec(line);
-    if (!m) continue;
-    const body = m[2] ?? m[3]?.replace(/\\(.)/g, '$1') ?? '';
+    const match = ALIAS_RE.exec(line);
+    if (!match) continue;
+    const body = match[2] ?? match[3]?.replace(/\\(.)/g, '$1') ?? '';
     if (!invokes.test(body)) continue;
     const dir = dirRe.exec(body);
     const raw = dir ? (dir[1] ?? dir[2] ?? dir[3]) : undefined;
-    out.push(raw ? { name: m[1], configDir: expandHome(raw, home) } : { name: m[1] });
+    out.push(raw ? { name: match[1], configDir: expandHome(raw, home) } : { name: match[1] });
   }
   return out;
 }
 
-/** Aliases de shell que invocam o `claude` (ver parseToolAliases). */
+/** Aliases of the shell that invoke `claude` (see parseToolAliases). */
 export function parseClaudeAliases(text: string, home: string): ClaudeAlias[] {
   return parseToolAliases(text, home, 'claude');
 }
 
-/** Lê os aliases da ferramenta (padrão: o `claude`) dos arquivos de inicialização do shell do usuário. */
+/** Reads the aliases of the tool (default: `claude`) from the user's shell startup files. */
 export function readShellAliases(home: string, tool: 'claude' | 'codex' = 'claude'): ClaudeAlias[] {
   const out: ClaudeAlias[] = [];
-  for (const f of RC_FILES) {
+  for (const rcFile of RC_FILES) {
     try {
-      out.push(...parseToolAliases(readFileSync(join(home, f), 'utf8'), home, tool));
+      out.push(...parseToolAliases(readFileSync(join(home, rcFile), 'utf8'), home, tool));
     } catch {
-      // arquivo inexistente/ilegível
+      // missing or unreadable file
     }
   }
   return out;
 }
 
 /**
- * Escolhe o atalho de cada conta: o alias mais curto (até 3 caracteres); empate = o primeiro declarado. Alias sem
- * pasta é da conta padrão (`defaultDir`; padrão $HOME/.claude).
+ * Picks the shortcut of each account: the shortest alias (up to 3 characters); tie = the first one declared. An alias without
+ * a folder belongs to the default account (`defaultDir`; default $HOME/.claude).
  */
 export function shortcutsByDir(aliases: ClaudeAlias[], home: string, defaultDir: string = resolve(home, '.claude')): Map<string, string> {
   const best = new Map<string, string>();
-  for (const a of aliases) {
-    if (a.name.length > 3) continue;
-    const dir = a.configDir ?? defaultDir;
+  for (const shellAlias of aliases) {
+    if (shellAlias.name.length > 3) continue;
+    const dir = shellAlias.configDir ?? defaultDir;
     const cur = best.get(dir);
-    if (cur === undefined || a.name.length < cur.length) best.set(dir, a.name);
+    if (cur === undefined || shellAlias.name.length < cur.length) best.set(dir, shellAlias.name);
   }
   return new Map([...best].map(([dir, name]) => [dir, name.toUpperCase()]));
 }
@@ -326,13 +331,13 @@ interface GlobalConfigInfo {
   cachedUsage?: unknown;
 }
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
 /**
- * Nome de organização que vale exibir. Contas pessoais recebem um nome gerado automaticamente
- * ("<e-mail>'s Organization"), que não diz nada e ainda aparece em inglês: fica de fora.
+ * Organization name worth displaying. Personal accounts get an automatically generated name
+ * ("<e-mail>'s Organization"), which says nothing and still shows up in English: it is left out.
  */
 export function meaningfulOrganization(organization: string | undefined, email: string | undefined): string | undefined {
   if (!organization) return undefined;
@@ -342,12 +347,13 @@ export function meaningfulOrganization(organization: string | undefined, email: 
 }
 
 /**
- * Lê do config global do Claude Code ($HOME/.claude.json para a conta padrão, <dir>/.claude.json
- * para as demais) apenas a identificação da conta e o cache de uso. A conta padrão de OUTRO perfil (a pasta
- * `.claude` do Claude Code do Windows, vista do WSL) também guarda o dela ao lado da pasta.
+ * Reads from the Claude Code global config ($HOME/.claude.json for the default account, <dir>/.claude.json
+ * for the others) only the account identification and the usage cache. The default account of ANOTHER profile (the `.claude`
+ * folder of Claude Code on Windows, seen from WSL) also keeps its copy next to the folder.
  */
 export function readGlobalConfig(dir: string, home: string): GlobalConfigInfo {
-  const candidates = basename(dir) === '.claude' ? [join(dirname(dir), '.claude.json'), join(dir, '.claude.json')] : [join(dir, '.claude.json')];
+  const candidates =
+    basename(dir) === '.claude' ? [join(dirname(dir), '.claude.json'), join(dir, '.claude.json')] : [join(dir, '.claude.json')];
   let fallback: GlobalConfigInfo | undefined;
   for (const file of candidates) {
     if (!existsSync(file)) continue;
@@ -364,35 +370,35 @@ export function readGlobalConfig(dir: string, home: string): GlobalConfigInfo {
       if (profile) return info;
       fallback ??= info;
     } catch {
-      // JSON inválido (sendo gravado?): tenta o próximo candidato
+      // invalid JSON (still being written?): tries the next candidate
     }
   }
   return fallback ?? {};
 }
 
 function matchOverride(overrides: AccountOverride[], id: string, dir: string, home: string): AccountOverride | undefined {
-  const norm = (p: unknown) => (typeof p === 'string' && p.trim() ? expandHome(p, home) : undefined);
+  const norm = (value: unknown) => (typeof value === 'string' && value.trim() ? expandHome(value, home) : undefined);
   return (
-    overrides.find((o) => o.id === id) ??
-    overrides.find((o) => norm(o.mountDir) === dir) ??
-    overrides.find((o) => norm(o.configDir) === dir)
+    overrides.find((entry) => entry.id === id) ??
+    overrides.find((entry) => norm(entry.mountDir) === dir) ??
+    overrides.find((entry) => norm(entry.configDir) === dir)
   );
 }
 
-/** Ids das contas (basename do dir), desambiguados se dois dirs tiverem o mesmo nome. */
+/** Account ids (the dir's basename), disambiguated when two dirs have the same name. */
 export function accountIds(dirs: string[]): string[] {
   const seen = new Map<string, number>();
-  return dirs.map((d) => {
-    const base = basename(d) || d;
-    const n = (seen.get(base) ?? 0) + 1;
-    seen.set(base, n);
-    return n === 1 ? base : `${base}~${n}`;
+  return dirs.map((dir) => {
+    const base = basename(dir) || dir;
+    const occurrence = (seen.get(base) ?? 0) + 1;
+    seen.set(base, occurrence);
+    return occurrence === 1 ? base : `${base}~${occurrence}`;
   });
 }
 
 /**
- * Uma conta por config dir, NA MESMA ORDEM de `dirs`.
- * `configDir` é o caminho para exibição (no Docker, o do host, vindo de CREW_ACCOUNTS).
+ * One account per config dir, IN THE SAME ORDER as `dirs`.
+ * `configDir` is the path for display (in Docker, the host's one, coming from CREW_ACCOUNTS).
  */
 export function detectAccounts(dirs: string[], opts: { home?: string; env?: NodeJS.ProcessEnv } = {}): DetectedAccount[] {
   const env = opts.env ?? process.env;
@@ -403,13 +409,13 @@ export function detectAccounts(dirs: string[], opts: { home?: string; env?: Node
 
   const partial = dirs.map((dir, i) => {
     const id = ids[i];
-    const ov = matchOverride(overrides, id, resolve(dir), home);
+    const override = matchOverride(overrides, id, resolve(dir), home);
     const cfg = readGlobalConfig(dir, home);
-    return { dir, id, ov, cfg, short: str(ov?.short)?.slice(0, 3) ?? shortcuts.get(resolve(dir)) };
+    return { dir, id, override, cfg, short: str(override?.short)?.slice(0, 3) ?? shortcuts.get(resolve(dir)) };
   });
 
-  // Contas sem atalho detectado recebem A, B, C... (sem colidir com os atalhos já usados).
-  const used = new Set(partial.map((p) => p.short).filter((s): s is string => !!s));
+  // Accounts with no detected shortcut get A, B, C... (without colliding with the shortcuts already in use).
+  const used = new Set(partial.map((entry) => entry.short).filter((short): short is string => !!short));
   let next = 0;
   const fallbackShort = () => {
     for (; next < 26; next++) {
@@ -422,20 +428,20 @@ export function detectAccounts(dirs: string[], opts: { home?: string; env?: Node
     return '?';
   };
 
-  return partial.map((p, i) => {
-    const short = p.short ?? fallbackShort();
+  return partial.map((entry, i) => {
+    const short = entry.short ?? fallbackShort();
     const acc: DetectedAccount = {
-      id: p.id,
-      configDir: str(p.ov?.configDir) ?? p.dir,
+      id: entry.id,
+      configDir: str(entry.override?.configDir) ?? entry.dir,
       short,
-      // Uma conta só leva o nome da ferramenta (como a do Codex); com várias, o atalho as distingue.
-      name: str(p.ov?.name) ?? (dirs.length > 1 ? tr('Conta {0}', [short]) : 'Claude Code'),
-      color: str(p.ov?.color) ?? ACCOUNT_COLORS[i % ACCOUNT_COLORS.length],
+      // An account only carries the tool's name (as the Codex one does); with several, the shortcut tells them apart.
+      name: str(entry.override?.name) ?? (dirs.length > 1 ? tr('Conta {0}', [short]) : 'Claude Code'),
+      color: str(entry.override?.color) ?? ACCOUNT_COLORS[i % ACCOUNT_COLORS.length],
     };
-    const email = str(p.ov?.email) ?? p.cfg.email;
-    const organization = meaningfulOrganization(str(p.ov?.organization) ?? p.cfg.organization, email);
-    const plan = str(p.ov?.plan);
-    const cachedUsage = p.ov?.cachedUsage ?? p.cfg.cachedUsage;
+    const email = str(entry.override?.email) ?? entry.cfg.email;
+    const organization = meaningfulOrganization(str(entry.override?.organization) ?? entry.cfg.organization, email);
+    const plan = str(entry.override?.plan);
+    const cachedUsage = entry.override?.cachedUsage ?? entry.cfg.cachedUsage;
     if (email) acc.email = email;
     if (organization) acc.organization = organization;
     if (plan) acc.plan = plan;

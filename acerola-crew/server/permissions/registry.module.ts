@@ -1,67 +1,100 @@
-// Responder pelo escritório: registro dos pedidos de permissão pendentes.
+// Answering from the office: registry of the pending permission requests.
 //
-// O hook PermissionRequest do Claude Code (mod/crew-permissoes/hooks/permission-hook.mjs, pelo plugin
-// crew-permissoes) manda cada pedido para POST /api/permissions e fica esperando a decisão em GET /api/permissions/:id/wait (long-poll).
-// A página responde em POST /api/permissions/:id/decision. O registro:
-// - só aceita o pedido se alguma página local estiver aberta e a sessão for conhecida (senão o hook sai
-//   na hora e o terminal segue normal);
-// - publica o pedido no agente (AgentInfo.permission, via Office) e avisa no feed;
-// - entrega a decisão ao hook (allow/deny, ou as respostas de um AskUserQuestion) ou o libera sem decisão
-//   ("responder no terminal");
-// - descarta pedidos órfãos: tempo limite do hook, hook que morreu (sem ninguém esperando), agente que
-//   saiu e pedido respondido no próprio terminal (o tool_result aparece no transcript).
+// The PermissionRequest hook of Claude Code (mod/crew-permissoes/hooks/permission-hook.mjs, through the crew-permissoes
+// plugin) sends each request to POST /api/permissions and waits for the decision at GET /api/permissions/:id/wait (long-poll).
+// The page answers at POST /api/permissions/:id/decision. The registry:
+// - only accepts the request if some local page is open and the session is known (otherwise the hook exits right away
+//   and the terminal goes on as usual);
+// - publishes the request on the agent (AgentInfo.permission, via Office) and warns in the feed;
+// - hands the decision to the hook (allow/deny, or the answers to an AskUserQuestion) or releases it with no decision
+//   ("answer in the terminal");
+// - discards orphan requests: the hook's timeout, a hook that died (with nobody waiting), an agent that left, and a
+//   request answered in the terminal itself (the tool_result shows up in the transcript).
 //
-// O Codex usa as mesmas rotas (hook PermissionRequest de mod/crew-codex/hook.mjs, com `provider: "codex"` e a
-// conta no corpo). Diferenças: o agente casa pelo thread (agent_id ?? session_id) entre os agentes do Codex; sem
-// sugestões nem perguntas; recusar só com motivo (sem interromper); sem a busca da resposta no transcript (no Codex o
-// terminal só pede a aprovação depois que o hook termina, então ela nunca é respondida lá enquanto ele espera).
+// Codex uses the same routes (PermissionRequest hook of mod/crew-codex/hook.mjs, with `provider: "codex"` and the
+// account in the body). Differences: the agent is matched by the thread (agent_id ?? session_id) among the Codex agents;
+// no suggestions or questions; refusing only with a reason (without interrupting); no lookup of the answer in the
+// transcript (in Codex the terminal only asks for approval after the hook ends, so it is never answered there while the
+// hook waits).
 //
-// Canal paralelo do Codex (TUI ligado ao daemon, server/sources/codex/appserver/service.ts): o pedido entra por
-// registerParallel em modo 'parallel', sem prazo e sem hook esperando; vale a 1ª resposta (escritório ou terminal). A
-// decisão do escritório vai ao app-server (ParallelSink.decide) e o cartão só fecha com o resolveParallel
-// (serverRequest/resolved: a resposta pode ter perdido a corrida), com o agente que saiu ou, decidido aqui, depois de
-// RESOLVED_KEEP_MS sem a confirmação. Numa thread atendida pelo canal o hook do Codex recebe {skip: 'parallel'} e sai
-// sem decidir; se ele chegou antes (corrida), o registerParallel da mesma thread o libera.
+// Codex parallel channel (TUI attached to the daemon, server/sources/codex/appserver/service.ts): the request comes in
+// through registerParallel in 'parallel' mode, with no deadline and no hook waiting; the first answer counts (office or
+// terminal). The office's decision goes to the app-server (ParallelSink.decide) and the card only closes with
+// resolveParallel (serverRequest/resolved: the answer may have lost the race), with the agent leaving, or, decided
+// here, after RESOLVED_KEEP_MS without confirmation. On a thread served by the channel, the Codex hook gets
+// {skip: 'parallel'} and exits without deciding; if it arrived first (race), registerParallel for the same thread
+// releases it.
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { askRealCount, describeTool, maskSecrets, truncate } from '../../shared/activity.module';
 import { answerSummary, checkAnswers } from '../../shared/answers.module';
 import { explainForLayperson } from '../../shared/explain.module';
-import type { Activity, AgentInfo, CodexDecision, PermissionAnswer, PermissionDecision, PermissionRequestInfo, PlainExplanation } from '../../shared/types.type';
+import type {
+  Activity,
+  AgentInfo,
+  CodexDecision,
+  PermissionAnswer,
+  PermissionDecision,
+  PermissionRequestInfo,
+  PlainExplanation,
+} from '../../shared/types.type';
 import { errMsg, log } from '../log.module';
 import { toolView } from '../sources/terminal.module';
 import { codexToolView } from './codex.util';
-import { askCount, askFormat, DEFAULT_TIMEOUT_MS, fitsFormat, isQuestion, parallelChoice, parseHookInput, pickSuggestions, present, rec, unsupportedByCodex, wrongKind, type AskFormat } from './registry-parse.module';
+import {
+  askCount,
+  askFormat,
+  DEFAULT_TIMEOUT_MS,
+  fitsFormat,
+  isQuestion,
+  parallelChoice,
+  parseHookInput,
+  pickSuggestions,
+  present,
+  rec,
+  unsupportedByCodex,
+  wrongKind,
+  type AskFormat,
+} from './registry-parse.module';
 import { callSignature, scanToolCall } from './transcript.module';
 import { tr } from '../../shared/i18n.module';
 
-export { applyPermission, DEFAULT_TIMEOUT_MS, InvalidRequest, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, parseDecision, pickSuggestions } from './registry-parse.module';
+export {
+  applyPermission,
+  DEFAULT_TIMEOUT_MS,
+  InvalidRequest,
+  MAX_TIMEOUT_MS,
+  MIN_TIMEOUT_MS,
+  parseDecision,
+  pickSuggestions,
+} from './registry-parse.module';
 
-/** Folga depois do tempo limite do hook antes de o pedido sumir sozinho. */
+/** Grace period after the hook's timeout before the request disappears on its own. */
 export const EXPIRY_GRACE_MS = 5_000;
-/** Resposta mais longa de um long-poll (o hook pergunta de novo em seguida). */
+/** Longest answer of a long-poll (the hook asks again right after). */
 export const WAIT_MAX_MS = 25_000;
-/** Sem nenhum hook esperando há este tempo = o hook morreu (cancelado, tempo esgotado, sessão interrompida). */
+/** With no hook waiting for this long = the hook died (cancelled, timed out, session interrupted). */
 export const ORPHAN_MS = 8_000;
-/** Decisão guardada para o hook que estava entre duas esperas vir buscar. */
+/** Decision kept for the hook that was between two waits to come collect it. */
 export const RESOLVED_KEEP_MS = 30_000;
-/** Intervalo mínimo entre conferências do transcript de um pedido. */
+/** Minimum interval between checks of a request's transcript. */
 export const SCAN_EVERY_MS = 1_000;
-/** Principal que esperava (diálogo aberto) e deixou de esperar há este tempo: respondeu no terminal. */
+/** Main agent that was waiting (dialog open) and stopped waiting this long ago: answered in the terminal. */
 export const LEFT_WAITING_MS = 3_000;
+/** Maximum number of requests waiting at the same time; more are refused. */
 export const MAX_PENDING = 32;
 /**
- * Espera longa (CREW_PERMISSION_TIMEOUT acima do padrão) sem nenhuma página que responda há este tempo, e sem
- * celular que possa entrar depois: o pedido volta ao terminal (senão ficaria até 24 h onde ninguém o vê; nos
- * subagentes em segundo plano o terminal só mostra o diálogo quando o hook termina).
+ * Long wait (CREW_PERMISSION_TIMEOUT above the default) with no page answering for this long, and with no phone that can
+ * join later: the request goes back to the terminal (otherwise it would stay up to 24 h where nobody sees it; in
+ * background subagents the terminal only shows the dialog when the hook ends).
  */
 export const UNWATCHED_MS = 5 * 60_000;
 
-/** Decisões do app-server que o registro conhece (a lista padrão de um pedido 'parallel'). */
+/** Decisions of the app-server that the registry knows (the default list for a 'parallel' request). */
 const CODEX_DECISIONS: readonly CodexDecision[] = ['accept', 'acceptForSession', 'decline', 'cancel'];
-/** 'parallel': sem prazo (nem o relógio nem a página leem o expiresAt desses pedidos). */
+/** 'parallel': no deadline (neither the clock nor the page reads the expiresAt of these requests). */
 const NO_EXPIRY = Number.MAX_SAFE_INTEGER;
-/** Justificativa do pedido (app-server) no detalhe da atividade. */
+/** Reason of the request (app-server) in the activity detail. */
 const REASON_MAX = 300;
 const PARALLEL_DONE: Readonly<Record<CodexDecision, string>> = {
   accept: tr('Aprovado no Crew'),
@@ -70,76 +103,79 @@ const PARALLEL_DONE: Readonly<Record<CodexDecision, string>> = {
   cancel: tr('Recusado no Crew (e interrompido)'),
 };
 
-/** O que o registro usa do Office (interface mínima: facilita os testes). */
+/** What the registry uses from Office (minimal interface: makes testing easier). */
 export interface OfficeLike {
   get(id: string): AgentInfo | undefined;
   list(): AgentInfo[];
   markDirty(): void;
   addActivity(id: string, activity: Activity, current: boolean, opts?: { feed?: boolean }): void;
-  /** Aviso "pede permissão" ou "tem uma pergunta" (mesmo dedupe do aviso "precisa de você" do status). */
+  /** Warning "asks permission" or "has a question" (same dedupe as the "needs you" warning of the status). */
   noticePermission(id: string, what: string, kind?: 'permission' | 'question'): void;
 }
 
+/** Options for PermissionRegistry: the office, the viewers, the transcript lookup, the Codex account, demo hooks, clock and limits. */
 export interface RegistryOptions {
   office: OfficeLike;
-  /** Páginas locais conectadas (Hub.localSize): sem nenhuma, o pedido não é desviado do terminal. */
+  /** Connected local pages (Hub.localSize): with none, the request is not diverted from the terminal. */
   viewers: () => number;
-  /** Transcript de um agente presente (ClaudeWatcher.transcriptPathOf). */
+  /** Transcript of a present agent (ClaudeWatcher.transcriptPathOf). */
   transcriptPathOf?: (agentId: string) => string | undefined;
   /**
-   * Conta do Codex (AgentInfo.account) de um pedido do hook do Codex, pela pasta CODEX_HOME que ele manda (o basename
-   * que o hook calcula não sabe dos ids desambiguados, ex. ".codex~2"). undefined = vale a conta do hook.
+   * Codex account (AgentInfo.account) of a Codex hook request, by the CODEX_HOME folder it sends (the basename the hook
+   * computes does not know the disambiguated ids, e.g. ".codex~2"). undefined = the hook's account applies.
    */
   codexAccount?: (account: string | undefined, codexHome: string | undefined) => string | undefined;
-  /** Decisão para um pedido fictício do demo (Office.decideDemoPermission); true = era do demo. */
-  demoDecide?: (id: string, d: PermissionDecision) => boolean;
-  /** Detalhe de um pedido fictício do demo (o snapshot já o traz). */
+  /** Decision for a fictitious demo request (Office.decideDemoPermission); true = it was a demo one. */
+  demoDecide?: (id: string, decision: PermissionDecision) => boolean;
+  /** Detail of a fictitious demo request (the snapshot already carries it). */
   demoDetail?: (id: string) => PermissionRequestInfo | undefined;
-  /** Pasta pessoal do usuário, para dizer "no caderno interno do Claude Code" em vez do caminho (padrão: os.homedir()). */
+  /** The user's home folder, to say "in Claude Code's internal notebook" instead of the path (default: os.homedir()). */
   home?: () => string | undefined;
   /**
-   * Refina a explicação em linguagem de leigo (CREW_EXPLICAR=claude, permissions/explain-claude.ts): devolve o
-   * `what` novo ou undefined para ficar com o heurístico. Roda depois do registro; o risco nunca muda.
+   * Refines the plain-language explanation (CREW_EXPLICAR=claude, permissions/explain-claude.ts): returns the new `what`
+   * or undefined to keep the heuristic one. Runs after the registry; the risk never changes.
    */
   refine?: (info: PermissionRequestInfo, plain: PlainExplanation) => Promise<string | undefined>;
   now?: () => number;
-  /** Intervalo do relógio interno (start). */
+  /** Interval of the internal clock (start). */
   tickMs?: number;
   orphanMs?: number;
   resolvedKeepMs?: number;
   maxPending?: number;
 }
 
-/** parallel = a thread é atendida pelo canal paralelo do Codex (o pedido chega pelo app-server). */
+/** parallel = the thread is served by Codex's parallel channel (the request arrives through the app-server). */
 export type SkipReason = 'no-viewers' | 'unknown-session' | 'unsupported-tool' | 'too-many' | 'parallel';
+/** Result of register: the request id and its expiry, or the reason it was skipped. */
 export type RegisterResult = { id: string; expiresAt: number } | { skip: SkipReason };
-/** replaced = pedido do hook do Codex trocado pelo pedido 'parallel' da mesma thread (o hook sai sem decidir). */
+/** replaced = Codex hook request swapped for the 'parallel' request of the same thread (the hook exits without deciding). */
 export type ReleaseReason = 'terminal' | 'answered' | 'expired' | 'orphan' | 'gone' | 'unwatched' | 'shutdown' | 'replaced';
 
-/** Pedido de aprovação do canal paralelo do Codex (app-server), para registerParallel. */
+/** Approval request from Codex's parallel channel (app-server), for registerParallel. */
 export interface ParallelRequestInput {
-  /** Chave única do pedido no canal (ex.: `<conta>:<requestId>`). */
+  /** Unique key of the request in the channel (e.g. `<account>:<requestId>`). */
   key: string;
-  /** Conta do Codex (id do Crew, já desambiguado) e thread. */
+  /** Codex account (Crew's id, already disambiguated) and thread. */
   account: string;
   threadId: string;
-  tool: string; // 'exec_command' | 'apply_patch' (nomes do codexToolView)
+  tool: string; // 'exec_command' | 'apply_patch' (names from codexToolView)
   input: Record<string, unknown>;
   cwd?: string;
   reason?: string;
   decisions: CodexDecision[];
 }
 
+/** The Codex app-server channel the registry hands decisions to and asks about served threads. */
 export interface ParallelSink {
-  /** Repassa a decisão ao app-server. 'gone' = o pedido já foi respondido/cancelado lá. */
+  /** Passes the decision on to the app-server. 'gone' = the request was already answered/cancelled there. */
   decide(key: string, decision: CodexDecision): Promise<'ok' | 'gone' | 'unavailable'>;
-  /** A thread é atendida pelo canal paralelo agora (o hook deve sair sem decidir). */
+  /** The thread is now served by the parallel channel (the hook must exit without deciding). */
   owns(account: string, threadId: string): boolean;
 }
 
 /**
- * Resposta de uma espera do hook. `answer`: as respostas por posição (o hook as troca pelos textos originais
- * do AskUserQuestion que recebeu do Claude Code).
+ * Answer to a hook wait. `answer`: the answers by position (the hook swaps them for the original texts of the
+ * AskUserQuestion it received from Claude Code).
  */
 export type WaitResult =
   | { status: 'pending' }
@@ -148,54 +184,55 @@ export type WaitResult =
   | { status: 'released'; reason: ReleaseReason };
 
 /**
- * invalid = sugestão de regra desconhecida (ou `forSession` num pedido do Claude Code); invalid-answer = decisão que
- * não serve para o tipo de pedido (pergunta se responde com `answer`, e só ela) ou respostas que não batem com as
- * perguntas; unsupported = o Codex não aceita (interromper, "sempre permitir" ou, num pedido 'parallel', uma decisão
- * que ele não oferece); unavailable = pedido 'parallel' cujo canal com o app-server não está disponível (a decisão
- * não saiu).
+ * invalid = unknown rule suggestion (or `forSession` on a Claude Code request); invalid-answer = decision that does not
+ * fit the kind of request (a question is answered with `answer`, and only that) or answers that do not match the
+ * questions; unsupported = Codex does not accept it (interrupting, "always allow" or, on a 'parallel' request, a
+ * decision it does not offer); unavailable = 'parallel' request whose channel with the app-server is not available (the
+ * decision did not go out).
  */
 export type DecideResult = 'ok' | 'not-found' | 'conflict' | 'invalid' | 'invalid-answer' | 'unsupported' | 'unavailable';
 
 interface Waiter {
-  done: (r: WaitResult) => void;
+  done: (result: WaitResult) => void;
   timer: ReturnType<typeof setTimeout>;
 }
 
 interface Pending {
-  /** Versão completa (com `input`): GET /api/permissions/:id. */
+  /** Full version (with `input`): GET /api/permissions/:id. */
   info: PermissionRequestInfo;
-  /** Pedido do Codex (sem a busca da resposta no transcript). */
+  /** Codex request (without the lookup of the answer in the transcript). */
   codex?: boolean;
-  /** Pergunta (AskUserQuestion): o formato de `tool_input.questions`, por posição (undefined = entrada inválida). */
+  /** Question (AskUserQuestion): the format of `tool_input.questions`, by position (undefined = invalid input). */
   askFormat?: Array<AskFormat | undefined>;
   agentId: string;
   sessionId: string;
-  /** agent_id do hook (pedido de subagente). */
+  /** agent_id of the hook (subagent request). */
   hookAgentId?: string;
   signature: string;
   toolUseId?: string;
   lastScanAt: number;
-  /** O registro de sessões já mostrou o principal esperando (o diálogo abriu no terminal). */
+  /** The session registry already showed the main agent waiting (the dialog opened in the terminal). */
   sawWaiting?: boolean;
-  /** Desde quando ele deixou de esperar (depois de ter esperado). */
+  /** Since when it stopped waiting (after having waited). */
   notWaitingSince?: number;
   waiters: Set<Waiter>;
-  /** Desde quando não há hook esperando. */
+  /** Since when no hook is waiting. */
   idleSince: number;
   outcome?: Exclude<WaitResult, { status: 'pending' }>;
   resolvedAt?: number;
-  /** Pedido 'parallel' (canal do app-server). Nele, `sessionId` é a thread. */
+  /** 'parallel' request (app-server channel). In it, `sessionId` is the thread. */
   parallel?: ParallelState;
 }
 
 interface ParallelState {
   key: string;
-  /** Decisão do escritório a caminho do app-server ou já entregue (uma só por pedido). */
+  /** The office's decision on its way to the app-server or already delivered (only one per request). */
   sent?: CodexDecision;
-  /** Quando o app-server aceitou a decisão daqui (o cartão espera o resolveParallel). */
+  /** When the app-server accepted the decision from here (the card waits for resolveParallel). */
   sentAt?: number;
 }
 
+/** Holds the pending permission requests: accepts them from the hook, shows them in the office and delivers the decisions back. */
 export class PermissionRegistry {
   private pending = new Map<string, Pending>();
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -205,9 +242,9 @@ export class PermissionRegistry {
   private readonly resolvedKeepMs: number;
   private readonly maxPending: number;
   private sink: ParallelSink | undefined;
-  /** ParallelRequestInput.key → id do pedido 'parallel' em aberto. */
+  /** ParallelRequestInput.key → id of the open 'parallel' request. */
   private byKey = new Map<string, string>();
-  /** Desde quando não há nenhuma página que responda (null = há). */
+  /** Since when there is no page answering (null = there is one). */
   private unwatchedSince: number | null = null;
 
   constructor(private readonly opts: RegistryOptions) {
@@ -229,29 +266,29 @@ export class PermissionRegistry {
     this.timer.unref?.();
   }
 
-  /** Canal paralelo do Codex (CodexAppServerService); undefined = desligado. */
+  /** Codex parallel channel (CodexAppServerService); undefined = off. */
   setParallelSink(sink: ParallelSink | undefined): void {
     this.sink = sink;
   }
 
-  /** Para o relógio e libera quem estiver esperando (o hook sai sem decidir). */
+  /** Stops the clock and releases whoever is waiting (the hook exits without deciding). */
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-    for (const p of this.pending.values()) if (!p.outcome) this.release(p, 'shutdown');
+    for (const request of this.pending.values()) if (!request.outcome) this.release(request, 'shutdown');
   }
 
-  /** Pedidos em aberto (sem decisão). */
+  /** Open requests (without a decision). */
   get size(): number {
-    let n = 0;
-    for (const p of this.pending.values()) if (!p.outcome) n++;
-    return n;
+    let count = 0;
+    for (const request of this.pending.values()) if (!request.outcome) count++;
+    return count;
   }
 
   /**
-   * Registra um pedido vindo do hook. `{skip}` = não desviar (o hook sai na hora e o terminal segue):
-   * pergunta que o escritório não consegue mostrar inteira, ninguém olhando, sessão desconhecida ou pedidos
-   * demais. Corpo inválido: lança InvalidRequest.
+   * Registers a request coming from the hook. `{skip}` = do not divert (the hook exits right away and the terminal goes on):
+   * a question the office cannot show in full, nobody watching, unknown session, or too many requests. Invalid body: throws
+   * InvalidRequest.
    */
   register(raw: unknown): RegisterResult {
     const req = parseHookInput(raw);
@@ -259,27 +296,35 @@ export class PermissionRegistry {
     const desc = codex ? codexToolView(req.tool, req.input, req.cwd) : describeTool(req.tool, req.input);
     const questions = 'questions' in desc ? desc.questions : undefined;
     const ask = isQuestion(req);
-    // Pergunta: todas precisam aparecer no escritório (o hook só responde se cada uma tiver resposta).
+    // Question: all of them must appear in the office (the hook only answers if each one has an answer).
     if (ask && (!questions?.length || questions.length !== askRealCount(req.input.questions))) return { skip: 'unsupported-tool' };
     const account = codex ? (this.opts.codexAccount?.(req.account, req.codexHome) ?? req.account) : undefined;
-    // Thread do Codex atendida pelo canal paralelo (a da chamada: o subagente tem a dele): o pedido chega pelo
-    // app-server, o hook sai sem decidir.
+    // Codex thread served by the parallel channel (the call's: the subagent has its own): the request comes through the
+    // app-server, the hook exits without deciding.
     if (codex && this.sink?.owns(account ?? '', req.agentId ?? req.sessionId)) return { skip: 'parallel' };
-    // Ninguém a ver: o pedido não é desviado do terminal.
+    // Nobody to see it: the request is not diverted from the terminal.
     if (this.opts.viewers() <= 0) return { skip: 'no-viewers' };
     const target = codex
       ? this.resolveCodexAgent(req.sessionId, req.agentId, req.agentType, account)
       : this.resolveAgent(req.sessionId, req.agentId, req.agentType);
     if (!target) return { skip: 'unknown-session' };
-    // Um cartão só: o agente já tem um pedido do canal paralelo (o canal atende esta sessão).
+    // One card only: the agent already has a parallel channel request (the channel serves this session).
     if (codex && this.openParallelOf(target.id)) return { skip: 'parallel' };
     if (this.size >= this.maxPending) return { skip: 'too-many' };
 
     const now = this.now();
     const id = `p-${now.toString(36)}-${++this.seq}-${randomBytes(9).toString('base64url')}`;
-    // Codex: título, resumo e argumentos pelos nomes de ferramenta dele (permissions/codex.ts).
+    // Codex: title, summary and arguments by its tool names (permissions/codex.ts).
     const view = 'title' in desc ? desc : toolView(req.tool, req.input, req.cwd);
-    const info: PermissionRequestInfo = { id, tool: req.tool, title: view.title, text: desc.text, icon: desc.icon, createdAt: now, expiresAt: now + req.timeoutMs };
+    const info: PermissionRequestInfo = {
+      id,
+      tool: req.tool,
+      title: view.title,
+      text: desc.text,
+      icon: desc.icon,
+      createdAt: now,
+      expiresAt: now + req.timeoutMs,
+    };
     if (codex) info.provider = 'codex';
     if (view.input) info.input = view.input;
     if (view.inputKind) info.inputKind = view.inputKind;
@@ -287,7 +332,7 @@ export class PermissionRegistry {
     const suggestions = pickSuggestions(req.suggestions);
     if (suggestions.length) info.suggestions = suggestions;
     if (ask) info.questions = questions;
-    // Explicação em linguagem de leigo: o que, onde e o risco (shared/explain.ts). Não para as perguntas.
+    // Plain-language explanation: what, where and the risk (shared/explain.ts). Not for questions.
     if (!ask) {
       const agent = this.opts.office.get(target.id);
       const plain = explainForLayperson(req.tool, req.input, {
@@ -299,7 +344,7 @@ export class PermissionRegistry {
       if (plain) info.plain = plain;
     }
 
-    const p: Pending = {
+    const request: Pending = {
       info,
       agentId: target.id,
       sessionId: req.sessionId,
@@ -308,51 +353,86 @@ export class PermissionRegistry {
       waiters: new Set(),
       idleSince: now,
     };
-    if (codex) p.codex = true;
-    if (req.agentId) p.hookAgentId = req.agentId;
-    if (ask) p.askFormat = askFormat(req.input.questions);
-    this.pending.set(id, p);
+    if (codex) request.codex = true;
+    if (req.agentId) request.hookAgentId = req.agentId;
+    if (ask) request.askFormat = askFormat(req.input.questions);
+    this.pending.set(id, request);
 
-    const by = target.subagent ? tr(' (subagente {0})', [target.subagent]) : '';
+    const subagentSuffix = target.subagent ? tr(' (subagente {0})', [target.subagent]) : '';
     const first = info.questions?.[0]?.question;
     if (first) {
-      const all = info.questions!.map((q) => q.question).join(' · ');
-      this.opts.office.addActivity(target.id, { id: `${target.id}#perm:${id}`, at: now, kind: 'wait', icon: '❓', text: truncate(tr('Pergunta: {0}', [first]), 46), detail: truncate(all, 300), tool: 'PermissionRequest' }, false);
-      this.opts.office.noticePermission(target.id, `${truncate(first, 120)}${by}`, 'question');
+      const all = info.questions!.map((question) => question.question).join(' · ');
+      this.opts.office.addActivity(
+        target.id,
+        {
+          id: `${target.id}#perm:${id}`,
+          at: now,
+          kind: 'wait',
+          icon: '❓',
+          text: truncate(tr('Pergunta: {0}', [first]), 46),
+          detail: truncate(all, 300),
+          tool: 'PermissionRequest',
+        },
+        false,
+      );
+      this.opts.office.noticePermission(target.id, `${truncate(first, 120)}${subagentSuffix}`, 'question');
     } else {
-      this.opts.office.addActivity(target.id, { id: `${target.id}#perm:${id}`, at: now, kind: 'wait', icon: '🔐', text: truncate(tr('Pede permissão: {0}', [desc.text]), 46), detail: view.title, tool: 'PermissionRequest' }, false);
-      this.opts.office.noticePermission(target.id, `${desc.text}${by}`);
+      this.opts.office.addActivity(
+        target.id,
+        {
+          id: `${target.id}#perm:${id}`,
+          at: now,
+          kind: 'wait',
+          icon: '🔐',
+          text: truncate(tr('Pede permissão: {0}', [desc.text]), 46),
+          detail: view.title,
+          tool: 'PermissionRequest',
+        },
+        false,
+      );
+      this.opts.office.noticePermission(target.id, `${desc.text}${subagentSuffix}`);
     }
     this.opts.office.markDirty();
-    if (info.plain && this.opts.refine) this.refine(p, info.plain);
+    if (info.plain && this.opts.refine) this.refine(request, info.plain);
     return { id, expiresAt: info.expiresAt + EXPIRY_GRACE_MS };
   }
 
-  /** Troca o `what` da explicação pelo refinado quando ele chega, se o pedido ainda está em aberto. Nunca lança. */
-  private refine(p: Pending, plain: PlainExplanation): void {
-    this.opts
-      .refine!(p.info, plain)
+  /** Replaces the `what` of the explanation with the refined one when it arrives, if the request is still open. Never throws. */
+  private refine(request: Pending, plain: PlainExplanation): void {
+    this.opts.refine!(request.info, plain)
       .then((what) => {
-        if (!what || p.outcome || !this.pending.has(p.info.id)) return;
-        p.info.plain = { ...plain, what, refined: true };
+        if (!what || request.outcome || !this.pending.has(request.info.id)) return;
+        request.info.plain = { ...plain, what, refined: true };
         this.opts.office.markDirty();
       })
-      .catch((err) => log.warnOnce(`permissions-refine:${errMsg(err)}`, tr('Explicação do pedido: o refino falhou ({0}); fica a explicação automática.', [errMsg(err)])));
+      .catch((err) =>
+        log.warnOnce(
+          `permissions-refine:${errMsg(err)}`,
+          tr('Explicação do pedido: o refino falhou ({0}); fica a explicação automática.', [errMsg(err)]),
+        ),
+      );
   }
 
   /**
-   * Pedido de aprovação do canal paralelo do Codex ('parallel'): entra mesmo sem página aberta (nada fica esperando)
-   * e sem prazo. A mesma `key` em aberto devolve o mesmo id (o thread/resume e cada reconexão reenviam os pendentes).
-   * O agente é o da thread (a conta desempata). Pedidos do hook do Codex esperando nessa thread e nesse agente
-   * (corrida) são liberados: o hook sai sem decidir e fica um cartão só.
+   * Approval request from Codex's parallel channel ('parallel'): it comes in even without an open page (nothing waits) and
+   * without a deadline. The same open `key` returns the same id (thread/resume and each reconnection resend the pending ones).
+   * The agent is the thread's (the account breaks ties). Codex hook requests waiting on that thread and that agent (race)
+   * are released: the hook exits without deciding and there is only one card.
    */
   registerParallel(req: ParallelRequestInput): { id: string } | { skip: SkipReason } {
     const known = this.byKey.get(req.key);
     if (known !== undefined) return { id: known };
     const target = this.resolveCodexAgent(req.threadId, undefined, undefined, req.account);
     if (!target) return { skip: 'unknown-session' };
-    for (const p of [...this.pending.values()]) {
-      if (p.codex && !p.parallel && !p.outcome && p.agentId === target.id && (p.hookAgentId ?? p.sessionId) === req.threadId) this.release(p, 'replaced');
+    for (const request of [...this.pending.values()]) {
+      if (
+        request.codex &&
+        !request.parallel &&
+        !request.outcome &&
+        request.agentId === target.id &&
+        (request.hookAgentId ?? request.sessionId) === req.threadId
+      )
+        this.release(request, 'replaced');
     }
     if (this.size >= this.maxPending) return { skip: 'too-many' };
 
@@ -360,8 +440,8 @@ export class PermissionRegistry {
     const id = `p-${now.toString(36)}-${++this.seq}-${randomBytes(9).toString('base64url')}`;
     const input = rec(req.input) ?? {};
     const view = codexToolView(req.tool, input, req.cwd);
-    // Só as decisões que o registro conhece, na ordem do canal; nenhuma = as quatro.
-    const decisions = [...new Set(req.decisions.filter((d) => CODEX_DECISIONS.includes(d)))];
+    // Only the decisions the registry knows, in the channel's order; none = all four.
+    const decisions = [...new Set(req.decisions.filter((decision) => CODEX_DECISIONS.includes(decision)))];
     const info: PermissionRequestInfo = {
       id,
       provider: 'codex',
@@ -376,178 +456,230 @@ export class PermissionRegistry {
     };
     if (view.input) info.input = view.input;
     if (view.inputKind) info.inputKind = view.inputKind;
-    this.pending.set(id, { info, codex: true, agentId: target.id, sessionId: req.threadId, signature: '', lastScanAt: 0, waiters: new Set(), idleSince: now, parallel: { key: req.key } });
+    this.pending.set(id, {
+      info,
+      codex: true,
+      agentId: target.id,
+      sessionId: req.threadId,
+      signature: '',
+      lastScanAt: 0,
+      waiters: new Set(),
+      idleSince: now,
+      parallel: { key: req.key },
+    });
     this.byKey.set(req.key, id);
 
-    // Justificativa do app-server: mascarada ANTES de cortar.
+    // Reason from the app-server: masked BEFORE being cut.
     const reason = req.reason?.trim() ? truncate(maskSecrets(req.reason.trim()), REASON_MAX) : '';
-    this.opts.office.addActivity(target.id, { id: `${target.id}#perm:${id}`, at: now, kind: 'wait', icon: '🔐', text: truncate(tr('Pede permissão: {0}', [view.text]), 46), detail: reason ? `${view.title} — ${reason}` : view.title, tool: 'PermissionRequest' }, false);
+    this.opts.office.addActivity(
+      target.id,
+      {
+        id: `${target.id}#perm:${id}`,
+        at: now,
+        kind: 'wait',
+        icon: '🔐',
+        text: truncate(tr('Pede permissão: {0}', [view.text]), 46),
+        detail: reason ? `${view.title} — ${reason}` : view.title,
+        tool: 'PermissionRequest',
+      },
+      false,
+    );
     this.opts.office.noticePermission(target.id, view.text);
     this.opts.office.markDirty();
     return { id };
   }
 
-  /** O pedido foi respondido em outro lugar (terminal) ou cancelado: o cartão fecha. */
+  /** The request was answered somewhere else (terminal) or cancelled: the card closes. */
   resolveParallel(key: string): void {
     const id = this.byKey.get(key);
-    const p = id === undefined ? undefined : this.pending.get(id);
-    if (p && !p.outcome) this.release(p, 'answered');
+    const request = id === undefined ? undefined : this.pending.get(id);
+    if (request && !request.outcome) this.release(request, 'answered');
     else this.byKey.delete(key);
   }
 
-  /** Detalhe completo de um pedido em aberto (com os argumentos), ou undefined. */
+  /** Full detail of an open request (with the arguments), or undefined. */
   detail(id: string): PermissionRequestInfo | undefined {
-    const p = this.pending.get(id);
-    if (p && !p.outcome) return { ...p.info, ...this.queueOf(p) };
+    const request = this.pending.get(id);
+    if (request && !request.outcome) return { ...request.info, ...this.queueOf(request) };
     return this.opts.demoDetail?.(id);
   }
 
   /**
-   * Pedido mais antigo de cada agente (sem `input`, que só sai pelo detalhe), com quantos esperam depois
-   * dele. É o que o Office põe no snapshot.
+   * Oldest request of each agent (without `input`, which only comes out through the detail), with how many wait after
+   * it. This is what Office puts in the snapshot.
    */
   snapshot(): Map<string, PermissionRequestInfo> {
     const out = new Map<string, PermissionRequestInfo>();
     const counts = new Map<string, number>();
-    for (const p of this.pending.values()) {
-      if (p.outcome) continue;
-      counts.set(p.agentId, (counts.get(p.agentId) ?? 0) + 1);
-      if (out.has(p.agentId)) continue;
-      const { input: _input, inputKind: _kind, ...info } = p.info;
-      out.set(p.agentId, info);
+    for (const request of this.pending.values()) {
+      if (request.outcome) continue;
+      counts.set(request.agentId, (counts.get(request.agentId) ?? 0) + 1);
+      if (out.has(request.agentId)) continue;
+      const { input: _input, inputKind: _kind, ...info } = request.info;
+      out.set(request.agentId, info);
     }
     for (const [agentId, info] of out) {
-      const n = (counts.get(agentId) ?? 1) - 1;
-      if (n > 0) info.queued = n;
+      const remaining = (counts.get(agentId) ?? 1) - 1;
+      if (remaining > 0) info.queued = remaining;
     }
     return out;
   }
 
   /**
-   * Espera a decisão de um pedido por até `ms`. undefined = id desconhecido (o hook desiste). `cancel`
-   * desliga a espera (conexão fechada). Uma decisão já tomada volta na hora.
+   * Waits for the decision on a request for up to `timeoutMs`. undefined = unknown id (the hook gives up). `cancel`
+   * turns the wait off (connection closed). A decision already taken comes back right away.
    */
-  wait(id: string, ms: number): { result: Promise<WaitResult>; cancel: () => void } | undefined {
-    const p = this.pending.get(id);
-    if (!p) return undefined;
-    if (p.outcome) {
-      const outcome = p.outcome;
-      // Entregue: não precisa mais guardar.
+  wait(id: string, timeoutMs: number): { result: Promise<WaitResult>; cancel: () => void } | undefined {
+    const request = this.pending.get(id);
+    if (!request) return undefined;
+    if (request.outcome) {
+      const outcome = request.outcome;
+      // Delivered: no need to keep it any more.
       this.pending.delete(id);
       return { result: Promise.resolve(outcome), cancel: () => {} };
     }
     let waiter: Waiter | undefined;
     const result = new Promise<WaitResult>((done) => {
-      const timer = setTimeout(() => this.dropWaiter(p, waiter!, { status: 'pending' }), Math.max(0, Math.min(ms, WAIT_MAX_MS)));
+      const timer = setTimeout(
+        () => this.dropWaiter(request, waiter!, { status: 'pending' }),
+        Math.max(0, Math.min(timeoutMs, WAIT_MAX_MS)),
+      );
       timer.unref?.();
       waiter = { done, timer };
-      p.waiters.add(waiter);
+      request.waiters.add(waiter);
     });
-    return { result, cancel: () => waiter && this.dropWaiter(p, waiter) };
+    return { result, cancel: () => waiter && this.dropWaiter(request, waiter) };
   }
 
   /**
-   * Decisão da página. Pedido do demo vai para `demoDecide` (com as mesmas regras para as perguntas e para o modo
-   * 'parallel'). Promise só num pedido 'parallel' de verdade: a decisão vai ao app-server (ParallelSink.decide).
+   * Decision from the page. A demo request goes to `demoDecide` (with the same rules for questions and for the 'parallel'
+   * mode). A Promise only on a real 'parallel' request: the decision goes to the app-server (ParallelSink.decide).
    */
-  decide(id: string, d: PermissionDecision): DecideResult | Promise<DecideResult> {
-    const p = this.pending.get(id);
-    if (!p) {
+  decide(id: string, decision: PermissionDecision): DecideResult | Promise<DecideResult> {
+    const request = this.pending.get(id);
+    if (!request) {
       const demo = this.opts.demoDetail?.(id);
-      const choice = demo?.mode === 'parallel' ? parallelChoice(demo, d) : undefined;
+      const choice = demo?.mode === 'parallel' ? parallelChoice(demo, decision) : undefined;
       if (choice === 'unsupported' || choice === 'invalid-answer') return choice;
-      if (demo && unsupportedByCodex(demo, d)) return 'unsupported';
-      if (demo && (wrongKind(demo, d) || (d.behavior === 'answer' && !checkAnswers(demo.questions ?? [], d.answers)))) return 'invalid-answer';
-      return this.opts.demoDecide?.(id, d) ? 'ok' : 'not-found';
+      if (demo && unsupportedByCodex(demo, decision)) return 'unsupported';
+      if (demo && (wrongKind(demo, decision) || (decision.behavior === 'answer' && !checkAnswers(demo.questions ?? [], decision.answers))))
+        return 'invalid-answer';
+      return this.opts.demoDecide?.(id, decision) ? 'ok' : 'not-found';
     }
-    if (p.outcome) return 'conflict';
-    if (p.parallel) return this.decideParallel(p, p.parallel, d);
-    // Hook do Codex com o prazo vencido: ele já desistiu (não volta a esperar) e o terminal pede a aprovação; a decisão
-    // não chegaria a ninguém. Vale como pedido vencido (o cartão fecha na folga). O hook do Claude Code pode voltar a
-    // esperar: lá nada muda.
-    if (p.codex && this.now() > p.info.expiresAt) return 'not-found';
-    if (unsupportedByCodex(p.info, d)) return 'unsupported';
-    if (d.forSession) return 'invalid';
-    if (d.suggestion !== undefined && !p.info.suggestions?.some((s) => s.index === d.suggestion)) return 'invalid';
-    if (d.behavior === 'terminal') {
-      this.release(p, 'terminal');
+    if (request.outcome) return 'conflict';
+    if (request.parallel) return this.decideParallel(request, request.parallel, decision);
+    // Codex hook with the deadline passed: it already gave up (it does not wait again) and the terminal asks for approval;
+    // the decision would not reach anyone. It counts as an expired request (the card closes in the grace period). The
+    // Claude Code hook may wait again: nothing changes there.
+    if (request.codex && this.now() > request.info.expiresAt) return 'not-found';
+    if (unsupportedByCodex(request.info, decision)) return 'unsupported';
+    if (decision.forSession) return 'invalid';
+    if (decision.suggestion !== undefined && !request.info.suggestions?.some((suggestion) => suggestion.index === decision.suggestion))
+      return 'invalid';
+    if (decision.behavior === 'terminal') {
+      this.release(request, 'terminal');
       return 'ok';
     }
-    if (wrongKind(p.info, d)) return 'invalid-answer';
-    if (d.behavior === 'answer') return this.answer(p, d.answers);
-    const outcome: WaitResult = { status: 'decided', behavior: d.behavior };
-    if (d.message) outcome.message = d.message;
-    if (d.interrupt) outcome.interrupt = true;
-    if (d.suggestion !== undefined) outcome.suggestion = d.suggestion;
-    this.resolve(p, outcome);
+    if (wrongKind(request.info, decision)) return 'invalid-answer';
+    if (decision.behavior === 'answer') return this.answer(request, decision.answers);
+    const outcome: WaitResult = { status: 'decided', behavior: decision.behavior };
+    if (decision.message) outcome.message = decision.message;
+    if (decision.interrupt) outcome.interrupt = true;
+    if (decision.suggestion !== undefined) outcome.suggestion = decision.suggestion;
+    this.resolve(request, outcome);
     const now = this.now();
     const act: Activity =
-      d.behavior === 'allow'
-        ? { id: `${p.agentId}#perm-ok:${id}`, at: now, kind: 'other', icon: '✅', text: d.suggestion !== undefined ? tr('Aprovado no Crew (sempre permitir)') : tr('Aprovado no Crew'), detail: p.info.title, tool: 'PermissionRequest' }
-        : { id: `${p.agentId}#perm-no:${id}`, at: now, kind: 'wait', icon: '🚫', text: tr('Recusado no Crew'), detail: d.message ? `${p.info.title} — ${d.message}` : p.info.title, tool: 'PermissionRequest' };
-    this.opts.office.addActivity(p.agentId, act, false);
+      decision.behavior === 'allow'
+        ? {
+            id: `${request.agentId}#perm-ok:${id}`,
+            at: now,
+            kind: 'other',
+            icon: '✅',
+            text: decision.suggestion !== undefined ? tr('Aprovado no Crew (sempre permitir)') : tr('Aprovado no Crew'),
+            detail: request.info.title,
+            tool: 'PermissionRequest',
+          }
+        : {
+            id: `${request.agentId}#perm-no:${id}`,
+            at: now,
+            kind: 'wait',
+            icon: '🚫',
+            text: tr('Recusado no Crew'),
+            detail: decision.message ? `${request.info.title} — ${decision.message}` : request.info.title,
+            tool: 'PermissionRequest',
+          };
+    this.opts.office.addActivity(request.agentId, act, false);
     return 'ok';
   }
 
   /**
-   * Respostas às perguntas de um AskUserQuestion: cada pergunta mostrada respondida exatamente uma vez, com as
-   * opções dela, conferidas também contra o formato ORIGINAL (é por posição que o hook acha os textos).
+   * Answers to the questions of an AskUserQuestion: each question shown answered exactly once, with its options, also checked
+   * against the ORIGINAL format (it is by position that the hook finds the texts).
    */
-  private answer(p: Pending, raw: PermissionAnswer[] | undefined): DecideResult {
-    const questions = p.info.questions ?? [];
+  private answer(request: Pending, raw: PermissionAnswer[] | undefined): DecideResult {
+    const questions = request.info.questions ?? [];
     const answers = checkAnswers(questions, raw);
-    if (!answers || answers.some((a) => !fitsFormat(p.askFormat?.[a.question], a))) return 'invalid-answer';
-    this.resolve(p, { status: 'decided', behavior: 'answer', answers });
-    const act: Activity = { id: `${p.agentId}#perm-answer:${p.info.id}`, at: this.now(), kind: 'other', icon: '💬', text: tr('Respondido no Crew'), detail: answerSummary(questions, answers), tool: 'PermissionRequest' };
-    this.opts.office.addActivity(p.agentId, act, false);
+    if (!answers || answers.some((item) => !fitsFormat(request.askFormat?.[item.question], item))) return 'invalid-answer';
+    this.resolve(request, { status: 'decided', behavior: 'answer', answers });
+    const act: Activity = {
+      id: `${request.agentId}#perm-answer:${request.info.id}`,
+      at: this.now(),
+      kind: 'other',
+      icon: '💬',
+      text: tr('Respondido no Crew'),
+      detail: answerSummary(questions, answers),
+      tool: 'PermissionRequest',
+    };
+    this.opts.office.addActivity(request.agentId, act, false);
     return 'ok';
   }
 
-  /** Relógio: expiração, órfãos, agente que saiu, resposta no terminal e limpeza das decisões entregues. */
+  /** Clock: expiry, orphans, agent that left, answer in the terminal and cleanup of the delivered decisions. */
   tick(): void {
     const now = this.now();
     this.unwatchedSince = this.opts.viewers() > 0 ? null : (this.unwatchedSince ?? now);
     const unwatched = this.unwatchedSince !== null && now - this.unwatchedSince >= UNWATCHED_MS;
-    for (const [id, p] of this.pending) {
-      if (p.outcome) {
-        if (now - (p.resolvedAt ?? now) >= this.resolvedKeepMs) this.pending.delete(id);
+    for (const [id, request] of this.pending) {
+      if (request.outcome) {
+        if (now - (request.resolvedAt ?? now) >= this.resolvedKeepMs) this.pending.delete(id);
         continue;
       }
-      if (p.parallel) {
-        // Canal paralelo: sem prazo nem hook esperando (nada de expiração nem de órfão). Decidido aqui e sem o
-        // serverRequest/resolved por RESOLVED_KEEP_MS: o app-server já tem a resposta, o cartão fecha.
-        if (!present(this.opts.office.get(p.agentId))) this.release(p, 'gone');
-        else if (p.parallel.sentAt !== undefined && now - p.parallel.sentAt >= this.resolvedKeepMs) this.release(p, 'answered');
+      if (request.parallel) {
+        // Parallel channel: no deadline and no hook waiting (no expiry or orphan handling). Decided here, and without the
+        // serverRequest/resolved after RESOLVED_KEEP_MS: the app-server already has the answer, the card closes.
+        if (!present(this.opts.office.get(request.agentId))) this.release(request, 'gone');
+        else if (request.parallel.sentAt !== undefined && now - request.parallel.sentAt >= this.resolvedKeepMs)
+          this.release(request, 'answered');
         continue;
       }
-      if (now >= p.info.expiresAt + EXPIRY_GRACE_MS) this.release(p, 'expired');
-      else if (!p.waiters.size && now - p.idleSince >= this.orphanMs) this.release(p, 'orphan');
-      else if (!present(this.opts.office.get(p.agentId))) this.release(p, 'gone');
-      else if (unwatched && p.info.expiresAt - p.info.createdAt > DEFAULT_TIMEOUT_MS) this.release(p, 'unwatched');
-      // No Codex o terminal só pede a aprovação depois que o hook termina: não há resposta dada lá para procurar.
-      else if (p.codex) continue;
-      else if (now - p.lastScanAt >= SCAN_EVERY_MS && this.answeredInTerminal(p, now)) this.release(p, 'answered');
-      else if (this.leftWaiting(p, now)) this.release(p, 'answered');
+      if (now >= request.info.expiresAt + EXPIRY_GRACE_MS) this.release(request, 'expired');
+      else if (!request.waiters.size && now - request.idleSince >= this.orphanMs) this.release(request, 'orphan');
+      else if (!present(this.opts.office.get(request.agentId))) this.release(request, 'gone');
+      else if (unwatched && request.info.expiresAt - request.info.createdAt > DEFAULT_TIMEOUT_MS) this.release(request, 'unwatched');
+      // In Codex the terminal only asks for approval after the hook ends: there is no answer given there to look for.
+      else if (request.codex) continue;
+      else if (now - request.lastScanAt >= SCAN_EVERY_MS && this.answeredInTerminal(request, now)) this.release(request, 'answered');
+      else if (this.leftWaiting(request, now)) this.release(request, 'answered');
     }
   }
 
-  // ---------------------------------------------------------------- internos
+  // ---------------------------------------------------------------- internal
 
-  /** O agente tem um pedido do canal paralelo em aberto. */
+  /** The agent has an open parallel channel request. */
   private openParallelOf(agentId: string): boolean {
-    for (const p of this.pending.values()) if (p.parallel && !p.outcome && p.agentId === agentId) return true;
+    for (const request of this.pending.values()) if (request.parallel && !request.outcome && request.agentId === agentId) return true;
     return false;
   }
 
   /**
-   * Decisão num pedido 'parallel'. 'terminal' só fecha o cartão (o pedido segue no terminal); as demais vão ao
-   * app-server, uma vez só. 'ok' = o app-server recebeu (o cartão espera o resolveParallel, porque a resposta pode ter
-   * perdido a corrida); 'gone' = já respondido ou cancelado lá (o cartão fecha); 'unavailable' ou erro = não saiu.
+   * Decision on a 'parallel' request. 'terminal' only closes the card (the request stays in the terminal); the others go to the
+   * app-server, once only. 'ok' = the app-server received it (the card waits for resolveParallel, because the answer may have
+   * lost the race); 'gone' = already answered or cancelled there (the card closes); 'unavailable' or error = did not go out.
    */
-  private decideParallel(p: Pending, par: ParallelState, d: PermissionDecision): DecideResult | Promise<DecideResult> {
-    const choice = parallelChoice(p.info, d);
+  private decideParallel(request: Pending, par: ParallelState, decision: PermissionDecision): DecideResult | Promise<DecideResult> {
+    const choice = parallelChoice(request.info, decision);
     if (choice === 'terminal') {
-      this.release(p, 'terminal');
+      this.release(request, 'terminal');
       return 'ok';
     }
     if (choice === 'unsupported' || choice === 'invalid-answer') return choice;
@@ -557,24 +689,35 @@ export class PermissionRegistry {
     par.sent = choice;
     return new Promise<'ok' | 'gone' | 'unavailable'>((done) => done(sink.decide(par.key, choice)))
       .catch((err: unknown): 'unavailable' => {
-        log.warnOnce(`permissions-sink:${errMsg(err)}`, tr('Pedidos de permissão: o canal paralelo falhou ao repassar a decisão ({0}).', [errMsg(err)]));
+        log.warnOnce(
+          `permissions-sink:${errMsg(err)}`,
+          tr('Pedidos de permissão: o canal paralelo falhou ao repassar a decisão ({0}).', [errMsg(err)]),
+        );
         return 'unavailable';
       })
-      .then((r): DecideResult => {
-        if (r === 'unavailable') {
+      .then((sinkResult): DecideResult => {
+        if (sinkResult === 'unavailable') {
           delete par.sent;
           return 'unavailable';
         }
-        if (r === 'gone') {
-          if (!p.outcome) this.release(p, 'answered');
+        if (sinkResult === 'gone') {
+          if (!request.outcome) this.release(request, 'answered');
           return 'not-found';
         }
         const now = this.now();
         par.sentAt = now;
-        const ok = choice === 'accept' || choice === 'acceptForSession';
+        const accepted = choice === 'accept' || choice === 'acceptForSession';
         this.opts.office.addActivity(
-          p.agentId,
-          { id: `${p.agentId}#perm-${ok ? 'ok' : 'no'}:${p.info.id}`, at: now, kind: ok ? 'other' : 'wait', icon: ok ? '✅' : '🚫', text: PARALLEL_DONE[choice], detail: p.info.title, tool: 'PermissionRequest' },
+          request.agentId,
+          {
+            id: `${request.agentId}#perm-${accepted ? 'ok' : 'no'}:${request.info.id}`,
+            at: now,
+            kind: accepted ? 'other' : 'wait',
+            icon: accepted ? '✅' : '🚫',
+            text: PARALLEL_DONE[choice],
+            detail: request.info.title,
+            tool: 'PermissionRequest',
+          },
           false,
         );
         this.opts.office.markDirty();
@@ -589,20 +732,27 @@ export class PermissionRegistry {
       const sub = office.get(subId);
       if (present(sub) && sub.provider !== 'codex') return { id: subId };
     }
-    const main = office.list().find((a) => a.kind === 'main' && a.provider !== 'codex' && a.sessionId === sessionId && a.status !== 'offline');
+    const main = office
+      .list()
+      .find((agent) => agent.kind === 'main' && agent.provider !== 'codex' && agent.sessionId === sessionId && agent.status !== 'offline');
     if (!main) return undefined;
     return agentId ? { id: main.id, subagent: agentType ?? tr('subagente') } : { id: main.id };
   }
 
   /**
-   * Agente do Codex de um pedido: o do thread `agent_id ?? session_id` (o subagente tem thread próprio; o principal é o
-   * thread raiz). A conta só desempata (ids de thread são UUIDs). Subagente que o Crew não mostra: o pedido vai
-   * para o principal, com o tipo dele.
+   * Codex agent of a request: the one of the thread `agent_id ?? session_id` (the subagent has its own thread; the main one is
+   * the root thread). The account only breaks ties (thread ids are UUIDs). A subagent that Crew does not show: the request goes
+   * to the main one, with its type.
    */
-  private resolveCodexAgent(sessionId: string, agentId: string | undefined, agentType: string | undefined, account: string | undefined): { id: string; subagent?: string } | undefined {
+  private resolveCodexAgent(
+    sessionId: string,
+    agentId: string | undefined,
+    agentType: string | undefined,
+    account: string | undefined,
+  ): { id: string; subagent?: string } | undefined {
     const find = (thread: string): AgentInfo | undefined => {
-      const found = this.opts.office.list().filter((a) => a.provider === 'codex' && a.sessionId === thread && present(a));
-      return found.find((a) => a.account === account) ?? found[0];
+      const found = this.opts.office.list().filter((agent) => agent.provider === 'codex' && agent.sessionId === thread && present(agent));
+      return found.find((agent) => agent.account === account) ?? found[0];
     };
     const sub = agentId && agentId !== sessionId ? agentId : undefined;
     const own = sub ? find(sub) : undefined;
@@ -612,75 +762,80 @@ export class PermissionRegistry {
     return sub ? { id: main.id, subagent: agentType ?? tr('subagente') } : { id: main.id };
   }
 
-  private queueOf(p: Pending): { queued?: number } {
-    // Pela ordem de chegada (a do Map), não pelo createdAt: dois pedidos no mesmo milissegundo empatariam e cada
-    // um contaria o outro como "atrás dele".
-    let n = 0;
+  private queueOf(request: Pending): { queued?: number } {
+    // By arrival order (the Map's), not by createdAt: two requests in the same millisecond would tie and each would count
+    // the other as "behind it".
+    let count = 0;
     let after = false;
-    for (const o of this.pending.values()) {
-      if (o === p) after = true;
-      else if (after && !o.outcome && o.agentId === p.agentId) n++;
+    for (const other of this.pending.values()) {
+      if (other === request) after = true;
+      else if (after && !other.outcome && other.agentId === request.agentId) count++;
     }
-    return n ? { queued: n } : {};
+    return count ? { queued: count } : {};
   }
 
-  /** O tool_result da chamada apareceu no transcript (respondido no terminal)? Nunca lança. */
-  private answeredInTerminal(p: Pending, now: number): boolean {
-    p.lastScanAt = now;
-    // Subagente que o Crew não acompanha (pedido mostrado no principal): o transcript dele não é
-    // conhecido e o do principal não tem a chamada; sobram a expiração e o órfão.
-    if (p.hookAgentId && p.agentId !== `${p.sessionId}:${p.hookAgentId}`) return false;
-    const path = this.opts.transcriptPathOf?.(p.agentId);
+  /** The call's tool_result showed up in the transcript (answered in the terminal)? Never throws. */
+  private answeredInTerminal(request: Pending, now: number): boolean {
+    request.lastScanAt = now;
+    // Subagent that the Crew does not follow (request shown on the main agent): its transcript is not known and the main
+    // one does not have the call; expiry and orphan remain.
+    if (request.hookAgentId && request.agentId !== `${request.sessionId}:${request.hookAgentId}`) return false;
+    const path = this.opts.transcriptPathOf?.(request.agentId);
     if (!path) return false;
     try {
-      const r = scanToolCall(path, { tool: p.info.tool, signature: p.signature, knownId: p.toolUseId, createdAt: p.info.createdAt });
-      if (r.toolUseId) p.toolUseId = r.toolUseId;
-      return r.answered;
+      const scan = scanToolCall(path, {
+        tool: request.info.tool,
+        signature: request.signature,
+        knownId: request.toolUseId,
+        createdAt: request.info.createdAt,
+      });
+      if (scan.toolUseId) request.toolUseId = scan.toolUseId;
+      return scan.answered;
     } catch {
       return false;
     }
   }
 
   /**
-   * Plano B da resposta no terminal, só para pedidos do principal cuja chamada não foi achada no
-   * transcript: o registro de sessões mostrou o diálogo aberto ('waiting') e depois deixou de mostrar
-   * por LEFT_WAITING_MS. (Com a chamada achada, vale só o tool_result: pedidos em sequência do mesmo
-   * agente passam por 'busy' entre um diálogo e outro.)
+   * Plan B for the answer in the terminal, only for requests of the main agent whose call was not found in the
+   * transcript: the session registry showed the dialog open ('waiting') and then stopped showing it for LEFT_WAITING_MS.
+   * (With the call found, only the tool_result counts: consecutive requests from the same agent pass through 'busy'
+   * between one dialog and the next.)
    */
-  private leftWaiting(p: Pending, now: number): boolean {
-    if (p.hookAgentId || p.toolUseId) return false;
-    const a = this.opts.office.get(p.agentId);
-    if (a?.kind !== 'main') return false;
-    if (a.status === 'waiting') {
-      p.sawWaiting = true;
-      delete p.notWaitingSince;
+  private leftWaiting(request: Pending, now: number): boolean {
+    if (request.hookAgentId || request.toolUseId) return false;
+    const agent = this.opts.office.get(request.agentId);
+    if (agent?.kind !== 'main') return false;
+    if (agent.status === 'waiting') {
+      request.sawWaiting = true;
+      delete request.notWaitingSince;
       return false;
     }
-    if (!p.sawWaiting) return false;
-    p.notWaitingSince ??= now;
-    return now - p.notWaitingSince >= LEFT_WAITING_MS;
+    if (!request.sawWaiting) return false;
+    request.notWaitingSince ??= now;
+    return now - request.notWaitingSince >= LEFT_WAITING_MS;
   }
 
-  private dropWaiter(p: Pending, w: Waiter, result?: WaitResult): void {
-    if (!p.waiters.delete(w)) return;
-    clearTimeout(w.timer);
-    if (!p.waiters.size) p.idleSince = this.now();
-    if (result) w.done(result);
+  private dropWaiter(request: Pending, waiter: Waiter, result?: WaitResult): void {
+    if (!request.waiters.delete(waiter)) return;
+    clearTimeout(waiter.timer);
+    if (!request.waiters.size) request.idleSince = this.now();
+    if (result) waiter.done(result);
   }
 
-  private resolve(p: Pending, outcome: Exclude<WaitResult, { status: 'pending' }>): void {
-    p.outcome = outcome;
-    p.resolvedAt = this.now();
-    const delivered = p.waiters.size > 0;
-    for (const w of [...p.waiters]) this.dropWaiter(p, w, outcome);
-    // Entregue a quem esperava: some já; senão fica guardado até o hook voltar (ou RESOLVED_KEEP_MS). Pedido
-    // 'parallel': nenhum hook vem buscar, some já, e a key fica livre (o app-server reaproveita os requestId).
-    if (delivered || p.parallel) this.pending.delete(p.info.id);
-    if (p.parallel && this.byKey.get(p.parallel.key) === p.info.id) this.byKey.delete(p.parallel.key);
+  private resolve(request: Pending, outcome: Exclude<WaitResult, { status: 'pending' }>): void {
+    request.outcome = outcome;
+    request.resolvedAt = this.now();
+    const delivered = request.waiters.size > 0;
+    for (const waiter of [...request.waiters]) this.dropWaiter(request, waiter, outcome);
+    // Delivered to whoever was waiting: gone already; otherwise it stays stored until the hook comes back (or RESOLVED_KEEP_MS).
+    // 'parallel' request: no hook comes to collect it, it goes right away, and the key is freed (the app-server reuses the requestId).
+    if (delivered || request.parallel) this.pending.delete(request.info.id);
+    if (request.parallel && this.byKey.get(request.parallel.key) === request.info.id) this.byKey.delete(request.parallel.key);
     this.opts.office.markDirty();
   }
 
-  private release(p: Pending, reason: ReleaseReason): void {
-    this.resolve(p, { status: 'released', reason });
+  private release(request: Pending, reason: ReleaseReason): void {
+    this.resolve(request, { status: 'released', reason });
   }
 }

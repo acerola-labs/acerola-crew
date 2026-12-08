@@ -1,13 +1,14 @@
-// Construtores de linhas JSONL SINTÉTICAS no formato dos transcripts do Claude Code (para testes).
-// Nada aqui vem de conversas reais.
+// Constructors for SYNTHETIC JSONL lines in the Claude Code transcript format (for tests).
+// Nothing here comes from real conversations.
 import { mkdirSync, mkdtempSync, statSync, writeFileSync, appendFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
 
-let n = 0;
-const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
-const ts = (at: number) => new Date(at).toISOString();
+let counter = 0;
+const uuid = () => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`;
+const isoTime = (time: number) => new Date(time).toISOString();
 
+/** Optional fields that every synthetic transcript line can carry. */
 export interface LineOpts {
   at?: number;
   sessionId?: string;
@@ -15,132 +16,160 @@ export interface LineOpts {
   gitBranch?: string;
 }
 
-function base(type: string, o: LineOpts): Record<string, unknown> {
+function base(type: string, opts: LineOpts): Record<string, unknown> {
   const rec: Record<string, unknown> = {
     type,
     uuid: uuid(),
-    timestamp: ts(o.at ?? Date.now()),
-    sessionId: o.sessionId ?? 'sess-teste',
+    timestamp: isoTime(opts.at ?? Date.now()),
+    sessionId: opts.sessionId ?? 'sess-teste',
     cwd: '/projetos/demo',
-    gitBranch: o.gitBranch ?? 'main',
-    isSidechain: !!o.agentId,
+    gitBranch: opts.gitBranch ?? 'main',
+    isSidechain: !!opts.agentId,
   };
-  if (o.agentId) rec.agentId = o.agentId;
+  if (opts.agentId) rec.agentId = opts.agentId;
   return rec;
 }
 
-export const L = {
-  prompt(text: string, o: LineOpts = {}): string {
-    return JSON.stringify({ ...base('user', o), message: { role: 'user', content: text } });
+/** Builders for each kind of transcript line (prompt, assistant, tool result and so on). */
+export const LineFixtures = {
+  prompt(text: string, opts: LineOpts = {}): string {
+    return JSON.stringify({ ...base('user', opts), message: { role: 'user', content: text } });
   },
-  meta(text: string, o: LineOpts = {}): string {
-    return JSON.stringify({ ...base('user', o), isMeta: true, message: { role: 'user', content: text } });
+  meta(text: string, opts: LineOpts = {}): string {
+    return JSON.stringify({ ...base('user', opts), isMeta: true, message: { role: 'user', content: text } });
   },
   assistant(
     blocks: Array<Record<string, unknown>>,
-    o: LineOpts & { msgId?: string; stop?: string | null; usage?: Record<string, number>; model?: string } = {},
+    opts: LineOpts & { msgId?: string; stop?: string | null; usage?: Record<string, number>; model?: string } = {},
   ): string {
     return JSON.stringify({
-      ...base('assistant', o),
-      requestId: `req_${o.msgId ?? n}`,
+      ...base('assistant', opts),
+      requestId: `req_${opts.msgId ?? counter}`,
       message: {
-        id: o.msgId ?? `msg_${++n}`,
+        id: opts.msgId ?? `msg_${++counter}`,
         role: 'assistant',
-        model: o.model ?? 'claude-teste-1',
+        model: opts.model ?? 'claude-teste-1',
         content: blocks,
-        stop_reason: o.stop ?? null,
-        usage: o.usage ?? { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 },
+        stop_reason: opts.stop ?? null,
+        usage: opts.usage ?? { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 },
       },
     });
   },
   thinking: () => ({ type: 'thinking', thinking: 'hmm', signature: 'x' }),
   text: (text: string) => ({ type: 'text', text }),
   tool: (id: string, name: string, input: Record<string, unknown>) => ({ type: 'tool_use', id, name, input }),
-  result(
-    id: string,
-    content: string,
-    o: LineOpts & { error?: boolean; toolUseResult?: unknown; extraText?: string } = {},
-  ): string {
-    const blocks: Array<Record<string, unknown>> = [{ type: 'tool_result', tool_use_id: id, content, ...(o.error ? { is_error: true } : {}) }];
-    if (o.extraText) blocks.push({ type: 'text', text: o.extraText });
-    const rec: Record<string, unknown> = { ...base('user', o), message: { role: 'user', content: blocks } };
-    if (o.toolUseResult !== undefined) rec.toolUseResult = o.toolUseResult;
+  result(id: string, content: string, opts: LineOpts & { error?: boolean; toolUseResult?: unknown; extraText?: string } = {}): string {
+    const blocks: Array<Record<string, unknown>> = [
+      { type: 'tool_result', tool_use_id: id, content, ...(opts.error ? { is_error: true } : {}) },
+    ];
+    if (opts.extraText) blocks.push({ type: 'text', text: opts.extraText });
+    const rec: Record<string, unknown> = { ...base('user', opts), message: { role: 'user', content: blocks } };
+    if (opts.toolUseResult !== undefined) rec.toolUseResult = opts.toolUseResult;
     return JSON.stringify(rec);
   },
-  system(subtype: string, extra: Record<string, unknown> = {}, o: LineOpts = {}): string {
-    return JSON.stringify({ ...base('system', o), subtype, ...extra });
+  system(subtype: string, extra: Record<string, unknown> = {}, opts: LineOpts = {}): string {
+    return JSON.stringify({ ...base('system', opts), subtype, ...extra });
   },
-  /** Linhas de metadados sem timestamp (custom-title, ai-title, cost-state...). */
+  /** Metadata lines without a timestamp (custom-title, ai-title, cost-state...). */
   raw(type: string, fields: Record<string, unknown>): string {
     return JSON.stringify({ type, sessionId: 'sess-teste', ...fields });
   },
-  notification(toolUseId: string, status: string, summary: string, o: LineOpts = {}): string {
+  notification(toolUseId: string, status: string, summary: string, opts: LineOpts = {}): string {
     const text = `<task-notification>\n<task-id>t1</task-id>\n<tool-use-id>${toolUseId}</tool-use-id>\n<status>${status}</status>\n<summary>${summary}</summary>\n</task-notification>`;
-    return JSON.stringify({ ...base('user', o), origin: { kind: 'task-notification' }, message: { role: 'user', content: text } });
+    return JSON.stringify({ ...base('user', opts), origin: { kind: 'task-notification' }, message: { role: 'user', content: text } });
   },
   /**
-   * Começo do transcript de um fork, como o Claude Code grava: a referência ao contexto do pai, a
-   * CÓPIA da chamada Agent do pai (mesmo tool_use id do meta.json) e o resultado dela ("Fork
-   * started…") com a instrução do fork depois do bloco <fork-boilerplate>.
+   * Start of a fork's transcript, as Claude Code writes it: the reference to the parent's context, a COPY of the
+   * parent's Agent call (same tool_use id as meta.json) and its result ("Fork started…") with the fork instruction
+   * after the <fork-boilerplate> block.
    */
-  forkStart(agentId: string, toolUseId: string, directive: string, o: LineOpts = {}): string[] {
-    const ref = JSON.stringify({ type: 'fork-context-ref', agentId, parentSessionId: o.sessionId ?? 'sess-teste', parentLastUuid: uuid(), contextLength: 42 });
-    const spawn = JSON.parse(L.assistant([L.tool(toolUseId, 'Agent', { description: 'x', subagent_type: 'fork', prompt: directive, run_in_background: true })], { ...o, agentId, stop: 'tool_use' })) as Record<string, unknown>;
+  forkStart(agentId: string, toolUseId: string, directive: string, opts: LineOpts = {}): string[] {
+    const ref = JSON.stringify({
+      type: 'fork-context-ref',
+      agentId,
+      parentSessionId: opts.sessionId ?? 'sess-teste',
+      parentLastUuid: uuid(),
+      contextLength: 42,
+    });
+    const spawn = JSON.parse(
+      LineFixtures.assistant(
+        [LineFixtures.tool(toolUseId, 'Agent', { description: 'x', subagent_type: 'fork', prompt: directive, run_in_background: true })],
+        {
+          ...opts,
+          agentId,
+          stop: 'tool_use',
+        },
+      ),
+    ) as Record<string, unknown>;
     spawn.parentUuid = null;
     const text = `<fork-boilerplate>\nYou are a worker fork. Do the directive.\n</fork-boilerplate>\n\nYour directive: ${directive}`;
-    return [ref, JSON.stringify(spawn), L.result(toolUseId, 'Fork started — processing in background', { ...o, agentId, extraText: text })];
+    return [
+      ref,
+      JSON.stringify(spawn),
+      LineFixtures.result(toolUseId, 'Fork started — processing in background', { ...opts, agentId, extraText: text }),
+    ];
   },
-  /** Bash em segundo plano lançado: tool_result com o id da tarefa (como o Claude Code grava). */
-  bgLaunched(toolUseId: string, taskId: string, o: LineOpts = {}): string {
-    return L.result(toolUseId, `Command running in background with ID: ${taskId}. Output is being written to: /tmp/tasks/${taskId}.output`, {
-      ...o,
-      toolUseResult: { stdout: '', stderr: '', interrupted: false, isImage: false, noOutputExpected: false, backgroundTaskId: taskId },
-    });
+  /** A background Bash command that was launched: tool_result with the task id (as Claude Code writes it). */
+  bgLaunched(toolUseId: string, taskId: string, opts: LineOpts = {}): string {
+    return LineFixtures.result(
+      toolUseId,
+      `Command running in background with ID: ${taskId}. Output is being written to: /tmp/tasks/${taskId}.output`,
+      {
+        ...opts,
+        toolUseResult: { stdout: '', stderr: '', interrupted: false, isImage: false, noOutputExpected: false, backgroundTaskId: taskId },
+      },
+    );
   },
   /**
-   * Fim de um shell em segundo plano: 'queue' = linha queue-operation (enqueue, no momento em que termina);
-   * 'message' = a notificação entregue ao agente como mensagem user.
+   * End of a background shell: 'queue' = queue-operation line (enqueue, at the moment it finishes); 'message' = the
+   * notification delivered to the agent as a user message.
    */
   shellNotification(
     via: 'queue' | 'message',
-    n: { taskId: string; toolUseId?: string; status: string; summary?: string },
-    o: LineOpts = {},
+    notice: { taskId: string; toolUseId?: string; status: string; summary?: string },
+    opts: LineOpts = {},
   ): string {
     const text = [
       '<task-notification>',
-      `<task-id>${n.taskId}</task-id>`,
-      ...(n.toolUseId ? [`<tool-use-id>${n.toolUseId}</tool-use-id>`] : []),
-      `<output-file>/tmp/tasks/${n.taskId}.output</output-file>`,
-      `<status>${n.status}</status>`,
-      `<summary>${n.summary ?? `Background command "x" ${n.status}`}</summary>`,
+      `<task-id>${notice.taskId}</task-id>`,
+      ...(notice.toolUseId ? [`<tool-use-id>${notice.toolUseId}</tool-use-id>`] : []),
+      `<output-file>/tmp/tasks/${notice.taskId}.output</output-file>`,
+      `<status>${notice.status}</status>`,
+      `<summary>${notice.summary ?? `Background command "x" ${notice.status}`}</summary>`,
       '</task-notification>',
     ].join('\n');
     if (via === 'queue') {
-      return JSON.stringify({ type: 'queue-operation', operation: 'enqueue', timestamp: ts(o.at ?? Date.now()), sessionId: o.sessionId ?? 'sess-teste', content: text });
+      return JSON.stringify({
+        type: 'queue-operation',
+        operation: 'enqueue',
+        timestamp: isoTime(opts.at ?? Date.now()),
+        sessionId: opts.sessionId ?? 'sess-teste',
+        content: text,
+      });
     }
-    return JSON.stringify({ ...base('user', o), origin: { kind: 'task-notification' }, message: { role: 'user', content: text } });
+    return JSON.stringify({ ...base('user', opts), origin: { kind: 'task-notification' }, message: { role: 'user', content: text } });
   },
 };
 
-/** O sistema guarda os bits de permissão do POSIX? No Windows, o stat devolve 0o666 (ou 0o444, se só leitura). */
+/** Does the system keep the POSIX permission bits? On Windows, stat returns 0o666 (or 0o444, if read-only). */
 export const HAS_POSIX_MODES = process.platform !== 'win32';
 
-const isFile = (p: string): boolean => {
+const isFile = (filePath: string): boolean => {
   try {
-    return statSync(p).isFile();
+    return statSync(filePath).isFile();
   } catch {
     return false;
   }
 };
 
-/** O Git Bash do Windows (o shell em que o Claude Code roda os comandos de hook): CLAUDE_CODE_GIT_BASH_PATH ou o do git do PATH. */
+/** Git Bash on Windows (the shell where Claude Code runs the hook commands): CLAUDE_CODE_GIT_BASH_PATH or the one from git on the PATH. */
 function originalShell(env = process.env): string | true {
   if (process.platform !== 'win32') return true;
   const explicit = (env.CLAUDE_CODE_GIT_BASH_PATH ?? '').trim();
   if (explicit && isFile(explicit)) return explicit;
   for (const dir of (env.PATH ?? '').split(delimiter)) {
     if (!dir || !isAbsolute(dir) || !isFile(join(dir, 'git.exe'))) continue;
-    // git.exe em <Git>cmd (o do PATH do Windows) ou em <Git>mingw64in (o do PATH do Git Bash).
+    // git.exe in <Git>cmd (the Windows PATH) or in <Git>mingw64in (the Git Bash PATH).
     const bash = [resolve(dir, '..', 'bin', 'bash.exe'), resolve(dir, '..', '..', 'bin', 'bash.exe')].find(isFile);
     if (bash) return bash;
   }
@@ -148,39 +177,42 @@ function originalShell(env = process.env): string | true {
 }
 
 /**
- * Shell em que o Claude Code roda os comandos de hooks e de statusline, para rodar o comando instalado de verdade:
- * /bin/sh; no Windows, o Git Bash. undefined = Windows sem Git Bash (o teste é pulado).
+ * Shell where Claude Code runs the hook and statusline commands, so the installed command really runs: /bin/sh; on
+ * Windows, Git Bash. undefined = Windows without Git Bash (the test is skipped).
  */
 export function posixShell(): string | undefined {
   if (process.platform !== 'win32') return '/bin/sh';
-  const sh = originalShell();
-  return typeof sh === 'string' ? sh : undefined;
+  const shell = originalShell();
+  return typeof shell === 'string' ? shell : undefined;
 }
 
 /**
- * symlinkSync de arquivo, ou pula o resto do teste quando o sistema não deixa criar o link: no Windows, isso pede o
- * Modo de Desenvolvedor ou administrador (EPERM). Link de pasta: `'junction'`, que no Windows não pede nada.
+ * symlinkSync for a file, or skips the rest of the test when the system does not let it create the link: on Windows
+ * that needs Developer Mode or administrator rights (EPERM). Folder link: `'junction'`, which on Windows needs nothing.
  */
 export function symlinkOrSkip(skip: (note: string) => never, target: string, path: string): void {
   try {
     symlinkSync(target, path);
   } catch (err) {
-    if (process.platform === 'win32' && (err as NodeJS.ErrnoException).code === 'EPERM') skip('o Windows não deixou criar o link (Modo de Desenvolvedor desligado)');
+    if (process.platform === 'win32' && (err as NodeJS.ErrnoException).code === 'EPERM')
+      skip('o Windows não deixou criar o link (Modo de Desenvolvedor desligado)');
     throw err;
   }
 }
 
-/** Pasta temporária para um teste (apagada com `cleanup`). */
+/** Temporary folder for a test (deleted with `cleanup`). */
 export function tempDir(prefix = 'crew-'): { dir: string; cleanup: () => void } {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
+/** Writes the lines to a file (creating its folder), each one ending with a newline. */
 export function writeLines(path: string, lines: string[]): void {
   mkdirSync(join(path, '..'), { recursive: true });
-  writeFileSync(path, lines.map((l) => `${l}\n`).join(''));
+  writeFileSync(path, lines.map((entry) => `${entry}\n`).join(''));
 }
 
+/** Appends the lines to a file, each one ending with a newline. */
 export function appendLines(path: string, lines: string[]): void {
-  appendFileSync(path, lines.map((l) => `${l}\n`).join(''));
+  appendFileSync(path, lines.map((entry) => `${entry}\n`).join(''));
 }

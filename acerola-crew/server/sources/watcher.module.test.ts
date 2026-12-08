@@ -7,7 +7,7 @@ import { AccountsService } from '../accounts/service.module';
 import { setQuiet } from '../log.module';
 import { NameStore } from '../model/names.module';
 import { Office } from '../model/office.module';
-import { appendLines, L, tempDir, writeLines } from '../test/fixtures.module';
+import { appendLines, LineFixtures, tempDir, writeLines } from '../test/fixtures.module';
 import { ClaudeWatcher, encodeCwd } from './watcher.module';
 
 setQuiet(true);
@@ -107,9 +107,9 @@ describe('ClaudeWatcher', () => {
 
   function bootWithSession(pid = 100, sid = 'sess-a') {
     writeLines(c.transcript(sid), [
-      L.raw('ai-title', { aiTitle: 'Carrinho de compras' }),
-      L.prompt('Arruma o total do carrinho', { at: c.now() - 5000 }),
-      L.assistant([L.tool('r1', 'Read', { file_path: `${CWD}/src/Cart.tsx` })], { at: c.now() - 4000 }),
+      LineFixtures.raw('ai-title', { aiTitle: 'Carrinho de compras' }),
+      LineFixtures.prompt('Arruma o total do carrinho', { at: c.now() - 5000 }),
+      LineFixtures.assistant([LineFixtures.tool('r1', 'Read', { file_path: `${CWD}/src/Cart.tsx` })], { at: c.now() - 4000 }),
     ]);
     c.openSession(pid, sid);
     c.watcher.boot();
@@ -122,7 +122,7 @@ describe('ClaudeWatcher', () => {
     // O cenário é o Crew no WSL. No runner Windows a sessão win32 é local, então o teste declara a plataforma linux.
     c = setup({ platform: 'linux' });
     const winCwd = 'C:\\Users\\Fulano\\loja';
-    writeLines(join(c.dir, 'projects', encodeCwd(winCwd), 'sess-w.jsonl'), [L.raw('ai-title', { aiTitle: 'Loja no Windows' })]);
+    writeLines(join(c.dir, 'projects', encodeCwd(winCwd), 'sess-w.jsonl'), [LineFixtures.raw('ai-title', { aiTitle: 'Loja no Windows' })]);
     c.windowsAlive.add(300);
     writeFileSync(
       join(c.dir, 'sessions', '300.json'),
@@ -154,7 +154,7 @@ describe('ClaudeWatcher', () => {
 
   it('acompanha appends do transcript e o status do registro', () => {
     const id = bootWithSession();
-    appendLines(c.transcript('sess-a'), [L.assistant([L.tool('e1', 'Edit', { file_path: `${CWD}/src/Cart.tsx` })])]);
+    appendLines(c.transcript('sess-a'), [LineFixtures.assistant([LineFixtures.tool('e1', 'Edit', { file_path: `${CWD}/src/Cart.tsx` })])]);
     c.poll();
     expect(c.agent(id)!.activity?.text).toBe('Editando Cart.tsx');
     c.openSession(100, 'sess-a', { status: 'waiting', waitingFor: 'permission' });
@@ -174,9 +174,9 @@ describe('ClaudeWatcher', () => {
   it('publica os prompts antes e depois de um TodoWrite malformado no mesmo lote', () => {
     const id = bootWithSession();
     appendLines(c.transcript('sess-a'), [
-      L.prompt('Prompt anterior'),
-      L.assistant([L.tool('todo-malformado', 'TodoWrite', { todos: [null] })]),
-      L.prompt('Prompt posterior'),
+      LineFixtures.prompt('Prompt anterior'),
+      LineFixtures.assistant([LineFixtures.tool('todo-malformado', 'TodoWrite', { todos: [null] })]),
+      LineFixtures.prompt('Prompt posterior'),
     ]);
     c.poll();
     expect(c.office.recentFeed(10).filter((f) => f.activity.kind === 'prompt').map((f) => f.activity.detail)).toEqual([
@@ -189,12 +189,12 @@ describe('ClaudeWatcher', () => {
 
   it.each(['abertura', 'append'])('preserva as linhas válidas do subagente com TodoWrite malformado (%s)', (mode) => {
     bootWithSession();
-    const path = c.subFile('sess-a', 'malformado', { agentType: 'Explore', description: 'Revisar tarefas' }, [L.prompt('Início', { agentId: 'malformado' })]);
+    const path = c.subFile('sess-a', 'malformado', { agentType: 'Explore', description: 'Revisar tarefas' }, [LineFixtures.prompt('Início', { agentId: 'malformado' })]);
     if (mode === 'append') c.poll();
     appendLines(path, [
-      L.prompt('Prompt anterior', { agentId: 'malformado' }),
-      L.assistant([L.tool('todo-malformado', 'TodoWrite', { todos: [null] })], { agentId: 'malformado' }),
-      L.prompt('Prompt posterior', { agentId: 'malformado' }),
+      LineFixtures.prompt('Prompt anterior', { agentId: 'malformado' }),
+      LineFixtures.assistant([LineFixtures.tool('todo-malformado', 'TodoWrite', { todos: [null] })], { agentId: 'malformado' }),
+      LineFixtures.prompt('Prompt posterior', { agentId: 'malformado' }),
     ]);
     c.poll();
     expect(c.agent('sess-a:malformado')?.activity?.detail).toBe('Prompt posterior');
@@ -209,18 +209,18 @@ describe('ClaudeWatcher', () => {
     const id = mode === 'principal' ? mainId : `sess-a:${agentId}`;
     const path = mode === 'principal'
       ? c.transcript('sess-a')
-      : c.subFile('sess-a', agentId, { agentType: 'Explore', description: 'Revisar CI' }, [L.prompt('Início', { agentId })]);
+      : c.subFile('sess-a', agentId, { agentType: 'Explore', description: 'Revisar CI' }, [LineFixtures.prompt('Início', { agentId })]);
     if (mode === 'append') c.poll();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     setQuiet(false);
     try {
       appendLines(path, [
-        L.prompt('Prompt anterior'),
-        L.assistant([L.tool('checks-malformado', 'Bash', { command: 'gh pr checks --json name,bucket' })]),
-        L.result('checks-malformado', '[{"bucket":{"toString":null}}]'),
-        L.assistant([L.tool('checks-outro', 'Bash', { command: 'gh pr checks --json name,bucket' })]),
-        L.result('checks-outro', '[{"bucket":{"toString":null}}]'),
-        L.prompt('Prompt posterior'),
+        LineFixtures.prompt('Prompt anterior'),
+        LineFixtures.assistant([LineFixtures.tool('checks-malformado', 'Bash', { command: 'gh pr checks --json name,bucket' })]),
+        LineFixtures.result('checks-malformado', '[{"bucket":{"toString":null}}]'),
+        LineFixtures.assistant([LineFixtures.tool('checks-outro', 'Bash', { command: 'gh pr checks --json name,bucket' })]),
+        LineFixtures.result('checks-outro', '[{"bucket":{"toString":null}}]'),
+        LineFixtures.prompt('Prompt posterior'),
       ]);
       c.poll();
       expect(c.office.recentFeed(10).filter((f) => f.agentId === id && f.activity.kind === 'prompt').map((f) => f.activity.detail).slice(-2)).toEqual([
@@ -237,10 +237,10 @@ describe('ClaudeWatcher', () => {
 
   it('subagente em primeiro plano: entra, trabalha e entrega ao concluir', () => {
     const mainId = bootWithSession();
-    appendLines(c.transcript('sess-a'), [L.assistant([L.tool('toolu_f', 'Agent', { description: 'Mapear arquivos', subagent_type: 'Explore', prompt: 'x' })])]);
+    appendLines(c.transcript('sess-a'), [LineFixtures.assistant([LineFixtures.tool('toolu_f', 'Agent', { description: 'Mapear arquivos', subagent_type: 'Explore', prompt: 'x' })])]);
     c.subFile('sess-a', 'f1', { agentType: 'Explore', description: 'Mapear arquivos', toolUseId: 'toolu_f', spawnDepth: 1, requestShape: 'foreground' }, [
-      L.prompt('Mapeie os arquivos do carrinho', { agentId: 'f1' }),
-      L.assistant([L.tool('g1', 'Grep', { pattern: 'useCart' })], { agentId: 'f1' }),
+      LineFixtures.prompt('Mapeie os arquivos do carrinho', { agentId: 'f1' }),
+      LineFixtures.assistant([LineFixtures.tool('g1', 'Grep', { pattern: 'useCart' })], { agentId: 'f1' }),
     ]);
     c.poll();
     const sub = c.agent('sess-a:f1')!;
@@ -251,7 +251,7 @@ describe('ClaudeWatcher', () => {
     expect(sub.activity?.text).toBe('Buscando “useCart”');
     expect(main.stats.subagents).toBe(1);
 
-    appendLines(c.transcript('sess-a'), [L.result('toolu_f', 'achei', { toolUseResult: { status: 'completed', agentId: 'f1' } })]);
+    appendLines(c.transcript('sess-a'), [LineFixtures.result('toolu_f', 'achei', { toolUseResult: { status: 'completed', agentId: 'f1' } })]);
     c.poll();
     expect(c.agent('sess-a:f1')!.status).toBe('done');
     expect(c.notices.at(-1)?.text).toBe(`📦 ${sub.name} entregou “Mapear arquivos” para ${main.name}`);
@@ -263,18 +263,18 @@ describe('ClaudeWatcher', () => {
   it('subagente em segundo plano: o lançamento não conclui; a notificação sim', () => {
     bootWithSession();
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('toolu_b', 'Agent', { description: 'Pesquisar API', subagent_type: 'general-purpose', run_in_background: true })]),
-      L.result('toolu_b', 'lançado', { toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'b1' } }),
+      LineFixtures.assistant([LineFixtures.tool('toolu_b', 'Agent', { description: 'Pesquisar API', subagent_type: 'general-purpose', run_in_background: true })]),
+      LineFixtures.result('toolu_b', 'lançado', { toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'b1' } }),
     ]);
     c.subFile('sess-a', 'b1', { agentType: 'general-purpose', description: 'Pesquisar API', toolUseId: 'toolu_b', requestShape: 'background' }, [
-      L.prompt('Pesquise a API', { agentId: 'b1' }),
-      L.assistant([L.tool('w1', 'WebSearch', { query: 'api pix' })], { agentId: 'b1' }),
+      LineFixtures.prompt('Pesquise a API', { agentId: 'b1' }),
+      LineFixtures.assistant([LineFixtures.tool('w1', 'WebSearch', { query: 'api pix' })], { agentId: 'b1' }),
     ]);
     c.poll();
     c.advance(2_000);
     c.poll();
     expect(c.agent('sess-a:b1')).toMatchObject({ status: 'working', background: true });
-    appendLines(c.transcript('sess-a'), [L.notification('toolu_b', 'completed', 'Achei a documentação')]);
+    appendLines(c.transcript('sess-a'), [LineFixtures.notification('toolu_b', 'completed', 'Achei a documentação')]);
     c.poll();
     expect(c.agent('sess-a:b1')!.status).toBe('done');
   });
@@ -283,23 +283,23 @@ describe('ClaudeWatcher', () => {
   const KAREN = { agentType: 'karen', description: 'KAREN confere a R06', toolUseId: 'toolu_k', requestShape: 'background' };
   const writeMeta = (jsonl: string, meta: Record<string, unknown>) => writeFileSync(jsonl.replace(/\.jsonl$/, '.meta.json'), JSON.stringify(meta));
   const resumeLines = [
-    L.assistant([L.tool('toolu_s', 'SendMessage', { to: 'k1', message: 'Confira a R07' })]),
-    L.result('toolu_s', 'ok', { toolUseResult: { success: true, resumedAgentId: 'k1' } }),
+    LineFixtures.assistant([LineFixtures.tool('toolu_s', 'SendMessage', { to: 'k1', message: 'Confira a R07' })]),
+    LineFixtures.result('toolu_s', 'ok', { toolUseResult: { success: true, resumedAgentId: 'k1' } }),
   ];
 
   it('subagente retomado por SendMessage volta a trabalhar e sai de novo ao concluir', () => {
     bootWithSession();
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('toolu_k', 'Agent', { description: 'KAREN confere a R06', subagent_type: 'karen', run_in_background: true })]),
-      L.result('toolu_k', 'lançado', { toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'k1' } }),
+      LineFixtures.assistant([LineFixtures.tool('toolu_k', 'Agent', { description: 'KAREN confere a R06', subagent_type: 'karen', run_in_background: true })]),
+      LineFixtures.result('toolu_k', 'lançado', { toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'k1' } }),
     ]);
-    const path = c.subFile('sess-a', 'k1', KAREN, [L.prompt('Confira a R06', { agentId: 'k1' }), L.assistant([L.tool('r1', 'Read', { file_path: '/p/R06.pdf' })], { agentId: 'k1' })]);
+    const path = c.subFile('sess-a', 'k1', KAREN, [LineFixtures.prompt('Confira a R06', { agentId: 'k1' }), LineFixtures.assistant([LineFixtures.tool('r1', 'Read', { file_path: '/p/R06.pdf' })], { agentId: 'k1' })]);
     c.poll();
     expect(c.agent('sess-a:k1')).toMatchObject({ kind: 'sub', status: 'working' });
     // Primeira execução termina: meta "finished" + notificação do spawn.
-    appendLines(path, [L.assistant([L.text('R06 reprovada.')], { agentId: 'k1', stop: 'end_turn' })]);
+    appendLines(path, [LineFixtures.assistant([LineFixtures.text('R06 reprovada.')], { agentId: 'k1', stop: 'end_turn' })]);
     writeMeta(path, { ...KAREN, finished: true });
-    appendLines(c.transcript('sess-a'), [L.notification('toolu_k', 'completed', 'Agent "KAREN confere a R06" finished')]);
+    appendLines(c.transcript('sess-a'), [LineFixtures.notification('toolu_k', 'completed', 'Agent "KAREN confere a R06" finished')]);
     c.poll();
     expect(c.agent('sess-a:k1')!.status).toBe('done');
     c.advance(26_000);
@@ -308,15 +308,15 @@ describe('ClaudeWatcher', () => {
     // Retomada: o arquivo cresce e o meta perde o "finished".
     appendLines(c.transcript('sess-a'), resumeLines);
     writeMeta(path, KAREN);
-    appendLines(path, [L.prompt('Confira a R07', { agentId: 'k1' }), L.assistant([L.tool('r2', 'Read', { file_path: '/p/R07.pdf' })], { agentId: 'k1' })]);
+    appendLines(path, [LineFixtures.prompt('Confira a R07', { agentId: 'k1' }), LineFixtures.assistant([LineFixtures.tool('r2', 'Read', { file_path: '/p/R07.pdf' })], { agentId: 'k1' })]);
     c.poll(); // descarta o tracker da execução anterior
     c.poll();
     expect(c.agent('sess-a:k1')).toMatchObject({ kind: 'sub', status: 'working', role: 'karen' });
     expect(c.agent('sess-a:k1')!.activity?.text).toBe('Lendo R07.pdf');
     // Conclui de novo (a notificação agora traz o toolUseId do SendMessage): sai da sala como antes.
-    appendLines(path, [L.assistant([L.text('R07 aprovada.')], { agentId: 'k1', stop: 'end_turn' })]);
+    appendLines(path, [LineFixtures.assistant([LineFixtures.text('R07 aprovada.')], { agentId: 'k1', stop: 'end_turn' })]);
     writeMeta(path, { ...KAREN, finished: true });
-    appendLines(c.transcript('sess-a'), [L.notification('toolu_s', 'completed', 'Agent "KAREN confere a R06" finished')]);
+    appendLines(c.transcript('sess-a'), [LineFixtures.notification('toolu_s', 'completed', 'Agent "KAREN confere a R06" finished')]);
     c.poll();
     expect(c.agent('sess-a:k1')!.status).toBe('done');
     c.advance(26_000);
@@ -326,20 +326,20 @@ describe('ClaudeWatcher', () => {
 
   it('boot com um subagente retomado já em andamento: entra assim que volta a escrever', () => {
     writeLines(c.transcript('sess-k'), [
-      L.prompt('Confira a planta'),
-      L.assistant([L.tool('toolu_k', 'Agent', { description: 'KAREN confere a R06', subagent_type: 'karen', run_in_background: true })]),
-      L.result('toolu_k', 'lançado', { toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'k1' } }),
-      L.notification('toolu_k', 'completed', 'Agent "KAREN confere a R06" finished'),
+      LineFixtures.prompt('Confira a planta'),
+      LineFixtures.assistant([LineFixtures.tool('toolu_k', 'Agent', { description: 'KAREN confere a R06', subagent_type: 'karen', run_in_background: true })]),
+      LineFixtures.result('toolu_k', 'lançado', { toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'k1' } }),
+      LineFixtures.notification('toolu_k', 'completed', 'Agent "KAREN confere a R06" finished'),
       ...resumeLines,
     ]);
     const path = c.subFile('sess-k', 'k1', KAREN, [
-      L.prompt('Confira a R06', { agentId: 'k1' }),
-      L.assistant([L.text('R06 reprovada.')], { agentId: 'k1', stop: 'end_turn' }),
-      L.prompt('Confira a R07', { agentId: 'k1' }),
+      LineFixtures.prompt('Confira a R06', { agentId: 'k1' }),
+      LineFixtures.assistant([LineFixtures.text('R06 reprovada.')], { agentId: 'k1', stop: 'end_turn' }),
+      LineFixtures.prompt('Confira a R07', { agentId: 'k1' }),
     ]);
     c.openSession(300, 'sess-k');
     c.watcher.boot();
-    appendLines(path, [L.assistant([L.tool('r2', 'Read', { file_path: '/p/R07.pdf' })], { agentId: 'k1' })]);
+    appendLines(path, [LineFixtures.assistant([LineFixtures.tool('r2', 'Read', { file_path: '/p/R07.pdf' })], { agentId: 'k1' })]);
     c.poll();
     expect(c.agent('sess-k:k1')).toMatchObject({ kind: 'sub', status: 'working', title: 'KAREN confere a R06' });
   });
@@ -347,12 +347,12 @@ describe('ClaudeWatcher', () => {
   it('fork em segundo plano: entra e trabalha (a cópia da chamada do pai não o conclui); a notificação conclui', () => {
     const mainId = bootWithSession();
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('toolu_fk', 'Agent', { description: 'Arte nova', subagent_type: 'fork', run_in_background: true })]),
-      L.result('toolu_fk', 'lançado', { toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'fk1' } }),
+      LineFixtures.assistant([LineFixtures.tool('toolu_fk', 'Agent', { description: 'Arte nova', subagent_type: 'fork', run_in_background: true })]),
+      LineFixtures.result('toolu_fk', 'lançado', { toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'fk1' } }),
     ]);
     c.subFile('sess-a', 'fk1', { agentType: 'fork', isFork: true, description: 'Arte nova', toolUseId: 'toolu_fk', spawnDepth: 1, requestShape: 'background' }, [
-      ...L.forkStart('fk1', 'toolu_fk', 'Desenhe as poses', { agentId: 'fk1' }),
-      L.assistant([L.tool('r1', 'Read', { file_path: `${CWD}/src/art.ts` })], { agentId: 'fk1' }),
+      ...LineFixtures.forkStart('fk1', 'toolu_fk', 'Desenhe as poses', { agentId: 'fk1' }),
+      LineFixtures.assistant([LineFixtures.tool('r1', 'Read', { file_path: `${CWD}/src/art.ts` })], { agentId: 'fk1' }),
     ]);
     c.poll();
     c.advance(2_000);
@@ -360,7 +360,7 @@ describe('ClaudeWatcher', () => {
     expect(c.agent('sess-a:fk1')).toMatchObject({ kind: 'sub', parentId: mainId, role: 'fork', title: 'Arte nova', status: 'working', background: true });
     expect(c.agent('sess-a:fk1')!.activity?.text).toBe('Lendo art.ts');
     expect(c.agent(mainId)!.stats.subagents).toBe(1);
-    appendLines(c.transcript('sess-a'), [L.notification('toolu_fk', 'completed', 'Poses prontas')]);
+    appendLines(c.transcript('sess-a'), [LineFixtures.notification('toolu_fk', 'completed', 'Poses prontas')]);
     c.poll();
     expect(c.agent('sess-a:fk1')!.status).toBe('done');
   });
@@ -371,12 +371,12 @@ describe('ClaudeWatcher', () => {
     c = setup({ tailBytes: 600 });
     bootWithSession();
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('toolu_fg', 'Agent', { description: 'Arte grande', subagent_type: 'fork', run_in_background: true })]),
-      L.result('toolu_fg', 'lançado', { toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'fk2' } }),
+      LineFixtures.assistant([LineFixtures.tool('toolu_fg', 'Agent', { description: 'Arte grande', subagent_type: 'fork', run_in_background: true })]),
+      LineFixtures.result('toolu_fg', 'lançado', { toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'fk2' } }),
     ]);
-    const work = Array.from({ length: 12 }, (_, i) => L.assistant([L.tool(`g${i}`, 'Grep', { pattern: `padrao${i}` })], { agentId: 'fk2' }));
+    const work = Array.from({ length: 12 }, (_, i) => LineFixtures.assistant([LineFixtures.tool(`g${i}`, 'Grep', { pattern: `padrao${i}` })], { agentId: 'fk2' }));
     c.subFile('sess-a', 'fk2', { agentType: 'fork', description: 'Arte grande', toolUseId: 'toolu_fg', requestShape: 'background' }, [
-      ...L.forkStart('fk2', 'toolu_fg', 'Desenhe tudo', { agentId: 'fk2' }),
+      ...LineFixtures.forkStart('fk2', 'toolu_fg', 'Desenhe tudo', { agentId: 'fk2' }),
       ...work,
     ]);
     c.poll();
@@ -389,12 +389,12 @@ describe('ClaudeWatcher', () => {
 
   function spawnTeammate(agentId = 'tm1') {
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool(`toolu_${agentId}`, 'Agent', { description: 'Membro impl da equipe', subagent_type: 'impl', name: 'impl' })]),
-      L.result(`toolu_${agentId}`, 'Spawned successfully.', { toolUseResult: { status: 'teammate_spawned', agentId, name: 'impl', tmux_session_name: 'in-process' } }),
+      LineFixtures.assistant([LineFixtures.tool(`toolu_${agentId}`, 'Agent', { description: 'Membro impl da equipe', subagent_type: 'impl', name: 'impl' })]),
+      LineFixtures.result(`toolu_${agentId}`, 'Spawned successfully.', { toolUseResult: { status: 'teammate_spawned', agentId, name: 'impl', tmux_session_name: 'in-process' } }),
     ]);
     return c.subFile('sess-a', agentId, TEAMMATE_META, [
-      L.prompt('Responda pronto', { agentId }),
-      L.assistant([L.text('impl pronto')], { agentId, stop: 'end_turn' }),
+      LineFixtures.prompt('Responda pronto', { agentId }),
+      LineFixtures.assistant([LineFixtures.text('impl pronto')], { agentId, stop: 'end_turn' }),
     ]);
   }
 
@@ -413,15 +413,15 @@ describe('ClaudeWatcher', () => {
     expect(c.notices.some((n) => n.text.startsWith('📦'))).toBe(false);
     // O aviso de ocioso do membro chega ao líder como mensagem: não o tira do escritório.
     appendLines(c.transcript('sess-a'), [
-      L.prompt('Another Claude session sent a message: <teammate-message teammate_id="impl" color="cyan"> {"type":"idle_notification","from":"impl","idleReason":"available"} </teammate-message>'),
+      LineFixtures.prompt('Another Claude session sent a message: <teammate-message teammate_id="impl" color="cyan"> {"type":"idle_notification","from":"impl","idleReason":"available"} </teammate-message>'),
     ]);
     appendLines(path, [
-      L.prompt('Nova tarefa', { agentId: 'tm1' }),
-      L.assistant([L.tool('r1', 'Read', { file_path: `${CWD}/src/a.ts` })], { agentId: 'tm1' }),
+      LineFixtures.prompt('Nova tarefa', { agentId: 'tm1' }),
+      LineFixtures.assistant([LineFixtures.tool('r1', 'Read', { file_path: `${CWD}/src/a.ts` })], { agentId: 'tm1' }),
     ]);
     c.poll();
     expect(c.agent('sess-a:tm1')).toMatchObject({ status: 'working' });
-    appendLines(path, [L.assistant([L.text('feito')], { agentId: 'tm1', stop: 'end_turn' })]);
+    appendLines(path, [LineFixtures.assistant([LineFixtures.text('feito')], { agentId: 'tm1', stop: 'end_turn' })]);
     c.advance(6_000);
     c.poll();
     expect(c.agent('sess-a:tm1')!.status).toBe('idle');
@@ -435,15 +435,15 @@ describe('ClaudeWatcher', () => {
     c.advance(6_000);
     c.poll();
     appendLines(path, [
-      L.prompt('{"type":"shutdown_request","request_id":"req-1"}', { agentId: 'tm1' }),
-      L.assistant([L.tool('sd1', 'SendMessage', { to: 'team-lead', message: { type: 'shutdown_response', request_id: 'req-1', approve: true } })], { agentId: 'tm1', stop: 'tool_use' }),
+      LineFixtures.prompt('{"type":"shutdown_request","request_id":"req-1"}', { agentId: 'tm1' }),
+      LineFixtures.assistant([LineFixtures.tool('sd1', 'SendMessage', { to: 'team-lead', message: { type: 'shutdown_response', request_id: 'req-1', approve: true } })], { agentId: 'tm1', stop: 'tool_use' }),
     ]);
     c.poll();
     expect(c.agent('sess-a:tm1')!.status).toBe('done');
     expect(c.agent('sess-a:tm2')!.status).toBe('idle');
     // O resultado do SendMessage gravado depois do shutdown não o traz de volta.
     c.advance(5_000);
-    appendLines(path, [L.result('sd1', 'Shutdown approved', { agentId: 'tm1' })]);
+    appendLines(path, [LineFixtures.result('sd1', 'Shutdown approved', { agentId: 'tm1' })]);
     c.poll();
     expect(c.agent('sess-a:tm1')!.status).toBe('done');
     c.advance(30_000);
@@ -459,13 +459,13 @@ describe('ClaudeWatcher', () => {
   it('membro de equipe: dispensado pelo líder com TaskStop (pelo nome) entrega e sai; os outros continuam', () => {
     bootWithSession();
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('toolu_r', 'Agent', { description: 'Nomes dos nós', subagent_type: 'redator', name: 'redator' })]),
-      L.result('toolu_r', 'Spawned successfully.', {
+      LineFixtures.assistant([LineFixtures.tool('toolu_r', 'Agent', { description: 'Nomes dos nós', subagent_type: 'redator', name: 'redator' })]),
+      LineFixtures.result('toolu_r', 'Spawned successfully.', {
         toolUseResult: { status: 'teammate_spawned', agentId: 'tmr', agent_id: 'tmr', name: 'redator', teammate_id: 'redator@session-a', tmux_session_name: 'in-process' },
       }),
     ]);
     c.subFile('sess-a', 'tmr', { ...TEAMMATE_META, agentType: 'redator', name: 'redator' }, [
-      L.assistant([L.text('redator pronto')], { agentId: 'tmr', stop: 'end_turn' }),
+      LineFixtures.assistant([LineFixtures.text('redator pronto')], { agentId: 'tmr', stop: 'end_turn' }),
     ]);
     spawnTeammate('tm2');
     c.poll();
@@ -474,8 +474,8 @@ describe('ClaudeWatcher', () => {
     expect(c.agent('sess-a:tmr')!.status).toBe('idle');
     // Formato real do Claude Code: task_id = nome do membro; o resultado traz o id interno da tarefa.
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('stop1', 'TaskStop', { task_id: 'redator' })], { stop: 'tool_use' }),
-      L.result('stop1', 'Successfully stopped task: tr7j8vsnf (Nomes dos nós)', {
+      LineFixtures.assistant([LineFixtures.tool('stop1', 'TaskStop', { task_id: 'redator' })], { stop: 'tool_use' }),
+      LineFixtures.result('stop1', 'Successfully stopped task: tr7j8vsnf (Nomes dos nós)', {
         toolUseResult: { message: 'Successfully stopped task: tr7j8vsnf (Nomes dos nós)', task_id: 'tr7j8vsnf', task_type: 'in_process_teammate', command: 'Nomes dos nós' },
       }),
     ]);
@@ -493,8 +493,8 @@ describe('ClaudeWatcher', () => {
     spawnTeammate();
     c.poll();
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('stop2', 'TaskStop', { task_id: 'impl@session-a' })], { stop: 'tool_use' }),
-      L.result('stop2', 'Successfully stopped task: tx1 (Membro impl da equipe)', {
+      LineFixtures.assistant([LineFixtures.tool('stop2', 'TaskStop', { task_id: 'impl@session-a' })], { stop: 'tool_use' }),
+      LineFixtures.result('stop2', 'Successfully stopped task: tx1 (Membro impl da equipe)', {
         toolUseResult: { task_id: 'tx1', task_type: 'in_process_teammate', command: 'Membro impl da equipe' },
       }),
     ]);
@@ -505,12 +505,12 @@ describe('ClaudeWatcher', () => {
   it('subagente comum: shutdown_response aprovado não o encerra (vale só para membro de equipe)', () => {
     bootWithSession();
     const path = c.subFile('sess-a', 'cm1', { agentType: 'Plan', description: 'Planejar', toolUseId: 'toolu_cm1' }, [
-      L.prompt('Planeje', { agentId: 'cm1' }),
-      L.assistant([L.tool('sd9', 'SendMessage', { to: 'team-lead', message: { type: 'shutdown_response', request_id: 'r', approve: true } })], { agentId: 'cm1', stop: 'tool_use' }),
+      LineFixtures.prompt('Planeje', { agentId: 'cm1' }),
+      LineFixtures.assistant([LineFixtures.tool('sd9', 'SendMessage', { to: 'team-lead', message: { type: 'shutdown_response', request_id: 'r', approve: true } })], { agentId: 'cm1', stop: 'tool_use' }),
     ]);
     c.poll();
     expect(c.agent('sess-a:cm1')!.status).toBe('working');
-    appendLines(path, [L.result('sd9', 'ok', { agentId: 'cm1' })]);
+    appendLines(path, [LineFixtures.result('sd9', 'ok', { agentId: 'cm1' })]);
     c.poll();
     expect(c.agent('sess-a:cm1')!.status).toBe('working');
   });
@@ -520,9 +520,9 @@ describe('ClaudeWatcher', () => {
     const path = spawnTeammate();
     c.poll();
     appendLines(path, [
-      L.assistant([L.tool('sd1', 'SendMessage', { to: 'team-lead', message: '{"type":"shutdown_response","request_id":"r","approve":false}' })], { agentId: 'tm1', stop: 'tool_use' }),
-      L.result('sd1', 'ok', { agentId: 'tm1' }),
-      L.assistant([L.text('sigo aqui')], { agentId: 'tm1', stop: 'end_turn' }),
+      LineFixtures.assistant([LineFixtures.tool('sd1', 'SendMessage', { to: 'team-lead', message: '{"type":"shutdown_response","request_id":"r","approve":false}' })], { agentId: 'tm1', stop: 'tool_use' }),
+      LineFixtures.result('sd1', 'ok', { agentId: 'tm1' }),
+      LineFixtures.assistant([LineFixtures.text('sigo aqui')], { agentId: 'tm1', stop: 'end_turn' }),
     ]);
     c.poll();
     c.advance(6_000);
@@ -531,17 +531,17 @@ describe('ClaudeWatcher', () => {
   });
 
   it('membro de equipe no boot: o ocioso do processo atual entra como ocioso; o de um processo anterior fica de fora', () => {
-    writeLines(c.transcript('sess-t'), [L.prompt('oi')]);
+    writeLines(c.transcript('sess-t'), [LineFixtures.prompt('oi')]);
     const quiet = (path: string, ms: number) => {
       const t = (c.now() - ms) / 1000;
       utimesSync(path, t, t);
     };
     const meta = { ...TEAMMATE_META };
     // Processo começou há 60 s (openSession): ocioso há 30 s = deste processo.
-    const live = c.subFile('sess-t', 'vivo', meta, [L.assistant([L.text('pronto')], { agentId: 'vivo', at: c.now() - 30_000, stop: 'end_turn' })]);
+    const live = c.subFile('sess-t', 'vivo', meta, [LineFixtures.assistant([LineFixtures.text('pronto')], { agentId: 'vivo', at: c.now() - 30_000, stop: 'end_turn' })]);
     quiet(live, 30_000);
     // Escrito há 10 min: membro de um processo anterior (sessão retomada), já morto.
-    const dead = c.subFile('sess-t', 'morto', meta, [L.assistant([L.text('pronto')], { agentId: 'morto', at: c.now() - 600_000, stop: 'end_turn' })]);
+    const dead = c.subFile('sess-t', 'morto', meta, [LineFixtures.assistant([LineFixtures.text('pronto')], { agentId: 'morto', at: c.now() - 600_000, stop: 'end_turn' })]);
     quiet(dead, 600_000);
     c.openSession(600, 'sess-t');
     c.watcher.boot();
@@ -550,12 +550,12 @@ describe('ClaudeWatcher', () => {
   });
 
   it('membro de equipe no boot, registro sem o início do processo: o já quieto fica de fora; o recém-escrito entra', () => {
-    writeLines(c.transcript('sess-t'), [L.prompt('oi')]);
+    writeLines(c.transcript('sess-t'), [LineFixtures.prompt('oi')]);
     const meta = { ...TEAMMATE_META };
-    const quiet = c.subFile('sess-t', 'quieto', meta, [L.assistant([L.text('pronto')], { agentId: 'quieto', at: c.now() - 30_000, stop: 'end_turn' })]);
+    const quiet = c.subFile('sess-t', 'quieto', meta, [LineFixtures.assistant([LineFixtures.text('pronto')], { agentId: 'quieto', at: c.now() - 30_000, stop: 'end_turn' })]);
     const t = (c.now() - 30_000) / 1000;
     utimesSync(quiet, t, t);
-    c.subFile('sess-t', 'recente', meta, [L.assistant([L.tool('r1', 'Read', { file_path: `${CWD}/a.ts` })], { agentId: 'recente' })]);
+    c.subFile('sess-t', 'recente', meta, [LineFixtures.assistant([LineFixtures.tool('r1', 'Read', { file_path: `${CWD}/a.ts` })], { agentId: 'recente' })]);
     c.openSession(601, 'sess-t', { startedAt: undefined });
     c.watcher.boot();
     const subs = c.agents().filter((a) => a.kind === 'sub');
@@ -565,8 +565,8 @@ describe('ClaudeWatcher', () => {
   it('subagente conclui por end_turn + 5 s de silêncio', () => {
     bootWithSession();
     c.subFile('sess-a', 'e1', { agentType: 'Plan', description: 'Planejar', toolUseId: 'toolu_x' }, [
-      L.prompt('Planeje', { agentId: 'e1' }),
-      L.assistant([L.text('Plano pronto.')], { agentId: 'e1', stop: 'end_turn' }),
+      LineFixtures.prompt('Planeje', { agentId: 'e1' }),
+      LineFixtures.assistant([LineFixtures.text('Plano pronto.')], { agentId: 'e1', stop: 'end_turn' }),
     ]);
     c.poll();
     expect(c.agent('sess-a:e1')!.status).toBe('working');
@@ -578,15 +578,15 @@ describe('ClaudeWatcher', () => {
   it('agentes de workflow: entram pela pasta workflows/ e saem com a notificação do workflow', () => {
     bootWithSession();
     appendLines(c.transcript('sess-a'), [
-      L.assistant([L.tool('toolu_wf', 'Workflow', { scriptPath: '/x.js' })]),
-      L.result('toolu_wf', 'ok', { toolUseResult: { status: 'async_launched', taskId: 'wt1', runId: 'wf_1' } }),
+      LineFixtures.assistant([LineFixtures.tool('toolu_wf', 'Workflow', { scriptPath: '/x.js' })]),
+      LineFixtures.result('toolu_wf', 'ok', { toolUseResult: { status: 'async_launched', taskId: 'wt1', runId: 'wf_1' } }),
     ]);
     for (const [agentId, label] of [
       ['w1', 'backend'],
       ['w2', 'ui'],
     ]) {
       c.subFile('sess-a', agentId, { agentType: 'workflow-subagent', description: label, workflowPhase: 'Construção', spawnDepth: 1, requestShape: 'foreground' }, [
-        L.prompt('Tarefa', { agentId }),
+        LineFixtures.prompt('Tarefa', { agentId }),
       ], 'wf_1');
     }
     c.poll();
@@ -604,51 +604,51 @@ describe('ClaudeWatcher', () => {
     c.poll();
     expect(c.agent('sess-a:w1')!.status).toBe('done');
     expect(c.agent('sess-a:w2')!.status).toBe('working');
-    appendLines(c.transcript('sess-a'), [L.notification('toolu_wf', 'completed', 'Workflow concluído')]);
+    appendLines(c.transcript('sess-a'), [LineFixtures.notification('toolu_wf', 'completed', 'Workflow concluído')]);
     c.poll();
     expect(c.agents().filter((a) => a.kind === 'sub').map((s) => s.status)).toEqual(['done', 'done']);
   });
 
   it('no boot só entram subagentes escritos nos últimos 90 s e não concluídos', () => {
-    writeLines(c.transcript('sess-b'), [L.prompt('oi')]);
-    const old = c.subFile('sess-b', 'old', { agentType: 'Explore', toolUseId: 't-old' }, [L.prompt('antigo', { agentId: 'old' })]);
+    writeLines(c.transcript('sess-b'), [LineFixtures.prompt('oi')]);
+    const old = c.subFile('sess-b', 'old', { agentType: 'Explore', toolUseId: 't-old' }, [LineFixtures.prompt('antigo', { agentId: 'old' })]);
     const past = (c.now() - 10 * 60_000) / 1000;
     utimesSync(old, past, past);
-    c.subFile('sess-b', 'new', { agentType: 'Explore', toolUseId: 't-new' }, [L.prompt('novo', { agentId: 'new' })]);
+    c.subFile('sess-b', 'new', { agentType: 'Explore', toolUseId: 't-new' }, [LineFixtures.prompt('novo', { agentId: 'new' })]);
     c.openSession(200, 'sess-b');
     c.watcher.boot();
     const subs = c.agents().filter((a) => a.kind === 'sub');
     expect(subs.map((s) => s.id)).toEqual(['sess-b:new']);
     // O antigo só volta se for escrito de novo.
-    appendLines(old, [L.assistant([L.tool('z', 'Read', { file_path: '/a/b.ts' })], { agentId: 'old' })]);
+    appendLines(old, [LineFixtures.assistant([LineFixtures.tool('z', 'Read', { file_path: '/a/b.ts' })], { agentId: 'old' })]);
     c.poll();
     expect(c.agent('sess-b:old')?.status).toBe('working');
   });
 
   it('no boot (reinício do servidor) volta quem está no meio de um comando longo, mesmo quieto há minutos', () => {
-    writeLines(c.transcript('sess-r'), [L.prompt('oi')]);
+    writeLines(c.transcript('sess-r'), [LineFixtures.prompt('oi')]);
     const quiet = (path: string, ms: number) => {
       const t = (c.now() - ms) / 1000;
       utimesSync(path, t, t);
     };
     // Bash aberto há 3 min (sem resultado ainda): continua trabalhando.
     const busy = c.subFile('sess-r', 'busy', { agentType: 'Explore', toolUseId: 't-busy' }, [
-      L.prompt('roda a bateria', { agentId: 'busy', at: c.now() - 200_000 }),
-      L.assistant([L.tool('b1', 'Bash', { command: 'npm test' })], { agentId: 'busy', at: c.now() - 180_000, stop: 'tool_use' }),
+      LineFixtures.prompt('roda a bateria', { agentId: 'busy', at: c.now() - 200_000 }),
+      LineFixtures.assistant([LineFixtures.tool('b1', 'Bash', { command: 'npm test' })], { agentId: 'busy', at: c.now() - 180_000, stop: 'tool_use' }),
     ]);
     quiet(busy, 180_000);
     // Terminou há 3 min: fica de fora.
     const ended = c.subFile('sess-r', 'ended', { agentType: 'Explore', toolUseId: 't-ended' }, [
-      L.assistant([L.text('pronto')], { agentId: 'ended', at: c.now() - 180_000, stop: 'end_turn' }),
+      LineFixtures.assistant([LineFixtures.text('pronto')], { agentId: 'ended', at: c.now() - 180_000, stop: 'end_turn' }),
     ]);
     quiet(ended, 180_000);
     // Ferramenta pendente há 12 min: passou do limite, fica de fora.
     const stuck = c.subFile('sess-r', 'stuck', { agentType: 'Explore', toolUseId: 't-stuck' }, [
-      L.assistant([L.tool('s1', 'Bash', { command: 'sleep 999' })], { agentId: 'stuck', at: c.now() - 720_000, stop: 'tool_use' }),
+      LineFixtures.assistant([LineFixtures.tool('s1', 'Bash', { command: 'sleep 999' })], { agentId: 'stuck', at: c.now() - 720_000, stop: 'tool_use' }),
     ]);
     quiet(stuck, 720_000);
     // Workflow: journal diz que começou e não terminou (sem ferramenta pendente, quieto há 100 s).
-    const wf = c.subFile('sess-r', 'wf1', { agentType: 'workflow-subagent' }, [L.prompt('tarefa', { agentId: 'wf1', at: c.now() - 100_000 })], 'run-1');
+    const wf = c.subFile('sess-r', 'wf1', { agentType: 'workflow-subagent' }, [LineFixtures.prompt('tarefa', { agentId: 'wf1', at: c.now() - 100_000 })], 'run-1');
     writeFileSync(join(wf, '..', 'journal.jsonl'), `${JSON.stringify({ type: 'started', agentId: 'wf1', label: 'Revisor' })}\n`);
     quiet(wf, 100_000);
     c.openSession(400, 'sess-r');
@@ -662,19 +662,19 @@ describe('ClaudeWatcher', () => {
     const id = bootWithSession(500, 'sess-q');
     const q = { questions: [{ question: 'Qual banco usar?', options: [] }] };
     appendLines(c.transcript('sess-q'), [
-      L.assistant([L.tool('q1', 'AskUserQuestion', q)], { at: c.now() - 2_000, stop: 'tool_use' }),
-      L.result('q1', 'Postgres', { at: c.now() - 1_000 }),
+      LineFixtures.assistant([LineFixtures.tool('q1', 'AskUserQuestion', q)], { at: c.now() - 2_000, stop: 'tool_use' }),
+      LineFixtures.result('q1', 'Postgres', { at: c.now() - 1_000 }),
     ]);
     c.poll();
     expect(c.agent(id)!.activity).toMatchObject({ kind: 'ask', text: 'Recebeu a sua resposta', detail: 'Qual banco usar?' });
-    appendLines(c.transcript('sess-q'), [L.assistant([L.tool('q2', 'AskUserQuestion', q)], { stop: 'tool_use' })]);
+    appendLines(c.transcript('sess-q'), [LineFixtures.assistant([LineFixtures.tool('q2', 'AskUserQuestion', q)], { stop: 'tool_use' })]);
     c.poll();
     expect(c.agent(id)!.activity).toMatchObject({ kind: 'ask', text: 'Fazendo uma pergunta a você' });
   });
 
   it('sessão fechada: principal vai embora (offline), subagentes saem junto, sala some', () => {
     const id = bootWithSession();
-    c.subFile('sess-a', 's1', { agentType: 'Explore', toolUseId: 't1' }, [L.prompt('x', { agentId: 's1' })]);
+    c.subFile('sess-a', 's1', { agentType: 'Explore', toolUseId: 't1' }, [LineFixtures.prompt('x', { agentId: 's1' })]);
     c.poll();
     c.closeSession(100);
     c.poll();
@@ -706,15 +706,15 @@ describe('ClaudeWatcher', () => {
   it('pergunta de fim de turno chega ao snapshot e sai no prompt seguinte', () => {
     const id = bootWithSession();
     appendLines(c.transcript('sess-a'), [
-      L.assistant([
-        L.tool('w1', 'mcp__ccd_turn__wrap_up', {
+      LineFixtures.assistant([
+        LineFixtures.tool('w1', 'mcp__ccd_turn__wrap_up', {
           recap: 'Publiquei a 2.96.0.',
           ask: 'Ligo a fase pela tela?',
           actions: [{ label: 'Liga você', message: 'Pode ligar a fase.' }, { action: 'commit', label: 'Commita' }],
           blocked: true,
         }),
       ]),
-      L.assistant([L.text('Está no ar.')], { stop: 'end_turn' }),
+      LineFixtures.assistant([LineFixtures.text('Está no ar.')], { stop: 'end_turn' }),
     ]);
     c.poll();
     expect(c.agent(id)!.reply).toMatchObject({
@@ -725,18 +725,18 @@ describe('ClaudeWatcher', () => {
       blocked: true,
     });
 
-    appendLines(c.transcript('sess-a'), [L.prompt('Pode ligar a fase.')]);
+    appendLines(c.transcript('sess-a'), [LineFixtures.prompt('Pode ligar a fase.')]);
     c.poll();
     expect(c.agent(id)!.reply).toBeUndefined();
   });
 
   it('/clear: mesmo processo, sessão nova — mesmo personagem, tarefas zeradas', () => {
-    writeLines(c.transcript('sess-a'), [L.assistant([L.tool('t', 'TodoWrite', { todos: [{ content: 'A', status: 'pending' }] })])]);
+    writeLines(c.transcript('sess-a'), [LineFixtures.assistant([LineFixtures.tool('t', 'TodoWrite', { todos: [{ content: 'A', status: 'pending' }] })])]);
     c.openSession(100, 'sess-a');
     c.watcher.boot();
     const before = c.agent('.claude:100')!;
     expect(before.tasks).toHaveLength(1);
-    writeLines(c.transcript('sess-c'), [L.prompt('Começando de novo')]);
+    writeLines(c.transcript('sess-c'), [LineFixtures.prompt('Começando de novo')]);
     c.openSession(100, 'sess-c');
     c.poll();
     const after = c.agent('.claude:100')!;
@@ -747,7 +747,7 @@ describe('ClaudeWatcher', () => {
 
   it('sessão nova depois do boot gera aviso de chegada e de sala nova', () => {
     c.watcher.boot();
-    writeLines(c.transcript('sess-n'), [L.prompt('Olá')]);
+    writeLines(c.transcript('sess-n'), [LineFixtures.prompt('Olá')]);
     c.openSession(300, 'sess-n', { agent: 'frinus' });
     c.poll();
     const a = c.agent('.claude:300')!;
@@ -763,7 +763,7 @@ describe('ClaudeWatcher com transcript maior que a janela do boot', () => {
     const c = setup({ tailBytes: 1_500 });
     try {
       const t0 = c.now() - 600_000;
-      const lines = Array.from({ length: 30 }, (_, i) => L.assistant([L.tool(`r${i}`, 'Read', { file_path: `${CWD}/src/arquivo${i}.ts` })], { at: t0 + i * 1_000 }));
+      const lines = Array.from({ length: 30 }, (_, i) => LineFixtures.assistant([LineFixtures.tool(`r${i}`, 'Read', { file_path: `${CWD}/src/arquivo${i}.ts` })], { at: t0 + i * 1_000 }));
       writeLines(c.transcript('sess-h'), lines);
       c.openSession(600, 'sess-h');
       c.watcher.boot();
@@ -796,11 +796,11 @@ describe('ClaudeWatcher — esperando o shell', () => {
   /** Turno que deixa um Bash em segundo plano rodando e termina. */
   function backgroundTurn(at: number, id = 'toolu_bg', taskId = 'bo0ov3q3l', input: Record<string, unknown> = SUITE): string[] {
     return [
-      L.prompt('Roda a suíte inteira', { at: at - 2_000 }),
-      L.assistant([L.tool(id, 'Bash', input)], { at, stop: 'tool_use' }),
-      L.bgLaunched(id, taskId, { at: at + 500 }),
-      L.assistant([L.text('Deixei a suíte rodando; aviso quando terminar.')], { at: at + 1_000, stop: 'end_turn' }),
-      L.system('turn_duration', { durationMs: 3_000 }, { at: at + 1_100 }),
+      LineFixtures.prompt('Roda a suíte inteira', { at: at - 2_000 }),
+      LineFixtures.assistant([LineFixtures.tool(id, 'Bash', input)], { at, stop: 'tool_use' }),
+      LineFixtures.bgLaunched(id, taskId, { at: at + 500 }),
+      LineFixtures.assistant([LineFixtures.text('Deixei a suíte rodando; aviso quando terminar.')], { at: at + 1_000, stop: 'end_turn' }),
+      LineFixtures.system('turn_duration', { durationMs: 3_000 }, { at: at + 1_100 }),
     ];
   }
 
@@ -829,8 +829,8 @@ describe('ClaudeWatcher — esperando o shell', () => {
 
     // O shell termina: a fila grava a notificação; o agente acorda e recebe a mensagem.
     appendLines(c.transcript('sess-s'), [
-      L.shellNotification('queue', { taskId: 'bo0ov3q3l', toolUseId: 'toolu_bg', status: 'completed', summary: 'Background command "Rodar a suíte completa" completed (exit code 0)' }, { at: c.now() }),
-      L.shellNotification('message', { taskId: 'bo0ov3q3l', toolUseId: 'toolu_bg', status: 'completed' }, { at: c.now() + 10 }),
+      LineFixtures.shellNotification('queue', { taskId: 'bo0ov3q3l', toolUseId: 'toolu_bg', status: 'completed', summary: 'Background command "Rodar a suíte completa" completed (exit code 0)' }, { at: c.now() }),
+      LineFixtures.shellNotification('message', { taskId: 'bo0ov3q3l', toolUseId: 'toolu_bg', status: 'completed' }, { at: c.now() + 10 }),
     ]);
     c.openSession(700, 'sess-s', { status: 'busy' });
     c.poll();
@@ -880,7 +880,7 @@ describe('ClaudeWatcher — esperando o shell', () => {
     expect(c.agent(id)).toMatchObject({ status: 'shell', activity: { text: 'Esperando o shell: Migração do banco' } });
     expect(c.notices).toEqual([]);
     appendLines(c.transcript('sess-f'), [
-      L.shellNotification('message', { taskId: 'bmig1', status: 'failed', summary: 'Background command "Migração do banco" failed with exit code 1' }, { at: c.now() }),
+      LineFixtures.shellNotification('message', { taskId: 'bmig1', status: 'failed', summary: 'Background command "Migração do banco" failed with exit code 1' }, { at: c.now() }),
     ]);
     c.openSession(710, 'sess-f', { status: 'busy' });
     c.poll();
@@ -898,9 +898,9 @@ describe('ClaudeWatcher — esperando o shell', () => {
     const id = '.claude:720';
     expect(c.agent(id)).toMatchObject({ status: 'shell', activity: { tool: 'ShellWait' } });
     appendLines(c.transcript('sess-o'), [
-      L.prompt('Para esse teste', { at: c.now() }),
-      L.assistant([L.tool('k1', 'KillShell', { shell_id: 'bold1' })], { at: c.now() + 1_000 }),
-      L.result('k1', 'Shell bold1 killed', { at: c.now() + 1_200 }),
+      LineFixtures.prompt('Para esse teste', { at: c.now() }),
+      LineFixtures.assistant([LineFixtures.tool('k1', 'KillShell', { shell_id: 'bold1' })], { at: c.now() + 1_000 }),
+      LineFixtures.result('k1', 'Shell bold1 killed', { at: c.now() + 1_200 }),
     ]);
     c.poll();
     const a = c.agent(id)!;
@@ -949,8 +949,8 @@ describe('ClaudeWatcher — esperando o shell', () => {
   it('primeiro plano: entra em shells (background false) e sai no resultado; aprovação pendente esconde o comando', () => {
     const t0 = c.now();
     writeLines(c.transcript('sess-p'), [
-      L.prompt('Instala tudo', { at: t0 - 40_000 }),
-      L.assistant([L.tool('fg1', 'Bash', { command: 'npm ci', description: 'Instalar as dependências' })], { at: t0 - 30_000, stop: 'tool_use' }),
+      LineFixtures.prompt('Instala tudo', { at: t0 - 40_000 }),
+      LineFixtures.assistant([LineFixtures.tool('fg1', 'Bash', { command: 'npm ci', description: 'Instalar as dependências' })], { at: t0 - 30_000, stop: 'tool_use' }),
     ]);
     c.openSession(740, 'sess-p', { status: 'waiting', waitingFor: 'permission' });
     c.watcher.boot();
@@ -965,7 +965,7 @@ describe('ClaudeWatcher — esperando o shell', () => {
     c.poll();
     // 30 s sem nada novo no transcript: continua mostrando o comando (não "Pensando…").
     expect(c.agent(id)).toMatchObject({ status: 'working', activity: { kind: 'run', text: 'Instalando dependências' } });
-    appendLines(c.transcript('sess-p'), [L.result('fg1', 'added 812 packages', { at: c.now() })]);
+    appendLines(c.transcript('sess-p'), [LineFixtures.result('fg1', 'added 812 packages', { at: c.now() })]);
     c.poll();
     expect(c.agent(id)!.shells).toBeUndefined();
     // Comando em primeiro plano não gera ShellDone.
@@ -976,8 +976,8 @@ describe('ClaudeWatcher — esperando o shell', () => {
     const t0 = c.now();
     writeLines(c.transcript('sess-b'), [
       ...backgroundTurn(t0 - 40_000, 'b1', 'bfeito'),
-      L.shellNotification('queue', { taskId: 'bfeito', toolUseId: 'b1', status: 'completed', summary: 'x (exit code 0)' }, { at: t0 - 20_000 }),
-      L.shellNotification('message', { taskId: 'bfeito', toolUseId: 'b1', status: 'completed' }, { at: t0 - 20_000 }),
+      LineFixtures.shellNotification('queue', { taskId: 'bfeito', toolUseId: 'b1', status: 'completed', summary: 'x (exit code 0)' }, { at: t0 - 20_000 }),
+      LineFixtures.shellNotification('message', { taskId: 'bfeito', toolUseId: 'b1', status: 'completed' }, { at: t0 - 20_000 }),
       ...backgroundTurn(t0 - 15_000, 'b2', 'brodando', { command: 'npm run build', description: 'Build de produção', run_in_background: true }),
     ]);
     c.openSession(750, 'sess-b', { status: 'shell' });
@@ -992,18 +992,18 @@ describe('ClaudeWatcher — esperando o shell', () => {
 
   it('subagente: Bash dele em segundo plano, notificado no transcript do principal', () => {
     const t0 = c.now();
-    writeLines(c.transcript('sess-u'), [L.prompt('Delegando', { at: t0 - 5_000 })]);
+    writeLines(c.transcript('sess-u'), [LineFixtures.prompt('Delegando', { at: t0 - 5_000 })]);
     c.openSession(760, 'sess-u', { status: 'busy' });
     c.watcher.boot();
     c.subFile('sess-u', 'sub1', { agentType: 'general-purpose', toolUseId: 'toolu_sub' }, [
-      L.prompt('Roda os testes', { agentId: 'sub1', at: t0 - 1_000 }),
-      L.assistant([L.tool('toolu_sb', 'Bash', { command: 'pytest -q', description: 'Rodar os testes', run_in_background: true })], { agentId: 'sub1', at: t0 }),
-      L.bgLaunched('toolu_sb', 'bsub1', { agentId: 'sub1', at: t0 + 100 }),
+      LineFixtures.prompt('Roda os testes', { agentId: 'sub1', at: t0 - 1_000 }),
+      LineFixtures.assistant([LineFixtures.tool('toolu_sb', 'Bash', { command: 'pytest -q', description: 'Rodar os testes', run_in_background: true })], { agentId: 'sub1', at: t0 }),
+      LineFixtures.bgLaunched('toolu_sb', 'bsub1', { agentId: 'sub1', at: t0 + 100 }),
     ]);
     c.poll();
     expect(c.agent('sess-u:sub1')!.shells?.map((j) => j.id)).toEqual(['bsub1']);
     expect(c.agent('.claude:760')!.shells).toBeUndefined();
-    appendLines(c.transcript('sess-u'), [L.shellNotification('queue', { taskId: 'bsub1', toolUseId: 'toolu_sb', status: 'completed' }, { at: c.now() + 5_000 })]);
+    appendLines(c.transcript('sess-u'), [LineFixtures.shellNotification('queue', { taskId: 'bsub1', toolUseId: 'toolu_sb', status: 'completed' }, { at: c.now() + 5_000 })]);
     c.poll();
     const sub = c.agent('sess-u:sub1')!;
     expect(sub.shells).toBeUndefined();
@@ -1016,7 +1016,7 @@ describe('ClaudeWatcher — esperando o shell', () => {
     c.openSession(770, 'sess-c1', { status: 'shell' });
     c.watcher.boot();
     expect(c.agent('.claude:770')!.shells).toHaveLength(1);
-    writeLines(c.transcript('sess-c2'), [L.prompt('Começando de novo')]);
+    writeLines(c.transcript('sess-c2'), [LineFixtures.prompt('Começando de novo')]);
     c.openSession(770, 'sess-c2', { status: 'idle' });
     c.poll();
     expect(c.agent('.claude:770')!.shells).toBeUndefined();
@@ -1039,13 +1039,13 @@ describe('ClaudeWatcher — shell lançado no começo de um transcript maior que
     try {
       const t0 = c.now() - 600_000;
       const lines = [
-        L.assistant([L.tool('cedo', 'Bash', { command: 'npm run e2e', description: 'Testes de ponta a ponta', run_in_background: true })], { at: t0 }),
-        L.bgLaunched('cedo', 'bcedo', { at: t0 + 100 }),
-        L.assistant([L.tool('fim', 'Bash', { command: 'npm run build', description: 'Build', run_in_background: true })], { at: t0 + 200 }),
-        L.bgLaunched('fim', 'bfim', { at: t0 + 300 }),
-        ...Array.from({ length: 30 }, (_, i) => L.assistant([L.tool(`r${i}`, 'Read', { file_path: `${CWD}/src/arquivo${i}.ts` })], { at: t0 + 1_000 + i * 1_000 })),
-        L.shellNotification('queue', { taskId: 'bfim', toolUseId: 'fim', status: 'completed' }, { at: t0 + 50_000 }),
-        L.assistant([L.text('Pronto.')], { at: t0 + 51_000, stop: 'end_turn' }),
+        LineFixtures.assistant([LineFixtures.tool('cedo', 'Bash', { command: 'npm run e2e', description: 'Testes de ponta a ponta', run_in_background: true })], { at: t0 }),
+        LineFixtures.bgLaunched('cedo', 'bcedo', { at: t0 + 100 }),
+        LineFixtures.assistant([LineFixtures.tool('fim', 'Bash', { command: 'npm run build', description: 'Build', run_in_background: true })], { at: t0 + 200 }),
+        LineFixtures.bgLaunched('fim', 'bfim', { at: t0 + 300 }),
+        ...Array.from({ length: 30 }, (_, i) => LineFixtures.assistant([LineFixtures.tool(`r${i}`, 'Read', { file_path: `${CWD}/src/arquivo${i}.ts` })], { at: t0 + 1_000 + i * 1_000 })),
+        LineFixtures.shellNotification('queue', { taskId: 'bfim', toolUseId: 'fim', status: 'completed' }, { at: t0 + 50_000 }),
+        LineFixtures.assistant([LineFixtures.text('Pronto.')], { at: t0 + 51_000, stop: 'end_turn' }),
       ];
       writeLines(c.transcript('sess-g'), lines);
       c.openSession(800, 'sess-g', { status: 'shell', startedAt: t0 - 60_000 });
@@ -1076,16 +1076,16 @@ describe('ClaudeWatcher — sessão que troca de worktree', () => {
   it('segue o transcript movido para o projeto novo, muda de sala e mantém os subagentes', () => {
     const NEW = '/projetos/loja/.claude/worktrees/t1.2-sync';
     writeLines(c.transcript('sess-a'), [
-      L.prompt('Arruma o total do carrinho', { at: c.now() - 5000 }),
-      L.assistant([L.tool('r1', 'Read', { file_path: `${CWD}/src/Cart.tsx` })], { at: c.now() - 4000 }),
+      LineFixtures.prompt('Arruma o total do carrinho', { at: c.now() - 5000 }),
+      LineFixtures.assistant([LineFixtures.tool('r1', 'Read', { file_path: `${CWD}/src/Cart.tsx` })], { at: c.now() - 4000 }),
     ]);
     c.openSession(100, 'sess-a');
     c.watcher.boot();
     c.office.commit();
-    appendLines(c.transcript('sess-a'), [L.assistant([L.tool('toolu_f', 'Agent', { description: 'Mapear arquivos', subagent_type: 'Explore', prompt: 'x' })])]);
+    appendLines(c.transcript('sess-a'), [LineFixtures.assistant([LineFixtures.tool('toolu_f', 'Agent', { description: 'Mapear arquivos', subagent_type: 'Explore', prompt: 'x' })])]);
     const oldSub = c.subFile('sess-a', 'f1', { agentType: 'Explore', description: 'Mapear arquivos', toolUseId: 'toolu_f', spawnDepth: 1, requestShape: 'foreground' }, [
-      L.prompt('Mapeie os arquivos do carrinho', { agentId: 'f1' }),
-      L.assistant([L.tool('g1', 'Grep', { pattern: 'useCart' })], { agentId: 'f1' }),
+      LineFixtures.prompt('Mapeie os arquivos do carrinho', { agentId: 'f1' }),
+      LineFixtures.assistant([LineFixtures.tool('g1', 'Grep', { pattern: 'useCart' })], { agentId: 'f1' }),
     ]);
     c.poll();
     const mainId = '.claude:100';
@@ -1102,8 +1102,8 @@ describe('ClaudeWatcher — sessão que troca de worktree', () => {
     c.advance(4_000);
     c.poll();
 
-    appendLines(join(newProject, 'sess-a.jsonl'), [L.assistant([L.tool('e1', 'Edit', { file_path: `${NEW}/src/Cart.tsx` })])]);
-    appendLines(oldSub.replace(oldProject, newProject), [L.assistant([L.tool('g2', 'Grep', { pattern: 'total' })], { agentId: 'f1' })]);
+    appendLines(join(newProject, 'sess-a.jsonl'), [LineFixtures.assistant([LineFixtures.tool('e1', 'Edit', { file_path: `${NEW}/src/Cart.tsx` })])]);
+    appendLines(oldSub.replace(oldProject, newProject), [LineFixtures.assistant([LineFixtures.tool('g2', 'Grep', { pattern: 'total' })], { agentId: 'f1' })]);
     c.advance(1_000);
     c.poll();
 
@@ -1121,8 +1121,8 @@ describe('ClaudeWatcher — sessão que troca de worktree', () => {
 });
 
 describe('ClaudeWatcher — compactações', () => {
-  const boundary = (trigger?: string) => L.system('compact_boundary', trigger ? { compactMetadata: { trigger } } : {});
-  const reads = (n: number, from = 0) => Array.from({ length: n }, (_, i) => L.assistant([L.tool(`r${from + i}`, 'Read', { file_path: `${CWD}/src/arquivo${from + i}.ts` })]));
+  const boundary = (trigger?: string) => LineFixtures.system('compact_boundary', trigger ? { compactMetadata: { trigger } } : {});
+  const reads = (n: number, from = 0) => Array.from({ length: n }, (_, i) => LineFixtures.assistant([LineFixtures.tool(`r${from + i}`, 'Read', { file_path: `${CWD}/src/arquivo${from + i}.ts` })]));
 
   it('COMPACT-08 e COMPACT-10: agente principal com janela + prefixo + linha ao vivo', async () => {
     const c = setup({ tailBytes: 1_500 });
@@ -1172,12 +1172,12 @@ describe('ClaudeWatcher — compactações', () => {
     const c = setup({ tailBytes: 600 });
     try {
       writeLines(c.transcript('sess-a'), [
-        L.prompt('Mapeia o projeto', { at: c.now() - 5000 }),
-        L.assistant([L.tool('toolu_s', 'Agent', { description: 'Mapear tudo', subagent_type: 'Explore', prompt: 'x' })], { at: c.now() - 4000 }),
+        LineFixtures.prompt('Mapeia o projeto', { at: c.now() - 5000 }),
+        LineFixtures.assistant([LineFixtures.tool('toolu_s', 'Agent', { description: 'Mapear tudo', subagent_type: 'Explore', prompt: 'x' })], { at: c.now() - 4000 }),
       ]);
       c.openSession(902, 'sess-a');
       c.watcher.boot();
-      const work = Array.from({ length: 12 }, (_, i) => L.assistant([L.tool(`g${i}`, 'Grep', { pattern: `padrao${i}` })], { agentId: 'sg1' }));
+      const work = Array.from({ length: 12 }, (_, i) => LineFixtures.assistant([LineFixtures.tool(`g${i}`, 'Grep', { pattern: `padrao${i}` })], { agentId: 'sg1' }));
       c.subFile('sess-a', 'sg1', { agentType: 'Explore', description: 'Mapear tudo', toolUseId: 'toolu_s', spawnDepth: 1, requestShape: 'foreground' }, [
         boundary('auto'),
         boundary(),

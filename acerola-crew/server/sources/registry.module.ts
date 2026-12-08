@@ -1,7 +1,7 @@
-// Registro de sessões ABERTAS do Claude Code: <configDir>/sessions/<pid>.json.
-// O arquivo existe enquanto o processo vive. Fora do Docker também confirmamos o PID
-// (um arquivo pode sobrar se o processo morrer sem limpar); no Docker os PIDs são do host.
-// Sessão do Claude Code do Windows vista pelo WSL (`pidDomain` "win32:..."): o PID é conferido no Windows (ver ../wsl.ts).
+// Registry of OPEN Claude Code sessions: <configDir>/sessions/<pid>.json.
+// The file exists while the process lives. Outside Docker we also confirm the PID (a file can be left behind if the
+// process dies without cleaning up); in Docker the PIDs belong to the host.
+// Claude Code session on Windows seen from WSL (`pidDomain` "win32:..."): the PID is checked on Windows (see ../wsl.ts).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentStatus } from '../../shared/types.type';
@@ -10,37 +10,38 @@ import { tr } from '../../shared/i18n.module';
 import { readProcInfo, sameProcess, type ProcInfo } from '../pty/procinfo.util';
 import { isWindowsPidDomain, windowsPidAlive } from '../wsl.module';
 
+/** One open Claude Code session as recorded in its sessions/<pid>.json file. */
 export interface RegistryEntry {
   pid: number;
   sessionId: string;
   cwd: string;
   startedAt?: number;
-  /** Início exato do processo (FILETIME no Windows), para notar PID reaproveitado. */
+  /** Exact process start (FILETIME on Windows), to notice a reused PID. */
   procStart?: string;
   version?: string;
   kind?: string;
   entrypoint?: string;
   name?: string;
-  /** 'busy' | 'idle' | 'waiting' | 'shell' (versões antigas não têm; 'shell' = ocioso com shell em segundo plano). */
+  /** 'busy' | 'idle' | 'waiting' | 'shell' (old versions do not have it; 'shell' = idle with a background shell). */
   status?: string;
   waitingFor?: string;
-  /** Agente customizado da sessão (`claude --agent frinus`). */
+  /** Custom agent of the session (`claude --agent frinus`). */
   agent?: string;
   updatedAt?: number;
   statusUpdatedAt?: number;
-  /** Onde o PID vale: "linux:...", "win32:<usuário>" (versões antigas não têm). */
+  /** Where the PID is valid: "linux:...", "win32:<user>" (old versions do not have it). */
   pidDomain?: string;
 }
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-function num(v: unknown): number | undefined {
-  return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+function num(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
-/** Valida o JSON de um registro. Campos essenciais ausentes -> undefined. */
+/** Validates a record's JSON. Missing essential fields -> undefined. */
 export function parseRegistryEntry(raw: string): RegistryEntry | undefined {
   let j: Record<string, unknown>;
   try {
@@ -53,7 +54,7 @@ export function parseRegistryEntry(raw: string): RegistryEntry | undefined {
   const sessionId = str(j.sessionId);
   const cwd = str(j.cwd);
   if (pid === undefined || !sessionId || !cwd) return undefined;
-  const e: RegistryEntry = { pid, sessionId, cwd };
+  const entry: RegistryEntry = { pid, sessionId, cwd };
   const optional: Array<[keyof RegistryEntry, unknown]> = [
     ['startedAt', num(j.startedAt)],
     ['procStart', str(j.procStart)],
@@ -68,67 +69,76 @@ export function parseRegistryEntry(raw: string): RegistryEntry | undefined {
     ['statusUpdatedAt', num(j.statusUpdatedAt)],
     ['pidDomain', str(j.pidDomain)],
   ];
-  for (const [k, v] of optional) if (v !== undefined) (e as unknown as Record<string, unknown>)[k] = v;
-  return e;
+  for (const [field, value] of optional) if (value !== undefined) (entry as unknown as Record<string, unknown>)[field] = value;
+  return entry;
 }
 
 /**
- * Primeira versão do Claude Code sabidamente gravando "shell" no registro (ocioso com shell em segundo plano).
- * Dela em diante, "idle" é a palavra final sobre shells: nada em segundo plano rodando.
+ * First Claude Code version known to write "shell" in the registry (idle with a background shell).
+ * From it on, "idle" is the final word about shells: nothing running in the background.
  */
 export const SHELL_STATUS_VERSION = '2.1.292';
 
-/** Compara versões "x.y.z" (sufixos como "-beta" são ignorados). */
-export function compareVersions(a: string, b: string): number {
-  const pa = a.split(/[.-]/).slice(0, 3).map((x) => Number.parseInt(x, 10) || 0);
-  const pb = b.split(/[.-]/).slice(0, 3).map((x) => Number.parseInt(x, 10) || 0);
-  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+/** Compares "x.y.z" versions (suffixes such as "-beta" are ignored). */
+export function compareVersions(versionA: string, versionB: string): number {
+  const partsA = versionA
+    .split(/[.-]/)
+    .slice(0, 3)
+    .map((x) => Number.parseInt(x, 10) || 0);
+  const partsB = versionB
+    .split(/[.-]/)
+    .slice(0, 3)
+    .map((x) => Number.parseInt(x, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((partsA[i] ?? 0) !== (partsB[i] ?? 0)) return (partsA[i] ?? 0) - (partsB[i] ?? 0);
   return 0;
 }
 
-/** Status do registro -> status do personagem (undefined = desconhecido; o transcript decide). */
-export function registryStatus(e: RegistryEntry): { status?: AgentStatus; waitingFor?: string } {
-  switch (e.status) {
+/** Registry status -> character status (undefined = unknown; the transcript decides). */
+export function registryStatus(entry: RegistryEntry): { status?: AgentStatus; waitingFor?: string } {
+  switch (entry.status) {
     case 'busy':
       return { status: 'working' };
     case 'idle':
       return { status: 'idle' };
-    // Ocioso, mas com shell(s) em segundo plano rodando (monitores não contam): esperando o shell.
+    // Idle, but with background shell(s) running (monitors do not count): waiting for the shell.
     case 'shell':
       return { status: 'shell' };
     case 'waiting':
-      return { status: 'waiting', waitingFor: describeWaitingFor(e.waitingFor) };
+      return { status: 'waiting', waitingFor: describeWaitingFor(entry.waitingFor) };
     default:
       return {};
   }
 }
 
+/** Tells whether a process with this PID is running (EPERM counts as alive). */
 export function pidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
   } catch (err) {
-    // EPERM: o processo existe, só não é nosso.
+    // EPERM: the process exists, it is just not ours.
     return (err as NodeJS.ErrnoException).code !== 'ESRCH';
   }
 }
 
-/** O processo da sessão roda no Windows e nós não (Crew no WSL)? Então o PID dela não é um PID daqui. */
-export function isForeignWindowsEntry(e: RegistryEntry, platform: NodeJS.Platform = process.platform): boolean {
-  return platform !== 'win32' && isWindowsPidDomain(e.pidDomain);
+/** Does the session's process run on Windows while we do not (Crew on WSL)? Then its PID is not a PID from here. */
+export function isForeignWindowsEntry(entry: RegistryEntry, platform: NodeJS.Platform = process.platform): boolean {
+  return platform !== 'win32' && isWindowsPidDomain(entry.pidDomain);
 }
 
+/** Options of RegistryReader: how to check PIDs and which platform and process probes to use. */
 export interface RegistryReaderOptions {
   checkPid: boolean;
   isAlive?: (pid: number) => boolean;
-  /** PID vivo no Windows, para as sessões do Claude Code do Windows vistas pelo WSL. */
+  /** PID alive on Windows, for the Claude Code sessions on Windows seen from WSL. */
   isWindowsAlive?: (pid: number) => boolean;
-  /** Início real do processo, para notar PID reaproveitado. Sem isAlive de teste, consulta o sistema. */
+  /** Real process start, to notice a reused PID. Without a test isAlive, it queries the system. */
   readProc?: (pid: number) => Promise<ProcInfo | undefined>;
-  /** Plataforma desta máquina. Os testes do WSL passam 'linux' mesmo quando o runner é Windows. */
+  /** This machine's platform. The WSL tests pass 'linux' even when the runner is Windows. */
   platform?: NodeJS.Platform;
 }
 
+/** Result of one poll of the sessions folder: the live entries, and whether the folder could be read. */
 export interface RegistryPoll {
   entries: RegistryEntry[];
   ok: boolean;
@@ -141,16 +151,17 @@ interface Cached {
   entry: RegistryEntry | undefined;
 }
 
-/** Até quanto tempo depois de gravado um registro ainda pode mudar sem mudar o mtime (FAT: 2 s de resolução). */
+/** How long after a record is written it can still change without changing the mtime (FAT: 2 s resolution). */
 const SETTLE_MS = 2_000;
 
+/** Reads the sessions folder of a Claude Code config directory, caching each record by file and checking its PID. */
 export class RegistryReader {
   private cache = new Map<string, Cached>();
   private readonly sessionsDir: string;
   private readonly isAlive: (pid: number) => boolean;
   private readonly isWindowsAlive: (pid: number) => boolean;
   private readonly readProc?: (pid: number) => Promise<ProcInfo | undefined>;
-  /** `<pid>:<início>` -> o PID ainda é o processo que gravou o registro? (false é definitivo) */
+  /** `<pid>:<start>` -> is the PID still the process that wrote the record? (false is definitive) */
   private readonly same = new Map<string, boolean>();
   private readonly platform: NodeJS.Platform;
 
@@ -162,27 +173,27 @@ export class RegistryReader {
     this.isAlive = opts.isAlive ?? pidAlive;
     this.isWindowsAlive = opts.isWindowsAlive ?? windowsPidAlive;
     this.platform = opts.platform ?? process.platform;
-    // Com isAlive de teste e sem readProc, não consulta o sistema operacional.
+    // With a test isAlive and no readProc, it does not query the operating system.
     this.readProc = opts.readProc ?? (opts.isAlive ? undefined : readProcInfo);
   }
 
   /**
-   * O processo do registro está vivo? Um registro que sobrou de um crash ou reboot pode apontar para um PID
-   * reaproveitado por outro processo: confere o início real uma vez por sessão (em segundo plano; até a resposta
-   * vale o PID) e, depois que o processo morreu, o registro não volta mais.
-   * Sessão do Windows vista pelo WSL: o PID é conferido na lista do Windows, sem essa comparação de início.
+   * Is the registry's process alive? A record left over from a crash or reboot may point to a PID reused by another process:
+   * check the real start once per session (in the background; until the answer, the PID is trusted) and, after the process
+   * died, the record does not come back. Windows session seen from WSL: the PID is checked in the Windows list, without this
+   * start comparison.
    */
-  private alive(e: RegistryEntry, key: string): boolean {
-    if (isForeignWindowsEntry(e, this.platform)) return this.isWindowsAlive(e.pid);
-    if (!this.isAlive(e.pid)) {
+  private alive(entry: RegistryEntry, key: string): boolean {
+    if (isForeignWindowsEntry(entry, this.platform)) return this.isWindowsAlive(entry.pid);
+    if (!this.isAlive(entry.pid)) {
       this.same.set(key, false);
       return false;
     }
     const known = this.same.get(key);
     if (known === undefined && this.readProc) {
       this.same.set(key, true);
-      void this.readProc(e.pid).then(
-        (info) => info && this.same.set(key, sameProcess(e, info)),
+      void this.readProc(entry.pid).then(
+        (info) => info && this.same.set(key, sameProcess(entry, info)),
         () => undefined,
       );
     }
@@ -196,7 +207,11 @@ export class RegistryReader {
     } catch (err) {
       this.cache.clear();
       const code = (err as NodeJS.ErrnoException).code;
-      return { entries: [], ok: false, error: code === 'ENOENT' ? tr('pasta sessions/ não encontrada') : tr('sessions/ ilegível ({0})', [code ?? tr('erro')]) };
+      return {
+        entries: [],
+        ok: false,
+        error: code === 'ENOENT' ? tr('pasta sessions/ não encontrada') : tr('sessions/ ilegível ({0})', [code ?? tr('erro')]),
+      };
     }
     const seen = new Set<string>();
     const keys = new Set<string>();
@@ -205,34 +220,34 @@ export class RegistryReader {
       if (!name.endsWith('.json')) continue;
       const file = join(this.sessionsDir, name);
       seen.add(file);
-      let st;
+      let stat;
       try {
-        st = statSync(file);
+        stat = statSync(file);
       } catch {
         continue;
       }
       let cached = this.cache.get(file);
-      // Gravado há pouco: duas gravações no mesmo tique do relógio (no Windows, até ~16 ms) e do mesmo tamanho
-      // ("busy" -> "idle") deixam mtime e tamanho iguais. Até o arquivo assentar, relê sempre (é pequeno).
-      const settling = Date.now() - st.mtimeMs < SETTLE_MS;
-      if (!cached || settling || cached.mtimeMs !== st.mtimeMs || cached.size !== st.size) {
-        let entry: RegistryEntry | undefined;
+      // Written just now: two writes in the same clock tick (on Windows, up to ~16 ms) of the same size ("busy" -> "idle")
+      // leave mtime and size equal. Until the file settles, always reread it (it is small).
+      const settling = Date.now() - stat.mtimeMs < SETTLE_MS;
+      if (!cached || settling || cached.mtimeMs !== stat.mtimeMs || cached.size !== stat.size) {
+        let parsed: RegistryEntry | undefined;
         try {
-          entry = parseRegistryEntry(readFileSync(file, 'utf8'));
+          parsed = parseRegistryEntry(readFileSync(file, 'utf8'));
         } catch {
-          entry = undefined;
+          parsed = undefined;
         }
-        if (entry) cached = { mtimeMs: st.mtimeMs, size: st.size, entry };
-        // JSON inválido (arquivo sendo gravado): mantém a última versão boa e tenta de novo no próximo ciclo.
+        if (parsed) cached = { mtimeMs: stat.mtimeMs, size: stat.size, entry: parsed };
+        // Invalid JSON (file being written): keeps the last good version and tries again in the next cycle.
         else cached = cached ? { ...cached } : { mtimeMs: 0, size: -1, entry: undefined };
         this.cache.set(file, cached);
       }
-      const e = cached.entry;
-      if (!e) continue;
-      const key = `${e.pid}:${e.procStart ?? e.startedAt ?? ''}`;
+      const entry = cached.entry;
+      if (!entry) continue;
+      const key = `${entry.pid}:${entry.procStart ?? entry.startedAt ?? ''}`;
       keys.add(key);
-      if (this.opts.checkPid && !this.alive(e, key)) continue;
-      entries.push(e);
+      if (this.opts.checkPid && !this.alive(entry, key)) continue;
+      entries.push(entry);
     }
     for (const file of [...this.cache.keys()]) if (!seen.has(file)) this.cache.delete(file);
     for (const key of [...this.same.keys()]) if (!keys.has(key)) this.same.delete(key);

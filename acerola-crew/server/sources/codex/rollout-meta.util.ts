@@ -1,77 +1,80 @@
-// Metadados que o rollout do Codex traz fora da conversa: o session_meta (1ª linha: formato, cwd, versão, branch,
-// subagente e thread pai) e o uso do plano (`rate_limits` do token_count, em janelas por duração).
+// Metadata the Codex rollout keeps outside the conversation: the session_meta (1st line: format, cwd, version, branch, subagent
+// and parent thread) and the plan usage (`rate_limits` of the token_count, in windows by duration).
 import { truncate } from '../../../shared/activity.module';
 import type { AccountUsage, UsageWindowInfo } from '../../../shared/types.type';
 import { num, rec, str, toMs, type Rec } from './rollout-util.util';
 
-/** Id de thread do Codex (UUID). */
+/** Codex thread id (UUID). */
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function isThreadId(v: unknown): v is string {
-  return typeof v === 'string' && THREAD_ID.test(v);
+/** Returns true when the value is a Codex thread id (a UUID string). */
+export function isThreadId(value: unknown): value is string {
+  return typeof value === 'string' && THREAD_ID.test(value);
 }
 
 // ------------------------------------------------------------------ session_meta
 
+/** Format of a thread's history: 'paginated' (newer Codex) or 'legacy' (older Codex). */
 export type HistoryMode = 'paginated' | 'legacy';
 
-/** O que o session_meta (1ª linha do rollout) diz sobre o thread. */
+/** What the session_meta (1st line of the rollout) says about the thread. */
 export interface RolloutMeta {
   threadId?: string;
-  /** Thread raiz da sessão (num subagente, o do agente principal). */
+  /** Root thread of the session (in a subagent, the main agent's). */
   sessionId?: string;
   cwd?: string;
   cliVersion?: string;
   historyMode: HistoryMode;
   gitBranch?: string;
   startedAt?: number;
-  /** Thread interno do Codex (guardian, review, compactação, memória...): fica fora do escritório. */
+  /** Internal Codex thread (guardian, review, compaction, memory...): stays out of the office. */
   internal: boolean;
-  /** Subagente (spawn_agent): o thread pai e o que se sabe dele. */
+  /** Subagent (spawn_agent): the parent thread and what is known about it. */
   parentThreadId?: string;
   agentNickname?: string;
   agentRole?: string;
-  /** Caminho do subagente no multiagente v2 ("/root/tarefa_filho/tarefa_neto"), quando o thread_spawn o traz. */
+  /** Path of the subagent in multi-agent v2 ("/root/child_task/grandchild_task"), when thread_spawn brings it. */
   agentPath?: string;
-  /** subagent_history_start_ordinal: as linhas com ordinal menor são a história herdada do pai (fork). */
+  /** subagent_history_start_ordinal: lines with a smaller ordinal are the history inherited from the parent (fork). */
   historyStart?: number;
 }
 
-/** Chaves de um objeto em minúsculas e sem `_` (o Codex já gravou `subagent`, `subAgent`, `thread_spawn`...). */
-function looseGet(o: Rec, name: string): unknown {
+/** Keys of an object in lowercase and without `_` (Codex already wrote `subagent`, `subAgent`, `thread_spawn`...). */
+function looseGet(record: Rec, name: string): unknown {
   const want = name.toLowerCase().replace(/_/g, '');
-  for (const [k, v] of Object.entries(o)) if (k.toLowerCase().replace(/_/g, '') === want) return v;
+  for (const [key, value] of Object.entries(record)) if (key.toLowerCase().replace(/_/g, '') === want) return value;
   return undefined;
 }
 
 /**
- * `source` do session_meta: "cli", "vscode", "exec", "mcp", {"custom": ...}, {"internal": "guardian"},
+ * `source` of the session_meta: "cli", "vscode", "exec", "mcp", {"custom": ...}, {"internal": "guardian"},
  * {"subagent": "review" | "compact" | "memory_consolidation" | {"other": ...} | {"thread_spawn": {...}}}.
  */
 function sourceInfo(src: unknown): { internal: boolean; spawn?: Rec } {
-  const o = rec(src);
-  if (!o) return { internal: false };
-  if (looseGet(o, 'internal') !== undefined) return { internal: true };
-  const sub = looseGet(o, 'subagent');
+  const record = rec(src);
+  if (!record) return { internal: false };
+  if (looseGet(record, 'internal') !== undefined) return { internal: true };
+  const sub = looseGet(record, 'subagent');
   if (sub === undefined) return { internal: false };
-  const so = rec(sub);
-  const spawn = so ? rec(looseGet(so, 'thread_spawn')) : undefined;
-  // review, compact, memory_consolidation e {"other": "guardian"}: internos, sem pai conhecido.
+  const subRecord = rec(sub);
+  const spawn = subRecord ? rec(looseGet(subRecord, 'thread_spawn')) : undefined;
+  // review, compact, memory_consolidation and {"other": "guardian"}: internal, with no known parent.
   return spawn ? { internal: false, spawn } : { internal: true };
 }
 
 const INTERNAL_THREAD_SOURCES = new Set(['guardian_review', 'memory_consolidation']);
 
-/** Caminho absoluto de agente do multiagente v2: "/root" e nomes em minúsculas, dígitos e `_`. */
+/** Absolute path of an agent in multi-agent v2: "/root" and names in lowercase, digits and `_`. */
 const AGENT_PATH = /^\/root(?:\/[a-z0-9_]+)*$/;
 
-/** Caminho do próprio agente: o principal é o "/root"; o subagente, o do thread_spawn (se veio). */
+/** Path of the agent itself: the main one is "/root"; the subagent's is that of thread_spawn (if it came). */
 export function codexAgentPath(meta: RolloutMeta | undefined): string | undefined {
   if (!meta || meta.internal) return undefined;
   return meta.parentThreadId ? meta.agentPath : '/root';
 }
 
-export function parseSessionMeta(payload: Rec, at?: number): RolloutMeta {
+/** Builds the thread metadata from the session_meta payload; `fallbackAt` is used when the payload has no timestamp. */
+export function parseSessionMeta(payload: Rec, fallbackAt?: number): RolloutMeta {
   const src = sourceInfo(payload.source);
   const meta: RolloutMeta = {
     historyMode: payload.history_mode === 'paginated' ? 'paginated' : 'legacy',
@@ -87,7 +90,7 @@ export function parseSessionMeta(payload: Rec, at?: number): RolloutMeta {
   if (version) meta.cliVersion = version;
   const branch = str(rec(payload.git)?.branch);
   if (branch && branch !== 'HEAD') meta.gitBranch = branch;
-  const started = toMs(payload.timestamp) ?? at;
+  const started = toMs(payload.timestamp) ?? fallbackAt;
   if (started !== undefined) meta.startedAt = started;
   const parent =
     str(src.spawn ? looseGet(src.spawn, 'parent_thread_id') : undefined) ??
@@ -95,7 +98,8 @@ export function parseSessionMeta(payload: Rec, at?: number): RolloutMeta {
     (sessionId && id && sessionId !== id && !meta.internal ? sessionId : undefined);
   if (parent && isThreadId(parent) && parent !== id) meta.parentThreadId = parent;
   const nickname = str(src.spawn ? looseGet(src.spawn, 'agent_nickname') : undefined) ?? str(payload.agent_nickname);
-  const role = str(src.spawn ? (looseGet(src.spawn, 'agent_role') ?? looseGet(src.spawn, 'agent_type')) : undefined) ?? str(payload.agent_role);
+  const role =
+    str(src.spawn ? (looseGet(src.spawn, 'agent_role') ?? looseGet(src.spawn, 'agent_type')) : undefined) ?? str(payload.agent_role);
   if (nickname) meta.agentNickname = truncate(nickname, 40);
   if (role) meta.agentRole = truncate(role, 40);
   const agentPath = str(src.spawn ? looseGet(src.spawn, 'agent_path') : undefined);
@@ -105,17 +109,16 @@ export function parseSessionMeta(payload: Rec, at?: number): RolloutMeta {
   return meta;
 }
 
-// ------------------------------------------------------------------ uso do plano
+// ------------------------------------------------------------------ plan usage
 
-/** Janelas do Codex pela duração (não pela posição): 300 min = sessão de 5 h, 10080 min = semana. */
+/** Codex windows by duration (not by position): 300 min = 5 h session, 10080 min = week. */
 const WINDOW_BY_MINUTES: Record<number, 'fiveHour' | 'sevenDay'> = { 300: 'fiveHour', 10080: 'sevenDay' };
 
 /**
- * Uma janela do `rate_limits` ({used_percent, window_minutes, ...}), de qualquer duração. Reinício: `resets_at` (epoch
- * em segundos, Codex ≥ 0.50) ou `resets_in_seconds` (0.45/0.46, contado do horário da linha). Sem duração ou sem
- * percentual = undefined.
+ * One window of `rate_limits` ({used_percent, window_minutes, ...}), of any duration. Reset: `resets_at` (epoch in seconds,
+ * Codex ≥ 0.50) or `resets_in_seconds` (0.45/0.46, counted from the line's time). No duration or no percentage = undefined.
  */
-function usageWindow(raw: unknown, at: number): UsageWindowInfo | undefined {
+function usageWindow(raw: unknown, lineAt: number): UsageWindowInfo | undefined {
   const w = rec(raw);
   const minutes = num(w?.window_minutes);
   const used = num(w?.used_percent);
@@ -124,33 +127,35 @@ function usageWindow(raw: unknown, at: number): UsageWindowInfo | undefined {
   const resets = num(w.resets_at);
   const resetsIn = num(w.resets_in_seconds);
   if (resets !== undefined) info.resetsAt = resets < 1e12 ? Math.round(resets * 1000) : Math.round(resets);
-  else if (resetsIn !== undefined) info.resetsAt = at + Math.round(resetsIn * 1000);
+  else if (resetsIn !== undefined) info.resetsAt = lineAt + Math.round(resetsIn * 1000);
   return info;
 }
 
 /**
- * `token_count.rate_limits` → uso da conta (source 'codex', `fetchedAt` = horário da linha). `windows` = os medidores
- * que o plano tem, na ordem primary, secondary (uma janela por duração: a primeira vence); `fiveHour`/`sevenDay`
- * continuam preenchidos pela duração (300/10080), para quem lê os campos fixos. Aceita também o formato plano do
- * 0.40 (`primary_used_percent`, `primary_window_minutes`, ...). `primary` nulo com `rate_limit_reached_type` = sem
- * cota nem créditos (`noQuota`), não 0%. Sem nenhuma janela e com cota = undefined.
+ * `token_count.rate_limits` → account usage (source 'codex', `fetchedAt` = the line's time). `windows` = the meters the plan has,
+ * in the order primary, secondary (one window per duration: the first wins); `fiveHour`/`sevenDay` stay filled by duration
+ * (300/10080), for those who read the fixed fields. Also accepts the flat format of 0.40 (`primary_used_percent`,
+ * `primary_window_minutes`, ...). `primary` null with `rate_limit_reached_type` = no quota or credits (`noQuota`), not 0%.
+ * With no window and with quota = undefined.
  */
-export function usageFromRateLimits(raw: unknown, at: number): AccountUsage | undefined {
-  const rl = rec(raw);
-  if (!rl) return undefined;
-  // Só a cota padrão ("codex"); modelos com cota própria (outro limit_id) fariam o número pular entre as duas.
-  const limit = str(rl.limit_id);
+export function usageFromRateLimits(raw: unknown, lineAt: number): AccountUsage | undefined {
+  const limits = rec(raw);
+  if (!limits) return undefined;
+  // Only the default quota ("codex"); models with their own quota (another limit_id) would make the number jump between the two.
+  const limit = str(limits.limit_id);
   if (limit && limit !== 'codex') return undefined;
-  const usage: AccountUsage = { source: 'codex', fetchedAt: at };
+  const usage: AccountUsage = { source: 'codex', fetchedAt: lineAt };
   const windows: UsageWindowInfo[] = [];
   for (const slot of ['primary', 'secondary'] as const) {
-    const w = usageWindow(rl[slot], at) ?? usageWindow({ used_percent: rl[`${slot}_used_percent`], window_minutes: rl[`${slot}_window_minutes`] }, at);
+    const w =
+      usageWindow(limits[slot], lineAt) ??
+      usageWindow({ used_percent: limits[`${slot}_used_percent`], window_minutes: limits[`${slot}_window_minutes`] }, lineAt);
     if (!w || windows.some((x) => x.windowMinutes === w.windowMinutes)) continue;
     windows.push(w);
     const key = WINDOW_BY_MINUTES[w.windowMinutes];
     if (key) usage[key] = w.resetsAt === undefined ? { utilization: w.usedPercent } : { utilization: w.usedPercent, resetsAt: w.resetsAt };
   }
   if (windows.length) usage.windows = windows;
-  if ((rl.primary === null || rl.primary === undefined) && str(rl.rate_limit_reached_type)) usage.noQuota = true;
+  if ((limits.primary === null || limits.primary === undefined) && str(limits.rate_limit_reached_type)) usage.noQuota = true;
   return windows.length || usage.noQuota ? usage : undefined;
 }

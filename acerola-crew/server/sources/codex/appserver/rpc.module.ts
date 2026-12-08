@@ -1,8 +1,9 @@
-// JSON-RPC do app-server do Codex: mensagens sem o campo "jsonrpc", uma por mensagem WebSocket. Separa
-// respostas (dos nossos pedidos, ids numéricos), notificações (sem id) e pedidos do servidor (com id, que
-// pode ser número ou string: a resposta precisa levar o id ORIGINAL).
+// JSON-RPC of the Codex app-server: messages without the "jsonrpc" field, one per WebSocket message. It separates responses
+// (to our requests, numeric ids), notifications (no id) and server requests (with id, which can be a number or a string: the
+// response must carry the ORIGINAL id).
 import { tr } from '../../../../shared/i18n.module';
 
+/** Error answered by the app-server to one of our requests (JSON-RPC error object). */
 export class RpcError extends Error {
   constructor(
     readonly code: number,
@@ -22,10 +23,11 @@ interface Waiting {
 
 type Rec = Record<string, unknown>;
 
-function rec(v: unknown): Rec | undefined {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : undefined;
+function rec(value: unknown): Rec | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : undefined;
 }
 
+/** JSON-RPC peer over a send function: matches responses to requests, routes notifications and server requests. */
 export class RpcPeer {
   private nextId = 1;
   private readonly waiting = new Map<number, Waiting>();
@@ -41,20 +43,20 @@ export class RpcPeer {
     this.timeoutMs = opts.timeoutMs ?? 30_000;
   }
 
-  /** Pedido nosso; rejeita com RpcError (code + message) quando o servidor responde erro. */
+  /** Our request; rejects with RpcError (code + message) when the server answers with an error. */
   request(method: string, params?: unknown): Promise<unknown> {
     if (this.closedReason !== undefined) return Promise.reject(new Error(tr('conexão encerrada: {0}', [this.closedReason])));
     const id = this.nextId++;
-    return new Promise((ok, fail) => {
-      const w: Waiting = { ok, fail };
+    return new Promise((resolve, fail) => {
+      const pending: Waiting = { ok: resolve, fail };
       if (this.timeoutMs > 0) {
-        w.timer = setTimeout(() => {
+        pending.timer = setTimeout(() => {
           this.waiting.delete(id);
           fail(new Error(tr('sem resposta para {0} em {1} ms', [method, this.timeoutMs])));
         }, this.timeoutMs);
-        w.timer.unref?.();
+        pending.timer.unref?.();
       }
-      this.waiting.set(id, w);
+      this.waiting.set(id, pending);
       try {
         this.send(JSON.stringify(params === undefined ? { id, method } : { id, method, params }));
       } catch (err) {
@@ -69,21 +71,21 @@ export class RpcPeer {
     this.send(JSON.stringify(params === undefined ? { method } : { method, params }));
   }
 
-  /** Resposta a um pedido do servidor (o primeiro que responder vence; um atrasado é ignorado por ele). */
+  /** Response to a server request (the first response wins; a late one is ignored by the server). */
   respond(id: number | string, result: unknown): void {
     if (this.closedReason !== undefined) return;
     this.send(JSON.stringify({ id, result }));
   }
 
-  onNotification(cb: (method: string, params: unknown) => void): void {
-    this.notificationCb = cb;
+  onNotification(callback: (method: string, params: unknown) => void): void {
+    this.notificationCb = callback;
   }
 
-  onRequest(cb: (id: number | string, method: string, params: unknown) => void): void {
-    this.requestCb = cb;
+  onRequest(callback: (id: number | string, method: string, params: unknown) => void): void {
+    this.requestCb = callback;
   }
 
-  /** Uma mensagem recebida (texto de um frame). JSON inválido ou formato desconhecido: ignorado. */
+  /** One received message (the text of a frame). Invalid JSON or an unknown format: ignored. */
   handle(text: string): void {
     if (this.closedReason !== undefined) return;
     let parsed: unknown;
@@ -92,39 +94,46 @@ export class RpcPeer {
     } catch {
       return;
     }
-    const m = rec(parsed);
-    if (!m) return;
-    const id = m.id;
-    if (typeof m.method === 'string') {
-      if (typeof id === 'number' || typeof id === 'string') this.requestCb?.(id, m.method, m.params);
-      else if (id === undefined) this.notificationCb?.(m.method, m.params);
+    const message = rec(parsed);
+    if (!message) return;
+    const id = message.id;
+    if (typeof message.method === 'string') {
+      if (typeof id === 'number' || typeof id === 'string') this.requestCb?.(id, message.method, message.params);
+      else if (id === undefined) this.notificationCb?.(message.method, message.params);
       return;
     }
     if (typeof id !== 'number') return;
-    const w = this.settle(id);
-    if (!w) return;
-    const e = rec(m.error);
-    if (e) w.fail(new RpcError(typeof e.code === 'number' ? e.code : 0, typeof e.message === 'string' ? e.message : tr('erro do app-server'), e.data));
-    else w.ok(m.result);
+    const pending = this.settle(id);
+    if (!pending) return;
+    const errorBody = rec(message.error);
+    if (errorBody)
+      pending.fail(
+        new RpcError(
+          typeof errorBody.code === 'number' ? errorBody.code : 0,
+          typeof errorBody.message === 'string' ? errorBody.message : tr('erro do app-server'),
+          errorBody.data,
+        ),
+      );
+    else pending.ok(message.result);
   }
 
-  /** Conexão caiu: rejeita os pedidos em aberto e ignora o que vier depois. */
+  /** Connection dropped: rejects the open requests and ignores whatever comes after. */
   close(reason: string): void {
     if (this.closedReason !== undefined) return;
     this.closedReason = reason;
     const all = [...this.waiting.values()];
     this.waiting.clear();
-    for (const w of all) {
-      if (w.timer) clearTimeout(w.timer);
-      w.fail(new Error(tr('conexão encerrada: {0}', [reason])));
+    for (const pending of all) {
+      if (pending.timer) clearTimeout(pending.timer);
+      pending.fail(new Error(tr('conexão encerrada: {0}', [reason])));
     }
   }
 
   private settle(id: number): Waiting | undefined {
-    const w = this.waiting.get(id);
-    if (!w) return undefined;
+    const pending = this.waiting.get(id);
+    if (!pending) return undefined;
     this.waiting.delete(id);
-    if (w.timer) clearTimeout(w.timer);
-    return w;
+    if (pending.timer) clearTimeout(pending.timer);
+    return pending;
   }
 }

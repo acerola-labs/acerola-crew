@@ -1,9 +1,9 @@
-// Contas observadas + uso de cada uma: mod do Crew (recomendado) e cache do /usage
-// gravado no .claude.json. Só arquivos locais: nada de credenciais nem chamadas de rede.
+// Observed accounts + the usage of each one: the Crew mod (recommended) and the /usage cache
+// written in .claude.json. Local files only: no credentials and no network calls.
 //
-// As contas do Claude Code saem dos config dirs (detectAccounts). As de outras ferramentas (Codex) chegam de fora,
-// descobertas pela fonte delas (setProviderAccounts), com ids únicos entre todas as contas; o uso delas também é
-// empurrado pela fonte (setUsage), ao lado do statusline e do cache do /usage do Claude Code.
+// The Claude Code accounts come from the config dirs (detectAccounts). Those of other tools (Codex) arrive from
+// outside, discovered by their source (setProviderAccounts), with ids unique across all accounts; their usage is also
+// pushed by the source (setUsage), alongside the statusline and the Claude Code /usage cache.
 import { basename, resolve } from 'node:path';
 import type { AccountInfo, AccountUsage, Provider } from '../../shared/types.type';
 import { log } from '../log.module';
@@ -13,26 +13,28 @@ import { StatuslineUsageReader, type StatuslineUsage } from './statusline.module
 import { usageFromCache, UsageStore, type UsageSource, type UsageView } from './usage.module';
 import { tr } from '../../shared/i18n.module';
 
+/** An account observed by the service: its id, tool, config dir and detected metadata. */
 export interface AccountEntry {
   id: string;
-  /** Ferramenta da conta. */
+  /** The account's tool. */
   provider: Provider;
-  /** Config dir lido por este processo (no Docker, o caminho montado). */
+  /** Config dir read by this process (in Docker, the mounted path). */
   dir: string;
   detected: DetectedAccount;
 }
 
-/** Conta de outra ferramenta (ex.: um CODEX_HOME), descoberta pela fonte dela. */
+/** Account of another tool (e.g. a CODEX_HOME), discovered by its source. */
 export interface ProviderAccountInput {
-  /** Pasta lida por este processo (no Docker, o caminho montado). */
+  /** Folder read by this process (in Docker, the mounted path). */
   dir: string;
   /**
-   * Metadados para exibição. `id` é o desejado (ex.: ".codex"): se outra conta já usa esse id, ganha "~2", "~3"...
-   * (o id final volta em setProviderAccounts). `provider` é preenchido pelo serviço.
+   * Metadata for display. `id` is the desired one (e.g. ".codex"): if another account already uses this id, it gets "~2", "~3"...
+   * (the final id comes back in setProviderAccounts). `provider` is filled in by the service.
    */
   detected: DetectedAccount;
 }
 
+/** Options for AccountsService: which dirs to watch, where to read the usage from, and the timers. */
 export interface AccountsServiceOptions {
   /** Names the user chose for the accounts; without it every account shows the name detected from its config dir. */
   names?: AccountNames;
@@ -41,24 +43,25 @@ export interface AccountsServiceOptions {
   env: NodeJS.ProcessEnv;
   onChange: () => void;
   now?: () => number;
-  /** Intervalo de releitura do .claude.json (cache de uso). */
+  /** Reload interval of .claude.json (usage cache). */
   refreshMs?: number;
-  /** Pasta com o uso capturado do statusline (o mod do Crew). Sem ela, a fonte fica desligada. */
+  /** Folder with the usage captured from the statusline (the Crew mod). Without it, the source is off. */
   usageDir?: string;
-  /** Intervalo de releitura da pasta do statusline (padrão 5 s). */
+  /** Reload interval of the statusline folder (default 5 s). */
   statuslineMs?: number;
 }
 
+/** Keeps the observed accounts (Claude Code and other tools) and their usage, notifying onChange when something changes. */
 export class AccountsService {
   readonly usage = new UsageStore();
-  /** Contas do Claude Code (config dirs). */
+  /** Claude Code accounts (config dirs). */
   private list_: AccountEntry[] = [];
-  /** Contas das outras ferramentas, por ferramenta (setProviderAccounts). */
+  /** Accounts of the other tools, per tool (setProviderAccounts). */
   private external = new Map<Provider, AccountEntry[]>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private statuslineTimer: ReturnType<typeof setInterval> | null = null;
   private readonly statusline: StatuslineUsageReader | null;
-  /** Assinatura do uso exibido (o status muda sozinho com o tempo: ok -> stale, janelas reiniciam). */
+  /** Signature of the usage shown (the status changes on its own with time: ok -> stale, windows reset). */
   private usageSig = '';
   private readonly now: () => number;
 
@@ -69,7 +72,7 @@ export class AccountsService {
     this.refreshStatusline();
   }
 
-  /** Relê metadados e o cache de uso (barato: dois ou três JSONs pequenos). */
+  /** Rereads metadata and the usage cache (cheap: two or three small JSONs). */
   refresh(): void {
     let detected: DetectedAccount[];
     try {
@@ -79,21 +82,22 @@ export class AccountsService {
       return;
     }
     const next = this.opts.dirs.map((dir, i): AccountEntry => ({ id: detected[i].id, provider: 'claude', dir, detected: detected[i] }));
-    let changed = JSON.stringify(next.map((e) => ({ ...e.detected, cachedUsage: undefined }))) !==
-      JSON.stringify(this.list_.map((e) => ({ ...e.detected, cachedUsage: undefined })));
+    let changed =
+      JSON.stringify(next.map((entry) => ({ ...entry.detected, cachedUsage: undefined }))) !==
+      JSON.stringify(this.list_.map((entry) => ({ ...entry.detected, cachedUsage: undefined })));
     this.list_ = next;
-    for (const e of next) {
-      const cache = usageFromCache(e.detected.cachedUsage);
-      if (cache) changed = this.usage.set(e.id, cache) || changed;
-      else changed = this.usage.clear(e.id, 'cache') || changed;
+    for (const entry of next) {
+      const cache = usageFromCache(entry.detected.cachedUsage);
+      if (cache) changed = this.usage.set(entry.id, cache) || changed;
+      else changed = this.usage.clear(entry.id, 'cache') || changed;
     }
     if (this.usageViewChanged()) changed = true;
     if (changed) this.opts.onChange();
   }
 
   /**
-   * Relê os arquivos do mod do Crew e aplica a cada conta o mais recente que casar
-   * (pelo config dir; senão pelo id/basename). Conta sem arquivo perde a fonte 'statusline'.
+   * Rereads the files of the Crew mod and applies to each account the most recent one that matches
+   * (by config dir; otherwise by id/basename). An account with no file loses the 'statusline' source.
    */
   refreshStatusline(): void {
     if (!this.statusline) return;
@@ -105,46 +109,49 @@ export class AccountsService {
       return;
     }
     let changed = false;
-    for (const e of this.list_) {
-      const mine = files.filter((f) => this.fileMatches(e, f));
-      const best = mine.reduce<StatuslineUsage | undefined>((acc, f) => (!acc || f.usage.fetchedAt > acc.usage.fetchedAt ? f : acc), undefined);
-      if (best) changed = this.usage.set(e.id, best.usage) || changed;
-      else changed = this.usage.clear(e.id, 'statusline') || changed;
+    for (const entry of this.list_) {
+      const mine = files.filter((file) => this.fileMatches(entry, file));
+      const best = mine.reduce<StatuslineUsage | undefined>(
+        (acc, file) => (!acc || file.usage.fetchedAt > acc.usage.fetchedAt ? file : acc),
+        undefined,
+      );
+      if (best) changed = this.usage.set(entry.id, best.usage) || changed;
+      else changed = this.usage.clear(entry.id, 'statusline') || changed;
     }
     if (this.usageViewChanged()) changed = true;
     if (changed) this.opts.onChange();
   }
 
-  private fileMatches(e: AccountEntry, f: StatuslineUsage): boolean {
-    if (f.configDir) {
-      const dir = resolve(f.configDir);
-      if (dir === resolve(e.detected.configDir) || dir === resolve(e.dir)) return true;
-      // Mesmo nome de pasta mas caminho diferente: só vale se nenhuma outra conta tiver esse caminho.
-      if (this.list_.some((o) => resolve(o.detected.configDir) === dir || resolve(o.dir) === dir)) return false;
-      return basename(dir) === e.id;
+  private fileMatches(entry: AccountEntry, file: StatuslineUsage): boolean {
+    if (file.configDir) {
+      const dir = resolve(file.configDir);
+      if (dir === resolve(entry.detected.configDir) || dir === resolve(entry.dir)) return true;
+      // Same folder name but a different path: only valid if no other account has that path.
+      if (this.list_.some((other) => resolve(other.detected.configDir) === dir || resolve(other.dir) === dir)) return false;
+      return basename(dir) === entry.id;
     }
-    return !!f.accountId && f.accountId === e.id;
+    return !!file.accountId && file.accountId === entry.id;
   }
 
   /**
-   * Substitui as contas de uma ferramenta que não é o Claude Code (a fonte dela chama a cada descoberta). Ids
-   * únicos entre todas as contas: um id já usado (por uma conta do Claude Code, de outra ferramenta ou repetido
-   * na lista) ganha "~2", "~3"... na ordem da lista. Devolve as entradas com os ids finais, na mesma ordem: são
-   * eles que vão em AgentInfo.account. Conta que saiu perde o uso guardado.
+   * Replaces the accounts of a tool that is not Claude Code (its source calls it at each discovery). Unique ids
+   * across all accounts: an id already used (by a Claude Code account, by another tool, or repeated in the
+   * list) gets "~2", "~3"... in list order. Returns the entries with the final ids, in the same order: these are
+   * the ones that go into AgentInfo.account. An account that left loses its stored usage.
    */
   setProviderAccounts(provider: Exclude<Provider, 'claude'>, list: readonly ProviderAccountInput[]): readonly AccountEntry[] {
-    const taken = new Set(this.list_.map((e) => e.id));
-    for (const [p, entries] of this.external) if (p !== provider) for (const e of entries) taken.add(e.id);
+    const taken = new Set(this.list_.map((entry) => entry.id));
+    for (const [otherProvider, entries] of this.external) if (otherProvider !== provider) for (const entry of entries) taken.add(entry.id);
     const next = list.map((input): AccountEntry => {
       const base = input.detected.id || basename(input.dir) || input.dir;
       let id = base;
-      for (let n = 2; taken.has(id); n++) id = `${base}~${n}`;
+      for (let suffix = 2; taken.has(id); suffix++) id = `${base}~${suffix}`;
       taken.add(id);
       return { id, provider, dir: input.dir, detected: { ...input.detected, id, provider } };
     });
     const prev = this.external.get(provider) ?? [];
     let changed = JSON.stringify(prev) !== JSON.stringify(next);
-    for (const e of prev) if (!next.some((n) => n.id === e.id)) changed = this.usage.forget(e.id) || changed;
+    for (const entry of prev) if (!next.some((nextEntry) => nextEntry.id === entry.id)) changed = this.usage.forget(entry.id) || changed;
     if (next.length) this.external.set(provider, next);
     else this.external.delete(provider);
     if (this.usageViewChanged()) changed = true;
@@ -153,8 +160,8 @@ export class AccountsService {
   }
 
   /**
-   * Uso empurrado por uma fonte (ex.: a do Codex, lido dos arquivos de sessão): guardado pela origem
-   * (`usage.source`), ao lado das outras; vale a mais recente (maior fetchedAt). Devolve true se algo mudou.
+   * Usage pushed by a source (e.g. Codex's, read from the session files): stored by its origin
+   * (`usage.source`), alongside the others; the most recent one counts (highest fetchedAt). Returns true if something changed.
    */
   setUsage(accountId: string, usage: AccountUsage): boolean {
     const changed = this.usage.set(accountId, usage);
@@ -163,7 +170,7 @@ export class AccountsService {
     return changed;
   }
 
-  /** Esquece o uso de uma origem da conta (ex.: a fonte não tem mais números). Devolve true se algo mudou. */
+  /** Forgets the usage of an origin of the account (e.g. the source no longer has numbers). Returns true if something changed. */
   clearUsage(accountId: string, source: UsageSource): boolean {
     const changed = this.usage.clear(accountId, source);
     const viewChanged = this.usageViewChanged();
@@ -171,10 +178,10 @@ export class AccountsService {
     return changed;
   }
 
-  /** O uso exibido mudou (inclusive sozinho, com o tempo: ok -> stale, janelas reiniciam)? */
+  /** Has the usage shown changed (even on its own, with time: ok -> stale, windows reset)? */
   private usageViewChanged(): boolean {
     const now = this.now();
-    const sig = JSON.stringify(this.allEntries().map((e) => this.usage.view(e.id, now)));
+    const sig = JSON.stringify(this.allEntries().map((entry) => this.usage.view(entry.id, now)));
     if (sig === this.usageSig) return false;
     this.usageSig = sig;
     return true;
@@ -197,17 +204,17 @@ export class AccountsService {
     this.statuslineTimer = null;
   }
 
-  /** Contas do Claude Code (o watcher, o histórico e o statusline são só delas). */
+  /** Claude Code accounts (the watcher, the history and the statusline are only theirs). */
   entries(): readonly AccountEntry[] {
     return this.list_;
   }
 
-  /** Contas de uma ferramenta. */
+  /** Accounts of one tool. */
   entriesOf(provider: Provider): readonly AccountEntry[] {
     return provider === 'claude' ? this.list_ : (this.external.get(provider) ?? []);
   }
 
-  /** Contas de todas as ferramentas: as do Claude Code primeiro. */
+  /** Accounts of all tools: the Claude Code ones first. */
   allEntries(): readonly AccountEntry[] {
     if (!this.external.size) return this.list_;
     return [...this.list_, ...[...this.external.values()].flat()];
@@ -215,11 +222,11 @@ export class AccountsService {
 
   idForDir(dir: string): string | undefined {
     const abs = resolve(dir);
-    return this.allEntries().find((e) => resolve(e.dir) === abs)?.id;
+    return this.allEntries().find((entry) => resolve(entry.dir) === abs)?.id;
   }
 
   find(id: string): AccountEntry | undefined {
-    return this.allEntries().find((e) => e.id === id);
+    return this.allEntries().find((entry) => entry.id === id);
   }
 
   /** Name shown for the account: the one the user chose, or the detected one. */
@@ -240,26 +247,26 @@ export class AccountsService {
     return this.usage.view(id, this.now());
   }
 
-  /** Contas (de todas as ferramentas) no formato do protocolo; `sessions` = sessões abertas por conta. */
+  /** Accounts (of all tools) in the protocol format; `sessions` = open sessions per account. */
   list(sessions: ReadonlyMap<string, number>): AccountInfo[] {
     const now = this.now();
-    return this.allEntries().map((e) => {
-      const d = e.detected;
-      const view = this.usage.view(e.id, now);
+    return this.allEntries().map((entry) => {
+      const detected = entry.detected;
+      const view = this.usage.view(entry.id, now);
       const info: AccountInfo = {
-        id: e.id,
-        short: d.short,
-        name: this.opts.names?.get(e.id) ?? d.name,
-        color: d.color,
-        configDir: d.configDir,
-        sessions: sessions.get(e.id) ?? 0,
+        id: entry.id,
+        short: detected.short,
+        name: this.opts.names?.get(entry.id) ?? detected.name,
+        color: detected.color,
+        configDir: detected.configDir,
+        sessions: sessions.get(entry.id) ?? 0,
         usageStatus: view.status,
       };
-      // Ausente = 'claude' (o snapshot das contas do Claude Code não muda).
-      if (e.provider !== 'claude') info.provider = e.provider;
-      if (d.email) info.email = d.email;
-      if (d.organization) info.organization = d.organization;
-      if (d.plan) info.plan = d.plan;
+      // Absent = 'claude' (the snapshot of the Claude Code accounts does not change).
+      if (entry.provider !== 'claude') info.provider = entry.provider;
+      if (detected.email) info.email = detected.email;
+      if (detected.organization) info.organization = detected.organization;
+      if (detected.plan) info.plan = detected.plan;
       if (view.usage) info.usage = view.usage;
       return info;
     });

@@ -1,59 +1,59 @@
-// Fonte 'statusline' de uso: arquivos <usageDir>/<conta>.json gravados pelo mod do Crew
-// a partir do JSON que o próprio Claude Code envia ao comando de statusline (campo rate_limits), ou
-// pelo mod do Claude Code (mod/crew, a partir de `$.session.usage()`), no mesmo formato.
-// Não lê credenciais nem chama API nenhuma: só arquivos pequenos, relidos a cada ~5 s.
+// 'statusline' usage source: files <usageDir>/<account>.json written by the Crew mod from the JSON that Claude Code itself
+// sends to the statusline command (rate_limits field), or by the Claude Code mod (mod/crew, from `$.session.usage()`), in the
+// same format. Reads no credentials and calls no API: only small files, re-read every ~5 s.
 //
-// Formato (o tap grava SÓ isto; o mod acrescenta "source": "mod", que vira AccountUsage.via):
+// Format (the tap writes ONLY this; the mod adds "source": "mod", which becomes AccountUsage.via):
 //   {"accountId": ".claude-conta2", "configDir": "/Users/x/.claude-conta2", "fetchedAt": 1790000000000,
 //    "five_hour": {"utilization": 42, "resets_at": 1790003600}, "seven_day": {"utilization": 15, "resets_at": 1790500000}}
-// `resets_at` vem em segundos (como o Claude Code envia); `fetchedAt` em ms.
+// `resets_at` comes in seconds (as Claude Code sends it); `fetchedAt` in ms.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AccountUsage } from '../../shared/types.type';
 import { toEpochMs, usageFromWindows } from './usage.module';
 
-/** Arquivos maiores que isto não são do tap (o tap grava ~250 bytes): ignorados. */
+/** Files larger than this are not from the tap (the tap writes ~250 bytes): ignored. */
 const MAX_FILE_BYTES = 64 * 1024;
 
+/** A usage reading taken from one statusline file. */
 export interface StatuslineUsage {
-  /** Arquivo de origem (para diagnóstico). */
+  /** Source file (for diagnosis). */
   file: string;
   accountId?: string;
   configDir?: string;
   usage: AccountUsage;
 }
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
 /**
- * Interpreta o conteúdo de um arquivo do tap. `mtimeMs` é usado quando falta `fetchedAt`;
- * datas no futuro (relógios diferentes) são limitadas a `now`.
+ * Interprets the content of a file from the tap. `mtimeMs` is used when `fetchedAt` is missing; dates in the future
+ * (different clocks) are capped at `now`.
  */
 export function parseStatuslineFile(raw: string, file: string, now: number, mtimeMs?: number): StatuslineUsage | undefined {
-  let j: unknown;
+  let json: unknown;
   try {
-    j = JSON.parse(raw);
+    json = JSON.parse(raw);
   } catch {
     return undefined;
   }
-  if (!j || typeof j !== 'object' || Array.isArray(j)) return undefined;
-  const r = j as Record<string, unknown>;
-  const fetched = toEpochMs(r.fetchedAt) ?? (mtimeMs !== undefined ? Math.round(mtimeMs) : undefined);
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return undefined;
+  const record = json as Record<string, unknown>;
+  const fetched = toEpochMs(record.fetchedAt) ?? (mtimeMs !== undefined ? Math.round(mtimeMs) : undefined);
   if (fetched === undefined) return undefined;
-  const usage = usageFromWindows({ five_hour: r.five_hour, seven_day: r.seven_day }, 'statusline', Math.min(now, fetched));
+  const usage = usageFromWindows({ five_hour: record.five_hour, seven_day: record.seven_day }, 'statusline', Math.min(now, fetched));
   if (!usage) return undefined;
-  usage.via = r.source === 'mod' ? 'mod' : 'tap';
+  usage.via = record.source === 'mod' ? 'mod' : 'tap';
   const out: StatuslineUsage = { file, usage };
-  const accountId = str(r.accountId);
-  const configDir = str(r.configDir);
+  const accountId = str(record.accountId);
+  const configDir = str(record.configDir);
   if (accountId) out.accountId = accountId;
   if (configDir) out.configDir = configDir;
   return out;
 }
 
-/** Lê <dir>/*.json com cache por arquivo (só reinterpreta o que mudou de tamanho ou data). */
+/** Reads <dir>/*.json with a cache per file (only re-interprets what changed in size or date). */
 export class StatuslineUsageReader {
   private cache = new Map<string, { size: number; mtimeMs: number; parsed?: StatuslineUsage }>();
 
@@ -64,7 +64,7 @@ export class StatuslineUsageReader {
     try {
       names = readdirSync(this.dir);
     } catch {
-      // Pasta ainda não existe (tap não instalado ou nenhuma sessão desde a instalação).
+      // Folder does not exist yet (tap not installed or no session since the installation).
       this.cache.clear();
       return [];
     }
@@ -76,10 +76,10 @@ export class StatuslineUsageReader {
       let size: number;
       let mtimeMs: number;
       try {
-        const st = statSync(path);
-        if (!st.isFile()) continue;
-        size = st.size;
-        mtimeMs = st.mtimeMs;
+        const stat = statSync(path);
+        if (!stat.isFile()) continue;
+        size = stat.size;
+        mtimeMs = stat.mtimeMs;
       } catch {
         continue;
       }
@@ -90,23 +90,23 @@ export class StatuslineUsageReader {
         continue;
       }
       if (size > MAX_FILE_BYTES) {
-        this.cache.set(path, { size, mtimeMs }); // grande demais: não é do tap nem do mod
+        this.cache.set(path, { size, mtimeMs }); // too large: not from the tap nor from the mod
         continue;
       }
       let parsed: StatuslineUsage | undefined;
       try {
         parsed = parseStatuslineFile(readFileSync(path, 'utf8'), path, now, mtimeMs);
       } catch {
-        parsed = undefined; // sumiu entre o stat e a leitura
+        parsed = undefined; // gone between the stat and the read
       }
       if (parsed) {
         this.cache.set(path, { size, mtimeMs, parsed });
         out.push(parsed);
         continue;
       }
-      // Vazio, JSON pela metade ou ilegível: o mod grava com $.fs.write, que NÃO é atômico (o tap usa tmp +
-      // rename), então dá para pegar o arquivo no meio da escrita. Vale o último registro bom deste arquivo,
-      // e a assinatura nova não entra no cache: o arquivo é relido no próximo ciclo (são poucos bytes).
+      // Empty, half a JSON or unreadable: the mod writes with $.fs.write, which is NOT atomic (the tap uses tmp + rename),
+      // so the file can be caught in the middle of a write. The last good record of this file counts, and the new signature
+      // does not go into the cache: the file is re-read in the next cycle (it is a few bytes).
       if (cached?.parsed) out.push(cached.parsed);
     }
     for (const path of [...this.cache.keys()]) if (!seen.has(path)) this.cache.delete(path);

@@ -1,24 +1,24 @@
-// Varredura reversa dos rollouts do Codex: do fim para o começo, em blocos, até a fronteira de turno mais recente.
-// Turnos do Codex passam de vários MB: a janela fixa de 1 MB do fim não acha o task_started e mostraria "ocioso" no
-// meio do trabalho. Só leitura posicional (openSync 'r' + readSync), nunca o arquivo inteiro. A leitura é síncrona (no
-// boot e quando aparece uma thread nova), então tem teto: o que fica antes dele é lido depois, em stream.
+// Reverse scan of the Codex rollouts: from the end to the start, in blocks, up to the most recent turn boundary. Codex turns
+// run to several MB: the fixed 1 MB window at the end does not find the task_started and would show "idle" in the middle of
+// the work. Positional reads only (openSync 'r' + readSync), never the whole file. The read is synchronous (at boot and when
+// a new thread appears), so it has a ceiling: what lies before it is read later, as a stream.
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 import { MAX_LINE_BYTES, warnOversizedLine } from '../tail.module';
 
-/** Bloco da varredura reversa. */
+/** Block of the reverse scan. */
 export const SCAN_BLOCK_BYTES = 1024 * 1024;
-/** Teto da varredura: passou disto do fim sem achar a fronteira, desiste (`hitBoundary: false`). */
+/** Ceiling of the scan: if it passes this from the end without finding the boundary, it gives up (`hitBoundary: false`). */
 export const SCAN_MAX_BYTES = 8 * 1024 * 1024;
 
-const NL = 0x0a;
+const NEWLINE = 0x0a;
 
-/** Tipos de event_msg que abrem ou fecham um turno (o Codex aceita turn_started/turn_complete como aliases). */
+/** event_msg types that open or close a turn (Codex accepts turn_started/turn_complete as aliases). */
 const TURN_BOUNDARIES = new Set(['task_started', 'turn_started', 'task_complete', 'turn_complete', 'turn_aborted']);
-/** Filtro barato antes do JSON.parse (dentro de uma string JSON as aspas viriam escapadas e não casam). */
+/** Cheap filter before JSON.parse (inside a JSON string the quotes would come escaped and not match). */
 const TURN_BOUNDARY_HINT = /"type"\s*:\s*"(?:task_started|turn_started|task_complete|turn_complete|turn_aborted)"/;
 
-function isObj(v: unknown): v is Record<string, unknown> {
-  return !!v && typeof v === 'object' && !Array.isArray(v);
+function isObj(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 function parseRecord(line: string): Record<string, unknown> | undefined {
@@ -30,7 +30,7 @@ function parseRecord(line: string): Record<string, unknown> | undefined {
   }
 }
 
-/** task_started, task_complete ou turn_aborted (event_msg), em qualquer formato do Codex 0.160.1. */
+/** task_started, task_complete or turn_aborted (event_msg), in any format of Codex 0.160.1. */
 export function isTurnBoundary(line: string): boolean {
   if (!TURN_BOUNDARY_HINT.test(line)) return false;
   const rec = parseRecord(line);
@@ -39,35 +39,35 @@ export function isTurnBoundary(line: string): boolean {
   return typeof type === 'string' && TURN_BOUNDARIES.has(type);
 }
 
-/** `timestamp` da linha em epoch ms (undefined se ausente/ inválido). */
+/** `timestamp` of the line in epoch ms (undefined if missing/invalid). */
 export function lineTimestamp(line: string): number | undefined {
   const raw = parseRecord(line)?.timestamp;
   if (typeof raw !== 'string') return undefined;
-  const at = Date.parse(raw);
-  return Number.isFinite(at) ? at : undefined;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-/** Lê `length` bytes a partir de `position` (menos, se o arquivo acabar antes). */
-function readAt(fd: number, position: number, length: number): Buffer {
+/** Reads `length` bytes from `position` (fewer, if the file ends first). */
+function readAt(descriptor: number, position: number, length: number): Buffer {
   const buf = Buffer.allocUnsafe(length);
   let got = 0;
   while (got < length) {
-    const n = readSync(fd, buf, got, length - got, position + got);
-    if (n <= 0) break;
-    got += n;
+    const count = readSync(descriptor, buf, got, length - got, position + got);
+    if (count <= 0) break;
+    got += count;
   }
   return got < length ? buf.subarray(0, got) : buf;
 }
 
 /**
- * Lê de trás para frente, em blocos, até achar uma linha de fronteira (inclusive) ou bater `maxBytes`.
- * Só linhas completas (a última sem `\n` fica de fora). `start` = byte da 1ª linha devolvida;
- * `end` = byte logo depois da última linha completa (o tail continua daí).
+ * Reads backwards, in blocks, until it finds a boundary line (inclusive) or hits `maxBytes`. Only complete lines (the last one
+ * without `\n` is left out). `start` = byte of the 1st line returned; `end` = byte right after the last complete line (the tail
+ * continues from there).
  *
- * Lê só até `size` (o que o arquivo cresceu depois do stat fica para o tail), nunca além do fim real. Com o teto, só
- * entram as linhas que começam nos últimos `maxBytes` antes de `size`. Linhas em branco são puladas e o `\r` final é
- * tirado; uma linha maior que `maxLineBytes` (o mesmo teto do FileTail) é pulada sem juntar os pedaços. Arquivo
- * inexistente → nada lido; outros erros de leitura sobem (como no FileTail).
+ * Reads only up to `size` (what the file grew after the stat is left for the tail), never beyond the real end. With the ceiling,
+ * only the lines that start in the last `maxBytes` before `size` get in. Blank lines are skipped and the final `\r` is removed;
+ * a line bigger than `maxLineBytes` (the same ceiling as FileTail) is skipped without joining the pieces. Missing file → nothing
+ * read; other read errors bubble up (as in FileTail).
  */
 export function scanBackward(
   path: string,
@@ -77,41 +77,41 @@ export function scanBackward(
   const blockBytes = Math.max(1, Math.floor(opts.blockBytes ?? SCAN_BLOCK_BYTES));
   const maxBytes = Math.max(0, Math.floor(opts.maxBytes ?? SCAN_MAX_BYTES));
   const maxLineBytes = Math.max(1, Math.floor(opts.maxLineBytes ?? MAX_LINE_BYTES));
-  let fd: number;
+  let descriptor: number;
   try {
-    fd = openSync(path, 'r');
+    descriptor = openSync(path, 'r');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { lines: [], start: 0, end: 0, hitBoundary: false };
     throw err;
   }
   try {
-    const size = Math.min(Math.max(0, Math.floor(opts.size)), fstatSync(fd).size);
+    const size = Math.min(Math.max(0, Math.floor(opts.size)), fstatSync(descriptor).size);
     const floor = Math.max(0, size - maxBytes);
     const reversed: string[] = [];
-    let end = -1; // logo depois do último \n (−1 = ainda dentro da linha parcial do fim)
+    let end = -1; // right after the last \n (-1 = still inside the partial line at the end)
     let start = -1;
 
-    /** Guarda uma linha completa (de trás para frente); true = é a fronteira (para aqui). */
-    const take = (bytes: Buffer, at: number): boolean => {
+    /** Keeps a complete line (scanning backwards); true = it is the boundary (stop here). */
+    const take = (bytes: Buffer, startByte: number): boolean => {
       const line = bytes.toString('utf8').replace(/\r$/, '');
       if (!line.trim()) return false;
       reversed.push(line);
-      start = at;
+      start = startByte;
       return isBoundary(line);
     };
-    /** Pedaços (em ordem) de uma linha que começou antes do bloco atual; ela termina num \n já lido. */
+    /** Pieces (in order) of a line that started before the current block; it ends at a \n already read. */
     let carry: Buffer[] = [];
     let carryBytes = 0;
-    /** A linha em curso passou de maxLineBytes: os pedaços dela não são guardados, e ela é pulada. */
+    /** The current line went over maxLineBytes: its pieces are not kept, and it is skipped. */
     let tooLong = false;
     let skipped = false;
     const result = (hitBoundary: boolean) => {
       if (skipped) warnOversizedLine(path);
-      const e = end < 0 ? floor : end;
-      return { lines: reversed.reverse(), start: start < 0 ? e : start, end: e, hitBoundary };
+      const endByte = end < 0 ? floor : end;
+      return { lines: reversed.reverse(), start: start < 0 ? endByte : start, end: endByte, hitBoundary };
     };
-    /** Começo de uma linha encontrado (`piece` + os pedaços guardados): guarda e confere a fronteira, ou pula. */
-    const finish = (piece: Buffer, at: number): boolean => {
+    /** Start of a line found (`piece` + the pieces kept): keeps it and checks the boundary, or skips it. */
+    const finish = (piece: Buffer, startByte: number): boolean => {
       const long = tooLong || piece.length + carryBytes > maxLineBytes;
       const bytes = long ? undefined : carry.length ? Buffer.concat([piece, ...carry]) : piece;
       carry = [];
@@ -121,9 +121,9 @@ export function scanBackward(
         skipped = true;
         return false;
       }
-      return take(bytes, at);
+      return take(bytes, startByte);
     };
-    /** Pedaço do começo do bloco, de uma linha que começou antes dele. */
+    /** Piece from the start of the block, of a line that started before it. */
     const keep = (head: Buffer): void => {
       carryBytes += head.length;
       if (tooLong || carryBytes > maxLineBytes) {
@@ -134,35 +134,35 @@ export function scanBackward(
     let pos = size;
     while (pos > floor) {
       const from = Math.max(floor, pos - blockBytes);
-      const block = readAt(fd, from, pos - from);
-      if (block.length < pos - from) break; // o arquivo encolheu durante a leitura
+      const block = readAt(descriptor, from, pos - from);
+      if (block.length < pos - from) break; // the file shrank during the read
       let lineEnd = block.length;
       if (end < 0) {
-        const nl = block.lastIndexOf(NL);
-        if (nl === -1) {
-          pos = from; // tudo aqui ainda é a linha parcial do fim: descarta
+        const newline = block.lastIndexOf(NEWLINE);
+        if (newline === -1) {
+          pos = from; // everything here is still the partial line at the end: discard
           continue;
         }
-        end = from + nl + 1;
-        lineEnd = nl;
+        end = from + newline + 1;
+        lineEnd = newline;
       }
       while (lineEnd > 0) {
-        const nl = block.lastIndexOf(NL, lineEnd - 1);
-        if (nl === -1) break;
-        if (finish(block.subarray(nl + 1, lineEnd), from + nl + 1)) return result(true);
-        lineEnd = nl;
+        const newline = block.lastIndexOf(NEWLINE, lineEnd - 1);
+        if (newline === -1) break;
+        if (finish(block.subarray(newline + 1, lineEnd), from + newline + 1)) return result(true);
+        lineEnd = newline;
       }
       const head = block.subarray(0, lineEnd);
-      // A linha começa no bloco se ele é o começo do arquivo, ou se é o teto e o byte anterior a ele é um \n.
-      if (from === 0 || (from === floor && readAt(fd, from - 1, 1)[0] === NL)) {
+      // The line starts in the block if it is the start of the file, or if it is the ceiling and the byte before it is a \n.
+      if (from === 0 || (from === floor && readAt(descriptor, from - 1, 1)[0] === NEWLINE)) {
         if (finish(head, from)) return result(true);
       } else {
-        keep(head); // no teto, sem \n antes: a linha começou além dele e fica de fora
+        keep(head); // at the ceiling, with no \n before: the line started beyond it and is left out
       }
       pos = from;
     }
     return result(false);
   } finally {
-    closeSync(fd);
+    closeSync(descriptor);
   }
 }

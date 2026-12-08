@@ -1,15 +1,15 @@
-// Contas do Codex: uma pasta CODEX_HOME por conta (~/.codex, ~/.codex-trabalho...). Node puro e sem dependências
-// do servidor: também é importado por scripts/docker-up.ts (via tsx) no host.
+// Codex accounts: one CODEX_HOME folder per account (~/.codex, ~/.codex-trabalho...). Pure Node, without server
+// dependencies: it is also imported by scripts/docker-up.ts (via tsx) on the host.
 //
-// Descoberta: CREW_CODEX_DIRS (lista separada por vírgula) substitui tudo; senão CODEX_HOME e `$HOME/.codex*`
-// que tenham cara de pasta do Codex (isCodexHome). Letra da conta: o alias de shell `alias x='CODEX_HOME=... codex'`
-// (sem CODEX_HOME = a pasta padrão); sem alias, uma letra derivada que não colide com as do Claude Code. Cor: da
-// paleta das contas, sem repetir as do Claude Code. Nome: "Codex" (ou "Codex X" com mais de uma conta). O plano
-// vem depois, dos arquivos de sessão (rate_limits.plan_type).
+// Discovery: CREW_CODEX_DIRS (comma-separated list) replaces everything; otherwise CODEX_HOME and `$HOME/.codex*` that
+// look like a Codex folder (isCodexHome). Account letter: the shell alias `alias x='CODEX_HOME=... codex'` (without
+// CODEX_HOME = the default folder); without an alias, a derived letter that does not collide with Claude Code's. Color:
+// from the accounts' palette, without repeating Claude Code's. Name: "Codex" (or "Codex X" with more than one account).
+// The plan comes later, from the session files (rate_limits.plan_type).
 //
-// Privacidade: NUNCA lê `auth.json` nem `config.toml` (só confere se existem, em isCodexHome); dos arquivos de shell,
-// só as linhas `alias X='... codex ...'`. No Docker o host manda tudo pronto em CREW_ACCOUNTS (`provider:
-// 'codex'`, com o `configDir` do host: é nele que o `codex queue` roda).
+// Privacy: it NEVER reads `auth.json` or `config.toml` (it only checks that they exist, in isCodexHome); from the shell
+// files, only the `alias X='... codex ...'` lines. In Docker the host sends everything ready in CREW_ACCOUNTS
+// (`provider: 'codex'`, with the host's `configDir`: that is where `codex queue` runs).
 import { readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -25,39 +25,39 @@ import {
   type DetectedAccount,
 } from '../../accounts/detect.module';
 
-function splitList(v: string | undefined): string[] {
-  return (v ?? '')
+function splitList(value: string | undefined): string[] {
+  return (value ?? '')
     .split(',')
-    .map((s) => s.trim())
+    .map((item) => item.trim())
     .filter(Boolean);
 }
 
-function isDir(p: string): boolean {
+function isDir(dirPath: string): boolean {
   try {
-    return statSync(p).isDirectory();
+    return statSync(dirPath).isDirectory();
   } catch {
     return false;
   }
 }
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-/** Pasta padrão do Codex: CODEX_HOME ou $HOME/.codex. */
+/** Default Codex folder: CODEX_HOME or $HOME/.codex. */
 export function defaultCodexHome(env: NodeJS.ProcessEnv, home: string): string {
   const raw = env.CODEX_HOME?.trim();
   return raw ? expandHome(raw, home) : join(home, '.codex');
 }
 
 /**
- * Pastas do Codex observadas. CREW_CODEX_DIRS (lista separada por vírgula) substitui a detecção e vale como
- * veio (só precisa existir: uma conta recém-criada ainda não tem sessões). Senão: CODEX_HOME e `$HOME/.codex*` que
- * passem em isCodexHome. Ordem estável: a padrão primeiro, depois alfabética.
+ * Codex folders observed. CREW_CODEX_DIRS (comma-separated list) replaces the detection and counts as given (it only
+ * has to exist: a newly created account has no sessions yet). Otherwise: CODEX_HOME and `$HOME/.codex*` that pass
+ * isCodexHome. Stable order: the default one first, then alphabetical.
  */
 export function discoverCodexDirs(env: NodeJS.ProcessEnv = process.env, home: string = env.HOME || homedir()): string[] {
   const override = splitList(env.CREW_CODEX_DIRS);
-  if (override.length) return [...new Set(override.map((p) => expandHome(p, home)))].filter(isDir);
+  if (override.length) return [...new Set(override.map((entry) => expandHome(entry, home)))].filter(isDir);
   const found: string[] = [];
   const main = defaultCodexHome(env, home);
   if (isCodexHome(main)) found.push(main);
@@ -65,28 +65,32 @@ export function discoverCodexDirs(env: NodeJS.ProcessEnv = process.env, home: st
     for (const ent of readdirSync(home, { withFileTypes: true })) {
       if (!ent.name.startsWith('.codex')) continue;
       if (!ent.isDirectory() && !ent.isSymbolicLink()) continue;
-      const p = join(home, ent.name);
-      if (isCodexHome(p)) found.push(p);
+      const dirPath = join(home, ent.name);
+      if (isCodexHome(dirPath)) found.push(dirPath);
     }
   } catch {
-    // $HOME ilegível (ex.: container sem home)
+    // $HOME unreadable (e.g. a container without a home)
   }
-  const dirs = [...new Set(found.map((p) => expandHome(p, home)))];
-  dirs.sort((a, b) => (a === main ? 0 : 1) - (b === main ? 0 : 1) || a.localeCompare(b));
+  const dirs = [...new Set(found.map((entry) => expandHome(entry, home)))];
+  dirs.sort((left, right) => (left === main ? 0 : 1) - (right === main ? 0 : 1) || left.localeCompare(right));
   return dirs;
 }
 
-/** Overrides das contas do Codex em CREW_ACCOUNTS (vindos do host, no Docker). */
+/** Codex account overrides from CREW_ACCOUNTS (sent by the host, in Docker). */
 export function codexOverrides(raw: string | undefined): AccountOverride[] {
-  return parseAccountOverrides(raw).filter((o) => o.provider === 'codex');
+  return parseAccountOverrides(raw).filter((override) => override.provider === 'codex');
 }
 
 function matchOverride(overrides: AccountOverride[], id: string, dir: string, home: string): AccountOverride | undefined {
-  const norm = (p: unknown) => (typeof p === 'string' && p.trim() ? expandHome(p, home) : undefined);
-  return overrides.find((o) => norm(o.mountDir) === dir) ?? overrides.find((o) => norm(o.configDir) === dir) ?? overrides.find((o) => o.id === id);
+  const norm = (value: unknown) => (typeof value === 'string' && value.trim() ? expandHome(value, home) : undefined);
+  return (
+    overrides.find((override) => norm(override.mountDir) === dir) ??
+    overrides.find((override) => norm(override.configDir) === dir) ??
+    overrides.find((override) => override.id === id)
+  );
 }
 
-/** Letras candidatas de uma conta sem alias: a inicial do sufixo (".codex-trabalho" → T), X, Y, Z... e o alfabeto. */
+/** Candidate letters of an account without an alias: the initial of the suffix (".codex-trabalho" → T), X, Y, Z... and then the alphabet. */
 function letterCandidates(dir: string): string[] {
   const suffix = /^\.?codex[-_.]+([A-Za-z])/i.exec(basename(dir))?.[1]?.toUpperCase();
   const out = suffix ? [suffix] : [];
@@ -95,17 +99,18 @@ function letterCandidates(dir: string): string[] {
   return out;
 }
 
+/** Options for detectCodexAccounts: home and env overrides, and what Claude Code's accounts already took. */
 export interface CodexDetectOptions {
   home?: string;
   env?: NodeJS.ProcessEnv;
-  /** Letras e cores já usadas pelas contas do Claude Code (não se repetem). */
+  /** Letters and colors already used by the Claude Code accounts (not repeated). */
   taken?: { shorts?: Iterable<string>; colors?: Iterable<string> };
 }
 
 /**
- * Uma conta por pasta do Codex, NA MESMA ORDEM de `dirs`. `configDir` é o caminho para exibição e para o `codex
- * queue` (no Docker, o do host, vindo de CREW_ACCOUNTS). Sem e-mail (não sai sem ler credenciais) e sem plano
- * (vem dos arquivos de sessão).
+ * One account per Codex folder, IN THE SAME ORDER as `dirs`. `configDir` is the path for display and for the `codex
+ * queue` (in Docker, the host's one, from CREW_ACCOUNTS). No e-mail (it does not come out without reading credentials)
+ * and no plan (it comes from the session files).
  */
 export function detectCodexAccounts(dirs: string[], opts: CodexDetectOptions = {}): DetectedAccount[] {
   const env = opts.env ?? process.env;
@@ -113,33 +118,33 @@ export function detectCodexAccounts(dirs: string[], opts: CodexDetectOptions = {
   const overrides = codexOverrides(env.CREW_ACCOUNTS);
   const shortcuts = shortcutsByDir(readShellAliases(home, 'codex'), home, defaultCodexHome(env, home));
   const ids = accountIds(dirs);
-  const usedShorts = new Set([...(opts.taken?.shorts ?? [])].map((s) => s.toUpperCase()));
+  const usedShorts = new Set([...(opts.taken?.shorts ?? [])].map((letter) => letter.toUpperCase()));
   const usedColors = new Set(opts.taken?.colors ?? []);
 
   const partial = dirs.map((dir, i) => {
-    const ov = matchOverride(overrides, ids[i], resolve(dir), home);
-    const short = str(ov?.short)?.slice(0, 3) ?? shortcuts.get(resolve(dir));
-    return { dir, id: str(ov?.id) ?? ids[i], ov, short: short && !usedShorts.has(short.toUpperCase()) ? short : undefined };
+    const override = matchOverride(overrides, ids[i], resolve(dir), home);
+    const short = str(override?.short)?.slice(0, 3) ?? shortcuts.get(resolve(dir));
+    return { dir, id: str(override?.id) ?? ids[i], override, short: short && !usedShorts.has(short.toUpperCase()) ? short : undefined };
   });
-  for (const p of partial) if (p.short) usedShorts.add(p.short.toUpperCase());
+  for (const entry of partial) if (entry.short) usedShorts.add(entry.short.toUpperCase());
 
-  return partial.map((p) => {
-    const short = p.short ?? letterCandidates(p.dir).find((l) => !usedShorts.has(l)) ?? '?';
+  return partial.map((entry) => {
+    const short = entry.short ?? letterCandidates(entry.dir).find((letter) => !usedShorts.has(letter)) ?? '?';
     usedShorts.add(short.toUpperCase());
-    let color = str(p.ov?.color);
+    let color = str(entry.override?.color);
     if (!color) {
-      color = ACCOUNT_COLORS.find((c) => !usedColors.has(c)) ?? ACCOUNT_COLORS[usedColors.size % ACCOUNT_COLORS.length];
+      color = ACCOUNT_COLORS.find((candidate) => !usedColors.has(candidate)) ?? ACCOUNT_COLORS[usedColors.size % ACCOUNT_COLORS.length];
       usedColors.add(color);
     }
     const acc: DetectedAccount = {
-      id: p.id,
+      id: entry.id,
       provider: 'codex',
-      configDir: str(p.ov?.configDir) ?? p.dir,
+      configDir: str(entry.override?.configDir) ?? entry.dir,
       short,
-      name: str(p.ov?.name) ?? (dirs.length > 1 ? `Codex ${short}` : 'Codex'),
+      name: str(entry.override?.name) ?? (dirs.length > 1 ? `Codex ${short}` : 'Codex'),
       color,
     };
-    const plan = str(p.ov?.plan);
+    const plan = str(entry.override?.plan);
     if (plan) acc.plan = plan;
     return acc;
   });
@@ -160,15 +165,15 @@ const PLAN_NAMES: Record<string, string> = {
   edu_pro: 'Edu Pro',
 };
 
-/** `rate_limits.plan_type` do Codex ("plus", "pro", "self_serve_business_usage_based"...) para exibir. */
+/** Codex's `rate_limits.plan_type` ("plus", "pro", "self_serve_business_usage_based"...) made readable for display. */
 export function codexPlanLabel(raw: unknown): string | undefined {
-  const v = str(raw)?.toLowerCase();
-  if (!v || v === 'unknown') return undefined;
-  if (PLAN_NAMES[v]) return PLAN_NAMES[v];
-  return v
+  const value = str(raw)?.toLowerCase();
+  if (!value || value === 'unknown') return undefined;
+  if (PLAN_NAMES[value]) return PLAN_NAMES[value];
+  return value
     .split(/[_\s]+/)
     .filter(Boolean)
-    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .map((word) => word[0].toUpperCase() + word.slice(1))
     .join(' ')
     .slice(0, 40);
 }

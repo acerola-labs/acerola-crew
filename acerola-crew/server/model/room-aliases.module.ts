@@ -2,13 +2,15 @@
 // (model/rooms.ts roomDisplayNames); `defaults` gives fixed names to known folders (the assets folder shows as "Arquiteto").
 import { errMsg, log } from '../log.module';
 
+/** Longest room name accepted, in characters. */
 export const ROOM_NAME_MAX = 40;
 
 /** Comparable key of a path (forward slashes, no trailing slash, case-insensitive). */
-export function pathKey(p: string): string {
-  return p.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+export function pathKey(path: string): string {
+  return path.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 }
 
+/** Persistence contract for the room names: loads every alias and stores or removes one. */
 export interface RoomAliasStorage {
   /** Every alias, by `pathKey`. */
   load(): Promise<Map<string, string>>;
@@ -34,10 +36,12 @@ export class MemoryRoomAliasStorage implements RoomAliasStorage {
 export function parseAliasesFile(text: string): Map<string, string> {
   const out = new Map<string, string>();
   const j = JSON.parse(text) as { aliases?: Record<string, unknown> };
-  for (const [k, v] of Object.entries(j.aliases ?? {})) if (typeof v === 'string' && v.trim()) out.set(pathKey(k), v.trim().slice(0, ROOM_NAME_MAX));
+  for (const [k, value] of Object.entries(j.aliases ?? {}))
+    if (typeof value === 'string' && value.trim()) out.set(pathKey(k), value.trim().slice(0, ROOM_NAME_MAX));
   return out;
 }
 
+/** Room names per folder: user aliases first, then the fixed defaults, written through the optional storage. */
 export class RoomAliases {
   private aliases = new Map<string, string>();
   private readonly defaults = new Map<string, string>();
@@ -73,7 +77,10 @@ export class RoomAliases {
     else this.aliases.delete(k);
     const storage = this.storage;
     // One write at a time, in the order the user made them.
-    if (storage) this.queue = this.queue.then(() => storage.save(path, clean || null)).catch((err) => log.warn(`could not save the room name (${errMsg(err)}).`));
+    if (storage)
+      this.queue = this.queue
+        .then(() => storage.save(path, clean || null))
+        .catch((err) => log.warn(`could not save the room name (${errMsg(err)}).`));
     return this.get(path);
   }
 

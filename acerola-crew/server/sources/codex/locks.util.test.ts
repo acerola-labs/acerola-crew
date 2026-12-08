@@ -380,7 +380,7 @@ describe('sondagem das travas do Codex', () => {
     expect(src).not.toMatch(WRITE_FLAG);
     expect(src).not.toMatch(OTHER_OPEN);
     expect(src.match(/openSync\(/g)).toHaveLength(2); // a declaração em ProbeFs e a única chamada, com 'r'
-    expect(src).toMatch(/fs\.openSync\(lockPath, 'r'\)/);
+    expect(src).toMatch(/\bfileSystem\.openSync\(lockPath, 'r'\)/);
   });
 
   it('o guarda acima pega as formas que passariam caladas', () => {

@@ -1,24 +1,30 @@
-// Cliente WebSocket mínimo (RFC 6455), sem dependências, sobre um par de streams: o stdin/stdout do
-// `codex app-server proxy`, que repassa bytes ao socket AF_UNIX do daemon do Codex (o Node no Windows não
-// abre AF_UNIX). Só o que o app-server usa: handshake `GET /rpc` (espera o 101 antes de qualquer frame),
-// frames de texto mascarados (cliente), mensagens fragmentadas, ping → pong e close.
+// Minimal WebSocket client (RFC 6455), with no dependencies, over a pair of streams: the stdin/stdout of the
+// `codex app-server proxy`, which passes bytes to the AF_UNIX socket of the Codex daemon (Node on Windows does not open
+// AF_UNIX). Only what the app-server uses: `GET /rpc` handshake (waits for the 101 before any frame), masked text frames
+// (client), fragmented messages, ping → pong and close.
 import { createHash, randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { tr } from '../../../../shared/i18n.module';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+/** WebSocket opcode of a continuation frame. */
 export const OP_CONTINUATION = 0x0;
+/** WebSocket opcode of a text frame. */
 export const OP_TEXT = 0x1;
+/** WebSocket opcode of a binary frame. */
 export const OP_BINARY = 0x2;
+/** WebSocket opcode of a close frame. */
 export const OP_CLOSE = 0x8;
+/** WebSocket opcode of a ping frame. */
 export const OP_PING = 0x9;
+/** WebSocket opcode of a pong frame. */
 export const OP_PONG = 0xa;
-/** Maior frame (e maior mensagem remontada) aceito: o app-server anuncia 16 MiB sem fragmentar. */
+/** Largest frame (and largest reassembled message) accepted: the app-server announces 16 MiB without fragmenting. */
 export const MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
-/** Resposta do handshake maior que isto não é um app-server. */
+/** A handshake response larger than this is not an app-server. */
 const MAX_HANDSHAKE_BYTES = 16 * 1024;
 
-/** Um frame pronto para escrever. Cliente → servidor: `mask` (padrão true); `fin` padrão true. */
+/** A frame ready to write. Client → server: `mask` (default true); `fin` defaults to true. */
 export function encodeFrame(opcode: number, payload: Buffer, opts: { mask?: boolean; fin?: boolean } = {}): Buffer {
   const mask = opts.mask ?? true;
   const fin = opts.fin ?? true;
@@ -46,13 +52,14 @@ export function encodeFrame(opcode: number, payload: Buffer, opts: { mask?: bool
   return out;
 }
 
+/** A decoded WebSocket frame. */
 export interface WsFrame {
   fin: boolean;
   opcode: number;
   payload: Buffer;
 }
 
-/** Junta os pedaços do fluxo e devolve os frames completos (desmascarados). Frame grande demais: lança. */
+/** Joins the chunks of the stream and returns the complete frames (unmasked). A frame that is too large throws. */
 export class FrameDecoder {
   private buf: Buffer = Buffer.alloc(0);
 
@@ -62,18 +69,18 @@ export class FrameDecoder {
     this.buf = this.buf.length ? Buffer.concat([this.buf, chunk]) : chunk;
     const out: WsFrame[] = [];
     for (;;) {
-      const b = this.buf;
-      if (b.length < 2) break;
-      const masked = (b[1] & 0x80) !== 0;
-      let len = b[1] & 0x7f;
+      const bytes = this.buf;
+      if (bytes.length < 2) break;
+      const masked = (bytes[1] & 0x80) !== 0;
+      let len = bytes[1] & 0x7f;
       let off = 2;
       if (len === 126) {
-        if (b.length < 4) break;
-        len = b.readUInt16BE(2);
+        if (bytes.length < 4) break;
+        len = bytes.readUInt16BE(2);
         off = 4;
       } else if (len === 127) {
-        if (b.length < 10) break;
-        const big = b.readBigUInt64BE(2);
+        if (bytes.length < 10) break;
+        const big = bytes.readBigUInt64BE(2);
         if (big > BigInt(this.maxBytes)) throw new Error(tr('frame WebSocket grande demais ({0} bytes)', [big]));
         len = Number(big);
         off = 10;
@@ -81,17 +88,17 @@ export class FrameDecoder {
       if (len > this.maxBytes) throw new Error(tr('frame WebSocket grande demais ({0} bytes)', [len]));
       const keyAt = off;
       if (masked) off += 4;
-      if (b.length < off + len) break;
-      const payload = Buffer.from(b.subarray(off, off + len));
-      if (masked) for (let i = 0; i < len; i++) payload[i] ^= b[keyAt + (i & 3)];
-      out.push({ fin: (b[0] & 0x80) !== 0, opcode: b[0] & 0x0f, payload });
-      this.buf = b.subarray(off + len);
+      if (bytes.length < off + len) break;
+      const payload = Buffer.from(bytes.subarray(off, off + len));
+      if (masked) for (let i = 0; i < len; i++) payload[i] ^= bytes[keyAt + (i & 3)];
+      out.push({ fin: (bytes[0] & 0x80) !== 0, opcode: bytes[0] & 0x0f, payload });
+      this.buf = bytes.subarray(off + len);
     }
     return out;
   }
 }
 
-/** Pedido de upgrade (sem Origin: o app-server recusa pedidos com Origin, que vêm de navegadores). */
+/** Upgrade request (without Origin: the app-server refuses requests with an Origin, which come from browsers). */
 export function handshakeRequest(key: string, opts: { path?: string; host?: string } = {}): string {
   return [
     `GET ${opts.path ?? '/rpc'} HTTP/1.1`,
@@ -105,12 +112,12 @@ export function handshakeRequest(key: string, opts: { path?: string; host?: stri
   ].join('\r\n');
 }
 
-/** Sec-WebSocket-Accept esperado para a chave do pedido. */
+/** The expected Sec-WebSocket-Accept for the request's key. */
 export function acceptKey(key: string): string {
   return createHash('sha1').update(`${key}${GUID}`).digest('base64');
 }
 
-/** Motivo da recusa do handshake (texto até o \r\n\r\n), ou undefined se for um 101 válido. */
+/** Reason for refusing the handshake (the text up to \r\n\r\n), or undefined if it is a valid 101. */
 function handshakeError(text: string, key: string): string | undefined {
   const [status = '', ...lines] = text.split('\r\n');
   if (!/^HTTP\/1\.1 101\b/.test(status)) return tr('handshake recusado: {0}', [status.slice(0, 120)]);
@@ -124,9 +131,9 @@ function handshakeError(text: string, key: string): string | undefined {
 }
 
 /**
- * Conexão WebSocket de cliente sobre `input` (bytes do servidor) e `output` (bytes para o servidor).
- * Eventos: 'open', 'message'(text), 'close'(reason) — uma vez só — e 'error'(err), só se houver ouvinte
- * (o erro também fecha a conexão). `send` antes do 'open' fica na fila.
+ * Client WebSocket connection over `input` (bytes from the server) and `output` (bytes to the server).
+ * Events: 'open', 'message'(text), 'close'(reason) — only once — and 'error'(err), only if there is a listener
+ * (the error also closes the connection). `send` before 'open' is queued.
  */
 export class WsConnection extends EventEmitter {
   private state: 'connecting' | 'open' | 'closed' = 'connecting';
@@ -150,8 +157,8 @@ export class WsConnection extends EventEmitter {
     input.on('end', this.onEnd);
     input.on('error', this.onStreamError);
     output.on('error', this.onStreamError);
-    // No próximo tick: quem criou a conexão ainda vai pôr os ouvintes ('open', 'close'...), e um par de
-    // streams em memória pode responder o 101 na mesma pilha.
+    // On the next tick: whoever created the connection is still going to add the listeners ('open', 'close'...), and a pair
+    // of in-memory streams may answer the 101 on the same stack.
     const request = handshakeRequest(this.key, { path: opts.path });
     process.nextTick(() => {
       if (this.state === 'connecting') this.write(request);
@@ -200,7 +207,7 @@ export class WsConnection extends EventEmitter {
       this.queue = [];
       for (const text of queued) this.sendFrame(OP_TEXT, Buffer.from(text, 'utf8'));
       this.emit('open');
-      // O primeiro frame pode ter vindo no mesmo pedaço do 101.
+      // The first frame may have come in the same chunk as the 101.
       if (!data.length) return;
     }
     let frames: WsFrame[];
@@ -209,9 +216,9 @@ export class WsConnection extends EventEmitter {
     } catch (err) {
       return this.fail(err as Error);
     }
-    for (const f of frames) {
+    for (const frame of frames) {
       if (this.state !== 'open') return;
-      this.onFrame(f);
+      this.onFrame(frame);
     }
   };
 
@@ -219,38 +226,38 @@ export class WsConnection extends EventEmitter {
 
   private onStreamError = (err: Error): void => this.fail(err);
 
-  private onFrame(f: WsFrame): void {
-    switch (f.opcode) {
+  private onFrame(frame: WsFrame): void {
+    switch (frame.opcode) {
       case OP_PING:
-        this.sendFrame(OP_PONG, f.payload);
+        this.sendFrame(OP_PONG, frame.payload);
         return;
       case OP_PONG:
         return;
       case OP_CLOSE: {
-        const code = f.payload.length >= 2 ? f.payload.readUInt16BE(0) : 1005;
-        const why = f.payload.subarray(2).toString('utf8');
-        if (!this.closeSent) this.sendFrame(OP_CLOSE, f.payload.subarray(0, 2));
+        const code = frame.payload.length >= 2 ? frame.payload.readUInt16BE(0) : 1005;
+        const why = frame.payload.subarray(2).toString('utf8');
+        if (!this.closeSent) this.sendFrame(OP_CLOSE, frame.payload.subarray(0, 2));
         this.finish(why ? tr('o app-server fechou a conexão ({0}: {1})', [code, why]) : tr('o app-server fechou a conexão ({0})', [code]));
         return;
       }
       case OP_TEXT:
       case OP_BINARY:
         if (this.fragmented) return this.fail(new Error(tr('frame de dados no meio de uma mensagem fragmentada')));
-        if (f.fin) {
-          if (f.opcode === OP_TEXT) this.emit('message', f.payload.toString('utf8'));
+        if (frame.fin) {
+          if (frame.opcode === OP_TEXT) this.emit('message', frame.payload.toString('utf8'));
           return;
         }
         this.fragmented = true;
-        this.partsText = f.opcode === OP_TEXT;
-        this.parts = [f.payload];
-        this.partsBytes = f.payload.length;
+        this.partsText = frame.opcode === OP_TEXT;
+        this.parts = [frame.payload];
+        this.partsBytes = frame.payload.length;
         return;
       case OP_CONTINUATION: {
         if (!this.fragmented) return this.fail(new Error(tr('continuação sem mensagem começada')));
-        this.partsBytes += f.payload.length;
+        this.partsBytes += frame.payload.length;
         if (this.partsBytes > MAX_MESSAGE_BYTES) return this.fail(new Error(tr('mensagem WebSocket grande demais')));
-        this.parts.push(f.payload);
-        if (!f.fin) return;
+        this.parts.push(frame.payload);
+        if (!frame.fin) return;
         const msg = Buffer.concat(this.parts);
         this.parts = [];
         this.fragmented = false;
@@ -258,7 +265,7 @@ export class WsConnection extends EventEmitter {
         return;
       }
       default:
-        this.fail(new Error(tr('opcode WebSocket desconhecido ({0})', [f.opcode])));
+        this.fail(new Error(tr('opcode WebSocket desconhecido ({0})', [frame.opcode])));
     }
   }
 

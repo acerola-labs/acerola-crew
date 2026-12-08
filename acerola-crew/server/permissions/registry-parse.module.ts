@@ -1,161 +1,191 @@
-// Funções puras do registro de pedidos de permissão (registry.ts): a validação do JSON do hook (parseHookInput) e da
-// decisão da página (parseDecision, parseAnswers), as sugestões "sempre permitir" (pickSuggestions), a conferência das
-// respostas de um AskUserQuestion contra o formato original (askFormat, fitsFormat), as regras de decisão por tipo de
-// pedido (Claude Code, Codex e canal paralelo) e o applyPermission, que o Office usa no snapshot. Nada aqui guarda
-// estado nem importa do registry.ts, que reexporta o que os outros módulos já importavam dele.
+// Pure functions of the permission request registry (registry.ts): validation of the hook JSON (parseHookInput) and of
+// the page decision (parseDecision, parseAnswers), the "always allow" suggestions (pickSuggestions), the check of
+// AskUserQuestion answers against the original format (askFormat, fitsFormat), the decision rules per request kind
+// (Claude Code, Codex and the parallel channel), and applyPermission, which Office uses on the snapshot. Nothing here
+// keeps state or imports from registry.ts, which re-exports what the other modules already imported from it.
 import { codexApprovalReason, maskSecrets, truncate } from '../../shared/activity.module';
 import { ANSWER_OTHER_MAX, ASK_TOOL } from '../../shared/answers.module';
 import { tr } from '../../shared/i18n.module';
-import type { AgentInfo, CodexDecision, PermissionAnswer, PermissionDecision, PermissionRequestInfo, PermissionSuggestionInfo } from '../../shared/types.type';
+import type {
+  AgentInfo,
+  CodexDecision,
+  PermissionAnswer,
+  PermissionDecision,
+  PermissionRequestInfo,
+  PermissionSuggestionInfo,
+} from '../../shared/types.type';
 import { networkTitlePrefix } from './codex.util';
 
-/** Tempo que o hook espera por padrão (ele manda o próprio em `timeout_ms`). */
+/** Time the hook waits by default (it sends its own in `timeout_ms`). */
 export const DEFAULT_TIMEOUT_MS = 300_000;
+/** Shortest timeout a permission request may have, in milliseconds. */
 export const MIN_TIMEOUT_MS = 5_000;
+/** Longest timeout a permission request may have (24 hours), in milliseconds. */
 export const MAX_TIMEOUT_MS = 24 * 60 * 60_000;
 
 const DESTINATIONS = new Set(['session', 'localSettings', 'projectSettings', 'userSettings']);
 const MAX_SUGGESTIONS = 4;
 const MAX_MESSAGE = 1_000;
 const RULE_MAX = 160;
-/** Respostas numa decisão `answer` (o AskUserQuestion faz até 4 perguntas). */
+/** Answers in an `answer` decision (AskUserQuestion asks up to 4 questions). */
 const MAX_ANSWERS = 4;
 
-/** Erro de validação do corpo vindo do hook (vira 400). */
+/** Validation error of the body coming from the hook (becomes a 400). */
 export class InvalidRequest extends Error {}
 
-/** Formato ORIGINAL de uma pergunta do AskUserQuestion: para conferir as respostas, que voltam por posição. */
+/** ORIGINAL format of an AskUserQuestion question: to check the answers, which come back by position. */
 export interface AskFormat {
   multiSelect: boolean;
-  /** Quantas opções o original tem (inclusive as que o Crew não mostra). */
+  /** How many options the original has (including those Crew does not show). */
   options: number;
 }
 
+/** A plain JSON object, read loosely as a record with string keys. */
 export type Rec = Record<string, unknown>;
 
-export function rec(v: unknown): Rec | undefined {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : undefined;
+/** Returns the value as a plain object record, or undefined when it is not one. */
+export function rec(value: unknown): Rec | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : undefined;
 }
 
-function shortStr(v: unknown, max: number): string | undefined {
-  return typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : undefined;
+function shortStr(value: unknown, max: number): string | undefined {
+  return typeof value === 'string' && value.trim() && value.length <= max ? value.trim() : undefined;
 }
 
-function isIndex(v: unknown): v is number {
-  return typeof v === 'number' && Number.isInteger(v) && v >= 0;
+function isIndex(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
-/** Pedido que se responde com `answer` (as perguntas do AskUserQuestion; o Codex não as manda pelo hook). */
+/** Request answered with `answer` (the AskUserQuestion questions; Codex does not send them through the hook). */
 export function isQuestion(info: { tool: string; provider?: string }): boolean {
   return info.tool === ASK_TOOL && info.provider !== 'codex';
 }
 
-/** O Codex não aceita interromper nem "sempre permitir" (o hook dele só aprova ou recusa com motivo; "nesta sessão" só no canal paralelo). */
-export function unsupportedByCodex(info: PermissionRequestInfo, d: PermissionDecision): boolean {
-  return info.provider === 'codex' && (d.interrupt === true || d.suggestion !== undefined || (d.forSession === true && info.mode !== 'parallel'));
+/** Codex does not accept interrupting or "always allow" (its hook only approves or refuses with a reason; "this session" only on the parallel channel). */
+export function unsupportedByCodex(info: PermissionRequestInfo, pageDecision: PermissionDecision): boolean {
+  return (
+    info.provider === 'codex' &&
+    (pageDecision.interrupt === true ||
+      pageDecision.suggestion !== undefined ||
+      (pageDecision.forSession === true && info.mode !== 'parallel'))
+  );
 }
 
 /**
- * Num pedido 'parallel': a decisão para o app-server (allow → accept ou, com forSession, acceptForSession; deny →
- * decline), 'terminal' (só fecha o cartão no escritório) ou por que a decisão da página não serve.
+ * For a 'parallel' request: the decision for the app-server (allow -> accept or, with forSession, acceptForSession; deny ->
+ * decline), 'terminal' (only closes the card in the office) or why the page's decision does not fit.
  */
-export function parallelChoice(info: PermissionRequestInfo, d: PermissionDecision): CodexDecision | 'terminal' | 'unsupported' | 'invalid-answer' {
-  if (d.behavior === 'terminal') return 'terminal';
-  if (d.behavior === 'answer') return 'invalid-answer';
-  if (d.interrupt === true || d.suggestion !== undefined) return 'unsupported';
-  const decision: CodexDecision = d.behavior === 'deny' ? 'decline' : d.forSession ? 'acceptForSession' : 'accept';
+export function parallelChoice(
+  info: PermissionRequestInfo,
+  pageDecision: PermissionDecision,
+): CodexDecision | 'terminal' | 'unsupported' | 'invalid-answer' {
+  if (pageDecision.behavior === 'terminal') return 'terminal';
+  if (pageDecision.behavior === 'answer') return 'invalid-answer';
+  if (pageDecision.interrupt === true || pageDecision.suggestion !== undefined) return 'unsupported';
+  const decision: CodexDecision = pageDecision.behavior === 'deny' ? 'decline' : pageDecision.forSession ? 'acceptForSession' : 'accept';
   return info.decisions?.includes(decision) ? decision : 'unsupported';
 }
 
 /**
- * A decisão não serve para o tipo de pedido: `answer` só vale para perguntas, e pergunta não se aprova sem as
- * respostas (recusar e "responder no terminal" valem para os dois).
+ * The decision does not fit the request kind: `answer` only applies to questions, and a question is not approved without the
+ * answers (refusing and "answer in the terminal" apply to both).
  */
-export function wrongKind(info: PermissionRequestInfo, d: PermissionDecision): boolean {
-  return d.behavior === 'answer' ? !isQuestion(info) || !info.questions?.length : d.behavior === 'allow' && isQuestion(info);
+export function wrongKind(info: PermissionRequestInfo, pageDecision: PermissionDecision): boolean {
+  return pageDecision.behavior === 'answer'
+    ? !isQuestion(info) || !info.questions?.length
+    : pageDecision.behavior === 'allow' && isQuestion(info);
 }
 
-/** Formato original das perguntas do AskUserQuestion, por posição. */
+/** ORIGINAL format of the AskUserQuestion questions, by position. */
 export function askFormat(raw: unknown): Array<AskFormat | undefined> {
   if (!Array.isArray(raw)) return [];
-  return raw.map((q) => {
-    const r = rec(q);
-    return r ? { multiSelect: r.multiSelect === true, options: Array.isArray(r.options) ? r.options.length : 0 } : undefined;
+  return raw.map((question) => {
+    const record = rec(question);
+    return record
+      ? { multiSelect: record.multiSelect === true, options: Array.isArray(record.options) ? record.options.length : 0 }
+      : undefined;
   });
 }
 
-/** Perguntas de verdade (com texto) no original: todas precisam aparecer no escritório para dar para responder por lá. */
+/** Real questions (with text) in the original: all of them must appear in the office for it to be answered there. */
 export function askCount(raw: unknown): number {
   if (!Array.isArray(raw)) return 0;
-  return raw.filter((q) => {
-    const text = rec(q)?.question;
+  return raw.filter((question) => {
+    const text = rec(question)?.question;
     return typeof text === 'string' && !!text.trim();
   }).length;
 }
 
-/** A resposta cabe no formato original da pergunta (posições das opções e quantas escolhas). */
-export function fitsFormat(f: AskFormat | undefined, a: PermissionAnswer): boolean {
-  if (!f) return false;
-  const options = a.options ?? [];
-  if (options.some((i) => i >= f.options)) return false;
-  return f.multiSelect || options.length + (a.other ? 1 : 0) === 1;
+/** The answer fits the question's original format (option positions and how many choices). */
+export function fitsFormat(format: AskFormat | undefined, answer: PermissionAnswer): boolean {
+  if (!format) return false;
+  const options = answer.options ?? [];
+  if (options.some((i) => i >= format.options)) return false;
+  return format.multiSelect || options.length + (answer.other ? 1 : 0) === 1;
 }
 
-/** Agente que ainda pode receber um pedido (não saiu nem concluiu). */
-export function present(a: AgentInfo | undefined): a is AgentInfo {
-  return !!a && a.status !== 'offline' && a.status !== 'done';
+/** Agent that can still receive a request (has not left or finished). */
+export function present(agent: AgentInfo | undefined): agent is AgentInfo {
+  return !!agent && agent.status !== 'offline' && agent.status !== 'done';
 }
 
-/** "Bash(npm test:*)" a partir de {toolName, ruleContent}. */
+/** "Bash(npm test:*)" from {toolName, ruleContent}. */
 function ruleText(raw: unknown): string | undefined {
-  const r = rec(raw);
-  const tool = shortStr(r?.toolName, 200);
+  const record = rec(raw);
+  const tool = shortStr(record?.toolName, 200);
   if (!tool) return undefined;
-  const content = typeof r?.ruleContent === 'string' && r.ruleContent.trim() ? r.ruleContent : undefined;
+  const content = typeof record?.ruleContent === 'string' && record.ruleContent.trim() ? record.ruleContent : undefined;
   return truncate(maskSecrets(content ? `${tool}(${content})` : tool), RULE_MAX);
 }
 
 /**
- * Sugestões "sempre permitir" que o Crew oferece: só `addRules` com `behavior: "allow"` num destino
- * conhecido. A página escolhe pela posição e o hook aplica a sugestão ORIGINAL que recebeu do Claude Code
- * (o servidor nunca inventa regras).
+ * "Always allow" suggestions that Crew offers: only `addRules` with `behavior: "allow"` to a known destination. The page picks
+ * by position and the hook applies the ORIGINAL suggestion it received from Claude Code (the server never invents rules).
  */
 export function pickSuggestions(raw: unknown): PermissionSuggestionInfo[] {
   if (!Array.isArray(raw)) return [];
   const out: PermissionSuggestionInfo[] = [];
-  raw.forEach((s, index) => {
-    const r = rec(s);
-    if (!r || r.type !== 'addRules' || r.behavior !== 'allow' || typeof r.destination !== 'string' || !DESTINATIONS.has(r.destination)) return;
-    const rules = Array.isArray(r.rules) ? r.rules.map(ruleText).filter((x): x is string => !!x) : [];
+  raw.forEach((suggestion, index) => {
+    const record = rec(suggestion);
+    if (
+      !record ||
+      record.type !== 'addRules' ||
+      record.behavior !== 'allow' ||
+      typeof record.destination !== 'string' ||
+      !DESTINATIONS.has(record.destination)
+    )
+      return;
+    const rules = Array.isArray(record.rules) ? record.rules.map(ruleText).filter((x): x is string => !!x) : [];
     if (!rules.length || out.length >= MAX_SUGGESTIONS) return;
-    out.push({ index, rules: rules.slice(0, 4), destination: r.destination });
+    out.push({ index, rules: rules.slice(0, 4), destination: record.destination });
   });
   return out;
 }
 
 /**
- * Põe o pedido pendente no agente do snapshot (cópia já clonada pelo Office). Enquanto há pedido, o agente
- * aparece como 'waiting' — inclusive o subagente em segundo plano, cujo diálogo só aparece no terminal
- * depois que o hook responde (o registro de sessões do Claude Code não diz que ele espera).
+ * Puts the pending request on the agent in the snapshot (a copy already cloned by Office). While there is a request, the agent
+ * shows as 'waiting' — including the background subagent, whose dialog only shows in the terminal after the hook answers
+ * (Claude Code's session registry does not say it is waiting).
  */
-export function applyPermission(a: AgentInfo, p: PermissionRequestInfo | undefined): AgentInfo {
-  if (!p || !present(a)) return a;
-  a.permission = p;
-  if (a.status !== 'waiting') {
-    a.status = 'waiting';
-    a.statusSince = p.createdAt;
+export function applyPermission(agent: AgentInfo, permission: PermissionRequestInfo | undefined): AgentInfo {
+  if (!permission || !present(agent)) return agent;
+  agent.permission = permission;
+  if (agent.status !== 'waiting') {
+    agent.status = 'waiting';
+    agent.statusSince = permission.createdAt;
   }
-  // Codex: o pedido (hook ou canal paralelo) é sempre uma aprovação e vale por cima da espera que a fonte tenha posto
-  // (a pergunta do request_user_input nunca passa por cima de uma aprovação pendente). Claude Code: vale o da fonte.
-  if (p.provider === 'codex') a.waitingFor = codexApprovalReason(p.tool, p.title.startsWith(networkTitlePrefix()));
-  else a.waitingFor ??= isQuestion(p) ? tr('responder uma pergunta') : tr('aprovar uma permissão');
-  return a;
+  // Codex: the request (hook or parallel channel) is always an approval and overrides the wait the source has set (the
+  // request_user_input question never overrides a pending approval). Claude Code: the source's wait wins.
+  if (permission.provider === 'codex')
+    agent.waitingFor = codexApprovalReason(permission.tool, permission.title.startsWith(networkTitlePrefix()));
+  else agent.waitingFor ??= isQuestion(permission) ? tr('responder uma pergunta') : tr('aprovar uma permissão');
+  return agent;
 }
 
 /**
- * Valida o JSON do hook (o mesmo que o Claude Code entrega no stdin, com `timeout_ms` do hook). O hook do Codex manda
- * também `provider: "codex"`, a conta (`account`, o basename do CODEX_HOME) e o caminho dela (`codexHome`); nele,
- * `agent_id` é o thread do subagente (e `session_id`, o thread raiz).
+ * Validates the hook JSON (the same that Claude Code delivers on stdin, with `timeout_ms` from the hook). The Codex hook also
+ * sends `provider: "codex"`, the account (`account`, the basename of CODEX_HOME) and its path (`codexHome`); in it, `agent_id`
+ * is the subagent's thread (and `session_id`, the root thread).
  */
 export function parseHookInput(raw: unknown): {
   provider?: 'codex';
@@ -170,69 +200,70 @@ export function parseHookInput(raw: unknown): {
   suggestions: unknown;
   timeoutMs: number;
 } {
-  const r = rec(raw);
-  const sessionId = shortStr(r?.session_id, 200);
-  const tool = shortStr(r?.tool_name, 200);
-  if (!r || !sessionId || !tool) throw new InvalidRequest(tr('esperado o JSON do hook PermissionRequest (session_id e tool_name)'));
-  const t = typeof r.timeout_ms === 'number' && Number.isFinite(r.timeout_ms) ? r.timeout_ms : DEFAULT_TIMEOUT_MS;
-  const codex = r.provider === 'codex';
+  const record = rec(raw);
+  const sessionId = shortStr(record?.session_id, 200);
+  const tool = shortStr(record?.tool_name, 200);
+  if (!record || !sessionId || !tool) throw new InvalidRequest(tr('esperado o JSON do hook PermissionRequest (session_id e tool_name)'));
+  const timeout = typeof record.timeout_ms === 'number' && Number.isFinite(record.timeout_ms) ? record.timeout_ms : DEFAULT_TIMEOUT_MS;
+  const codex = record.provider === 'codex';
   return {
-    ...(codex ? { provider: 'codex' as const, account: shortStr(r.account, 200), codexHome: shortStr(r.codexHome, 4_096) } : {}),
+    ...(codex ? { provider: 'codex' as const, account: shortStr(record.account, 200), codexHome: shortStr(record.codexHome, 4_096) } : {}),
     sessionId,
-    agentId: shortStr(r.agent_id, 200),
-    agentType: shortStr(r.agent_type, 120),
-    cwd: shortStr(r.cwd, 4_096),
+    agentId: shortStr(record.agent_id, 200),
+    agentType: shortStr(record.agent_type, 120),
+    cwd: shortStr(record.cwd, 4_096),
     tool,
-    input: rec(r.tool_input) ?? {},
-    suggestions: codex ? undefined : r.permission_suggestions,
-    timeoutMs: Math.min(MAX_TIMEOUT_MS, Math.max(MIN_TIMEOUT_MS, t)),
+    input: rec(record.tool_input) ?? {},
+    suggestions: codex ? undefined : record.permission_suggestions,
+    timeoutMs: Math.min(MAX_TIMEOUT_MS, Math.max(MIN_TIMEOUT_MS, timeout)),
   };
 }
 
 /**
- * Respostas de uma decisão `answer`: até MAX_ANSWERS, cada uma com a posição da pergunta, as posições das opções
- * (distintas; ficam em ordem crescente) e/ou o texto livre (aparado, até ANSWER_OTHER_MAX). Se batem com as
- * perguntas do pedido, quem confere é o registro (decide).
+ * Answers of an `answer` decision: up to MAX_ANSWERS, each with the question's position, the option positions (distinct; kept
+ * in ascending order) and/or the free text (trimmed, up to ANSWER_OTHER_MAX). Whether they match the request's questions is
+ * checked by the registry (it decides).
  */
 function parseAnswers(raw: unknown): PermissionAnswer[] | undefined {
   if (!Array.isArray(raw) || !raw.length || raw.length > MAX_ANSWERS) return undefined;
   const out: PermissionAnswer[] = [];
   for (const item of raw) {
-    const r = rec(item);
-    if (!r || !isIndex(r.question)) return undefined;
-    const a: PermissionAnswer = { question: r.question };
-    if (r.options !== undefined) {
-      if (!Array.isArray(r.options) || !r.options.every(isIndex) || new Set(r.options).size !== r.options.length) return undefined;
-      if (r.options.length) a.options = (r.options as number[]).slice().sort((x, y) => x - y);
+    const record = rec(item);
+    if (!record || !isIndex(record.question)) return undefined;
+    const answer: PermissionAnswer = { question: record.question };
+    if (record.options !== undefined) {
+      if (!Array.isArray(record.options) || !record.options.every(isIndex) || new Set(record.options).size !== record.options.length)
+        return undefined;
+      if (record.options.length) answer.options = (record.options as number[]).slice().sort((x, y) => x - y);
     }
-    if (r.other !== undefined) {
-      if (typeof r.other !== 'string') return undefined;
-      const other = r.other.trim();
+    if (record.other !== undefined) {
+      if (typeof record.other !== 'string') return undefined;
+      const other = record.other.trim();
       if (other.length > ANSWER_OTHER_MAX) return undefined;
-      if (other) a.other = other;
+      if (other) answer.other = other;
     }
-    out.push(a);
+    out.push(answer);
   }
   return out;
 }
 
-/** Corpo de uma decisão vinda da página. */
+/** Body of a decision coming from the page. */
 export function parseDecision(raw: unknown): PermissionDecision | undefined {
-  const r = rec(raw);
-  if (r?.behavior === 'answer') {
-    const answers = parseAnswers(r.answers);
+  const record = rec(raw);
+  if (record?.behavior === 'answer') {
+    const answers = parseAnswers(record.answers);
     return answers ? { behavior: 'answer', answers } : undefined;
   }
-  if (!r || (r.behavior !== 'allow' && r.behavior !== 'deny' && r.behavior !== 'terminal')) return undefined;
-  const d: PermissionDecision = { behavior: r.behavior };
-  if (r.behavior === 'deny') {
-    if (typeof r.message === 'string' && r.message.trim()) d.message = r.message.trim().slice(0, MAX_MESSAGE);
-    if (r.interrupt === true) d.interrupt = true;
+  if (!record || (record.behavior !== 'allow' && record.behavior !== 'deny' && record.behavior !== 'terminal')) return undefined;
+  const decision: PermissionDecision = { behavior: record.behavior };
+  if (record.behavior === 'deny') {
+    if (typeof record.message === 'string' && record.message.trim()) decision.message = record.message.trim().slice(0, MAX_MESSAGE);
+    if (record.interrupt === true) decision.interrupt = true;
   }
-  if (r.behavior === 'allow' && r.suggestion !== undefined) {
-    if (typeof r.suggestion !== 'number' || !Number.isInteger(r.suggestion) || r.suggestion < 0) return undefined;
-    d.suggestion = r.suggestion;
+  if (record.behavior === 'allow' && record.suggestion !== undefined) {
+    if (typeof record.suggestion !== 'number' || !Number.isInteger(record.suggestion) || record.suggestion < 0) return undefined;
+    decision.suggestion = record.suggestion;
   }
-  if (r.behavior === 'allow' && r.forSession === true) d.forSession = true;
-  return d;
+  if (record.behavior === 'allow' && record.forSession === true) decision.forSession = true;
+  return decision;
 }

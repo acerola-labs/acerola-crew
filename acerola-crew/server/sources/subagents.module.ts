@@ -1,18 +1,20 @@
-// Arquivos de subagentes de uma sessão:
-//   <projeto>/<sessionId>/subagents/agent-<agentId>.jsonl (+ .meta.json)
-//   <projeto>/<sessionId>/subagents/workflows/<runId>/agent-<agentId>.jsonl (+ .meta.json, journal.jsonl)
+// Subagent files of a session:
+//   <project>/<sessionId>/subagents/agent-<agentId>.jsonl (+ .meta.json)
+//   <project>/<sessionId>/subagents/workflows/<runId>/agent-<agentId>.jsonl (+ .meta.json, journal.jsonl)
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tr } from '../../shared/i18n.module';
 
+/** A subagent transcript file found on disk, with its meta file path and the workflow run that owns it. */
 export interface SubagentFile {
   agentId: string;
   path: string;
   metaPath: string;
-  /** Execução de workflow dona do subagente (pasta subagents/workflows/<runId>/). */
+  /** Workflow run that owns the subagent (folder subagents/workflows/<runId>/). */
   runId?: string;
 }
 
+/** The subagent's .meta.json: role, description, spawn info and whether it has finished. */
 export interface SubagentMeta {
   agentType?: string;
   description?: string;
@@ -20,24 +22,24 @@ export interface SubagentMeta {
   spawnDepth?: number;
   requestShape?: string;
   workflowPhase?: string;
-  /** O Claude Code grava "finished": true quando o subagente para; some quando ele é retomado (SendMessage). */
+  /** Claude Code writes "finished": true when the subagent stops; it disappears when it is resumed (SendMessage). */
   finished?: boolean;
-  /** 'in_process_teammate' = membro de equipe: fica ocioso entre as tarefas em vez de concluir. */
+  /** 'in_process_teammate' = team member: stays idle between tasks instead of concluding. */
   taskKind?: string;
 }
 
-/** Sem escrita há 5 s depois de um end_turn: concluiu. */
+/** No write for 5 s after an end_turn: concluded. */
 export const END_TURN_QUIET_MS = 5_000;
-/** Sem escrita há 120 s: concluiu (ou travou). */
+/** No write for 120 s: concluded (or stuck). */
 export const IDLE_TIMEOUT_MS = 120_000;
-/** Com uma ferramenta em andamento (ex.: comando longo), espera mais antes de desistir. */
+/** With a tool in progress (e.g. long command), waits longer before giving up. */
 export const PENDING_TOOL_TIMEOUT_MS = 600_000;
-/** No boot, só entram subagentes escritos nos últimos 90 s. */
+/** At boot, only subagents written in the last 90 s get in. */
 export const BOOT_RECENT_MS = 90_000;
 
 const AGENT_FILE = /^agent-([\w-]+)\.jsonl$/;
 
-/** Pasta de dados da sessão (irmã do transcript <sessionId>.jsonl). */
+/** Session data folder (sibling of the transcript <sessionId>.jsonl). */
 export function sessionDirOf(transcriptPath: string): string {
   return transcriptPath.replace(/\.jsonl$/, '');
 }
@@ -50,14 +52,15 @@ function listDir(dir: string): string[] {
   }
 }
 
+/** Lists the subagent transcript files of a session, including those of its workflow runs. */
 export function listSubagentFiles(sessionDir: string): SubagentFile[] {
   const out: SubagentFile[] = [];
   const base = join(sessionDir, 'subagents');
   const collect = (dir: string, runId?: string) => {
     for (const name of listDir(dir)) {
-      const m = AGENT_FILE.exec(name);
-      if (!m) continue;
-      const file: SubagentFile = { agentId: m[1], path: join(dir, name), metaPath: join(dir, `agent-${m[1]}.meta.json`) };
+      const match = AGENT_FILE.exec(name);
+      if (!match) continue;
+      const file: SubagentFile = { agentId: match[1], path: join(dir, name), metaPath: join(dir, `agent-${match[1]}.meta.json`) };
       if (runId) file.runId = runId;
       out.push(file);
     }
@@ -67,10 +70,11 @@ export function listSubagentFiles(sessionDir: string): SubagentFile[] {
   return out;
 }
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
+/** Parses the text of a subagent's .meta.json; undefined when it is not valid JSON. */
 export function parseSubagentMeta(raw: string): SubagentMeta | undefined {
   try {
     const j = JSON.parse(raw) as Record<string, unknown>;
@@ -96,6 +100,7 @@ export function parseSubagentMeta(raw: string): SubagentMeta | undefined {
   }
 }
 
+/** Reads and parses a subagent's .meta.json file; undefined when it is missing or unreadable. */
 export function readSubagentMeta(metaPath: string): SubagentMeta | undefined {
   try {
     return parseSubagentMeta(readFileSync(metaPath, 'utf8'));
@@ -104,11 +109,12 @@ export function readSubagentMeta(metaPath: string): SubagentMeta | undefined {
   }
 }
 
-/** Membro de equipe (Agent com `name` numa equipe): vive até o shutdown ou o fim da sessão. */
+/** Team member (Agent with `name` in a team): lives until shutdown or the end of the session. */
 export function isTeammate(meta: SubagentMeta | undefined): boolean {
   return meta?.taskKind === 'in_process_teammate';
 }
 
+/** One agent of a workflow run, as the run's journal describes it. */
 export interface JournalAgent {
   label?: string;
   done: boolean;
@@ -116,7 +122,7 @@ export interface JournalAgent {
 
 const JOURNAL_DONE = /^(completed?|finished|done|failed|errored|error|killed|cancell?ed|stopped|succeeded|result)$/i;
 
-/** journal.jsonl de um workflow: rótulo de cada agente e quais já terminaram. */
+/** journal.jsonl of a workflow: label of each agent and which ones have finished. */
 export function parseJournal(text: string): Map<string, JournalAgent> {
   const out = new Map<string, JournalAgent>();
   for (const line of text.split('\n')) {
@@ -139,35 +145,36 @@ export function parseJournal(text: string): Map<string, JournalAgent> {
   return out;
 }
 
-/** Tipo interno dos subagentes de workflow: não é um tipo escolhido por quem chamou. */
+/** Internal type of the workflow subagents: not a type chosen by whoever called. */
 const WORKFLOW_TYPE = 'workflow-subagent';
 
-/** Papel exibido para o subagente. */
+/** Role shown for the subagent. */
 export function subagentRole(meta: SubagentMeta | undefined, spawnType?: string): string {
-  const t = meta?.agentType ?? spawnType;
-  if (!t) return tr('Subagente');
-  if (t === WORKFLOW_TYPE) return 'Workflow';
-  return t;
+  const resolvedType = meta?.agentType ?? spawnType;
+  if (!resolvedType) return tr('Subagente');
+  if (resolvedType === WORKFLOW_TYPE) return 'Workflow';
+  return resolvedType;
 }
 
-/** Tipo escolhido por quem chamou ("code-reviewer"), ou undefined quando a chamada não indicou nenhum. */
+/** Type chosen by whoever called ("code-reviewer"), or undefined when the call did not give one. */
 export function subagentTypeOf(meta: SubagentMeta | undefined, spawnType?: string): string | undefined {
-  const t = meta?.agentType ?? spawnType;
-  return !t || t === WORKFLOW_TYPE ? undefined : t;
+  const resolvedType = meta?.agentType ?? spawnType;
+  return !resolvedType || resolvedType === WORKFLOW_TYPE ? undefined : resolvedType;
 }
 
+/** What is known about a subagent when checking whether it has gone idle. */
 export interface IdleCheck {
   now: number;
   lastWriteAt: number;
-  /** A última mensagem do subagente terminou com end_turn. */
+  /** The subagent's last message ended with end_turn. */
   ended: boolean;
-  /** Há ferramenta chamada sem resultado ainda. */
+  /** There is a tool called with no result yet. */
   pendingTool: boolean;
 }
 
-/** Conclusão por inatividade: end_turn + 5 s de silêncio, ou silêncio prolongado. */
-export function concludedByIdle(c: IdleCheck): boolean {
-  const quiet = c.now - c.lastWriteAt;
-  if (c.ended && !c.pendingTool && quiet >= END_TURN_QUIET_MS) return true;
-  return quiet >= (c.pendingTool ? PENDING_TOOL_TIMEOUT_MS : IDLE_TIMEOUT_MS);
+/** Conclusion by inactivity: end_turn + 5 s of silence, or prolonged silence. */
+export function concludedByIdle(check: IdleCheck): boolean {
+  const quiet = check.now - check.lastWriteAt;
+  if (check.ended && !check.pendingTool && quiet >= END_TURN_QUIET_MS) return true;
+  return quiet >= (check.pendingTool ? PENDING_TOOL_TIMEOUT_MS : IDLE_TIMEOUT_MS);
 }

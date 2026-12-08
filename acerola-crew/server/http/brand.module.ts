@@ -1,12 +1,12 @@
-// Marca customizada: PNGs guardados no armazenamento de arquivos (bucket S3) ou, na falta deles, em <pasta de dados>/brand/
-// substituem os do Crew sem recompilar.
+// Custom brand: PNGs kept in the file storage (S3 bucket) or, when there is none, in <data folder>/brand/ replace the Crew's
+// own without recompiling.
 //
-//   logo.png     -> ícone da barra superior e da abertura, favicons e ícones do app
-//   signage.png  -> placa da recepção (opcional; sem ele, a placa usa logo.png)
+//   logo.png     -> icon of the top bar and of the opening, favicons and app icons
+//   signage.png  -> reception sign (optional; without it, the sign uses logo.png)
 //
-// Só os nomes do mapa abaixo são atendidos; qualquer outro pedido segue para o cliente padrão. O do bucket vem da memória
-// (carregado no boot e trocado pelo PUT /api/brand/:nome) com ETag pelo hash; o da pasta é lido a cada pedido, então trocar o
-// PNG vale no próximo recarregar da página.
+// Only the names in the map below are served; any other request goes on to the default client. The bucket's one comes from
+// memory (loaded at boot and replaced by PUT /api/brand/:name) with an ETag by hash; the folder's one is read on every
+// request, so changing the PNG takes effect on the next page reload.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { isBrandName, type BrandName, type BrandStore } from '../storage/brand.module';
@@ -15,7 +15,7 @@ import { fileStat, REVALIDATE, sendFile } from './static.module';
 const LOGO = ['logo.png'];
 const SIGNAGE = ['signage.png', 'logo.png'];
 
-/** Arquivo pedido em /assets/brand/ -> arquivos da pasta de marca, em ordem de preferência. */
+/** File requested under /assets/brand/ -> files of the brand folder, in order of preference. */
 export const BRAND_FILES: Readonly<Record<string, readonly string[]>> = {
   'logo-mark.png': LOGO,
   'logo-mark@4x.png': LOGO,
@@ -31,7 +31,7 @@ export const BRAND_FILES: Readonly<Record<string, readonly string[]>> = {
 
 const PREFIX = '/assets/brand/';
 
-/** Envia um PNG que está na memória, com ETag pelo hash do conteúdo e os mesmos cabeçalhos de segurança de sendFile. */
+/** Sends a PNG held in memory, with an ETag from the content hash and the same security headers as sendFile. */
 function sendImage(req: IncomingMessage, res: ServerResponse, image: { body: Buffer; sha256: string }): void {
   const etag = `"${image.sha256}"`;
   const headers: Record<string, string | number> = {
@@ -42,7 +42,7 @@ function sendImage(req: IncomingMessage, res: ServerResponse, image: { body: Buf
     'Referrer-Policy': 'no-referrer',
   };
   const inm = req.headers['if-none-match'];
-  if (typeof inm === 'string' && inm.split(',').some((t) => t.trim() === '*' || t.trim().replace(/^W\//, '') === etag)) {
+  if (typeof inm === 'string' && inm.split(',').some((tag) => tag.trim() === '*' || tag.trim().replace(/^W\//, '') === etag)) {
     res.writeHead(304, headers);
     return void res.end();
   }
@@ -51,10 +51,13 @@ function sendImage(req: IncomingMessage, res: ServerResponse, image: { body: Buf
 }
 
 /**
- * Atende o pedido com a marca customizada, se houver (primeiro a do bucket, depois a da pasta de dados); devolve false para
- * seguir ao cliente padrão.
+ * Serves the request with the custom brand, if there is one (first the bucket's, then the data folder's); returns false to
+ * go on to the default client.
  */
-export function createBrandHandler(dataDir: string, brand?: BrandStore): (req: IncomingMessage, res: ServerResponse, pathname: string) => boolean {
+export function createBrandHandler(
+  dataDir: string,
+  brand?: BrandStore,
+): (req: IncomingMessage, res: ServerResponse, pathname: string) => boolean {
   const dir = join(dataDir, 'brand');
   return (req, res, pathname) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
@@ -68,9 +71,9 @@ export function createBrandHandler(dataDir: string, brand?: BrandStore): (req: I
         return true;
       }
       const file = join(dir, name);
-      const st = fileStat(file);
-      if (st) {
-        sendFile(req, res, file, st, REVALIDATE);
+      const stats = fileStat(file);
+      if (stats) {
+        sendFile(req, res, file, stats, REVALIDATE);
         return true;
       }
     }

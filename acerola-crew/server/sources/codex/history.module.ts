@@ -1,14 +1,14 @@
-// Histórico do terminal do Codex (o HistoryProvider 'codex', ver sources/source.ts): as conversas recentes de cada
-// conta do Codex (abertas ou já encerradas), a partir dos rollouts em sessions/AAAA/MM/DD/ e archived_sessions/.
-// Funil de cada conta, nesta ordem (o corte em `limit` vem por último, só sobre as conversas principais):
-// 1. quais arquivos abrir: pasta do dia ou UUIDv7 do nome dentro da janela, tamanho diferente do da listagem anterior
-//    (conversa antiga retomada), thread aberta no escritório, já lido antes ou, só como pista, o mtime (no Windows ele
-//    às vezes fica parado). O mtime nunca decide quem entra: só faz abrir;
-// 2. a 1ª linha (session_meta) classifica, com cache permanente: subagentes e threads internos (guardian, revisão...)
-//    ficam de fora, como os subagentes do Claude Code;
-// 3. do resto, a primeira instrução e a última atividade (`timestamp` das linhas do fim), com cache pelo TAMANHO;
-// 4. entra quem teve atividade dentro da janela; de cada thread fica o rollout de atividade mais recente.
-// Título: o nome da thread no session_index.jsonl (a última linha de cada id vence), senão a primeira instrução.
+// Codex terminal history (the 'codex' HistoryProvider, see sources/source.ts): the recent conversations of each Codex account
+// (open or already closed), from the rollouts in sessions/AAAA/MM/DD/ and archived_sessions/.
+// The funnel for each account, in this order (the cut at `limit` comes last, and only over the main conversations):
+// 1. which files to open: the day folder or the UUIDv7 in the name within the window, a size different from the previous
+//    listing (an old conversation that was resumed), a thread open in the office, already read before or, only as a hint,
+//    the mtime (on Windows it sometimes stays still). The mtime never decides who gets in: it only makes a file get opened;
+// 2. the 1st line (session_meta) classifies, with a permanent cache: subagents and internal threads (guardian, review...) stay
+//    out, like the subagents of Claude Code;
+// 3. of the rest, the first instruction and the last activity (`timestamp` of the lines at the end), with a cache keyed by SIZE;
+// 4. whoever had activity inside the window gets in; of each thread, the most recently active rollout stays.
+// Title: the thread name in session_index.jsonl (the last line of each id wins), otherwise the first instruction.
 import { closeSync, openSync, readdirSync, readSync, realpathSync, statSync, type Stats } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
@@ -23,39 +23,41 @@ import { createCodexState, isThreadId, metaFromLine, parseRolloutLine, type Code
 import { createCodexTerminalParser } from './terminal.util';
 import { tr } from '../../../shared/i18n.module';
 
-/** Começo lido de cada rollout (o session_meta costuma caber; senão lê mais, até META_MAX). */
+/** Start read from each rollout (the session_meta usually fits; otherwise it reads more, up to META_MAX). */
 const HEAD_BYTES = 64 * 1024;
 const META_MAX = 1024 * 1024;
-/** Trecho depois do session_meta onde a primeira instrução é procurada. */
+/** The stretch after the session_meta where the first instruction is searched for. */
 const PROMPT_BYTES = 128 * 1024;
 const TAIL_BYTES = 64 * 1024;
 const READ_CONCURRENCY = 8;
-/** Nomes das threads: o Codex só acrescenta linhas (a última de cada id vence). Lido do fim, até INDEX_MAX. */
+/** Thread names: Codex only appends lines (the last one for each id wins). Read from the end, up to INDEX_MAX. */
 const SESSION_INDEX = 'session_index.jsonl';
 const INDEX_MAX = 4 * 1024 * 1024;
 const TITLE_MAX = 90;
-/** Folga da janela pelo nome: a pasta do dia usa o fuso de quem gravou (e no Docker o servidor roda em UTC). */
+/** Window slack for the name: the day folder uses the time zone of whoever wrote it (and Docker's server runs in UTC). */
 const ZONE_SLACK_MS = 24 * 3600_000;
-/** sessions/AAAA/MM/DD no fim do caminho de uma pasta de rollouts. */
+/** sessions/AAAA/MM/DD at the end of a rollouts folder path. */
 const DAY_DIR = /(\d{4})[\\/](\d{2})[\\/](\d{2})$/;
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
 
+/** A Codex account as the history sees it: its id and the folder the Codex reads from. */
 export interface CodexHistoryAccount {
   id: string;
-  /** Pasta do Codex lida por este processo (no Docker, a montada). */
+  /** Codex folder read by this process (in Docker, the mounted one). */
   dir: string;
 }
 
+/** Options of CodexHistory: how to list the accounts, find the open agents and read the history. */
 export interface CodexHistoryOptions {
   accounts: () => readonly CodexHistoryAccount[];
-  /** Agente principal da sessão, se ela ainda estiver aberta no escritório. */
+  /** Main agent of the session, if it is still open in the office. */
   openAgentOf: (account: string, sessionId: string) => string | undefined;
   now?: () => number;
   maxAgeMs?: number;
   limit?: number;
 }
 
-/** O que o começo e o fim do rollout dizem sobre a conversa. */
+/** What the start and the end of the rollout say about the conversation. */
 export interface RolloutSummary {
   meta?: RolloutMeta;
   title?: string;
@@ -63,18 +65,18 @@ export interface RolloutSummary {
   lastAt?: number;
 }
 
-/** 1ª linha do rollout, já completa. `end` = byte logo depois do seu \n; ausente = linha maior que META_MAX. */
+/** First line of the rollout, already complete. `end` = the byte right after its \n; missing = a line longer than META_MAX. */
 interface RolloutHead {
   meta?: RolloutMeta;
   end?: number;
 }
 
 interface FileCache {
-  /** Tamanho na listagem anterior: mudou = conversa retomada (mesmo com a pasta velha e o mtime parado). */
+  /** Size in the previous listing: changed = resumed conversation (even with the old folder and a still mtime). */
   size: number;
-  /** Classificação pela 1ª linha: para sempre (o rollout só cresce), guardada só depois que a linha termina. */
+  /** Classification from the 1st line: forever (the rollout only grows), kept only after the line ends. */
   head?: RolloutHead;
-  /** Resumo do resto, válido enquanto o tamanho for `size` (o mtime não invalida nada). */
+  /** Summary of the rest, valid while the size is `size` (the mtime invalidates nothing). */
   summary?: { size: number; value: RolloutSummary };
 }
 
@@ -84,9 +86,9 @@ interface Candidate {
   path: string;
   dir: string;
   size: number;
-  /** Agente principal aberto no escritório com esta thread. */
+  /** Main agent open in the office with this thread. */
   agentId?: string;
-  /** Criação da thread pelo UUIDv7 do nome (reserva do horário quando as linhas não têm `timestamp`). */
+  /** Creation of the thread from the UUIDv7 in the name (reserves the time when the lines have no `timestamp`). */
   bornAt?: number;
 }
 
@@ -96,6 +98,7 @@ interface Row {
   lastAt: number;
 }
 
+/** Recent conversations of each Codex account, read from the rollout files of its folders. */
 export class CodexHistory implements HistoryProvider {
   readonly provider = 'codex' as const;
   private files = new Map<string, FileCache>();
@@ -111,7 +114,7 @@ export class CodexHistory implements HistoryProvider {
   }
 
   hasAccount(account: string): boolean {
-    return this.opts.accounts().some((a) => a.id === account);
+    return this.opts.accounts().some((acc) => acc.id === account);
   }
 
   async list(): Promise<RecentSession[]> {
@@ -120,22 +123,22 @@ export class CodexHistory implements HistoryProvider {
     const seen = new Set<string>();
     const rows: Row[] = [];
     for (const acc of accounts) rows.push(...(await this.rowsOf(acc, cutoff, seen)));
-    // Só sai do cache o arquivo que sumiu: a classificação dos subagentes fica (senão seria relida a cada listagem).
+    // Only a file that vanished leaves the cache: the subagent classification stays (otherwise it would be read again on every listing).
     for (const path of this.files.keys()) if (!seen.has(path)) this.files.delete(path);
-    for (const dir of this.indexes.keys()) if (!accounts.some((a) => a.dir === dir)) this.indexes.delete(dir);
-    const picked = rows.sort((a, b) => b.lastAt - a.lastAt).slice(0, this.limit);
+    for (const dir of this.indexes.keys()) if (!accounts.some((acc) => acc.dir === dir)) this.indexes.delete(dir);
+    const picked = rows.sort((left, right) => right.lastAt - left.lastAt).slice(0, this.limit);
     const names = new Map<string, ReadonlyMap<string, string>>();
-    for (const r of picked) if (!names.has(r.c.dir)) names.set(r.c.dir, await this.titles(r.c.dir));
-    return picked.map((r) => toSession(r, names.get(r.c.dir) ?? NO_NAMES));
+    for (const row of picked) if (!names.has(row.c.dir)) names.set(row.c.dir, await this.titles(row.c.dir));
+    return picked.map((row) => toSession(row, names.get(row.c.dir) ?? NO_NAMES));
   }
 
   /**
-   * Rollout do thread `sessionId` da conta, validado: conta conhecida, id com formato de UUID e o arquivo (com links
-   * resolvidos) dentro da pasta da conta. Um rollout só compactado (.jsonl.zst) ainda não dá para ler: 404.
+   * Rollout of the thread `sessionId` of the account, validated: a known account, an id in UUID format and the file (with its links
+   * resolved) inside the account's folder. A rollout that is only compressed (.jsonl.zst) cannot be read yet: 404.
    */
   resolve(account: string, sessionId: string): HistoryResolveResult {
     if (!isThreadId(sessionId)) return { status: 400, error: tr('id de sessão inválido') };
-    const acc = this.opts.accounts().find((a) => a.id === account);
+    const acc = this.opts.accounts().find((candidate) => candidate.id === account);
     if (!acc) return { status: 404, error: tr('conta desconhecida') };
     let root: string;
     try {
@@ -154,49 +157,52 @@ export class CodexHistory implements HistoryProvider {
         continue;
       }
       for (const name of names) {
-        const r = parseRolloutName(name);
-        if (!r || r.threadId !== id) continue;
-        if (r.compressed) {
+        const parsed = parseRolloutName(name);
+        if (!parsed || parsed.threadId !== id) continue;
+        if (parsed.compressed) {
           compressed = true;
           continue;
         }
         try {
           const real = realpathSync(join(dir, name));
-          // Um link apontando para fora da pasta da conta não serve.
+          // A link pointing outside the account's folder is not valid.
           if (!real.startsWith(root + sep)) continue;
-          const st = statSync(real);
-          if (!st.isFile()) continue;
-          // Thread revertido (mais de um rollout): vale o de última linha mais recente; o mtime só desempata.
-          const found = { path: real, mtimeMs: st.mtimeMs };
+          const stats = statSync(real);
+          if (!stats.isFile()) continue;
+          // Reverted thread (more than one rollout): the one with the most recent last line counts; the mtime only breaks ties.
+          const found = { path: real, mtimeMs: stats.mtimeMs };
           if (!best || compareRollouts(found, best) > 0) best = found;
         } catch {
-          // sumiu entre a listagem e a leitura
+          // vanished between the listing and the read
         }
       }
     }
     if (best) {
-      // O session_meta do cabeçalho vai para o parser: a janela do fim lida pelo terminal pode não ter o dele (fork: o do
-      // pai vem depois, e a história herdada só se separa pelo subagent_history_start_ordinal).
+      // The header's session_meta goes to the parser: the end window read may not have it (fork: the parent's comes later, and the
+      // inherited history only separates by subagent_history_start_ordinal).
       const meta = readHeadSync(best.path).meta;
       return { path: best.path, createParser: () => createCodexTerminalParser({ meta }) };
     }
-    return { status: 404, error: compressed ? tr('sessão compactada pelo Codex (.zst): ainda não dá para ler') : tr('sessão não encontrada') };
+    return {
+      status: 404,
+      error: compressed ? tr('sessão compactada pelo Codex (.zst): ainda não dá para ler') : tr('sessão não encontrada'),
+    };
   }
 
-  /** Conversas principais da conta com atividade na janela (uma por thread: a de atividade mais recente). */
+  /** Main conversations of the account with activity in the window (one per thread: the most recently active one). */
   private async rowsOf(acc: CodexHistoryAccount, cutoff: number, seen: Set<string>): Promise<Row[]> {
     const candidates = await this.candidates(acc, cutoff, seen);
-    const rows = await mapLimit(candidates, READ_CONCURRENCY, (c) => this.rowOf(c, cutoff));
+    const rows = await mapLimit(candidates, READ_CONCURRENCY, (candidate) => this.rowOf(candidate, cutoff));
     const best = new Map<string, Row>();
-    for (const r of rows) {
-      if (!r) continue;
-      const prev = best.get(r.c.threadId);
-      if (!prev || r.lastAt > prev.lastAt) best.set(r.c.threadId, r);
+    for (const row of rows) {
+      if (!row) continue;
+      const prev = best.get(row.c.threadId);
+      if (!prev || row.lastAt > prev.lastAt) best.set(row.c.threadId, row);
     }
     return [...best.values()];
   }
 
-  /** Rollouts que vale abrir nesta listagem (passo 1 do funil); guarda o tamanho visto de todos. */
+  /** Rollouts worth opening in this listing (step 1 of the funnel); keeps the size seen for all of them. */
   private async candidates(acc: CodexHistoryAccount, cutoff: number, seen: Set<string>): Promise<Candidate[]> {
     const out: Candidate[] = [];
     for (const dir of rolloutDirs(acc.dir)) {
@@ -208,65 +214,65 @@ export class CodexHistory implements HistoryProvider {
       }
       const dayEnd = dayEndOf(dir);
       for (const name of names) {
-        const r = parseRolloutName(name);
-        if (!r || r.compressed) continue;
+        const parsed = parseRolloutName(name);
+        if (!parsed || parsed.compressed) continue;
         const path = join(dir, name);
-        let st: Stats;
+        let stats: Stats;
         try {
-          st = await stat(path);
+          stats = await stat(path);
         } catch {
-          continue; // apagado no meio da listagem
+          continue; // deleted in the middle of the listing
         }
-        if (!st.isFile()) continue;
+        if (!stats.isFile()) continue;
         seen.add(path);
-        const changed = this.remember(path, st.size);
-        const c: Candidate = { account: acc.id, threadId: r.threadId, path, dir: acc.dir, size: st.size };
-        // Fora do try: uma falha do escritório sobe (e vai para o log do HistorySet), não some com a conversa.
-        const agentId = this.opts.openAgentOf(acc.id, r.threadId);
-        if (agentId) c.agentId = agentId;
-        const bornAt = uuidV7Time(r.threadId);
-        if (bornAt !== undefined) c.bornAt = bornAt;
+        const changed = this.remember(path, stats.size);
+        const candidate: Candidate = { account: acc.id, threadId: parsed.threadId, path, dir: acc.dir, size: stats.size };
+        // Outside the try: a failure of the office propagates (and goes to the HistorySet log); it does not swallow the conversation.
+        const agentId = this.opts.openAgentOf(acc.id, parsed.threadId);
+        if (agentId) candidate.agentId = agentId;
+        const bornAt = uuidV7Time(parsed.threadId);
+        if (bornAt !== undefined) candidate.bornAt = bornAt;
         const byName = Math.max(bornAt ?? -Infinity, dayEnd ?? -Infinity) + ZONE_SLACK_MS >= cutoff;
         const known = this.files.get(path)?.summary !== undefined;
-        // O mtime é só pista para abrir: quem decide se entra é o horário das linhas (rowOf).
-        if (agentId || changed || known || byName || st.mtimeMs >= cutoff) out.push(c);
+        // The mtime is only a hint to open: the lines' time (rowOf) decides who gets in.
+        if (agentId || changed || known || byName || stats.mtimeMs >= cutoff) out.push(candidate);
       }
     }
     return out;
   }
 
-  /** Guarda o tamanho visto; true = mudou desde a listagem anterior (encolheu = arquivo trocado: esquece o que sabia). */
+  /** Keeps the size seen; true = changed since the previous listing (shrank = file replaced: forgets what it knew). */
   private remember(path: string, size: number): boolean {
-    const f = this.files.get(path);
-    if (!f) {
+    const cached = this.files.get(path);
+    if (!cached) {
       this.files.set(path, { size });
       return false;
     }
-    if (f.size === size) return false;
-    if (size < f.size) this.files.set(path, { size });
-    else f.size = size;
+    if (cached.size === size) return false;
+    if (size < cached.size) this.files.set(path, { size });
+    else cached.size = size;
     return true;
   }
 
-  /** A conversa, se for principal e tiver atividade na janela; undefined = fica de fora. */
-  private async rowOf(c: Candidate, cutoff: number): Promise<Row | undefined> {
-    const head = await this.headOf(c);
-    // Subagentes e threads internos não são conversas suas (e saem antes do corte em `limit`).
+  /** The conversation, if it is a main one and has activity in the window; undefined = left out. */
+  private async rowOf(candidate: Candidate, cutoff: number): Promise<Row | undefined> {
+    const head = await this.headOf(candidate);
+    // Subagents and internal threads are not conversations of their own (and they leave before the cut at `limit`).
     if (!head || isSide(head.meta)) return undefined;
-    const summary = await this.summaryOf(c, head);
-    // Sem `timestamp` nas linhas: a criação (session_meta, depois o UUIDv7). Nunca o mtime.
-    const lastAt = summary.lastAt ?? summary.firstAt ?? c.bornAt;
+    const summary = await this.summaryOf(candidate, head);
+    // Without `timestamp` in the lines: the creation (session_meta, then the UUIDv7). Never the mtime.
+    const lastAt = summary.lastAt ?? summary.firstAt ?? candidate.bornAt;
     if (lastAt === undefined || lastAt < cutoff) return undefined;
-    return { c, summary, lastAt };
+    return { c: candidate, summary, lastAt };
   }
 
-  /** 1ª linha, lida uma vez por arquivo; undefined = ainda sendo gravada ou ilegível (a próxima listagem tenta de novo). */
-  private async headOf(c: Candidate): Promise<RolloutHead | undefined> {
-    const f = this.files.get(c.path);
-    if (f?.head) return f.head;
+  /** 1st line, read once per file; undefined = still being written or unreadable (the next listing tries again). */
+  private async headOf(candidate: Candidate): Promise<RolloutHead | undefined> {
+    const cached = this.files.get(candidate.path);
+    if (cached?.head) return cached.head;
     try {
-      const head = await readRolloutHead(c.path, c.size);
-      if (head && f) f.head = head;
+      const head = await readRolloutHead(candidate.path, candidate.size);
+      if (head && cached) cached.head = head;
       return head;
     } catch (err) {
       log.warnOnce(`codex-history:${errMsg(err)}`, tr('Histórico do Codex: rollout ilegível ({0}).', [errMsg(err)]));
@@ -274,31 +280,31 @@ export class CodexHistory implements HistoryProvider {
     }
   }
 
-  private async summaryOf(c: Candidate, head: RolloutHead): Promise<RolloutSummary> {
-    const f = this.files.get(c.path);
-    if (f?.summary?.size === c.size) return f.summary.value;
+  private async summaryOf(candidate: Candidate, head: RolloutHead): Promise<RolloutSummary> {
+    const cached = this.files.get(candidate.path);
+    if (cached?.summary?.size === candidate.size) return cached.summary.value;
     let value: RolloutSummary;
     try {
-      value = await readRolloutRest(c.path, c.size, head, f?.summary?.value);
+      value = await readRolloutRest(candidate.path, candidate.size, head, cached?.summary?.value);
     } catch (err) {
       log.warnOnce(`codex-history:${errMsg(err)}`, tr('Histórico do Codex: rollout ilegível ({0}).', [errMsg(err)]));
-      // A reserva vale só agora: no cache, um erro passageiro tiraria a conversa da lista até o arquivo crescer.
+      // The fallback only applies for now: in the cache, a transient error would drop the conversation from the list until the file grows.
       return head.meta ? { meta: head.meta } : {};
     }
-    if (f) f.summary = { size: c.size, value };
+    if (cached) cached.summary = { size: candidate.size, value };
     return value;
   }
 
-  /** Nomes das threads da conta (session_index.jsonl), já mascarados e cortados; relidos quando o tamanho muda. */
+  /** Thread names of the account (session_index.jsonl), already masked and cut; read again when the size changes. */
   private async titles(home: string): Promise<ReadonlyMap<string, string>> {
     const path = join(home, SESSION_INDEX);
     let size: number;
     try {
-      const st = await stat(path);
-      if (!st.isFile()) return NO_NAMES;
-      size = st.size;
+      const stats = await stat(path);
+      if (!stats.isFile()) return NO_NAMES;
+      size = stats.size;
     } catch {
-      return NO_NAMES; // sem índice (TUI sem /rename, exec): vale a primeira instrução
+      return NO_NAMES; // no index (TUI without /rename, exec): the first instruction counts
     }
     const hit = this.indexes.get(home);
     if (hit?.size === size) return hit.names;
@@ -313,80 +319,80 @@ export class CodexHistory implements HistoryProvider {
   }
 }
 
-function toSession(r: Row, names: ReadonlyMap<string, string>): RecentSession {
-  const { c, summary: s } = r;
-  const cwd = s.meta?.cwd;
+function toSession(row: Row, names: ReadonlyMap<string, string>): RecentSession {
+  const { c: candidate, summary: rollout } = row;
+  const cwd = rollout.meta?.cwd;
   const out: RecentSession = {
-    account: c.account,
+    account: candidate.account,
     provider: 'codex',
-    sessionId: c.threadId,
-    projectDir: cwd ? encodeCwd(cwd) : relative(c.dir, join(c.path, '..')) || 'sessions',
-    lastAt: r.lastAt,
-    size: c.size,
-    open: !!c.agentId,
+    sessionId: candidate.threadId,
+    projectDir: cwd ? encodeCwd(cwd) : relative(candidate.dir, join(candidate.path, '..')) || 'sessions',
+    lastAt: row.lastAt,
+    size: candidate.size,
+    open: !!candidate.agentId,
   };
   if (cwd) out.project = cwd;
-  const title = names.get(c.threadId) ?? s.title;
+  const title = names.get(candidate.threadId) ?? rollout.title;
   if (title) out.title = title;
-  if (s.firstAt !== undefined) out.firstAt = s.firstAt;
-  if (c.agentId) out.agentId = c.agentId;
+  if (rollout.firstAt !== undefined) out.firstAt = rollout.firstAt;
+  if (candidate.agentId) out.agentId = candidate.agentId;
   return out;
 }
 
-/** Subagente (spawn_agent) ou thread interno do Codex (guardian, revisão, compactação...). */
+/** Subagent (spawn_agent) or internal Codex thread (guardian, review, compaction...). */
 function isSide(meta: RolloutMeta | undefined): boolean {
   return !!meta && (meta.internal || meta.parentThreadId !== undefined);
 }
 
-/** Criação da thread pelo UUIDv7 (os 48 bits de cima são o epoch em ms); undefined se o id não é v7. */
+/** Creation of the thread from the UUIDv7 (the top 48 bits are the epoch in ms); undefined if the id is not v7. */
 function uuidV7Time(id: string): number | undefined {
   return id[14] === '7' ? parseInt(id.slice(0, 8) + id.slice(9, 13), 16) : undefined;
 }
 
-/** Fim do dia de uma pasta sessions/AAAA/MM/DD (em UTC; a folga cobre o fuso de quem gravou); undefined fora dela. */
+/** End of the day of a sessions/AAAA/MM/DD folder (in UTC; the slack covers the time zone of whoever wrote it); undefined outside one. */
 function dayEndOf(dir: string): number | undefined {
-  const m = DAY_DIR.exec(dir);
-  return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1) : undefined;
+  const match = DAY_DIR.exec(dir);
+  return match ? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1) : undefined;
 }
 
 type ReadAt = (start: number, length: number) => Promise<Buffer>;
 
-/** Abre o arquivo (de tamanho `size`) só para leitura e dá a `fn` uma leitura por trecho. */
-async function withFile<T>(path: string, size: number, fn: (read: ReadAt) => Promise<T>): Promise<T> {
-  const fh = await open(path, 'r');
+/** Opens the file (of size `size`) for reading only, and gives `callback` one read per chunk. */
+async function withFile<T>(path: string, size: number, callback: (read: ReadAt) => Promise<T>): Promise<T> {
+  const fileHandle = await open(path, 'r');
   try {
-    return await fn(async (start, length) => {
+    return await callback(async (start, length) => {
       const buf = Buffer.alloc(Math.max(0, Math.min(length, size - start)));
-      const { bytesRead } = await fh.read(buf, 0, buf.length, start);
+      const { bytesRead } = await fileHandle.read(buf, 0, buf.length, start);
       return buf.subarray(0, bytesRead);
     });
   } finally {
-    await fh.close();
+    await fileHandle.close();
   }
 }
 
-/** 1ª linha do rollout (até META_MAX); undefined = ainda sem o \n (sendo gravada). */
+/** 1st line of the rollout (up to META_MAX); undefined = the \n is still missing (still being written). */
 async function readRolloutHead(path: string, size: number): Promise<RolloutHead | undefined> {
   return withFile(path, size, async (read) => {
     let head = await read(0, HEAD_BYTES);
-    let nl = head.indexOf(0x0a);
-    // session_meta grande (instruções base, ferramentas): lê mais, até META_MAX.
-    while (nl === -1 && head.length < Math.min(size, META_MAX)) {
+    let newline = head.indexOf(0x0a);
+    // Large session_meta (base instructions, tools): reads more, up to META_MAX.
+    while (newline === -1 && head.length < Math.min(size, META_MAX)) {
       const more = await read(head.length, HEAD_BYTES * 4);
       if (!more.length) break;
       head = Buffer.concat([head, more]);
-      nl = head.indexOf(0x0a);
+      newline = head.indexOf(0x0a);
     }
-    if (nl !== -1) {
-      const meta = metaFromLine(head.toString('utf8', 0, nl));
-      return meta ? { meta, end: nl + 1 } : { end: nl + 1 };
+    if (newline !== -1) {
+      const meta = metaFromLine(head.toString('utf8', 0, newline));
+      return meta ? { meta, end: newline + 1 } : { end: newline + 1 };
     }
-    // Sem \n até META_MAX: linha grande demais (fica sem meta, como uma ilegível); antes disso, ainda sendo gravada.
+    // No \n up to META_MAX: a line too large (it has no meta, like an unreadable one); before that, it is still being written.
     return head.length >= META_MAX ? {} : undefined;
   });
 }
 
-/** O resto do rollout: primeira instrução (procurada só enquanto não foi achada; ela não muda) e horários. */
+/** The rest of the rollout: first instruction (searched for only while not found; it does not change) and times. */
 async function readRolloutRest(path: string, size: number, head: RolloutHead, prev?: RolloutSummary): Promise<RolloutSummary> {
   return withFile(path, size, async (read) => {
     const summary: RolloutSummary = {};
@@ -398,7 +404,7 @@ async function readRolloutRest(path: string, size: number, head: RolloutHead, pr
       const ctx = { idPrefix: '', now: 0, activities: false };
       const after = await read(head.end, PROMPT_BYTES);
       const lines = after.toString('utf8').split('\n');
-      if (head.end + after.length < size) lines.pop(); // cortada
+      if (head.end + after.length < size) lines.pop(); // cut
       for (const line of lines) {
         if (!line.trim()) continue;
         parseRolloutLine(state, line, ctx);
@@ -408,11 +414,11 @@ async function readRolloutRest(path: string, size: number, head: RolloutHead, pr
     }
     const tailStart = Math.max(0, size - TAIL_BYTES);
     const tail = (await read(tailStart, TAIL_BYTES)).toString('utf8').split('\n');
-    if (tailStart > 0) tail.shift(); // cortada
+    if (tailStart > 0) tail.shift(); // cut
     for (const line of tail) {
-      const at = /"timestamp":"([^"]+)"/.exec(line.slice(0, 200))?.[1];
-      const ms = at ? Date.parse(at) : NaN;
-      if (!Number.isNaN(ms) && (summary.lastAt === undefined || ms > summary.lastAt)) summary.lastAt = ms;
+      const stamp = /"timestamp":"([^"]+)"/.exec(line.slice(0, 200))?.[1];
+      const time = stamp ? Date.parse(stamp) : NaN;
+      if (!Number.isNaN(time) && (summary.lastAt === undefined || time > summary.lastAt)) summary.lastAt = time;
     }
     const first = head.meta?.startedAt ?? prev?.firstAt ?? state?.firstAt;
     if (first !== undefined) summary.firstAt = first;
@@ -421,38 +427,38 @@ async function readRolloutRest(path: string, size: number, head: RolloutHead, pr
   });
 }
 
-/** Lê o começo e o fim do rollout (de tamanho `size`): session_meta, primeira instrução e horários. */
+/** Reads the start and the end of the rollout (of size `size`): session_meta, first instruction and times. */
 export async function readRolloutSummary(path: string, size: number): Promise<RolloutSummary> {
   return readRolloutRest(path, size, (await readRolloutHead(path, size)) ?? {});
 }
 
-/** {id → nome} do session_index.jsonl: a última linha de cada id vence; nome vazio = sem nome. */
+/** {id -> name} from session_index.jsonl: the last line of each id wins; an empty name = no name. */
 async function readThreadNames(path: string, size: number): Promise<ReadonlyMap<string, string>> {
   const start = Math.max(0, size - INDEX_MAX);
   return namesFrom(await withFile(path, size, async (read) => (await read(start, size - start)).toString('utf8')), start > 0);
 }
 
-/** Igual ao readThreadNames, síncrono (o poll da fonte ao vivo é síncrono). */
+/** Same as readThreadNames, but synchronous (the poll of the live source is synchronous). */
 function readThreadNamesSync(path: string, size: number): ReadonlyMap<string, string> {
   const start = Math.max(0, size - INDEX_MAX);
-  const fd = openSync(path, 'r');
+  const descriptor = openSync(path, 'r');
   try {
     const buf = Buffer.alloc(size - start);
-    const n = buf.length > 0 ? readSync(fd, buf, 0, buf.length, start) : 0;
-    return namesFrom(buf.subarray(0, n).toString('utf8'), start > 0);
+    const bytesRead = buf.length > 0 ? readSync(descriptor, buf, 0, buf.length, start) : 0;
+    return namesFrom(buf.subarray(0, bytesRead).toString('utf8'), start > 0);
   } finally {
-    closeSync(fd);
+    closeSync(descriptor);
   }
 }
 
 /**
- * Nomes das threads para os agentes ao vivo: o mesmo session_index.jsonl (e as mesmas regras) do título do histórico,
- * relido só quando o tamanho muda. Um erro de leitura não fica no cache: a próxima chamada tenta de novo.
+ * Thread names for the live agents: the same session_index.jsonl (and the same rules) as the history's title, re-read only when
+ * the size changes. A read error does not stay in the cache: the next call tries again.
  */
 export class ThreadNameIndex {
   private readonly cache = new Map<string, { size: number; names: ReadonlyMap<string, string> }>();
 
-  /** Nome da thread na conta de pasta `home` (já mascarado e cortado); undefined = sem nome (vale a 1ª instrução). */
+  /** Name of the thread in the account whose folder is `home` (already masked and cut); undefined = no name (the 1st instruction counts). */
   nameOf(home: string, threadId: string): string | undefined {
     return this.names(home).get(threadId.toLowerCase());
   }
@@ -461,11 +467,11 @@ export class ThreadNameIndex {
     const path = join(home, SESSION_INDEX);
     let size: number;
     try {
-      const st = statSync(path);
-      if (!st.isFile()) return NO_NAMES;
-      size = st.size;
+      const stats = statSync(path);
+      if (!stats.isFile()) return NO_NAMES;
+      size = stats.size;
     } catch {
-      return NO_NAMES; // sem índice (TUI sem /rename, exec)
+      return NO_NAMES; // no index (TUI without /rename, exec)
     }
     const hit = this.cache.get(home);
     if (hit?.size === size) return hit.names;
@@ -474,47 +480,50 @@ export class ThreadNameIndex {
       this.cache.set(home, { size, names });
       return names;
     } catch (err) {
-      log.warnOnce(`codex-index-live:${errMsg(err)}`, tr('Codex: session_index.jsonl ilegível ({0}); o título fica na primeira instrução.', [errMsg(err)]));
+      log.warnOnce(
+        `codex-index-live:${errMsg(err)}`,
+        tr('Codex: session_index.jsonl ilegível ({0}); o título fica na primeira instrução.', [errMsg(err)]),
+      );
       return NO_NAMES;
     }
   }
 }
 
-/** {id → nome} do texto do session_index.jsonl; `cut` = começa no meio de uma linha (lido do fim). */
+/** {id -> name} from the text of session_index.jsonl; `cut` = it starts in the middle of a line (read from the end). */
 function namesFrom(text: string, cut: boolean): ReadonlyMap<string, string> {
   const lines = text.split('\n');
   if (cut) lines.shift();
   const names = new Map<string, string>();
   for (const line of lines) {
-    const e = indexEntry(line);
-    if (!e) continue;
-    // Mascarado antes de cortar (um segredo cortado ao meio escaparia do padrão).
-    const name = truncate(maskSecrets(e.name), TITLE_MAX);
-    if (name) names.set(e.id, name);
-    else names.delete(e.id);
+    const entry = indexEntry(line);
+    if (!entry) continue;
+    // Masked before cutting (a secret cut in the middle would escape the pattern).
+    const name = truncate(maskSecrets(entry.name), TITLE_MAX);
+    if (name) names.set(entry.id, name);
+    else names.delete(entry.id);
   }
   return names;
 }
 
-/** {id, thread_name} de uma linha do session_index.jsonl (id em minúsculas); undefined = linha inválida. */
+/** {id, thread_name} of a session_index.jsonl line (id in lowercase); undefined = invalid line. */
 function indexEntry(line: string): { id: string; name: string } | undefined {
   if (!line.trim()) return undefined;
   try {
     const j = JSON.parse(line) as { id?: unknown; thread_name?: unknown } | null;
     return j && isThreadId(j.id) && typeof j.thread_name === 'string' ? { id: j.id.toLowerCase(), name: j.thread_name } : undefined;
   } catch {
-    return undefined; // linha cortada ou JSON inválido
+    return undefined; // cut line or invalid JSON
   }
 }
 
-/** map() assíncrono com no máximo `limit` tarefas ao mesmo tempo (mantém a ordem). */
-async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+/** Asynchronous map() with at most `limit` tasks at the same time (keeps the order). */
+async function mapLimit<T, R>(items: readonly T[], limit: number, callback: (item: T) => Promise<R>): Promise<R[]> {
   const out = new Array<R>(items.length);
   let next = 0;
   const worker = async () => {
     while (next < items.length) {
       const i = next++;
-      out[i] = await fn(items[i]);
+      out[i] = await callback(items[i]);
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));

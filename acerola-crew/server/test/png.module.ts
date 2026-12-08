@@ -1,7 +1,12 @@
 // Test helper: PNG bytes. `PNG_1X1` is a real, valid 1x1 image; `fakePng` builds just the signature and the header with any
 // size (enough for the checks the server makes, which do not decode the image).
-export const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+/** A real, valid 1x1 PNG image, as bytes. */
+export const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
 
+/** PNG bytes with a valid signature and IHDR header of the given size, plus `extra` zero bytes. */
 export function fakePng(width: number, height: number, extra = 0): Buffer {
   const ihdr = Buffer.alloc(25);
   ihdr.writeUInt32BE(13, 0);

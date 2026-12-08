@@ -1,10 +1,11 @@
-// Espera longa das rodadas do auxiliar do host (scripts/codex-bridge.ts): em vez de perguntar a cada meio segundo, ele
-// pede com `?wait=1` e a resposta fica parada aqui até chegar trabalho (ou até HOST_WAIT_MS). Enquanto espera, o
-// auxiliar conta como presente.
+// Long wait of the rounds of the host helper (scripts/codex-bridge.ts): instead of asking every half second, it asks with
+// `?wait=1` and the response stays parked here until work arrives (or until HOST_WAIT_MS). While it waits, the helper
+// counts as present.
 
-/** Quanto uma rodada fica parada esperando trabalho (o auxiliar pergunta de novo em seguida). */
+/** How long a round stays parked waiting for work (the helper asks again right after). */
 export const HOST_WAIT_MS = 20_000;
 
+/** Parks the helper's poll rounds until work arrives, and tracks whether the helper is present. */
 export class HostWait {
   private readonly waiters = new Set<() => void>();
   private seenAt = -Infinity;
@@ -14,7 +15,7 @@ export class HostWait {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** O auxiliar está esperando agora ou passou há menos de `presenceMs`. */
+  /** The helper is waiting now or was seen less than `presenceMs` ago. */
   present(): boolean {
     return this.waiters.size > 0 || this.now() - this.seenAt <= this.presenceMs;
   }
@@ -23,25 +24,25 @@ export class HostWait {
     this.seenAt = this.now();
   }
 
-  /** Chegou trabalho: solta quem espera. */
+  /** Work arrived: releases whoever waits. */
   wake(): void {
     const list = [...this.waiters];
     this.waiters.clear();
     for (const done of list) done();
   }
 
-  /** Espera wake(), `ms` ou `signal` (a conexão do auxiliar caiu). */
-  wait(ms: number, signal?: AbortSignal): Promise<void> {
-    if (signal?.aborted || ms <= 0) return Promise.resolve();
-    return new Promise((ok) => {
+  /** Waits for wake(), `waitMs` or `signal` (the helper's connection dropped). */
+  wait(waitMs: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted || waitMs <= 0) return Promise.resolve();
+    return new Promise((resolve) => {
       const done = () => {
         clearTimeout(timer);
         signal?.removeEventListener('abort', done);
         this.waiters.delete(done);
         this.seen();
-        ok();
+        resolve();
       };
-      const timer = setTimeout(done, ms);
+      const timer = setTimeout(done, waitMs);
       timer.unref?.();
       signal?.addEventListener('abort', done, { once: true });
       this.waiters.add(done);
@@ -50,13 +51,13 @@ export class HostWait {
 }
 
 /**
- * Rodada com espera: devolve o que `take` tiver na hora; se vier vazio, espera trabalho e tenta de novo. Com a conexão
- * caída no meio, devolve vazio sem tirar nada da fila.
+ * Poll round with wait: returns what `take` has right away; if it is empty, waits for work and tries again. With the
+ * connection dropped in the middle, returns empty without taking anything from the queue.
  */
-export async function pollWithWait<T>(wait: HostWait, take: () => T[], ms: number, signal?: AbortSignal): Promise<T[]> {
+export async function pollWithWait<T>(wait: HostWait, take: () => T[], waitMs: number, signal?: AbortSignal): Promise<T[]> {
   wait.seen();
   const now = take();
-  if (now.length || ms <= 0) return now;
-  await wait.wait(ms, signal);
+  if (now.length || waitMs <= 0) return now;
+  await wait.wait(waitMs, signal);
   return signal?.aborted ? [] : take();
 }

@@ -1,14 +1,14 @@
-// Terminal interativo: o Crew abre o Claude Code num pseudo-terminal (node-pty) e o navegador mostra e
-// controla esse terminal (xterm.js). Saída via SSE em GET /api/pty/:id/stream; entrada, redimensionamento e
-// encerramento via POST (rotas em http/pty.ts).
+// Interactive terminal: Crew opens Claude Code in a pseudo-terminal (node-pty) and the browser shows and
+// controls that terminal (xterm.js). Output goes over SSE at GET /api/pty/:id/stream; input, resize and
+// shutdown go over POST (routes in http/pty.ts).
 //
-// Três usos: sessão nova numa pasta; "assumir" uma sessão aberta noutro terminal (o processo de lá é
-// encerrado e a mesma conversa continua aqui com `claude --resume`); e encerrar um agente, esteja ele aqui
-// ou noutro terminal (só processos que o registro de sessões do Claude Code confirma como sessão e cujo início
-// e executável batem com o registro: pty/procinfo.ts).
+// Three uses: a new session in a folder; "take over" a session opened in another terminal (that process is
+// shut down and the same conversation continues here with `claude --resume`); and stop an agent, whether it is
+// here or in another terminal (only processes that the Claude Code session registry confirms as a session, and
+// whose start and executable match the registry: pty/procinfo.ts).
 //
-// Segurança: quem controla um terminal destes executa comandos na máquina. O recurso é opt-in (CREW_PTY=1),
-// as rotas só aceitam conexões do próprio computador (ver http/pty.ts) e ele fica desligado no Docker.
+// Security: whoever controls such a terminal runs commands on the machine. The feature is opt-in (CREW_PTY=1),
+// the routes only accept connections from the computer itself (see http/pty.ts), and it stays off in Docker.
 import { chmodSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
@@ -24,27 +24,32 @@ import { claudeLaunch, isExecutableFile } from '../claude-bin.util';
 
 export { claudeBinFrom, findExecutable, isExecutableFile } from '../claude-bin.util';
 
-/** O que o gerenciador usa do node-pty (permite trocar nos testes). */
+/** What the manager uses from node-pty (allows swapping it out in tests). */
 export interface PtyProcess {
   readonly pid: number;
-  onData(cb: (data: string) => void): void;
-  onExit(cb: (e: { exitCode: number }) => void): void;
+  onData(callback: (data: string) => void): void;
+  onExit(callback: (event: { exitCode: number }) => void): void;
   write(data: string): void;
   resize(cols: number, rows: number): void;
   kill(): void;
 }
 
-/** `args` em texto: linha de comando já escapada, repassada como está (só no Windows, como no node-pty). */
-export type SpawnPty = (file: string, args: string[] | string, opts: { cwd: string; cols: number; rows: number; env: NodeJS.ProcessEnv }) => PtyProcess;
+/** `args` as text: the command line already escaped, passed through as is (Windows only, as in node-pty). */
+export type SpawnPty = (
+  file: string,
+  args: string[] | string,
+  opts: { cwd: string; cols: number; rows: number; env: NodeJS.ProcessEnv },
+) => PtyProcess;
 
+/** A configured Claude Code account: its id, its config folder and whether it is the default one. */
 export interface PtyAccount {
   id: string;
-  /** Pasta de configuração da conta (vira CLAUDE_CONFIG_DIR, exceto a padrão). */
+  /** Account config folder (becomes CLAUDE_CONFIG_DIR, except for the default account). */
   dir: string;
   isDefault: boolean;
 }
 
-/** O que o gerenciador precisa saber de um agente principal para encerrá-lo ou assumi-lo. */
+/** What the manager needs to know about a main agent in order to stop or take it over. */
 export interface PtyAgentRef {
   id: string;
   kind: 'main' | 'sub';
@@ -54,9 +59,9 @@ export interface PtyAgentRef {
 }
 
 /**
- * Tela de um terminal no servidor: recebe a saída e devolve, para quem conecta depois (ou troca de aba), uma
- * sequência que reconstrói a tela atual com os modos que o programa ligou (colagem entre colchetes, teclas de
- * aplicação, tela alternativa). `write` pode processar depois: o callback avisa quando aquele trecho entrou.
+ * Screen of a terminal on the server: receives the output and returns, for whoever connects later (or switches
+ * tab), a sequence that rebuilds the current screen with the modes the program turned on (bracketed paste,
+ * application keys, alternate screen). `write` may process later: the callback says when that chunk went in.
  */
 export interface PtyScreen {
   write(data: string, done?: () => void): void;
@@ -65,11 +70,13 @@ export interface PtyScreen {
   dispose(): void;
 }
 
+/** Creates a PtyScreen of the given size. */
 export type ScreenFactory = (cols: number, rows: number) => PtyScreen;
 
+/** Options that connect the PtyManager to the real process, accounts, agents and environment (tests swap them out). */
 export interface PtyManagerOptions {
   spawn: SpawnPty | null;
-  /** Por que o recurso está desligado (quando `spawn` é null). */
+  /** Why the feature is turned off (when `spawn` is null). */
   disabledReason?: string;
   claudeBin: string;
   accounts: () => PtyAccount[];
@@ -78,53 +85,54 @@ export interface PtyManagerOptions {
   env?: NodeJS.ProcessEnv;
   now?: () => number;
   /**
-   * Encerra um processo de fora (testes). Padrão: no Windows, encerra e limpa os modos do terminal dele
-   * (pty/winkill.ts, que confere de novo o início exato); nos outros, SIGTERM (o Claude Code sai e limpa sozinho).
+   * Kills a process from outside (tests). Default: on Windows, kills it and clears its terminal modes
+   * (pty/winkill.ts, which checks the exact start again); elsewhere, SIGTERM (Claude Code exits and cleans up by itself).
    */
   killPid?: (pid: number, proc: ProcInfo) => void | Promise<void>;
-  /** Encerra à força quando o processo não sai a tempo ao assumir (padrão: SIGKILL; no Windows, TerminateProcess). */
+  /** Forces a kill when the process does not exit in time while taking over (default: SIGKILL; on Windows, TerminateProcess). */
   forceKill?: (pid: number) => void;
-  /** Início e executável de um processo vivo (padrão: pty/procinfo.ts). */
+  /** Start time and executable of a live process (default: pty/procinfo.ts). */
   procInfo?: (pid: number) => Promise<ProcInfo | undefined>;
-  /** Lê `<conta>/sessions/<pid>.json` (testes). */
+  /** Reads `<account>/sessions/<pid>.json` (tests). */
   readSession?: (accountDir: string, pid: number) => unknown;
   /**
-   * A sessão já tem conversa gravada (`<conta>/projects/<pasta>/<sessão>.jsonl`)? Sem ela, `claude --resume` sai com
-   * "No conversation found": assumir uma sessão que ainda não recebeu nenhuma mensagem abre uma nova (testes).
+   * Does the session already have a recorded conversation (`<account>/projects/<folder>/<session>.jsonl`)? Without it,
+   * `claude --resume` exits with "No conversation found": taking over a session that has not received any message yet opens a new one (tests).
    */
   hasConversation?: (accountDir: string, sessionId: string) => boolean;
-  /** PIDs com registro em `<conta>/sessions/` (testes). */
+  /** PIDs with a record in `<account>/sessions/` (tests). */
   sessionPids?: (accountDir: string) => number[];
-  /** Pai de cada processo vivo (padrão: pty/procinfo.ts). */
+  /** Parent of each live process (default: pty/procinfo.ts). */
   parents?: () => Promise<Map<number, ProcParent>>;
-  /** Tela de cada terminal, reproduzida para quem conecta (padrão: só a saída bruta; ver pty/screen.ts). */
+  /** Screen of each terminal, replayed for whoever connects (default: raw output only; see pty/screen.ts). */
   createScreen?: ScreenFactory;
   isAlive?: (pid: number) => boolean;
-  sleep?: (ms: number) => Promise<void>;
+  sleep?: (delayMs: number) => Promise<void>;
 }
 
-/** Saída bruta guardada por terminal quando não há o @xterm/headless (ver rawScreen). */
+/** Raw output kept per terminal when @xterm/headless is not available (see rawScreen). */
 const MAX_SCROLLBACK = 512 * 1024;
-/** Terminais encerrados continuam na lista por um tempo, para a tela final ainda poder ser vista. */
+/** Ended terminals stay in the list for a while, so the final screen can still be seen. */
 const EXITED_KEEP_MS = 10 * 60_000;
+/** Maximum number of terminals open at the same time. */
 export const MAX_PTYS = 12;
-/** Quanto esperar o processo de fora sair antes de retomar a sessão aqui (depois, encerra à força). */
+/** How long to wait for the outside process to exit before resuming the session here (afterwards, it is killed by force). */
 const TAKEOVER_WAIT_MS = 5_000;
-/** Depois de encerrar à força: quanto mais esperar. */
+/** After a forced kill: how much longer to wait. */
 const FORCE_WAIT_MS = 3_000;
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Id de agente principal: "<conta>:<pid>". */
+/** Main agent id: "<account>:<pid>". */
 const MAIN_ID = /^(.+):(\d+)$/;
 /**
- * Quando o processo aberto não é o próprio Claude Code (um .bat, um wrapper): por quanto tempo procurar, no registro
- * de sessões, um PID novo que descenda dele, e de quanto em quanto tempo.
+ * When the opened process is not Claude Code itself (a .bat, a wrapper): how long to look, in the session
+ * registry, for a new PID that descends from it, and how often to check.
  */
 const ADOPT_EVERY_MS = 1_000;
 const ADOPT_TRIES = 120;
 
 /**
- * Variáveis que o Claude Code põe no ambiente das próprias ferramentas. Se o Crew foi iniciado de dentro
- * de uma sessão, o Claude aberto aqui se acharia uma sessão-filha (e desligaria o transcript).
+ * Variables that Claude Code puts in the environment of its own tools. If Crew was started from inside a session,
+ * the Claude opened here would think it is a child session (and turn the transcript off).
  */
 const INHERITED_SESSION_VARS = [
   'CLAUDECODE',
@@ -142,8 +150,8 @@ const INHERITED_SESSION_VARS = [
 ];
 
 /**
- * Sem o @xterm/headless: guarda a saída bruta, cortada no começo de uma linha (nunca no meio de uma sequência
- * de escape). Os modos ligados lá no começo podem se perder ao reproduzir.
+ * Without @xterm/headless: keeps the raw output, cut at the start of a line (never in the middle of an escape
+ * sequence). Modes turned on at the very beginning may be lost when replaying.
  */
 export function rawScreen(): PtyScreen {
   let buffer = '';
@@ -169,17 +177,17 @@ interface Pty {
   proc: PtyProcess;
   screen: PtyScreen;
   clients: Set<ServerResponse>;
-  /** Conectando: guardam a saída nova numa fila até a tela guardada ficar pronta. */
+  /** Connecting: these keep new output in a queue until the saved screen is ready. */
   pending: Map<ServerResponse, string[]>;
 }
 
-/** Sessão aberta noutro terminal, conferida: o PID e o que o sistema diz dele. */
+/** Session opened in another terminal, checked: its PID and what the system reports about it. */
 interface ExternalProc {
   pid: number;
   proc: ProcInfo;
 }
 
-/** O que uma sessão nova precisa, já validado (pasta, conta e tamanho). */
+/** What a new session needs, already validated (folder, account and size). */
 interface SpawnPlan {
   cwd: string;
   account: PtyAccount;
@@ -187,6 +195,7 @@ interface SpawnPlan {
   rows: number;
 }
 
+/** Error with an HTTP status code, returned to the client as the response status. */
 export class PtyError extends Error {
   constructor(
     readonly status: number,
@@ -196,10 +205,11 @@ export class PtyError extends Error {
   }
 }
 
+/** Manages the Claude Code terminals on the server: spawn, stream, input, resize, takeover and stop. */
 export class PtyManager {
   private ptys = new Map<string, Pty>();
   private seq = 0;
-  /** "Assumir" em andamento por agente: um duplo clique (ou duas abas) recebe o mesmo resultado. */
+  /** "Take over" in progress per agent: a double click (or two tabs) gets the same result. */
   private takeovers = new Map<string, Promise<PtyInfo>>();
   private readonly now: () => number;
   private readonly killPid: (pid: number, proc: ProcInfo) => void | Promise<void>;
@@ -211,7 +221,7 @@ export class PtyManager {
   private readonly parents: () => Promise<Map<number, ProcParent>>;
   private readonly createScreen: ScreenFactory;
   private readonly isAlive: (pid: number) => boolean;
-  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly sleep: (delayMs: number) => Promise<void>;
 
   constructor(private readonly opts: PtyManagerOptions) {
     this.now = opts.now ?? Date.now;
@@ -228,8 +238,8 @@ export class PtyManager {
     this.parents = opts.parents ?? (() => readParents());
     this.createScreen = opts.createScreen ?? (() => rawScreen());
     this.isAlive = opts.isAlive ?? pidAlive;
-    // unref: a procura do PID (adopt) não segura o processo aberto sozinha.
-    this.sleep = opts.sleep ?? ((ms) => new Promise((ok) => setTimeout(ok, ms).unref()));
+    // unref: looking for the PID (adopt) does not keep the opened process alive by itself.
+    this.sleep = opts.sleep ?? ((delayMs) => new Promise((finish) => setTimeout(finish, delayMs).unref()));
   }
 
   status(): PtyStatus {
@@ -238,21 +248,21 @@ export class PtyManager {
 
   list(): PtyInfo[] {
     const now = this.now();
-    for (const [id, t] of this.ptys) {
-      if (t.info.exitedAt !== undefined && now - t.info.exitedAt > EXITED_KEEP_MS) this.drop(id);
+    for (const [id, pty] of this.ptys) {
+      if (pty.info.exitedAt !== undefined && now - pty.info.exitedAt > EXITED_KEEP_MS) this.drop(id);
     }
-    return [...this.ptys.values()].map((t) => ({ ...t.info }));
+    return [...this.ptys.values()].map((pty) => ({ ...pty.info }));
   }
 
-  /** Abre uma sessão nova do Claude Code na pasta (`cwd` absoluto), na conta pedida (ou na padrão). */
-  create(p: { cwd: unknown; account?: unknown; cols?: unknown; rows?: unknown }): PtyInfo {
-    return this.spawn(this.plan(p, this.takeovers.size));
+  /** Opens a new Claude Code session in the folder (absolute `cwd`), in the requested account (or the default one). */
+  create(request: { cwd: unknown; account?: unknown; cols?: unknown; rows?: unknown }): PtyInfo {
+    return this.spawn(this.plan(request, this.takeovers.size));
   }
 
   /**
-   * Encerra um agente principal. Aberto aqui: fecha o pty. Aberto noutro terminal: encerra o processo, mas só
-   * se o registro de sessões da conta confirmar que aquele PID é aquela sessão do Claude Code (e o processo vivo
-   * com esse PID começou quando o registro diz e é o Claude Code).
+   * Stops a main agent. Opened here: closes its pty. Opened in another terminal: kills the process, but only
+   * if the account's session registry confirms that PID is that Claude Code session (and the live process with that PID
+   * started when the registry says and is Claude Code).
    */
   async stop(agentId: string): Promise<void> {
     const own = this.byAgent(agentId);
@@ -270,9 +280,9 @@ export class PtyManager {
   }
 
   /**
-   * Assume uma sessão aberta noutro terminal: encerra o processo de lá, espera ele sair e continua a mesma
-   * conversa aqui (`claude --resume <sessão>`, na pasta e na conta originais). O que pode impedir a sessão nova
-   * (pasta, conta, limite) é conferido antes de encerrar a de lá; pedidos repetidos esperam o primeiro.
+   * Takes over a session opened in another terminal: kills the process there, waits for it to exit and continues
+   * the same conversation here (`claude --resume <session>`, in the original folder and account). What can prevent the
+   * new session (folder, account, limit) is checked before killing the one there; repeated requests wait for the first.
    */
   takeover(agentId: string, size: { cols?: unknown; rows?: unknown } = {}): Promise<PtyInfo> {
     const pending = this.takeovers.get(agentId);
@@ -283,7 +293,7 @@ export class PtyManager {
   }
 
   private async doTakeover(agentId: string, size: { cols?: unknown; rows?: unknown }): Promise<PtyInfo> {
-    // Um tique: o pedido já está em this.takeovers (conta no limite abaixo como "esta" tomada).
+    // One tick: the request is already in this.takeovers (it counts against the limit below as "this" takeover).
     await Promise.resolve();
     if (!this.opts.spawn) throw new PtyError(503, tr('terminal desligado: {0}', [this.opts.disabledReason ?? tr('indisponível')]));
     const own = this.byAgent(agentId);
@@ -291,7 +301,7 @@ export class PtyManager {
     const agent = this.mainAgent(agentId);
     if (!SESSION_ID.test(agent.sessionId)) throw new PtyError(409, tr('sessão sem id válido para retomar'));
     if (!agent.cwd) throw new PtyError(409, tr('não sei a pasta desta sessão'));
-    // As outras tomadas em andamento já têm uma vaga prometida.
+    // The other takeovers in progress already have a slot promised.
     const plan = this.plan({ cwd: agent.cwd, account: agent.account, cols: size.cols, rows: size.rows }, this.takeovers.size - 1);
     const ext = await this.external(agentId);
     try {
@@ -300,7 +310,7 @@ export class PtyManager {
       throw new PtyError(500, tr('não consegui encerrar a sessão no outro terminal: {0}', [errMsg(err)]));
     }
     if (!(await this.waitExit(ext.pid, TAKEOVER_WAIT_MS))) {
-      // Não saiu a tempo: encerra à força (se ainda for o mesmo processo) e espera mais um pouco.
+      // Did not exit in time: force kill (if it is still the same process) and wait a bit more.
       log.warn(tr('Agente {0} não encerrou em {1} s: encerrando à força.', [agentId, TAKEOVER_WAIT_MS / 1000]));
       try {
         if (await this.stillSame(ext.pid, ext.proc)) this.forceKill(ext.pid);
@@ -313,19 +323,25 @@ export class PtyManager {
     }
     let info: PtyInfo;
     try {
-      // Sessão que ainda não recebeu nenhuma mensagem: não há o que retomar (nada se perde abrindo uma nova).
+      // Session that has not received any message yet: nothing to resume (nothing is lost by opening a new one).
       const resume = this.hasConversation(plan.account.dir, agent.sessionId) ? agent.sessionId : undefined;
       if (!resume) log.info(tr('Agente {0} ainda não tinha conversa: abrindo uma sessão nova na mesma pasta.', [agentId]));
       info = this.spawn(plan, { resume, from: agentId });
     } catch (err) {
-      // A sessão de lá já foi encerrada: dizer como continuar a conversa.
-      throw new PtyError(500, tr('a sessão foi encerrada no outro terminal, mas não abriu aqui ({0}); para continuar: claude --resume {1}', [errMsg(err), agent.sessionId]));
+      // The session there was already shut down: say how to continue the conversation.
+      throw new PtyError(
+        500,
+        tr('a sessão foi encerrada no outro terminal, mas não abriu aqui ({0}); para continuar: claude --resume {1}', [
+          errMsg(err),
+          agent.sessionId,
+        ]),
+      );
     }
     log.info(tr('Agente {0} assumido pelo escritório (sessão {1}).', [agentId, agent.sessionId]));
     return info;
   }
 
-  /** Conecta um cliente SSE: a tela atual primeiro, depois a saída ao vivo. */
+  /** Connects an SSE client: the current screen first, then the live output. */
   attach(id: string, req: IncomingMessage, res: ServerResponse): void {
     const pty = this.get(id);
     req.socket.setTimeout(0);
@@ -337,7 +353,7 @@ export class PtyManager {
       'X-Accel-Buffering': 'no',
     });
     res.write('retry: 2000\n\n');
-    // A saída que chega enquanto a tela termina de processar o que veio antes vai para a fila deste cliente.
+    // Output that arrives while the screen is still processing what came before goes to this client's queue.
     const queue: string[] = [];
     pty.pending.set(res, queue);
     const drop = () => {
@@ -363,13 +379,13 @@ export class PtyManager {
 
   resize(id: string, cols: unknown, rows: unknown): void {
     const pty = this.running(id);
-    const c = clampInt(cols, 20, 400, 100);
-    const r = clampInt(rows, 5, 200, 30);
-    pty.proc.resize(c, r);
-    pty.screen.resize(c, r);
+    const safeCols = clampInt(cols, 20, 400, 100);
+    const safeRows = clampInt(rows, 5, 200, 30);
+    pty.proc.resize(safeCols, safeRows);
+    pty.screen.resize(safeCols, safeRows);
   }
 
-  /** Encerra o processo (ainda rodando) ou tira da lista (já encerrado). */
+  /** Kills the process (if still running) or removes it from the list (if already ended). */
   close(id: string): void {
     const pty = this.get(id);
     if (pty.info.exitedAt === undefined) this.kill(pty);
@@ -380,45 +396,49 @@ export class PtyManager {
   }
 
   stopAll(): void {
-    for (const t of this.ptys.values()) {
-      for (const c of t.clients) c.end();
-      for (const c of t.pending.keys()) c.end();
-      t.screen.dispose();
-      if (t.info.exitedAt === undefined) {
+    for (const pty of this.ptys.values()) {
+      for (const client of pty.clients) client.end();
+      for (const client of pty.pending.keys()) client.end();
+      pty.screen.dispose();
+      if (pty.info.exitedAt === undefined) {
         try {
-          t.proc.kill();
+          pty.proc.kill();
         } catch {
-          // encerrando o servidor: nada a fazer
+          // shutting down the server: nothing to do
         }
       }
     }
     this.ptys.clear();
   }
 
-  /** Valida o pedido de uma sessão nova (`reserved`: vagas já prometidas a tomadas em andamento). */
-  private plan(p: { cwd: unknown; account?: unknown; cols?: unknown; rows?: unknown }, reserved = 0): SpawnPlan {
+  /** Validates a request for a new session (`reserved`: slots already promised to takeovers in progress). */
+  private plan(request: { cwd: unknown; account?: unknown; cols?: unknown; rows?: unknown }, reserved = 0): SpawnPlan {
     if (!this.opts.spawn) throw new PtyError(503, tr('terminal desligado: {0}', [this.opts.disabledReason ?? tr('indisponível')]));
-    // Antes de tudo (o "assumir" encerra a sessão de lá depois daqui): um claude que não roda abriria um terminal que
-    // sai na hora.
-    if (!isExecutableFile(this.opts.claudeBin)) throw new PtyError(503, tr('o executável do Claude Code não roda: {0} (confira o CREW_CLAUDE_BIN)', [this.opts.claudeBin]));
-    if (typeof p.cwd !== 'string' || !isAbsolute(p.cwd)) throw new PtyError(400, tr('informe a pasta do projeto (caminho absoluto)'));
-    const cwd = resolve(p.cwd);
+    // Before anything else (the "take over" shuts down the session there after this): a claude that does not run would open a terminal that exits right away.
+    if (!isExecutableFile(this.opts.claudeBin))
+      throw new PtyError(503, tr('o executável do Claude Code não roda: {0} (confira o CREW_CLAUDE_BIN)', [this.opts.claudeBin]));
+    if (typeof request.cwd !== 'string' || !isAbsolute(request.cwd))
+      throw new PtyError(400, tr('informe a pasta do projeto (caminho absoluto)'));
+    const cwd = resolve(request.cwd);
     let isDir = false;
     try {
       isDir = statSync(cwd).isDirectory();
     } catch {
-      // tratado abaixo
+      // handled below
     }
     if (!isDir) throw new PtyError(400, tr('pasta não encontrada: {0}', [cwd]));
     const accounts = this.opts.accounts();
-    const account = typeof p.account === 'string' ? accounts.find((a) => a.id === p.account) : (accounts.find((a) => a.isDefault) ?? accounts[0]);
+    const account =
+      typeof request.account === 'string'
+        ? accounts.find((candidate) => candidate.id === request.account)
+        : (accounts.find((candidate) => candidate.isDefault) ?? accounts[0]);
     if (!account) throw new PtyError(400, tr('conta desconhecida'));
-    const running = [...this.ptys.values()].filter((t) => t.info.exitedAt === undefined).length;
+    const running = [...this.ptys.values()].filter((pty) => pty.info.exitedAt === undefined).length;
     if (running + Math.max(0, reserved) >= MAX_PTYS) throw new PtyError(429, tr('limite de {0} terminais abertos', [MAX_PTYS]));
-    return { cwd, account, cols: clampInt(p.cols, 20, 400, 100), rows: clampInt(p.rows, 5, 200, 30) };
+    return { cwd, account, cols: clampInt(request.cols, 20, 400, 100), rows: clampInt(request.rows, 5, 200, 30) };
   }
 
-  private spawn(plan: SpawnPlan, p: { resume?: string; from?: string } = {}): PtyInfo {
+  private spawn(plan: SpawnPlan, launch: { resume?: string; from?: string } = {}): PtyInfo {
     const spawn = this.opts.spawn;
     if (!spawn) throw new PtyError(503, tr('terminal desligado: {0}', [this.opts.disabledReason ?? tr('indisponível')]));
     const { cwd, account, cols, rows } = plan;
@@ -429,9 +449,9 @@ export class PtyManager {
 
     let proc: PtyProcess;
     try {
-      const args = p.resume ? ['--resume', p.resume] : [];
-      // Lançadores do npm/bun viram o programa de verdade; um .cmd desconhecido vai pelo cmd.exe com a linha já
-      // escapada (em texto, para o node-pty não reescapar as aspas).
+      const args = launch.resume ? ['--resume', launch.resume] : [];
+      // npm/bun launchers become the real program; an unknown .cmd goes through cmd.exe with the line already escaped
+      // (as text, so node-pty does not escape the quotes a second time).
       const run = claudeLaunch(this.opts.claudeBin, args, env);
       proc = spawn(run.file, run.verbatim ? run.args.join(' ') : run.args, { cwd, cols, rows, env });
     } catch (err) {
@@ -439,8 +459,8 @@ export class PtyManager {
     }
     const id = `p${++this.seq}-${proc.pid}`;
     const info: PtyInfo = { id, pid: proc.pid, cwd, account: account.id, agentId: `${account.id}:${proc.pid}`, startedAt: this.now() };
-    if (p.resume) info.resumed = p.resume;
-    if (p.from) info.fromAgent = p.from;
+    if (launch.resume) info.resumed = launch.resume;
+    if (launch.from) info.fromAgent = launch.from;
     const pty: Pty = { info, proc, screen: this.createScreen(cols, rows), clients: new Set(), pending: new Map() };
     this.ptys.set(id, pty);
     proc.onData((data) => {
@@ -454,20 +474,24 @@ export class PtyManager {
       this.broadcast(pty, 'exit', { code: exitCode });
       this.opts.onChange();
     });
-    log.info(p.resume ? tr('Terminal {0} aberto em {1} (conta {2}, retomando {3}).', [id, cwd, account.id, p.resume]) : tr('Terminal {0} aberto em {1} (conta {2}).', [id, cwd, account.id]));
+    log.info(
+      launch.resume
+        ? tr('Terminal {0} aberto em {1} (conta {2}, retomando {3}).', [id, cwd, account.id, launch.resume])
+        : tr('Terminal {0} aberto em {1} (conta {2}).', [id, cwd, account.id]),
+    );
     this.opts.onChange();
     void this.adopt(pty, account);
     return { ...info };
   }
 
   /**
-   * O agente deste terminal é `<conta>:<pid do Claude Code>`. Normalmente o processo aberto é o próprio Claude Code;
-   * com um intermediário (um .bat, um wrapper), quem grava `<conta>/sessions/<pid>.json` é um processo filho dele.
-   * Aí o terminal passa a ser do primeiro PID novo no registro que descenda do processo aberto.
+   * The agent of this terminal is `<account>:<pid of Claude Code>`. Usually the process opened is Claude Code itself;
+   * with an intermediary (a .bat, a wrapper), the one writing `<account>/sessions/<pid>.json` is a child process of it.
+   * Then the terminal becomes the first new PID in the registry that descends from the opened process.
    */
   private async adopt(pty: Pty, account: PtyAccount): Promise<void> {
     const own = pty.proc.pid;
-    // Antes do primeiro await: os registros que já existiam não são deste terminal.
+    // Before the first await: the records that already existed do not belong to this terminal.
     const known = new Set(this.sessionPids(account.dir));
     for (let i = 0; i < ADOPT_TRIES && pty.info.exitedAt === undefined; i++) {
       await this.sleep(ADOPT_EVERY_MS);
@@ -488,7 +512,7 @@ export class PtyManager {
   }
 
   private byAgent(agentId: string): Pty | undefined {
-    for (const t of this.ptys.values()) if (t.info.agentId === agentId && t.info.exitedAt === undefined) return t;
+    for (const pty of this.ptys.values()) if (pty.info.agentId === agentId && pty.info.exitedAt === undefined) return pty;
     return undefined;
   }
 
@@ -500,15 +524,16 @@ export class PtyManager {
   }
 
   /**
-   * Agente principal aberto fora do Crew, confirmado pelo registro de sessões da conta (mesma sessão) e pelo
-   * sistema (o processo com esse PID começou quando o registro diz e é o Claude Code).
+   * Main agent opened outside Crew, confirmed by the account's session registry (same session) and by the
+   * system (the process with that PID started when the registry says and is Claude Code).
    */
   private async external(agentId: string): Promise<ExternalProc> {
     const agent = this.mainAgent(agentId);
-    const m = MAIN_ID.exec(agent.id);
-    const pid = m ? Number(m[2]) : NaN;
-    if (!m || m[1] !== agent.account || !Number.isSafeInteger(pid) || pid <= 0) throw new PtyError(400, tr('agente sem processo conhecido'));
-    const account = this.opts.accounts().find((a) => a.id === agent.account);
+    const match = MAIN_ID.exec(agent.id);
+    const pid = match ? Number(match[2]) : NaN;
+    if (!match || match[1] !== agent.account || !Number.isSafeInteger(pid) || pid <= 0)
+      throw new PtyError(400, tr('agente sem processo conhecido'));
+    const account = this.opts.accounts().find((candidate) => candidate.id === agent.account);
     if (!account) throw new PtyError(400, tr('conta desconhecida'));
     let registered: unknown;
     try {
@@ -516,20 +541,21 @@ export class PtyManager {
     } catch {
       throw new PtyError(409, tr('a sessão não está mais aberta'));
     }
-    const r = (registered ?? {}) as { sessionId?: unknown; startedAt?: unknown; procStart?: unknown };
-    if (r.sessionId !== agent.sessionId) throw new PtyError(409, tr('o processo não é mais desta sessão'));
+    const session = (registered ?? {}) as { sessionId?: unknown; startedAt?: unknown; procStart?: unknown };
+    if (session.sessionId !== agent.sessionId) throw new PtyError(409, tr('o processo não é mais desta sessão'));
     if (!this.isAlive(pid)) throw new PtyError(409, tr('a sessão não está mais aberta'));
     const reg: RegisteredProc = {
-      startedAt: typeof r.startedAt === 'number' ? r.startedAt : undefined,
-      procStart: typeof r.procStart === 'string' ? r.procStart : undefined,
+      startedAt: typeof session.startedAt === 'number' ? session.startedAt : undefined,
+      procStart: typeof session.procStart === 'string' ? session.procStart : undefined,
     };
     const proc = await this.procInfo(pid);
     if (!proc) throw new PtyError(409, tr('não consegui conferir o processo desta sessão (talvez já tenha encerrado)'));
-    if (!sameProcess(reg, proc)) throw new PtyError(409, tr('o processo {0} não é mais esta sessão do Claude Code (registro antigo?)', [pid]));
+    if (!sameProcess(reg, proc))
+      throw new PtyError(409, tr('o processo {0} não é mais esta sessão do Claude Code (registro antigo?)', [pid]));
     return { pid, proc };
   }
 
-  /** O processo `pid` ainda é o mesmo de `proc` (vivo, mesmo executável e mesmo início)? */
+  /** Is the process `pid` still the same as `proc` (alive, same executable and same start)? */
   private async stillSame(pid: number, proc: ProcInfo): Promise<boolean> {
     if (!this.isAlive(pid)) return false;
     const now = await this.procInfo(pid);
@@ -537,9 +563,9 @@ export class PtyManager {
     return proc.fileTime && now.fileTime ? now.fileTime === proc.fileTime : Math.abs(now.startMs - proc.startMs) < 1_000;
   }
 
-  /** Espera `pid` sair (true) ou o tempo acabar (false). */
-  private async waitExit(pid: number, ms: number): Promise<boolean> {
-    for (let waited = 0; this.isAlive(pid) && waited < ms; waited += 100) await this.sleep(100);
+  /** Waits for `pid` to exit (true) or for the time to run out (false). */
+  private async waitExit(pid: number, timeoutMs: number): Promise<boolean> {
+    for (let waited = 0; this.isAlive(pid) && waited < timeoutMs; waited += 100) await this.sleep(100);
     return !this.isAlive(pid);
   }
 
@@ -564,26 +590,26 @@ export class PtyManager {
   }
 
   private drop(id: string): void {
-    const t = this.ptys.get(id);
-    if (!t) return;
-    for (const c of t.clients) c.end();
-    for (const c of t.pending.keys()) c.end();
-    t.screen.dispose();
+    const pty = this.ptys.get(id);
+    if (!pty) return;
+    for (const client of pty.clients) client.end();
+    for (const client of pty.pending.keys()) client.end();
+    pty.screen.dispose();
     this.ptys.delete(id);
   }
 
   private broadcast(pty: Pty, event: string, data: unknown): void {
-    const f = frame(event, data);
-    for (const c of pty.clients) c.write(f);
+    const framed = frame(event, data);
+    for (const client of pty.clients) client.write(framed);
   }
 }
 
-function clampInt(v: unknown, min: number, max: number, fallback: number): number {
-  const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : fallback;
-  return Math.min(max, Math.max(min, n));
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  const rounded = typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : fallback;
+  return Math.min(max, Math.max(min, rounded));
 }
 
-/** Alguma pasta de projeto da conta tem a conversa `<sessão>.jsonl`? (Não depende de como o Claude Code nomeia a pasta.) */
+/** Does some project folder of the account have the conversation `<session>.jsonl`? (Does not depend on how Claude Code names the folder.) */
 export function conversationExists(accountDir: string, sessionId: string): boolean {
   const projects = join(accountDir, 'projects');
   let dirs: string[];
@@ -592,9 +618,9 @@ export function conversationExists(accountDir: string, sessionId: string): boole
   } catch {
     return false;
   }
-  return dirs.some((d) => {
+  return dirs.some((dirName) => {
     try {
-      return statSync(join(projects, d, `${sessionId}.jsonl`)).size > 0;
+      return statSync(join(projects, dirName, `${sessionId}.jsonl`)).size > 0;
     } catch {
       return false;
     }
@@ -602,15 +628,15 @@ export function conversationExists(accountDir: string, sessionId: string): boole
 }
 
 /**
- * Carrega o node-pty (dependência opcional) e confere que ele abre um terminal. Devolve null + motivo se não der:
- * sem isso, "Assumir" encerraria a sessão de lá e só depois descobriria que não consegue abrir a de cá.
+ * Loads node-pty (an optional dependency) and checks that it can open a terminal. Returns null + reason if it cannot:
+ * without this, "Take over" would shut down the session there and only then find out it cannot open the one here.
  */
 export async function loadPty(): Promise<{ spawn: SpawnPty | null; reason?: string }> {
-  let ptySpawn: ((file: string, args: string[] | string, o: Record<string, unknown>) => PtyProcess) | undefined;
+  let ptySpawn: ((file: string, args: string[] | string, options: Record<string, unknown>) => PtyProcess) | undefined;
   try {
     const mod = (await import('node-pty')) as unknown as {
-      spawn?: (file: string, args: string[] | string, o: Record<string, unknown>) => PtyProcess;
-      default?: { spawn: (file: string, args: string[] | string, o: Record<string, unknown>) => PtyProcess };
+      spawn?: (file: string, args: string[] | string, options: Record<string, unknown>) => PtyProcess;
+      default?: { spawn: (file: string, args: string[] | string, options: Record<string, unknown>) => PtyProcess };
     };
     ptySpawn = mod.spawn ?? mod.default?.spawn;
   } catch (err) {
@@ -618,8 +644,9 @@ export async function loadPty(): Promise<{ spawn: SpawnPty | null; reason?: stri
   }
   if (!ptySpawn) return { spawn: null, reason: tr('node-pty sem spawn()') };
   const nativeSpawn = ptySpawn;
-  const spawn: SpawnPty = (file, args, o) => nativeSpawn(file, args, { name: 'xterm-256color', cwd: o.cwd, cols: o.cols, rows: o.rows, env: o.env });
-  // No Windows não há spawn-helper; o teste de spawn foi pensado para o macOS e o Linux.
+  const spawn: SpawnPty = (file, args, options) =>
+    nativeSpawn(file, args, { name: 'xterm-256color', cwd: options.cwd, cols: options.cols, rows: options.rows, env: options.env });
+  // On Windows there is no spawn-helper; the spawn test was designed for macOS and Linux.
   if (process.platform === 'win32') return { spawn };
   const dir = nodePtyDir();
   if (dir) fixSpawnHelper(dir);
@@ -627,7 +654,7 @@ export async function loadPty(): Promise<{ spawn: SpawnPty | null; reason?: stri
   return problem ? { spawn: null, reason: problem } : { spawn };
 }
 
-/** Pasta do pacote node-pty (undefined se não der para achar). */
+/** Folder of the node-pty package (undefined if it cannot be found). */
 function nodePtyDir(): string | undefined {
   try {
     return dirname(createRequire(import.meta.url).resolve('node-pty/package.json'));
@@ -637,9 +664,9 @@ function nodePtyDir(): string | undefined {
 }
 
 /**
- * O node-pty 1.1.0 publica o `spawn-helper` do macOS (prebuilds/darwin-*) sem permissão de execução, e nenhum script
- * de instalação a devolve: sem ela, todo terminal falha com "posix_spawnp failed". Devolve a permissão nas pastas em
- * que o node-pty procura o binário nativo (o spawn-helper usado é o que fica ao lado dele).
+ * node-pty 1.1.0 publishes the macOS `spawn-helper` (prebuilds/darwin-*) without execute permission, and no install script
+ * restores it: without it, every terminal fails with "posix_spawnp failed". Restores the permission in the folders where
+ * node-pty looks for the native binary (the spawn-helper used is the one next to it).
  */
 export function fixSpawnHelper(ptyDir: string, platform: NodeJS.Platform = process.platform, arch: string = process.arch): void {
   for (const sub of ['build/Release', 'build/Debug', `prebuilds/${platform}-${arch}`]) {
@@ -648,12 +675,12 @@ export function fixSpawnHelper(ptyDir: string, platform: NodeJS.Platform = proce
       const mode = statSync(file).mode;
       if (!(mode & 0o100)) chmodSync(file, (mode & 0o777) | 0o111);
     } catch {
-      // não existe (ou não deu para mudar): o teste de spawn diz se o terminal abre
+      // does not exist (or could not be changed): the spawn test says whether the terminal opens
     }
   }
 }
 
-/** Abre um terminal de teste (o próprio Node, que sai na hora): null se deu certo, senão o motivo. */
+/** Opens a test terminal (Node itself, which exits right away): null if it worked, otherwise the reason. */
 export function spawnProblem(spawn: SpawnPty, timeoutMs = 5_000): Promise<string | null> {
   let proc: PtyProcess;
   try {
@@ -661,27 +688,29 @@ export function spawnProblem(spawn: SpawnPty, timeoutMs = 5_000): Promise<string
   } catch (err) {
     return Promise.resolve(tr('node-pty não consegue abrir terminais ({0})', [errMsg(err)]));
   }
-  return new Promise((ok) => {
-    // Abriu e não saiu a tempo: o spawn funciona, que é o que interessa aqui.
+  return new Promise((finish) => {
+    // Opened and did not exit in time: spawn works, which is what matters here.
     const timer = setTimeout(() => {
       try {
         proc.kill();
       } catch {
-        // já saiu
+        // already exited
       }
-      ok(null);
+      finish(null);
     }, timeoutMs);
     proc.onExit(({ exitCode }) => {
       clearTimeout(timer);
-      ok(exitCode === 0 ? null : tr('node-pty abriu o terminal de teste, mas ele saiu com o código {0}', [exitCode]));
+      finish(exitCode === 0 ? null : tr('node-pty abriu o terminal de teste, mas ele saiu com o código {0}', [exitCode]));
     });
   });
 }
 
-/** PIDs com registro em `<conta>/sessions/<pid>.json`. */
+/** PIDs with a record in `<account>/sessions/<pid>.json`. */
 function sessionPidsIn(accountDir: string): number[] {
   try {
-    return readdirSync(join(accountDir, 'sessions')).flatMap((f) => (/^\d+\.json$/.test(f) ? [Number(f.slice(0, -5))] : []));
+    return readdirSync(join(accountDir, 'sessions')).flatMap((fileName) =>
+      /^\d+\.json$/.test(fileName) ? [Number(fileName.slice(0, -5))] : [],
+    );
   } catch {
     return [];
   }

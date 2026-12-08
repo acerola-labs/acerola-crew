@@ -7,6 +7,7 @@ import { afterAll, beforeAll } from 'vitest';
 import { createDatabase, type Database } from './client.util';
 import { runMigrations } from './migrate.util';
 
+/** Connection URL of the admin database (from CREW_TEST_DATABASE_URL), used to create the throwaway databases. */
 export const adminUrl = process.env.CREW_TEST_DATABASE_URL;
 
 /**

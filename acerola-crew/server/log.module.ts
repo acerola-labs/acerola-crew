@@ -1,12 +1,12 @@
-// Logs curtos e sem conteúdo de conversas (nunca registre prompts, respostas ou segredos).
+// Short logs without the content of conversations (never log prompts, replies or secrets).
 
 type Level = 'info' | 'warn' | 'error';
 
 let quiet = false;
 
-/** Silencia os logs (usado nos testes). */
-export function setQuiet(q: boolean): void {
-  quiet = q;
+/** Silences the logs (used in the tests). */
+export function setQuiet(silent: boolean): void {
+  quiet = silent;
 }
 
 function write(level: Level, msg: string): void {
@@ -17,28 +17,29 @@ function write(level: Level, msg: string): void {
   else console.error(line);
 }
 
-/** Mensagem curta de erro (sem stack), segura para log. */
+/** Short error message (no stack), safe to log. */
 export function errMsg(err: unknown): string {
   if (err && typeof err === 'object') {
-    const e = err as { code?: unknown; message?: unknown };
-    if (typeof e.code === 'string') return e.code;
-    if (typeof e.message === 'string') return e.message.slice(0, 160);
+    const error = err as { code?: unknown; message?: unknown };
+    if (typeof error.code === 'string') return error.code;
+    if (typeof error.message === 'string') return error.message.slice(0, 160);
   }
   return String(err).slice(0, 160);
 }
 
 const once = new Set<string>();
 
+/** Logger: info, warn and error lines, plus warnings that are logged only once per key. */
 export const log = {
   info: (msg: string) => write('info', msg),
   warn: (msg: string) => write('warn', msg),
   error: (msg: string) => write('error', msg),
-  /** Registra só a primeira ocorrência de `key` (evita inundar o log no polling). */
+  /** Logs only the first occurrence of `key` (avoids flooding the log on polling). */
   warnOnce: (key: string, msg: string) => {
     if (once.has(key)) return;
     once.add(key);
     write('warn', msg);
   },
-  /** Permite que `key` volte a ser registrado (ex.: o problema foi resolvido). */
+  /** Lets `key` be logged again (e.g. the problem was solved). */
   clearOnce: (key: string) => void once.delete(key),
 };

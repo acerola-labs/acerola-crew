@@ -1,16 +1,17 @@
-// Novo agente pelo escritório. Do jeito que roda sozinho: uma sessão em segundo plano do Claude Code
-// (`claude --bg -n <nome> -- <pedido>`, na pasta escolhida), que começa na hora, aparece no escritório como qualquer
-// sessão e recebe mensagens e pedidos de permissão pelo Crew (`claude attach <id>` abre no terminal do Mac).
-// O Claude Code só faz isso numa pasta que já é confiável para ele (o aviso de confiança foi aceito no terminal); se
-// a pasta não é, ou o `claude` não está aqui, cai no link `claude://code/new?folder=<pasta>&q=<pedido>` (o do "New
-// Claude Code Session Here" do Finder), que abre a tela de sessão nova do app preenchida: aí ela começa quando a
-// pessoa aperta Enter lá. Quem roda precisa estar no computador do app:
-// - modo Node: o próprio servidor;
-// - Docker: o auxiliar do host (scripts/codex-bridge.ts, npm run codex:bridge) busca os pedidos em
-//   POST /api/host/spawn/poll, confere a pasta, roda e confirma em POST /api/host/spawn/ack.
-// Anexos (spawn/attachments.ts): quem roda grava os arquivos em ~/.crew/attachments/ e põe os caminhos no fim
-// do pedido. Sem shell (execFile), com prazo, e o pedido vai depois de `--` (nunca vira opção nem subcomando).
-// Node puro e sem dependências: também é importado pelo auxiliar do host (via tsx).
+// New agent started from the office. The way it runs by itself: a background session of Claude Code
+// (`claude --bg -n <name> -- <request>`, in the chosen folder), which starts right away, shows up in the office like any
+// session and receives messages and permission requests through Crew (`claude attach <id>` opens in the Mac terminal).
+// Claude Code only does that in a folder that is already trusted by it (the trust warning was accepted in the terminal);
+// if the folder is not, or `claude` is not here, it falls back to the link `claude://code/new?folder=<folder>&q=<request>`
+// (the one from "New Claude Code Session Here" in Finder), which opens the app's new-session screen filled in: then it
+// starts when the person presses Enter there. Whoever runs it must be on the app's computer:
+// - Node mode: the server itself;
+// - Docker: the host helper (scripts/codex-bridge.ts, npm run codex:bridge) fetches the requests at
+//   POST /api/host/spawn/poll, checks the folder, runs it and confirms at POST /api/host/spawn/ack.
+// Attachments (spawn/attachments.ts): whoever runs it writes the files to ~/.crew/attachments/ and puts the paths at the
+// end of the request. No shell (execFile), with a deadline, and the request goes after `--` (it never becomes an option
+// or a subcommand).
+// Plain Node with no dependencies: it is also imported by the host helper (via tsx).
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
@@ -19,60 +20,70 @@ import { tr } from '../../shared/i18n.module';
 import { claudeLaunch } from '../claude-bin.util';
 import { attachmentsRoot, promptWithAttachments, writeAttachments, type Attachment, type AttachmentStore } from './attachments.module';
 
-/** Tamanho máximo do pedido (o link inteiro vai pela linha de comando do `open`). */
+/** Maximum size of the request (the whole link goes through the command line of `open`). */
 export const PROMPT_MAX = 8_000;
+/** Maximum length of the folder path of a request. */
 export const FOLDER_MAX = 1_024;
-/** Prazo do `open`. */
+/** Deadline of `open`. */
 export const OPEN_TIMEOUT_MS = 10_000;
-/** Prazo do `claude --bg` (ele sobe o serviço de segundo plano na primeira vez e volta). */
+/** Deadline of `claude --bg` (it starts the background service the first time and comes back). */
 export const CLI_TIMEOUT_MS = 30_000;
 const NAME_MAX = 48;
-/** O auxiliar conta como presente até este tempo depois da última rodada. */
+/** The helper counts as present until this long after its last round. */
 export const HOST_PRESENCE_MS = 10_000;
 /**
- * Pedido buscado e não confirmado vira falha; pedido que ninguém buscou também. Quem roda pode levar o `claude --bg`
- * mais o `open` (CLI_TIMEOUT_MS + OPEN_TIMEOUT_MS): o prazo de "buscado" cobre os dois com folga, e a página espera
- * mais que a soma dos dois prazos (client/src/ui/spawn.ts), para nunca dizer "não confirmou" de algo que ainda abre.
+ * A request that was fetched but not confirmed becomes a failure; so does one nobody fetched. Whoever runs it may take
+ * `claude --bg` plus `open` (CLI_TIMEOUT_MS + OPEN_TIMEOUT_MS): the "fetched" deadline covers both with some slack, and
+ * the page waits longer than the sum of the two deadlines (client/src/ui/spawn.ts), so it never says "not confirmed"
+ * about something that still opens.
  */
 export const SENT_TIMEOUT_MS = CLI_TIMEOUT_MS + OPEN_TIMEOUT_MS + 10_000;
+/** A request nobody fetched from the helper within this time becomes a failure. */
 export const QUEUED_TIMEOUT_MS = 30_000;
-/** Pedidos resolvidos ficam este tempo para o GET. */
+/** Resolved requests stay this long for the GET. */
 export const KEEP_MS = 10 * 60_000;
 const MAX_OPEN = 5;
 const ERROR_MAX = 300;
 
+/** A request to start a new agent: the folder to work in and the first message. */
 export interface SpawnRequest {
   folder: string;
   prompt: string;
 }
 
+/** Lifecycle of a spawn request: queued, sent to the helper, opened, or failed. */
 export type SpawnStatus = 'queued' | 'sent' | 'opened' | 'failed';
 
-/** Como abriu: `cli` = já está rodando em segundo plano; `app` = tela do app preenchida, esperando o Enter no Mac. */
+/** How it opened: `cli` = already running in the background; `app` = the app's screen filled in, waiting for Enter on the Mac. */
 export type SpawnHow = 'cli' | 'app';
 
+/** The state of a spawn request as the page sees it. */
 export interface SpawnInfo {
   id: string;
   folder: string;
   status: SpawnStatus;
   error?: string;
   how?: SpawnHow;
-  /** Com how `app` depois de tentar o `claude --bg`: por que não rodou sozinho. */
+  /** With how `app` after trying `claude --bg`: why it did not run by itself. */
   note?: string;
 }
 
+/** Outcome of opening a URL: ok, or the error text. */
 export type OpenResult = { ok: true } | { ok: false; error: string };
+/** Opens a URL in the operating system, returning whether it worked. */
 export type Opener = (url: string) => Promise<OpenResult>;
+/** Outcome of running `claude --bg`: the session id, or the error text. */
 export type CliResult = { ok: true; id: string } | { ok: false; error: string };
-/** Roda o pedido como sessão em segundo plano do Claude Code. */
+/** Runs the request as a background session of Claude Code. */
 export type CliRunner = (req: SpawnRequest) => Promise<CliResult>;
+/** Outcome of launching a request: how it opened, with an optional note, or the error text. */
 export type LaunchResult = { ok: true; how: SpawnHow; note?: string } | { ok: false; error: string };
 
-/** Confere o corpo de POST /api/spawn; devolve o pedido ou o motivo da recusa. */
+/** Checks the body of POST /api/spawn; returns the request or the reason for refusing it. */
 export function parseSpawn(raw: unknown): SpawnRequest | { error: string } {
-  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const folder = typeof r.folder === 'string' ? r.folder.trim() : '';
-  const prompt = typeof r.prompt === 'string' ? r.prompt.replace(/\s+$/, '') : '';
+  const body = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const folder = typeof body.folder === 'string' ? body.folder.trim() : '';
+  const prompt = typeof body.prompt === 'string' ? body.prompt.replace(/\s+$/, '') : '';
   if (!folder || folder.length > FOLDER_MAX || folder.includes('\0') || !(isAbsolute(folder) || /^[A-Za-z]:[\\/]/.test(folder))) {
     return { error: tr('escolha uma pasta (caminho absoluto, ex.: /Users/voce/projeto)') };
   }
@@ -80,67 +91,85 @@ export function parseSpawn(raw: unknown): SpawnRequest | { error: string } {
   return { folder, prompt };
 }
 
-/** O link que o app do Claude entende (claude://code/new; `q` = pedido já escrito). */
+/** The link the Claude app understands (claude://code/new; `q` = request already written). */
 export function spawnUrl(req: SpawnRequest): string {
-  const q = new URLSearchParams();
-  q.set('folder', req.folder);
-  if (req.prompt.trim()) q.set('q', req.prompt);
-  q.set('source', 'crew');
-  return `claude://code/new?${q.toString().replace(/\+/g, '%20')}`;
+  const params = new URLSearchParams();
+  params.set('folder', req.folder);
+  if (req.prompt.trim()) params.set('q', req.prompt);
+  params.set('source', 'crew');
+  return `claude://code/new?${params.toString().replace(/\+/g, '%20')}`;
 }
 
-/** Nome da sessão em segundo plano: "Crew: " + começo da 1ª linha do pedido. */
+/** Name of the background session: "Crew: " + start of the first line of the request. */
 export function sessionName(prompt: string): string {
-  const line = prompt.split('\n').map((l) => l.trim()).find(Boolean) ?? '';
+  const line =
+    prompt
+      .split('\n')
+      .map((rawLine) => rawLine.trim())
+      .find(Boolean) ?? '';
   const cut = line.length > NAME_MAX ? `${line.slice(0, NAME_MAX - 1)}…` : line;
   return cut ? `Crew: ${cut}` : 'Crew';
 }
 
-/** Argumentos do `claude`: o pedido depois de `--` (um pedido "doctor" ou "-x" continua sendo pedido). */
+/** Arguments of `claude`: the request after `--` (a request "doctor" or "-x" is still a request). */
 export function cliArgs(req: SpawnRequest): string[] {
   const args = ['--bg', '-n', sessionName(req.prompt)];
   return req.prompt.trim() ? [...args, '--', req.prompt] : args;
 }
 
-/** `claude --bg` na pasta do pedido; devolve o id curto que ele imprime ("backgrounded · 7eacc670 · nome"). */
+/** `claude --bg` in the request's folder; returns the short id it prints ("backgrounded · 7eacc670 · name"). */
 export function createCliRunner(bin: string, timeoutMs = CLI_TIMEOUT_MS): CliRunner {
   return (req) =>
-    new Promise((ok) => {
-      // Lançador do npm/bun no Windows: roda o programa de verdade; .cmd desconhecido, pelo cmd.exe, escapado.
+    new Promise((resolve) => {
+      // Launcher of npm/bun on Windows: runs the real program; an unknown .cmd, through cmd.exe, escaped.
       const run = claudeLaunch(bin, cliArgs(req));
-      const opts = { cwd: req.folder, timeout: timeoutMs, windowsHide: true, windowsVerbatimArguments: run.verbatim, encoding: 'utf8' } as const;
+      const opts = {
+        cwd: req.folder,
+        timeout: timeoutMs,
+        windowsHide: true,
+        windowsVerbatimArguments: run.verbatim,
+        encoding: 'utf8',
+      } as const;
       const child = execFile(run.file, run.args, opts, (err, out, stderr) => {
         const id = /backgrounded\s*·\s*([\w-]+)/.exec(out ?? '')?.[1];
-        if (!err && id) return ok({ ok: true, id });
-        const line = [stderr, out, err?.message].map((t) => (t ?? '').split('\n').map((l) => l.trim()).find(Boolean)).find(Boolean);
-        ok({ ok: false, error: (line ?? tr('o claude não começou a sessão')).slice(0, ERROR_MAX) });
+        if (!err && id) return resolve({ ok: true, id });
+        const line = [stderr, out, err?.message]
+          .map((text) =>
+            (text ?? '')
+              .split('\n')
+              .map((rawLine) => rawLine.trim())
+              .find(Boolean),
+          )
+          .find(Boolean);
+        resolve({ ok: false, error: (line ?? tr('o claude não começou a sessão')).slice(0, ERROR_MAX) });
       });
       child.stdin?.end();
     });
 }
 
-/** Frase para a tela quando o `claude --bg` não rodou. */
+/** Sentence for the screen when `claude --bg` did not run. */
 export function cliNote(error: string): string {
   return /not trusted/i.test(error)
     ? tr('a pasta ainda não é confiável para o Claude Code: rode `claude` nela uma vez no computador e aceite o aviso')
     : error;
 }
 
-/** Roda em segundo plano; se não der, abre a tela do app preenchida (e diz por quê). */
+/** Runs in the background; if that fails, opens the app's screen filled in (and says why). */
 export async function launch(req: SpawnRequest, open: Opener, cli?: CliRunner): Promise<LaunchResult> {
   let note: string | undefined;
   if (cli) {
-    const r = await cli(req).catch((err: unknown) => ({ ok: false as const, error: String((err as Error)?.message ?? err) }));
-    if (r.ok) return { ok: true, how: 'cli' };
-    note = cliNote(r.error);
+    const cliResult = await cli(req).catch((err: unknown) => ({ ok: false as const, error: String((err as Error)?.message ?? err) }));
+    if (cliResult.ok) return { ok: true, how: 'cli' };
+    note = cliNote(cliResult.error);
   }
-  const o = await open(spawnUrl(req)).catch(() => ({ ok: false as const, error: tr('falhou ao abrir o app') }));
-  if (!o.ok) return note ? { ok: false, error: tr('{0}; e o app não abriu ({1})', [note, o.error]).slice(0, ERROR_MAX) } : o;
+  const openResult = await open(spawnUrl(req)).catch(() => ({ ok: false as const, error: tr('falhou ao abrir o app') }));
+  if (!openResult.ok)
+    return note ? { ok: false, error: tr('{0}; e o app não abriu ({1})', [note, openResult.error]).slice(0, ERROR_MAX) } : openResult;
   return note ? { ok: true, how: 'app', note } : { ok: true, how: 'app' };
 }
 
-/** A pasta existe neste computador (o auxiliar confere antes de abrir; o Docker não enxerga as pastas do host). */
-export function folderProblem(folder: string, stat: (p: string) => { isDirectory(): boolean } = statSync): string | undefined {
+/** The folder exists on this computer (the helper checks before opening; Docker cannot see the host's folders). */
+export function folderProblem(folder: string, stat: (target: string) => { isDirectory(): boolean } = statSync): string | undefined {
   try {
     return stat(folder).isDirectory() ? undefined : tr('não é uma pasta');
   } catch {
@@ -148,15 +177,15 @@ export function folderProblem(folder: string, stat: (p: string) => { isDirectory
   }
 }
 
-/** `open`/`xdg-open`/`start` sem shell. */
+/** `open`/`xdg-open`/`start` without a shell. */
 export function createOpener(platform: NodeJS.Platform = process.platform, timeoutMs = OPEN_TIMEOUT_MS): Opener {
   const [bin, pre] = platform === 'darwin' ? ['open', []] : platform === 'win32' ? ['cmd', ['/c', 'start', '""']] : ['xdg-open', []];
   return (url) =>
-    new Promise((ok) => {
+    new Promise((resolve) => {
       execFile(bin, [...pre, url], { timeout: timeoutMs, windowsHide: true, encoding: 'utf8' }, (err, _out, stderr) => {
-        if (!err) return ok({ ok: true });
-        const line = (stderr || err.message || '').split('\n').find((l) => l.trim()) ?? tr('falhou');
-        ok({ ok: false, error: `${bin}: ${line.trim()}`.slice(0, ERROR_MAX) });
+        if (!err) return resolve({ ok: true });
+        const line = (stderr || err.message || '').split('\n').find((rawLine) => rawLine.trim()) ?? tr('falhou');
+        resolve({ ok: false, error: `${bin}: ${line.trim()}`.slice(0, ERROR_MAX) });
       });
     });
 }
@@ -168,29 +197,32 @@ interface Entry {
   at: number;
 }
 
-/** Um pedido para o auxiliar do host, com os anexos em base64. */
+/** One request for the host helper, with the attachments in base64. */
 export interface PolledSpawn extends SpawnRequest {
   id: string;
   files: Array<{ name: string; type: string; data: string }>;
 }
 
+/** Options for SpawnService: how to open, run and store requests, and which clock and id source to use. */
 export interface SpawnServiceOptions {
-  /** Modo Node: abre aqui mesmo. Ausente (Docker): fica na fila para o auxiliar do host. */
+  /** Node mode: opens here. Absent (Docker): stays in the queue for the host helper. */
   opener?: Opener;
-  /** Modo Node: roda em segundo plano antes de cair no app (ausente = só o app). */
+  /** Node mode: runs in the background before falling back to the app (absent = only the app). */
   cli?: CliRunner;
-  /** Confere a pasta antes de abrir no modo direto (padrão: statSync). */
+  /** Checks the folder before opening in direct mode (default: statSync). */
   folderProblem?: (folder: string) => string | undefined;
-  /** Anexos enviados antes do pedido (POST /api/spawn/attachments); ausente = pedidos sem anexos. */
+  /** Attachments sent before the request (POST /api/spawn/attachments); absent = requests without attachments. */
   attachments?: AttachmentStore;
-  /** Modo direto: grava os anexos e devolve os caminhos (padrão: ~/.crew/attachments/). */
+  /** Direct mode: writes the attachments and returns the paths (default: ~/.crew/attachments/). */
   writeFiles?: (spawnId: string, files: readonly Attachment[]) => string[];
   now?: () => number;
   newId?: () => string;
 }
 
+/** Result of submitting a request: the new spawn, or an error kind with the reason. */
 export type SpawnSubmit = { spawn: SpawnInfo } | { error: 'invalid' | 'unavailable' | 'too-many'; reason: string };
 
+/** Keeps the spawn requests of the office: queues them for the host helper or opens them directly, and tracks their status. */
 export class SpawnService {
   private readonly entries = new Map<string, Entry>();
   private hostSeenAt = -Infinity;
@@ -200,7 +232,7 @@ export class SpawnService {
     this.now = opts.now ?? Date.now;
   }
 
-  /** Dá para abrir agora: modo direto, ou o auxiliar do host passou há pouco. */
+  /** Can open now: direct mode, or the host helper was seen a moment ago. */
   available(): boolean {
     return !!this.opts.opener || this.now() - this.hostSeenAt <= HOST_PRESENCE_MS;
   }
@@ -214,10 +246,13 @@ export class SpawnService {
     const req = parseSpawn(raw);
     if ('error' in req) return { error: 'invalid', reason: req.error };
     if (!this.available()) {
-      return { error: 'unavailable', reason: tr('o auxiliar do computador não está rodando: deixe npm run codex:bridge no ar (o Crew está no Docker)') };
+      return {
+        error: 'unavailable',
+        reason: tr('o auxiliar do computador não está rodando: deixe npm run codex:bridge no ar (o Crew está no Docker)'),
+      };
     }
     let open = 0;
-    for (const e of this.entries.values()) if (e.info.status === 'queued' || e.info.status === 'sent') open++;
+    for (const stored of this.entries.values()) if (stored.info.status === 'queued' || stored.info.status === 'sent') open++;
     if (open >= MAX_OPEN) return { error: 'too-many', reason: tr('já há {0} agentes novos esperando para abrir', [MAX_OPEN]) };
     const ids = raw && typeof raw === 'object' ? (raw as { attachments?: unknown }).attachments : undefined;
     let files: Attachment[] = [];
@@ -236,82 +271,92 @@ export class SpawnService {
 
   get(id: string): SpawnInfo | undefined {
     this.prune();
-    const e = this.entries.get(id);
-    return e && { ...e.info };
+    const entry = this.entries.get(id);
+    return entry && { ...entry.info };
   }
 
-  /** Rodada do auxiliar: marca presença e entrega os pedidos na fila (ele monta o link: não abre um vindo de fora). */
+  /** Helper round: marks presence and hands out the requests in the queue (it builds the link: it does not open one coming from outside). */
   poll(): PolledSpawn[] {
     this.hostSeenAt = this.now();
     this.prune();
     const out: PolledSpawn[] = [];
-    for (const e of this.entries.values()) {
-      if (e.info.status !== 'queued') continue;
-      e.info.status = 'sent';
-      e.at = this.now();
-      const files = e.files.map((f) => ({ name: f.name, type: f.type, data: f.data.toString('base64') }));
-      this.dropFiles(e);
-      out.push({ id: e.info.id, folder: e.req.folder, prompt: e.req.prompt, files });
+    for (const entry of this.entries.values()) {
+      if (entry.info.status !== 'queued') continue;
+      entry.info.status = 'sent';
+      entry.at = this.now();
+      const files = entry.files.map((file) => ({ name: file.name, type: file.type, data: file.data.toString('base64') }));
+      this.dropFiles(entry);
+      out.push({ id: entry.info.id, folder: entry.req.folder, prompt: entry.req.prompt, files });
     }
     return out;
   }
 
   ack(raw: unknown): void {
     this.hostSeenAt = this.now();
-    const list = raw && typeof raw === 'object' && Array.isArray((raw as { results?: unknown }).results) ? (raw as { results: unknown[] }).results : [];
-    for (const r of list) {
-      const x = r && typeof r === 'object' ? (r as Record<string, unknown>) : {};
-      const e = typeof x.id === 'string' ? this.entries.get(x.id) : undefined;
-      if (!e || e.info.status !== 'sent') continue;
+    const list =
+      raw && typeof raw === 'object' && Array.isArray((raw as { results?: unknown }).results)
+        ? (raw as { results: unknown[] }).results
+        : [];
+    for (const item of list) {
+      const x = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+      const entry = typeof x.id === 'string' ? this.entries.get(x.id) : undefined;
+      if (!entry || entry.info.status !== 'sent') continue;
       const how: SpawnHow = x.how === 'cli' ? 'cli' : 'app';
       const note = typeof x.note === 'string' && x.note ? x.note.slice(0, ERROR_MAX) : undefined;
       this.resolve(
-        e,
-        x.ok === true ? { ok: true, how, ...(note ? { note } : {}) } : { ok: false, error: typeof x.error === 'string' && x.error ? x.error.slice(0, ERROR_MAX) : tr('o auxiliar não abriu o app') },
+        entry,
+        x.ok === true
+          ? { ok: true, how, ...(note ? { note } : {}) }
+          : { ok: false, error: typeof x.error === 'string' && x.error ? x.error.slice(0, ERROR_MAX) : tr('o auxiliar não abriu o app') },
       );
     }
   }
 
-  private async openDirect(e: Entry, opener: Opener): Promise<void> {
-    e.info.status = 'sent';
-    const problem = (this.opts.folderProblem ?? folderProblem)(e.req.folder);
-    if (problem) return this.resolve(e, { ok: false, error: problem });
+  private async openDirect(entry: Entry, opener: Opener): Promise<void> {
+    entry.info.status = 'sent';
+    const problem = (this.opts.folderProblem ?? folderProblem)(entry.req.folder);
+    if (problem) return this.resolve(entry, { ok: false, error: problem });
     let paths: string[];
     try {
-      paths = (this.opts.writeFiles ?? ((id, files) => writeAttachments(attachmentsRoot(), id, files)))(e.info.id, e.files);
+      paths = (this.opts.writeFiles ?? ((id, files) => writeAttachments(attachmentsRoot(), id, files)))(entry.info.id, entry.files);
     } catch (err) {
-      return this.resolve(e, { ok: false, error: tr('não deu para gravar os anexos ({0})', [(err as Error).message]).slice(0, ERROR_MAX) });
+      return this.resolve(entry, {
+        ok: false,
+        error: tr('não deu para gravar os anexos ({0})', [(err as Error).message]).slice(0, ERROR_MAX),
+      });
     } finally {
-      this.dropFiles(e);
+      this.dropFiles(entry);
     }
-    const req = { folder: e.req.folder, prompt: promptWithAttachments(e.req.prompt, paths) };
-    this.resolve(e, await launch(req, opener, this.opts.cli));
+    const req = { folder: entry.req.folder, prompt: promptWithAttachments(entry.req.prompt, paths) };
+    this.resolve(entry, await launch(req, opener, this.opts.cli));
   }
 
-  /** Os anexos do pedido saem da memória (e do teto do AttachmentStore). */
-  private dropFiles(e: Entry): void {
-    this.opts.attachments?.release(e.files.reduce((n, f) => n + f.data.length, 0));
-    e.files = [];
+  /** The request's attachments leave memory (and the AttachmentStore's ceiling). */
+  private dropFiles(entry: Entry): void {
+    this.opts.attachments?.release(entry.files.reduce((total, file) => total + file.data.length, 0));
+    entry.files = [];
   }
 
-  private resolve(e: Entry, r: OpenResult | LaunchResult): void {
-    this.dropFiles(e);
-    e.info.status = r.ok ? 'opened' : 'failed';
-    if (!r.ok) e.info.error = r.error;
-    else if ('how' in r) {
-      e.info.how = r.how;
-      if (r.note) e.info.note = r.note;
+  private resolve(entry: Entry, result: OpenResult | LaunchResult): void {
+    this.dropFiles(entry);
+    entry.info.status = result.ok ? 'opened' : 'failed';
+    if (!result.ok) entry.info.error = result.error;
+    else if ('how' in result) {
+      entry.info.how = result.how;
+      if (result.note) entry.info.note = result.note;
     }
-    e.at = this.now();
+    entry.at = this.now();
   }
 
   private prune(): void {
     const now = this.now();
-    for (const [id, e] of this.entries) {
-      const age = now - e.at;
-      if (e.info.status === 'queued' && age > QUEUED_TIMEOUT_MS) this.resolve(e, { ok: false, error: tr('o auxiliar do computador não buscou o pedido') });
-      else if (e.info.status === 'sent' && age > SENT_TIMEOUT_MS) this.resolve(e, { ok: false, error: tr('o auxiliar do computador não confirmou') });
-      else if ((e.info.status === 'opened' || e.info.status === 'failed') && age > KEEP_MS) this.entries.delete(id);
+    for (const [id, entry] of this.entries) {
+      const age = now - entry.at;
+      if (entry.info.status === 'queued' && age > QUEUED_TIMEOUT_MS)
+        this.resolve(entry, { ok: false, error: tr('o auxiliar do computador não buscou o pedido') });
+      else if (entry.info.status === 'sent' && age > SENT_TIMEOUT_MS)
+        this.resolve(entry, { ok: false, error: tr('o auxiliar do computador não confirmou') });
+      else if ((entry.info.status === 'opened' || entry.info.status === 'failed') && age > KEEP_MS) this.entries.delete(id);
     }
   }
 }

@@ -32,7 +32,14 @@ import { tempDir } from './fixtures.module';
 
 const ROOT = '/repo/crew';
 const same = (a: string, b: string) => a === b;
-const plugin = (id: string, extra: Partial<PluginInfo> = {}): PluginInfo => ({ id, version: '0.2.0', scope: 'user', enabled: true, errors: [], ...extra });
+const plugin = (id: string, extra: Partial<PluginInfo> = {}): PluginInfo => ({
+  id,
+  version: '0.2.0',
+  scope: 'user',
+  enabled: true,
+  errors: [],
+  ...extra,
+});
 const stateOf = (plugins: PluginInfo[] = [], path: string | null = ROOT): AccountState => ({
   marketplace: path ? { name: 'crew', source: 'directory', path } : undefined,
   plugins,
@@ -98,8 +105,24 @@ describe('mod-install.ts (funções puras)', () => {
 
   it('lista de plugins e de marketplaces no formato real do CLI', () => {
     expect(parsePluginList(REAL_PLUGIN_LIST)).toEqual([
-      { id: MOD_PLUGIN, version: '0.2.0', scope: 'user', enabled: true, readFromFolder: '/tmp/t/mkt/mod/crew', folderVersion: '0.3.0', errors: [] },
-      { id: PERMISSIONS_PLUGIN, version: '0.2.0', scope: 'user', enabled: false, readFromFolder: undefined, folderVersion: undefined, errors: ['Marketplace crew failed to load: cache-miss'] },
+      {
+        id: MOD_PLUGIN,
+        version: '0.2.0',
+        scope: 'user',
+        enabled: true,
+        readFromFolder: '/tmp/t/mkt/mod/crew',
+        folderVersion: '0.3.0',
+        errors: [],
+      },
+      {
+        id: PERMISSIONS_PLUGIN,
+        version: '0.2.0',
+        scope: 'user',
+        enabled: false,
+        readFromFolder: undefined,
+        folderVersion: undefined,
+        errors: ['Marketplace crew failed to load: cache-miss'],
+      },
     ]);
     // `--available` devolve um objeto; itens sem id são ignorados; lixo = undefined (não "nada instalado").
     expect(parsePluginList(JSON.stringify({ installed: [{ id: 'x@y' }, { version: '1' }], available: [] }))).toEqual([
@@ -108,7 +131,9 @@ describe('mod-install.ts (funções puras)', () => {
     expect(parsePluginList('[]')).toEqual([]);
     expect(parsePluginList('No plugins installed.')).toBeUndefined();
     expect(parseMarketplaceList(REAL_MARKETPLACE_LIST)).toEqual([{ name: 'crew', source: 'directory', path: '/tmp/t/mkt' }]);
-    expect(parseMarketplaceList('[{"name":"oficial","source":"github","repo":"a/b","installLocation":"/x"}]')).toEqual([{ name: 'oficial', source: 'github' }]);
+    expect(parseMarketplaceList('[{"name":"oficial","source":"github","repo":"a/b","installLocation":"/x"}]')).toEqual([
+      { name: 'oficial', source: 'github' },
+    ]);
     expect(parseMarketplaceList('{}')).toBeUndefined();
   });
 
@@ -163,21 +188,47 @@ describe('mod-install.ts (funções puras)', () => {
     ]);
     expect(cliSteps(mixed)[2].message).toBe('crew-permissoes: atualizado de 0.1.0 para 0.2.0');
     // Instalado só no escopo de um projeto: o do usuário ainda falta.
-    expect(argsOf(planInstall(stateOf([plugin(MOD_PLUGIN, { scope: 'project' })]), { ...base, permissions: false }))).toContain(`plugin install ${MOD_PLUGIN} --scope user`);
+    expect(argsOf(planInstall(stateOf([plugin(MOD_PLUGIN, { scope: 'project' })]), { ...base, permissions: false }))).toContain(
+      `plugin install ${MOD_PLUGIN} --scope user`,
+    );
   });
 
   it('install: marketplace de outra pasta passa a apontar para esta; --sem-permissoes e --sem-mensagens mantêm (e atualizam) o que já estava', () => {
-    const moved = planInstall(stateOf([plugin(MOD_PLUGIN)], '/antigo/crew'), { root: ROOT, version: '0.2.0', permissions: false, messages: false, sameDir: same });
+    const moved = planInstall(stateOf([plugin(MOD_PLUGIN)], '/antigo/crew'), {
+      root: ROOT,
+      version: '0.2.0',
+      permissions: false,
+      messages: false,
+      sameDir: same,
+    });
     expect(argsOf(moved)).toEqual([`plugin marketplace add ${ROOT}`]);
     expect(cliSteps(moved)[0].message).toContain('antes: /antigo/crew');
-    const keep = planInstall(stateOf([plugin(MOD_PLUGIN, { version: '0.3.0' }), plugin(PERMISSIONS_PLUGIN)]), { root: ROOT, version: '0.3.0', permissions: false, messages: false, sameDir: same });
+    const keep = planInstall(stateOf([plugin(MOD_PLUGIN, { version: '0.3.0' }), plugin(PERMISSIONS_PLUGIN)]), {
+      root: ROOT,
+      version: '0.3.0',
+      permissions: false,
+      messages: false,
+      sameDir: same,
+    });
     expect(argsOf(keep)).toEqual(['plugin marketplace update crew', `plugin update ${PERMISSIONS_PLUGIN} --scope user`]);
     expect(keep.plugins).toEqual([MOD_PLUGIN, PERMISSIONS_PLUGIN]);
     expect(keep.notes[0]).toMatch(/continua.*claude plugin uninstall crew-permissoes@crew/);
-    const keepMsg = planInstall(stateOf([plugin(MOD_PLUGIN, { version: '0.3.0' }), plugin(MESSAGES_PLUGIN)]), { root: ROOT, version: '0.3.0', permissions: true, messages: false, sameDir: same });
-    expect(argsOf(keepMsg)).toEqual(['plugin marketplace update crew', `plugin install ${PERMISSIONS_PLUGIN} --scope user`, `plugin update ${MESSAGES_PLUGIN} --scope user`]);
+    const keepMsg = planInstall(stateOf([plugin(MOD_PLUGIN, { version: '0.3.0' }), plugin(MESSAGES_PLUGIN)]), {
+      root: ROOT,
+      version: '0.3.0',
+      permissions: true,
+      messages: false,
+      sameDir: same,
+    });
+    expect(argsOf(keepMsg)).toEqual([
+      'plugin marketplace update crew',
+      `plugin install ${PERMISSIONS_PLUGIN} --scope user`,
+      `plugin update ${MESSAGES_PLUGIN} --scope user`,
+    ]);
     expect(keepMsg.plugins).toEqual([MOD_PLUGIN, PERMISSIONS_PLUGIN, MESSAGES_PLUGIN]);
-    expect(keepMsg.notes).toEqual(['crew-mensagens já estava instalado e continua (--sem-mensagens não o remove; para tirar: claude plugin uninstall crew-mensagens@crew)']);
+    expect(keepMsg.notes).toEqual([
+      'crew-mensagens já estava instalado e continua (--sem-mensagens não o remove; para tirar: claude plugin uninstall crew-mensagens@crew)',
+    ]);
   });
 
   it('uninstall: tira só o que existe, na ordem plugins → marketplace', () => {
@@ -200,11 +251,17 @@ describe('mod-install.ts (funções puras)', () => {
       'crew-permissoes: boom',
       'outro: não aparece instalado na lista do Claude Code',
     ]);
-    expect(cliMessage({ code: 1, stdout: 'Installing…\n', stderr: '\x1b[31m✘ Failed to install plugin "x": not found\x1b[0m\n' })).toBe('Installing… · Failed to install plugin "x": not found');
+    expect(cliMessage({ code: 1, stdout: 'Installing…\n', stderr: '\x1b[31m✘ Failed to install plugin "x": not found\x1b[0m\n' })).toBe(
+      'Installing… · Failed to install plugin "x": not found',
+    );
     expect(cliMessage({ code: null, stdout: '', stderr: '', error: 'sem claude' })).toBe('sem claude');
     expect(cliMessage({ code: 2, stdout: '', stderr: '' })).toBe('saiu com código 2');
 
-    const lines = describeStatus(stateOf([plugin(MOD_PLUGIN, { version: '0.1.0', folderVersion: '0.2.0', readFromFolder: '/h/x' })]), { disableAllHooks: true }, { root: ROOT, version: '0.2.0', home: '/h', sameDir: same });
+    const lines = describeStatus(
+      stateOf([plugin(MOD_PLUGIN, { version: '0.1.0', folderVersion: '0.2.0', readFromFolder: '/h/x' })]),
+      { disableAllHooks: true },
+      { root: ROOT, version: '0.2.0', home: '/h', sameDir: same },
+    );
     expect(lines).toEqual([
       'marketplace crew: esta pasta',
       'crew: instalado, ligado, versão 0.1.0 (esta pasta: 0.2.0; npm run mod:install atualiza), carrega 0.2.0 de ~/x',
@@ -215,9 +272,29 @@ describe('mod-install.ts (funções puras)', () => {
   });
 
   it('parseArgs', () => {
-    expect(parseArgs(['install'])).toEqual({ command: 'install', dryRun: false, permissions: true, messages: true, accounts: [], claudeCmd: undefined });
+    expect(parseArgs(['install'])).toEqual({
+      command: 'install',
+      dryRun: false,
+      permissions: true,
+      messages: true,
+      accounts: [],
+      claudeCmd: undefined,
+    });
     expect(parseArgs(['install', '--sem-mensagens'])).toMatchObject({ permissions: true, messages: false });
-    expect(parseArgs(['install', '--sem-permissoes', '--sem-mensagens', '--conta', '~/.claude-conta2', '--conta', '/x', '--dry-run', '--claude', '/opt/claude'])).toEqual({
+    expect(
+      parseArgs([
+        'install',
+        '--sem-permissoes',
+        '--sem-mensagens',
+        '--conta',
+        '~/.claude-conta2',
+        '--conta',
+        '/x',
+        '--dry-run',
+        '--claude',
+        '/opt/claude',
+      ]),
+    ).toEqual({
       command: 'install',
       dryRun: true,
       permissions: false,
@@ -279,7 +356,15 @@ class FakeClaude {
     if (cmd === 'plugin list --json') {
       return ok(
         JSON.stringify(
-          [...a.plugins].map(([id, p]) => ({ id, version: p.version, scope: 'user', enabled: p.enabled, installPath: '/cache', readFromFolder: `${a.marketplaces.get(id.split('@')[1])}/mod`, folderVersion: this.folderVersion })),
+          [...a.plugins].map(([id, p]) => ({
+            id,
+            version: p.version,
+            scope: 'user',
+            enabled: p.enabled,
+            installPath: '/cache',
+            readFromFolder: `${a.marketplaces.get(id.split('@')[1])}/mod`,
+            folderVersion: this.folderVersion,
+          })),
         ),
       );
     }
@@ -379,7 +464,10 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
     }
     // A conta padrão nunca recebe o CLAUDE_CONFIG_DIR herdado da outra.
     expect(fake.accounts.size).toBe(2);
-    expect(fake.calls.filter((c) => c.args[1] === 'install' && c.args[2] === MOD_PLUGIN).map((c) => c.configDir)).toEqual([join(home, '.claude'), join(home, '.claude-conta2')]);
+    expect(fake.calls.filter((c) => c.args[1] === 'install' && c.args[2] === MOD_PLUGIN).map((c) => c.configDir)).toEqual([
+      join(home, '.claude'),
+      join(home, '.claude-conta2'),
+    ]);
     // O instalador não mexe no settings.json (quem registra os plugins é o Claude Code).
     expect(read('.claude')).toEqual(original);
     expect(existsSync(join(home, '.claude-conta2', 'settings.json'))).toBe(false);
@@ -472,13 +560,21 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
     out = [];
     await exec('status', {}, { permissions: true });
     expect(out.join('\n')).not.toContain('Mensagens pelo escritório');
-    const installs = [`plugin marketplace add ${root}`, `plugin install ${MOD_PLUGIN} --scope user`, `plugin install ${MESSAGES_PLUGIN} --scope user`];
+    const installs = [
+      `plugin marketplace add ${root}`,
+      `plugin install ${MOD_PLUGIN} --scope user`,
+      `plugin install ${MESSAGES_PLUGIN} --scope user`,
+    ];
     expect(fake.mutating).toEqual([...installs, ...installs]);
 
     out = [];
     fake.calls = [];
     expect(await exec('uninstall')).toBe(0);
-    const removes = [`plugin uninstall ${MOD_PLUGIN} --scope user`, `plugin uninstall ${MESSAGES_PLUGIN} --scope user`, 'plugin marketplace remove crew'];
+    const removes = [
+      `plugin uninstall ${MOD_PLUGIN} --scope user`,
+      `plugin uninstall ${MESSAGES_PLUGIN} --scope user`,
+      'plugin marketplace remove crew',
+    ];
     expect(fake.mutating).toEqual([...removes, ...removes]);
     expect(installed('.claude')).toEqual({});
     expect(fake.account(join(home, '.claude')).marketplaces.size).toBe(0);
@@ -488,5 +584,4 @@ describe('mod-install.ts (CLI falso, HOME falso)', () => {
     expect(await exec('uninstall')).toBe(0);
     expect(out.join('\n')).toContain('= marketplace crew: não estava adicionado');
   });
-
 });

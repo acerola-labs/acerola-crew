@@ -1,13 +1,13 @@
-// Cliente do servidor do OpenCode (API v2, `opencode serve` 2.x): GETs de leitura e o stream SSE de /api/event. A fonte
-// só observa: nunca manda pedido que ocupe o servidor (prompt, comando, permissão, interrupção).
+// Client of the OpenCode server (API v2, `opencode serve` 2.x): read-only GETs and the SSE stream of /api/event. The source
+// only observes: it never sends a request that occupies the server (prompt, command, permission, interruption).
 import { tr } from '../../../shared/i18n.module';
 
-/** Timeout dos GETs (o stream de eventos não tem: a fonte detecta a conexão parada pelo STALL_MS do readSse). */
+/** Timeout of the GETs (the event stream has none: the source detects a stopped connection by readSse's STALL_MS). */
 const REQUEST_TIMEOUT_MS = 10_000;
-/** Evento SSE maior que isto (sem fim de bloco) é tratado como erro: a conexão é refeita. */
+/** An SSE event larger than this (without the end of a block) is treated as an error: the connection is redone. */
 const MAX_EVENT_CHARS = 8 * 1024 * 1024;
 
-/** Sessão como o servidor a devolve (Session.Info; só os campos que a fonte usa). */
+/** Session as the server returns it (Session.Info; only the fields the source uses). */
 export interface OpenCodeSessionInfo {
   id: string;
   parentID?: string;
@@ -18,28 +18,30 @@ export interface OpenCodeSessionInfo {
   time?: { created?: number; updated?: number; archived?: number };
 }
 
-/** Resposta HTTP que não é 2xx (o status basta para decidir; nada do corpo sai no log). */
+/** HTTP response that is not 2xx (the status is enough to decide; nothing from the body goes to the log). */
 export class OpenCodeHttpError extends Error {
   constructor(readonly status: number) {
     super(`HTTP ${status}`);
   }
 }
 
-/** O stream de eventos ficou mudo por tempo demais (conexão morta). */
+/** The event stream stayed silent for too long (dead connection). */
 export class OpenCodeStallError extends Error {
   constructor() {
     super('stall');
   }
 }
 
+/** Options of OpenCodeClient: the server origin, the optional basic auth password and an optional fetch implementation. */
 export interface OpenCodeClientOptions {
-  /** Origem do servidor (ex.: http://127.0.0.1:4096). */
+  /** Origin of the server (e.g. http://127.0.0.1:4096). */
   url: string;
-  /** Senha do basic auth (usuário `opencode`); ausente = sem cabeçalho de autorização. */
+  /** Basic auth password (user `opencode`); missing = no authorization header. */
   password?: string;
   fetch?: typeof fetch;
 }
 
+/** Read-only client of the OpenCode server: version, sessions and the event stream. */
 export class OpenCodeClient {
   private readonly fetchImpl: typeof fetch;
 
@@ -47,25 +49,25 @@ export class OpenCodeClient {
     this.fetchImpl = opts.fetch ?? fetch;
   }
 
-  /** Versão do servidor (GET /api/info, sem envelope). */
+  /** Server version (GET /api/info, without an envelope). */
   async info(): Promise<{ version: string }> {
     const body = (await (await this.get('/api/info')).json()) as { version?: unknown };
     return { version: typeof body.version === 'string' ? body.version : '?' };
   }
 
-  /** Ids das sessões com um turno rodando agora (GET /api/session/active: { data: { [id]: { type: 'running' } } }). */
+  /** Ids of the sessions with a turn running now (GET /api/session/active: { data: { [id]: { type: 'running' } } }). */
   async activeIds(): Promise<string[]> {
     const body = (await (await this.get('/api/session/active')).json()) as { data?: Record<string, unknown> };
     return Object.keys(body.data ?? {});
   }
 
-  /** As sessões mais novas (GET /api/session), da primeira página. */
+  /** The newest sessions (GET /api/session), from the first page. */
   async recentSessions(limit: number): Promise<OpenCodeSessionInfo[]> {
     const body = (await (await this.get('/api/session', { limit: String(limit), order: 'desc' })).json()) as { data?: unknown };
     return Array.isArray(body.data) ? (body.data as OpenCodeSessionInfo[]) : [];
   }
 
-  /** Uma sessão pelo id; undefined se o servidor não a conhece (404). */
+  /** A session by id; undefined if the server does not know it (404). */
   async session(id: string): Promise<OpenCodeSessionInfo | undefined> {
     try {
       const body = (await (await this.get(`/api/session/${encodeURIComponent(id)}`)).json()) as { data?: OpenCodeSessionInfo };
@@ -76,20 +78,25 @@ export class OpenCodeClient {
     }
   }
 
-  /** Abre o stream SSE de /api/event (resolve com o corpo quando o servidor responde). */
+  /** Opens the SSE stream of /api/event (resolves with the body when the server answers). */
   async openEvents(signal: AbortSignal): Promise<ReadableStream<Uint8Array>> {
     const res = await this.get('/api/event', undefined, { signal, accept: 'text/event-stream', timeout: false });
     if (!res.body) throw new Error(tr('resposta sem corpo'));
     return res.body;
   }
 
-  private async get(path: string, query?: Record<string, string>, o: { signal?: AbortSignal; accept?: string; timeout?: boolean } = {}): Promise<Response> {
+  private async get(
+    path: string,
+    query?: Record<string, string>,
+    options: { signal?: AbortSignal; accept?: string; timeout?: boolean } = {},
+  ): Promise<Response> {
     const url = new URL(path, this.opts.url);
-    for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, v);
-    const headers: Record<string, string> = { Accept: o.accept ?? 'application/json' };
-    if (this.opts.password !== undefined) headers.Authorization = `Basic ${Buffer.from(`opencode:${this.opts.password}`).toString('base64')}`;
-    const timeout = o.timeout === false ? undefined : AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-    const signal = o.signal && timeout ? AbortSignal.any([o.signal, timeout]) : (o.signal ?? timeout);
+    for (const [k, value] of Object.entries(query ?? {})) url.searchParams.set(k, value);
+    const headers: Record<string, string> = { Accept: options.accept ?? 'application/json' };
+    if (this.opts.password !== undefined)
+      headers.Authorization = `Basic ${Buffer.from(`opencode:${this.opts.password}`).toString('base64')}`;
+    const timeout = options.timeout === false ? undefined : AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const signal = options.signal && timeout ? AbortSignal.any([options.signal, timeout]) : (options.signal ?? timeout);
     const res = await this.fetchImpl(url, { headers, ...(signal ? { signal } : {}) });
     if (!res.ok) {
       await res.body?.cancel().catch(() => undefined);
@@ -100,8 +107,8 @@ export class OpenCodeClient {
 }
 
 /**
- * Lê um stream SSE e chama `onEvent` com o JSON de cada `data:` (comentários, como o heartbeat, e linhas `event:`/`id:`
- * são ignorados; JSON inválido também). Resolve quando o stream acaba; lança se ficar mudo por `stallMs`.
+ * Reads an SSE stream and calls `onEvent` with the JSON of each `data:` (comments, such as the heartbeat, and `event:`/`id:`
+ * lines are ignored; invalid JSON too). Resolves when the stream ends; throws if it stays silent for `stallMs`.
  */
 export async function readSse(body: ReadableStream<Uint8Array>, onEvent: (data: unknown) => void, stallMs: number): Promise<void> {
   const reader = body.getReader();
@@ -137,10 +144,13 @@ export async function readSse(body: ReadableStream<Uint8Array>, onEvent: (data: 
   }
 }
 
-async function readWithStall(reader: ReadableStreamDefaultReader<Uint8Array>, stallMs: number): Promise<ReadableStreamReadResult<Uint8Array>> {
+async function readWithStall(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  stallMs: number,
+): Promise<ReadableStreamReadResult<Uint8Array>> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const read = reader.read();
-  // Se o stall ganhar a corrida, a leitura pendente é descartada com o cancel do finally de readSse.
+  // If the stall wins the race, the pending read is discarded with readSse's finally cancel.
   read.catch(() => undefined);
   const stalled = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new OpenCodeStallError()), stallMs);

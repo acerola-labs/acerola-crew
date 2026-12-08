@@ -6,6 +6,7 @@ import { pickName, type PersonName } from '../../shared/names.module';
 import { errMsg, log } from '../log.module';
 import { normalizeCwd } from './rooms.module';
 
+/** A name stored for one session or subagent, with its look and when it was last used. */
 export interface StoredName {
   name: string;
   look: 'f' | 'm';
@@ -46,8 +47,11 @@ export interface NamesChange {
   rooms: Map<string, StoredCharacter | null>;
 }
 
+/** Persistence backend of the names: loads the snapshot and saves the changes. */
 export interface NamesStorage {
+  /** Reads everything the store kept. */
   load(): Promise<NamesSnapshot>;
+  /** Writes what changed since the last save. */
   save(change: NamesChange): Promise<void>;
 }
 
@@ -60,8 +64,8 @@ export class MemoryNamesStorage implements NamesStorage {
   }
 
   async save(change: NamesChange): Promise<void> {
-    for (const [key, v] of change.names) v ? this.data.names.set(key, structuredClone(v)) : this.data.names.delete(key);
-    for (const [key, v] of change.rooms) v ? this.data.rooms.set(key, structuredClone(v)) : this.data.rooms.delete(key);
+    for (const [key, value] of change.names) value ? this.data.names.set(key, structuredClone(value)) : this.data.names.delete(key);
+    for (const [key, value] of change.rooms) value ? this.data.rooms.set(key, structuredClone(value)) : this.data.rooms.delete(key);
   }
 }
 
@@ -76,54 +80,55 @@ interface NamesFile {
 /** `rooms` entry read from the file, or null if something is off. */
 function parseStoredCharacter(raw: unknown): StoredCharacter | null {
   if (!raw || typeof raw !== 'object') return null;
-  const v = raw as Record<string, unknown>;
-  const name = parseCharacterName(v.name);
-  const seed = parseSeed(v.seed);
-  const parts = v.parts === undefined ? {} : parseAppearanceParts(v.parts);
-  if (!name || seed === null || (v.look !== 'f' && v.look !== 'm') || !parts) return null;
-  const c: StoredCharacter = { name, look: v.look, seed, at: typeof v.at === 'number' ? v.at : 0 };
-  if (Object.keys(parts).length) c.parts = parts;
+  const entry = raw as Record<string, unknown>;
+  const name = parseCharacterName(entry.name);
+  const seed = parseSeed(entry.seed);
+  const parts = entry.parts === undefined ? {} : parseAppearanceParts(entry.parts);
+  if (!name || seed === null || (entry.look !== 'f' && entry.look !== 'm') || !parts) return null;
+  const character: StoredCharacter = { name, look: entry.look, seed, at: typeof entry.at === 'number' ? entry.at : 0 };
+  if (Object.keys(parts).length) character.parts = parts;
   // An owner that is off does not invalidate the entry: it is up for grabs again.
-  if (typeof v.owner === 'string' && v.owner && v.owner.length <= MAX_OWNER_LENGTH) c.owner = v.owner;
-  return c;
+  if (typeof entry.owner === 'string' && entry.owner && entry.owner.length <= MAX_OWNER_LENGTH) character.owner = entry.owner;
+  return character;
 }
 
 /** Reads the legacy names.json (before the database). Entries that are off are dropped; throws if the JSON is unreadable. */
 export function parseNamesFile(text: string): NamesSnapshot {
   const j = JSON.parse(text) as Partial<NamesFile>;
   const out: NamesSnapshot = { names: new Map(), rooms: new Map() };
-  for (const [key, v] of Object.entries(j.names ?? {})) {
-    if (v && typeof v.name === 'string' && (v.look === 'f' || v.look === 'm')) {
-      const s: StoredName = { name: v.name, look: v.look, at: typeof v.at === 'number' ? v.at : 0 };
-      const seed = parseSeed(v.seed);
+  for (const [key, value] of Object.entries(j.names ?? {})) {
+    if (value && typeof value.name === 'string' && (value.look === 'f' || value.look === 'm')) {
+      const stored: StoredName = { name: value.name, look: value.look, at: typeof value.at === 'number' ? value.at : 0 };
+      const seed = parseSeed(value.seed);
       if (seed !== null) {
-        s.seed = seed;
-        const parts = v.parts === undefined ? undefined : parseAppearanceParts(v.parts);
-        if (parts && Object.keys(parts).length) s.parts = parts;
+        stored.seed = seed;
+        const parts = value.parts === undefined ? undefined : parseAppearanceParts(value.parts);
+        if (parts && Object.keys(parts).length) stored.parts = parts;
       }
-      out.names.set(key, s);
+      out.names.set(key, stored);
     }
   }
   const rooms = j.rooms && typeof j.rooms === 'object' && !Array.isArray(j.rooms) ? j.rooms : {};
-  for (const [key, v] of Object.entries(rooms)) {
-    const c = parseStoredCharacter(v);
-    if (!c) continue;
+  for (const [key, value] of Object.entries(rooms)) {
+    const character = parseStoredCharacter(value);
+    if (!character) continue;
     // A room saved before the id was normalized (lowercase drive, \\?\, file://) moves to today's id; if both spellings
     // exist, the last used wins. An id that is already normalized does not change.
     const roomId = normalizeCwd(key);
     const prev = out.rooms.get(roomId);
-    if (!prev || c.at > prev.at) out.rooms.set(roomId, c);
+    if (!prev || character.at > prev.at) out.rooms.set(roomId, character);
   }
   return out;
 }
 
-function copyCharacter(c: StoredCharacter): StoredCharacter {
-  return c.parts ? { ...c, parts: { ...c.parts } } : { ...c };
+function copyCharacter(character: StoredCharacter): StoredCharacter {
+  return character.parts ? { ...character, parts: { ...character.parts } } : { ...character };
 }
 
 const MAX_ENTRIES = 4000;
 const MAX_AGE_MS = 60 * 24 * 3_600_000;
 
+/** In-memory store of names and room characters, saved to its storage in batches (see flush). */
 export class NameStore {
   private names = new Map<string, StoredName>();
   private rooms = new Map<string, StoredCharacter>();
@@ -166,36 +171,36 @@ export class NameStore {
 
   /** Ties `person` (and the look, if given) to one more key (e.g. the new session after a /clear). */
   remember(key: string, person: PersonName, look?: SessionLook): void {
-    const s: StoredName = { name: person.name, look: person.look, at: this.now() };
+    const stored: StoredName = { name: person.name, look: person.look, at: this.now() };
     if (look) {
-      s.seed = look.seed;
-      if (look.parts && Object.keys(look.parts).length) s.parts = { ...look.parts };
+      stored.seed = look.seed;
+      if (look.parts && Object.keys(look.parts).length) stored.parts = { ...look.parts };
     }
-    this.names.set(key, s);
-    this.touchName(key, s);
+    this.names.set(key, stored);
+    this.touchName(key, stored);
   }
 
   get(key: string): PersonName | undefined {
-    const s = this.names.get(key);
-    return s ? { name: s.name, look: s.look } : undefined;
+    const stored = this.names.get(key);
+    return stored ? { name: stored.name, look: stored.look } : undefined;
   }
 
   /** Stored look of session `key` (undefined = never stored: names from earlier versions). */
   appearance(key: string): SessionLook | undefined {
-    const s = this.names.get(key);
-    if (!s || s.seed === undefined) return undefined;
-    return s.parts ? { seed: s.seed, parts: { ...s.parts } } : { seed: s.seed };
+    const stored = this.names.get(key);
+    if (!stored || stored.seed === undefined) return undefined;
+    return stored.parts ? { seed: stored.seed, parts: { ...stored.parts } } : { seed: stored.seed };
   }
 
   /** Stores the look of session `key` (which already has a name). */
   setAppearance(key: string, look: SessionLook): void {
-    const s = this.names.get(key);
-    if (!s) return;
-    s.seed = look.seed;
-    if (look.parts && Object.keys(look.parts).length) s.parts = { ...look.parts };
-    else delete s.parts;
-    s.at = this.now();
-    this.touchName(key, s);
+    const stored = this.names.get(key);
+    if (!stored) return;
+    stored.seed = look.seed;
+    if (look.parts && Object.keys(look.parts).length) stored.parts = { ...look.parts };
+    else delete stored.parts;
+    stored.at = this.now();
+    this.touchName(key, stored);
   }
 
   /** Forgets the name and look of session `key` ("back to the draw"). */
@@ -207,26 +212,29 @@ export class NameStore {
 
   // ---------------------------------------------------------------- character of each room (project)
 
+  /** Character picked for a room, or undefined when none was picked. */
   character(roomId: string): StoredCharacter | undefined {
-    const c = this.rooms.get(roomId);
-    return c ? copyCharacter(c) : undefined;
+    const room = this.rooms.get(roomId);
+    return room ? copyCharacter(room) : undefined;
   }
 
   /** Session `sessionId` starts using the room's character: it becomes the owner and the expiry is renewed. */
   claimCharacter(roomId: string, sessionId: string): void {
-    const c = this.rooms.get(roomId);
-    if (!c) return;
-    c.at = this.now();
-    c.owner = sessionId;
-    this.touchRoom(roomId, c);
+    const room = this.rooms.get(roomId);
+    if (!room) return;
+    room.at = this.now();
+    room.owner = sessionId;
+    this.touchRoom(roomId, room);
   }
 
-  setCharacter(roomId: string, c: Omit<StoredCharacter, 'at'>): void {
-    const stored = copyCharacter({ ...c, at: this.now() });
+  /** Stores the character picked for a room. */
+  setCharacter(roomId: string, character: Omit<StoredCharacter, 'at'>): void {
+    const stored = copyCharacter({ ...character, at: this.now() });
     this.rooms.set(roomId, stored);
     this.touchRoom(roomId, stored);
   }
 
+  /** Forgets the character of a room. */
   clearCharacter(roomId: string): void {
     if (!this.rooms.delete(roomId)) return;
     this.dirty.rooms.set(roomId, null);
@@ -236,20 +244,20 @@ export class NameStore {
   /** Names picked for the rooms (name -> room), without `exceptRoom` and without those of session `exceptOwner`. */
   reservedNames(exceptRoom?: string, exceptOwner?: string): Map<string, string> {
     const out = new Map<string, string>();
-    for (const [roomId, c] of this.rooms) {
-      if (roomId === exceptRoom || (exceptOwner !== undefined && c.owner === exceptOwner)) continue;
-      out.set(c.name, roomId);
+    for (const [roomId, room] of this.rooms) {
+      if (roomId === exceptRoom || (exceptOwner !== undefined && room.owner === exceptOwner)) continue;
+      out.set(room.name, roomId);
     }
     return out;
   }
 
-  private touchName(key: string, s: StoredName): void {
-    this.dirty.names.set(key, s);
+  private touchName(key: string, stored: StoredName): void {
+    this.dirty.names.set(key, stored);
     this.scheduleFlush();
   }
 
-  private touchRoom(roomId: string, c: StoredCharacter): void {
-    this.dirty.rooms.set(roomId, c);
+  private touchRoom(roomId: string, room: StoredCharacter): void {
+    this.dirty.rooms.set(roomId, room);
     this.scheduleFlush();
   }
 
@@ -265,13 +273,13 @@ export class NameStore {
   /** Drops what expired or exceeds the limit (marking it for deletion in storage). */
   private prune(): void {
     const now = this.now();
-    const fresh = <T extends { at: number }>(m: Map<string, T>, dirty: Map<string, T | null>): Map<string, T> => {
-      const kept = [...m]
-        .filter(([, v]) => now - v.at < MAX_AGE_MS)
-        .sort((a, b) => b[1].at - a[1].at)
+    const fresh = <T extends { at: number }>(map: Map<string, T>, dirty: Map<string, T | null>): Map<string, T> => {
+      const kept = [...map]
+        .filter(([, item]) => now - item.at < MAX_AGE_MS)
+        .sort((left, right) => right[1].at - left[1].at)
         .slice(0, MAX_ENTRIES);
       const keptKeys = new Set(kept.map(([k]) => k));
-      for (const k of m.keys()) if (!keptKeys.has(k)) dirty.set(k, null);
+      for (const k of map.keys()) if (!keptKeys.has(k)) dirty.set(k, null);
       return new Map(kept);
     };
     this.names = fresh(this.names, this.dirty.names);
@@ -292,8 +300,8 @@ export class NameStore {
       log.clearOnce('names-write');
     } catch (err) {
       // Changes made while saving are newer: they win over the ones that failed.
-      for (const [k, v] of change.names) if (!this.dirty.names.has(k)) this.dirty.names.set(k, v);
-      for (const [k, v] of change.rooms) if (!this.dirty.rooms.has(k)) this.dirty.rooms.set(k, v);
+      for (const [key, value] of change.names) if (!this.dirty.names.has(key)) this.dirty.names.set(key, value);
+      for (const [key, value] of change.rooms) if (!this.dirty.rooms.has(key)) this.dirty.rooms.set(key, value);
       log.warnOnce('names-write', `could not save the names to the database (${errMsg(err)}); will retry.`);
       this.scheduleFlush();
     }

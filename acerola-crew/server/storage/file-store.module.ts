@@ -3,8 +3,10 @@
 import { createHash } from 'node:crypto';
 import type { ObjectStore } from './object-store.module';
 
+/** What a stored file is for: a custom brand image or an engine icon. */
 export type FilePurpose = 'brand' | 'engine-icon';
 
+/** One registered file: its row in storage.files, with its object key, type, size and hash. */
 export interface FileRecord {
   id: string;
   objectKey: string;
@@ -29,20 +31,20 @@ export class MemoryFileRegistry implements FileRegistry {
   private seq = 0;
 
   async upsert(file: Omit<FileRecord, 'id'>): Promise<FileRecord> {
-    const old = [...this.rows.values()].find((r) => r.objectKey === file.objectKey);
+    const old = [...this.rows.values()].find((candidate) => candidate.objectKey === file.objectKey);
     const row: FileRecord = { id: old?.id ?? `00000000-0000-4000-8000-${String(++this.seq).padStart(12, '0')}`, ...file };
     this.rows.set(row.id, row);
     return { ...row };
   }
 
   async get(id: string): Promise<FileRecord | null> {
-    const r = this.rows.get(id);
-    return r ? { ...r } : null;
+    const found = this.rows.get(id);
+    return found ? { ...found } : null;
   }
 
   async getByKey(objectKey: string): Promise<FileRecord | null> {
-    const r = [...this.rows.values()].find((x) => x.objectKey === objectKey);
-    return r ? { ...r } : null;
+    const found = [...this.rows.values()].find((candidate) => candidate.objectKey === objectKey);
+    return found ? { ...found } : null;
   }
 
   async delete(id: string): Promise<void> {
@@ -50,6 +52,7 @@ export class MemoryFileRegistry implements FileRegistry {
   }
 }
 
+/** Stores and registers the files the app owns, keeping the object store and the registry in step. */
 export class FileStore {
   constructor(
     private readonly objects: ObjectStore,

@@ -16,7 +16,7 @@ import { Office } from '../model/office.module';
 import { openMainAgent, SessionHistory } from '../sources/history.module';
 import { HistorySet, type HistoryProvider } from '../sources/source.module';
 import { encodeCwd } from '../sources/watcher.module';
-import { appendLines, L, symlinkOrSkip, tempDir, writeLines } from '../test/fixtures.module';
+import { appendLines, LineFixtures, symlinkOrSkip, tempDir, writeLines } from '../test/fixtures.module';
 import { createApiHandler } from './app.module';
 import { isTestSession } from './sessions.util';
 import { createRequestGuard } from './guard.util';
@@ -46,11 +46,11 @@ async function serve(opts: { terminal?: boolean; extra?: (root: string) => Histo
   const now = Date.now();
   const transcript = join(dir, 'projects', encodeCwd(CWD), `${SID}.jsonl`);
   writeLines(transcript, [
-    L.prompt('Arruma o carrinho', { at: now - 60_000 }),
-    L.assistant([L.text('Pronto: o carrinho soma o frete.')], { at: now - 50_000, stop: 'end_turn' }),
-    L.raw('ai-title', { aiTitle: 'Carrinho de compras' }),
+    LineFixtures.prompt('Arruma o carrinho', { at: now - 60_000 }),
+    LineFixtures.assistant([LineFixtures.text('Pronto: o carrinho soma o frete.')], { at: now - 50_000, stop: 'end_turn' }),
+    LineFixtures.raw('ai-title', { aiTitle: 'Carrinho de compras' }),
   ]);
-  writeLines(join(dir, 'projects', encodeCwd(CWD), `${OPEN_SID}.jsonl`), [L.prompt('Ainda aberta', { at: now - 10_000 })]);
+  writeLines(join(dir, 'projects', encodeCwd(CWD), `${OPEN_SID}.jsonl`), [LineFixtures.prompt('Ainda aberta', { at: now - 10_000 })]);
   const accounts = new AccountsService({ dirs: [dir], home: tmp.dir, env: {}, onChange: () => {} });
   const office = new Office({
     names: new NameStore(null),
@@ -214,7 +214,7 @@ describe('histórico de sessões: validação (path traversal)', () => {
   it('id que não é UUID: 400; conta desconhecida ou fora de projects/: 404; nunca abre o arquivo de fora', async ({ skip }) => {
     const env = await serve();
     try {
-      writeFileSync(join(env.root, 'segredo.jsonl'), `${L.prompt('não pode sair')}\n`);
+      writeFileSync(join(env.root, 'segredo.jsonl'), `${LineFixtures.prompt('não pode sair')}\n`);
       const bad400 = [
         `/api/sessions/.claude/..%2F..%2Fsegredo/terminal`,
         `/api/sessions/.claude/${SID}%2F..%2F${SID}/terminal`,
@@ -333,7 +333,7 @@ describe('histórico de sessões: SSE da sessão encerrada', () => {
       ]);
       expect(env.terminals.size).toBe(1);
       // Retomada com /resume: o transcript cresce e o stream acompanha.
-      appendLines(env.transcript, [L.prompt('Mais uma coisa')]);
+      appendLines(env.transcript, [LineFixtures.prompt('Mais uma coisa')]);
       await waitFor(() => {
         const appended = s.events.filter((e) => e.event === 'append').flatMap((e) => e.data as TerminalEntry[]);
         expect(appended.map((e) => e.kind === 'user' && e.text)).toEqual(['Mais uma coisa']);

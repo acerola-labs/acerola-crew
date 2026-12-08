@@ -1,8 +1,8 @@
-// Rotas do timelapse (linha do tempo gravada por history/timeline.ts):
-//   GET /api/timeline/days    -> {recording, days: [{day, bytes, from, to}]} (do mais recente ao mais antigo)
-//   GET /api/timeline/:dia    -> os registros do dia em JSONL (formato em shared/timeline.ts), com gzip se aceito
-// Mesma exposição do /api/snapshot (resumos de atividade): vale com qualquer bind, sem a trava local do
-// terminal. O dia só é aceito no formato AAAA-MM-DD de uma data válida (nada vindo da URL vai para o banco sem isso).
+// Routes of the timelapse (timeline recorded by history/timeline.ts):
+//   GET /api/timeline/days    -> {recording, days: [{day, bytes, from, to}]} (newest to oldest)
+//   GET /api/timeline/:day    -> the day's records in JSONL (format in shared/timeline.ts), with gzip if accepted
+// Same exposure as /api/snapshot (activity summaries): valid with any bind, without the terminal's local gate. The day is
+// only accepted in the AAAA-MM-DD format of a valid date (nothing from the URL reaches the database without that).
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline, Readable } from 'node:stream';
 import { createGzip } from 'node:zlib';
@@ -15,13 +15,14 @@ import { tr } from '../../shared/i18n.module';
 const DAYS_PATH = '/api/timeline/days';
 const DAY_ROUTE = /^\/api\/timeline\/([^/]+)$/;
 
+/** Options of the timeline routes. */
 export interface TimelineRoutesOptions {
   storage: TimelineStorage;
-  /** O servidor está gravando (CREW_TIMELINE não desligou). */
+  /** The server is recording (CREW_TIMELINE did not turn it off). */
   recording: boolean;
 }
 
-/** Devolve um handler que trata /api/timeline/* e responde false para o resto. */
+/** Returns a handler that handles /api/timeline/* and answers false for the rest. */
 export function createTimelineHandler(opts: TimelineRoutesOptions): (req: IncomingMessage, res: ServerResponse, url: URL) => boolean {
   const failed = (res: ServerResponse, err: unknown) => {
     log.warn(`timeline request failed: ${errMsg(err)}`);
@@ -38,13 +39,16 @@ export function createTimelineHandler(opts: TimelineRoutesOptions): (req: Incomi
       return true;
     }
     if (path === DAYS_PATH) {
-      opts.storage.days().then((days) => sendJson(res, 200, { recording: opts.recording, days }), (err) => failed(res, err));
+      opts.storage.days().then(
+        (days) => sendJson(res, 200, { recording: opts.recording, days }),
+        (err) => failed(res, err),
+      );
       return true;
     }
-    const m = DAY_ROUTE.exec(path);
+    const match = DAY_ROUTE.exec(path);
     let day = '';
     try {
-      day = m ? decodeURIComponent(m[1]) : '';
+      day = match ? decodeURIComponent(match[1]) : '';
     } catch {
       day = '';
     }
@@ -52,15 +56,18 @@ export function createTimelineHandler(opts: TimelineRoutesOptions): (req: Incomi
       sendJson(res, 400, { error: tr('dia inválido: use AAAA-MM-DD') });
       return true;
     }
-    opts.storage.dayBytes(day).then((bytes) => {
-      if (bytes <= 0) sendJson(res, 404, { error: tr('nada gravado neste dia') });
-      else sendDay(req, res, opts.storage, day, method === 'HEAD');
-    }, (err) => failed(res, err));
+    opts.storage.dayBytes(day).then(
+      (bytes) => {
+        if (bytes <= 0) sendJson(res, 404, { error: tr('nada gravado neste dia') });
+        else sendDay(req, res, opts.storage, day, method === 'HEAD');
+      },
+      (err) => failed(res, err),
+    );
     return true;
   };
 }
 
-/** Transmite os registros do dia, na ordem, até onde o armazenamento tinha ao começar (o resto fica para a próxima). */
+/** Streams the day's records, in order, up to where the storage was when it started (the rest is left for the next request). */
 function sendDay(req: IncomingMessage, res: ServerResponse, storage: TimelineStorage, day: string, head: boolean): void {
   const gzip = /\bgzip\b/i.test(String(req.headers['accept-encoding'] ?? ''));
   const headers: Record<string, string | number> = {

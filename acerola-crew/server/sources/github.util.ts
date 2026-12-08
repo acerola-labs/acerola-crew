@@ -1,49 +1,49 @@
-// Eventos do GitHub lidos dos transcripts — sem token e sem rede (funciona no Docker, que só monta os
-// transcripts): PR aberto ou mergeado, push, CI (falhou/passou) e release. Saem das chamadas de
-// ferramenta (Bash com gh/git, MCP do GitHub) e dos resultados delas:
-// - o próprio Claude Code grava em `toolUseResult.gitOperation` o que um Bash fez no git/GitHub
-//   ({pr: {number, url, action: 'created'|'merged'}, push: {branch}}): é a fonte preferida;
-// - sem isso (versões antigas, CI, release), a saída dos comandos (`gh pr create` imprime a URL do PR,
-//   `git push` as linhas "abc..def  main -> main", `gh run watch` o cabeçalho "✓ main CI · 123"...);
-// - CI em segundo plano: o código de saída da notificação de término, quando ele é o do próprio gh.
-// Só sucesso conta (nada de festa por um comando que falhou); na dúvida, nenhum evento.
-// Puro: o parser (transcript.ts) guarda as chamadas e emite o sinal 'github'.
+// GitHub events read from the transcripts — no token and no network (works in Docker, which only mounts the
+// transcripts): PR opened or merged, push, CI (failed/passed) and release. They come from the tool calls
+// (Bash with gh/git, GitHub MCP) and from their results:
+// - Claude Code itself records in `toolUseResult.gitOperation` what a Bash call did on git/GitHub
+//   ({pr: {number, url, action: 'created'|'merged'}, push: {branch}}): this is the preferred source;
+// - without it (old versions, CI, release), the output of the commands (`gh pr create` prints the PR URL,
+//   `git push` the lines "abc..def  main -> main", `gh run watch` the header "✓ main CI · 123"...);
+// - background CI: the exit code of the completion notification, when it is the gh's own.
+// Only success counts (no celebration for a command that failed); when in doubt, no event.
+// Pure: the parser (transcript.ts) stores the calls and emits the 'github' signal.
 import { basename, shellWords } from '../../shared/activity.module';
 import type { GitHubEvent } from '../../shared/github.module';
 import { notificationOutcome } from './shells.module';
 
-/** Operações do git/gh que podem virar evento. */
+/** Git/gh operations that can turn into an event. */
 type Op = 'push' | 'pr_create' | 'pr_merge' | 'pr_checks' | 'run_watch' | 'run_view' | 'release_create';
 
-/** Chamada guardada até o resultado chegar. */
+/** Call kept until its result arrives. */
 export interface GitHubCall {
-  /** Nome da ferramenta (Bash ou mcp__…). */
+  /** Tool name (Bash or mcp__…). */
   tool: string;
-  /** Operações: as do comando (Bash) ou a da ferramenta (MCP). */
+  /** Operations: the ones of the command (Bash) or of the tool (MCP). */
   ops: Op[];
-  /** PR dos argumentos (gh pr merge 12, gh pr checks 12) ou do MCP. */
+  /** PR from the arguments (gh pr merge 12, gh pr checks 12) or from the MCP call. */
   number?: number;
-  /** "dono/repo" de -R/--repo ou do MCP. */
+  /** "owner/repo" from -R/--repo or from the MCP call. */
   repo?: string;
-  /** Branch dos argumentos do MCP (push_files). */
+  /** Branch from the MCP arguments (push_files). */
   branch?: string;
-  /** git push --dry-run / --delete: não envia commits. */
+  /** git push --dry-run / --delete: does not send commits. */
   noPush?: boolean;
-  /** gh pr merge --auto: só agenda o merge. */
+  /** gh pr merge --auto: only schedules the merge. */
   auto?: boolean;
-  /** gh release create --draft: rascunho, não publica. */
+  /** gh release create --draft: draft, does not publish. */
   draft?: boolean;
-  /** gh run watch --exit-status: o código de saída diz se o CI passou. */
+  /** gh run watch --exit-status: the exit code says whether the CI passed. */
   exitStatus?: boolean;
-  /** O código de saída do comando é o do gh de CI (último comando, sem pipe depois). */
+  /** The command's exit code is the one of gh CI (last command, no pipe after it). */
   ciExit?: boolean;
-  /** Lançado em segundo plano: o desfecho chega na notificação de término. */
+  /** Launched in the background: the outcome arrives in the completion notification. */
   background?: boolean;
 }
 
-// ------------------------------------------------------------------ comando
+// ---------------------------------------------------------------- command
 
-/** Um comando simples do script e o operador que vem depois dele ('' no fim). */
+/** A simple command of the script and the operator that comes after it ('' at the end). */
 interface Segment {
   words: string[];
   next: string;
@@ -51,7 +51,7 @@ interface Segment {
 
 const HEREDOC = /(?<!<)<<-?\s*(['"]?)([A-Za-z_][\w-]*)\1/g;
 
-/** Tira o corpo dos heredocs (texto de commit/PR não é comando). */
+/** Removes the body of heredocs (commit/PR text is not a command). */
 function withoutHeredocs(command: string): string {
   const out: string[] = [];
   let ends: string[] = [];
@@ -61,20 +61,20 @@ function withoutHeredocs(command: string): string {
       continue;
     }
     out.push(line);
-    for (const m of line.matchAll(HEREDOC)) ends.push(m[2]);
+    for (const match of line.matchAll(HEREDOC)) ends.push(match[2]);
   }
   return out.join('\n');
 }
 
 /**
- * Divide um script de shell em comandos simples: separa em `;`, `&&`, `||`, `|`, `&`, quebras de linha e
- * parênteses de agrupamento, fora de aspas e de `$(...)`/crases (que ficam inteiros dentro da palavra).
+ * Splits a shell script into simple commands: splits on `;`, `&&`, `||`, `|`, `&`, line breaks and
+ * grouping parentheses, outside quotes and of `$(...)`/backticks (which stay whole inside the word).
  */
 export function scriptSegments(command: string): Segment[] {
   const src = withoutHeredocs(command.slice(0, 20_000));
   const segs: Segment[] = [];
   let start = 0;
-  let q: string | null = null;
+  let quote: string | null = null;
   let depth = 0;
   const cut = (end: number, next: string) => {
     const text = src.slice(start, end).trim();
@@ -82,37 +82,37 @@ export function scriptSegments(command: string): Segment[] {
     else if (segs.length && next) segs[segs.length - 1].next = next;
   };
   for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (q) {
-      if (c === '\\' && q !== "'") i++;
-      else if (c === q) q = null;
+    const char = src[i];
+    if (quote) {
+      if (char === '\\' && quote !== "'") i++;
+      else if (char === quote) quote = null;
       continue;
     }
-    if (c === '\\') {
+    if (char === '\\') {
       i++;
       continue;
     }
-    if (c === "'" || c === '"' || c === '`') {
-      q = c;
+    if (char === "'" || char === '"' || char === '`') {
+      quote = char;
       continue;
     }
-    if (c === '$' && src[i + 1] === '(') {
+    if (char === '$' && src[i + 1] === '(') {
       depth++;
       i++;
       continue;
     }
     if (depth) {
-      if (c === '(') depth++;
-      else if (c === ')') depth--;
+      if (char === '(') depth++;
+      else if (char === ')') depth--;
       continue;
     }
-    let op = '';
-    if ((c === '&' && src[i + 1] === '&') || (c === '|' && src[i + 1] === '|')) op = c + c;
-    else if (c === '|' || c === ';' || c === '\n' || c === '(' || c === ')' || c === '{' || c === '}') op = c;
-    else if (c === '&' && src[i - 1] !== '>' && src[i - 1] !== '<' && src[i + 1] !== '>') op = c;
-    if (!op) continue;
-    cut(i, op === '\n' || op === '(' || op === ')' || op === '{' || op === '}' ? ';' : op);
-    i += op.length - 1;
+    let operator = '';
+    if ((char === '&' && src[i + 1] === '&') || (char === '|' && src[i + 1] === '|')) operator = char + char;
+    else if (char === '|' || char === ';' || char === '\n' || char === '(' || char === ')' || char === '{' || char === '}') operator = char;
+    else if (char === '&' && src[i - 1] !== '>' && src[i - 1] !== '<' && src[i + 1] !== '>') operator = char;
+    if (!operator) continue;
+    cut(i, operator === '\n' || operator === '(' || operator === ')' || operator === '{' || operator === '}' ? ';' : operator);
+    i += operator.length - 1;
     start = i + 1;
   }
   cut(src.length, '');
@@ -121,38 +121,55 @@ export function scriptSegments(command: string): Segment[] {
 }
 
 const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
-const WRAPPERS = new Set(['sudo', 'nohup', 'time', 'command', 'builtin', 'exec', 'env', 'caffeinate', 'then', 'do', 'else', 'elif', 'if', 'while', 'until', '!']);
+const WRAPPERS = new Set([
+  'sudo',
+  'nohup',
+  'time',
+  'command',
+  'builtin',
+  'exec',
+  'env',
+  'caffeinate',
+  'then',
+  'do',
+  'else',
+  'elif',
+  'if',
+  'while',
+  'until',
+  '!',
+]);
 
-/** Tira atribuições (`X=1`), palavras-chave (`then`, `do`) e prefixos (`timeout 600`, `nohup`). */
+/** Removes assignments (`X=1`), keywords (`then`, `do`) and prefixes (`timeout 600`, `nohup`). */
 function stripWrappers(words: string[]): string[] {
   let i = 0;
   for (let guard = 0; guard < 12 && i < words.length; guard++) {
-    const w = words[i];
-    if (ASSIGN.test(w) || WRAPPERS.has(w)) i++;
-    else if (w === 'timeout' || w === 'gtimeout') {
+    const word = words[i];
+    if (ASSIGN.test(word) || WRAPPERS.has(word)) i++;
+    else if (word === 'timeout' || word === 'gtimeout') {
       i++;
       while (i < words.length && words[i].startsWith('-')) i++;
-      i++; // duração
+      i++; // duration
     } else break;
   }
   return words.slice(i);
 }
 
-/** Primeiro número de PR nos argumentos: "12", "#12" ou a URL do PR. */
+/** First PR number in the arguments: "12", "#12" or the PR URL. */
 function prNumberIn(args: string[]): number | undefined {
-  for (const a of args) {
-    const m = /^#?(\d{1,7})$/.exec(a) ?? /\/pull\/(\d{1,7})\b/.exec(a);
-    if (m) return Number(m[1]);
+  for (const arg of args) {
+    const match = /^#?(\d{1,7})$/.exec(arg) ?? /\/pull\/(\d{1,7})\b/.exec(arg);
+    if (match) return Number(match[1]);
   }
   return undefined;
 }
 
-/** Valor de uma flag (`-R x`, `--repo x`, `--repo=x`). */
+/** Value of a flag (`-R x`, `--repo x`, `--repo=x`). */
 function flagValue(args: string[], names: string[]): string | undefined {
   for (let i = 0; i < args.length; i++) {
-    for (const n of names) {
-      if (args[i] === n && i + 1 < args.length) return args[i + 1];
-      if (n.startsWith('--') && args[i].startsWith(`${n}=`)) return args[i].slice(n.length + 1);
+    for (const name of names) {
+      if (args[i] === name && i + 1 < args.length) return args[i + 1];
+      if (name.startsWith('--') && args[i].startsWith(`${name}=`)) return args[i].slice(name.length + 1);
     }
   }
   return undefined;
@@ -161,7 +178,7 @@ function flagValue(args: string[], names: string[]): string | undefined {
 const GIT_VALUED = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path']);
 const GH_VALUED = new Set(['-R', '--repo', '--hostname']);
 
-/** Lê um Bash: que operações do git/gh ele faz (vazio = nada que interesse). */
+/** Reads a Bash call: which git/gh operations it does (empty = nothing of interest). */
 export function bashCall(command: string): GitHubCall | undefined {
   if (!/\b(?:git|gh)\b/.test(command)) return undefined;
   const call: GitHubCall = { tool: 'Bash', ops: [] };
@@ -175,7 +192,7 @@ export function bashCall(command: string): GitHubCall | undefined {
       while (i < words.length && words[i].startsWith('-')) i += GIT_VALUED.has(words[i]) ? 2 : 1;
       if (words[i] !== 'push') return;
       const args = words.slice(i + 1);
-      if (args.some((a) => a === '--dry-run' || a === '-n' || a === '--delete' || a === '-d')) call.noPush = true;
+      if (args.some((arg) => arg === '--dry-run' || arg === '-n' || arg === '--delete' || arg === '-d')) call.noPush = true;
       call.ops.push('push');
     } else if (prog === 'gh') {
       const args = words.slice(1);
@@ -191,46 +208,46 @@ export function bashCall(command: string): GitHubCall | undefined {
       const rest = args.slice(args.indexOf(verb ?? '') + 1);
       const repo = flagValue(args, ['-R', '--repo']);
       if (repo && /^[\w.-]+\/[\w.-]+$/.test(repo)) call.repo = repo;
-      const has = (...f: string[]) => rest.some((a) => f.includes(a));
-      let op: Op | undefined;
-      if (noun === 'pr' && verb === 'create') op = 'pr_create';
+      const has = (...flags: string[]) => rest.some((arg) => flags.includes(arg));
+      let operation: Op | undefined;
+      if (noun === 'pr' && verb === 'create') operation = 'pr_create';
       else if (noun === 'pr' && verb === 'merge' && !has('--disable-auto')) {
-        op = 'pr_merge';
+        operation = 'pr_merge';
         if (has('--auto')) call.auto = true;
-      } else if (noun === 'pr' && verb === 'checks') op = 'pr_checks';
+      } else if (noun === 'pr' && verb === 'checks') operation = 'pr_checks';
       else if (noun === 'run' && verb === 'watch') {
-        op = 'run_watch';
+        operation = 'run_watch';
         if (has('--exit-status')) call.exitStatus = true;
-      } else if (noun === 'run' && verb === 'view' && !has('--log', '--log-failed', '--web', '-w')) op = 'run_view';
+      } else if (noun === 'run' && verb === 'view' && !has('--log', '--log-failed', '--web', '-w')) operation = 'run_view';
       else if (noun === 'release' && verb === 'create') {
-        op = 'release_create';
+        operation = 'release_create';
         if (has('--draft', '-d')) call.draft = true;
       }
-      if (!op) return;
-      call.ops.push(op);
-      if (op === 'pr_merge' || op === 'pr_checks') call.number ??= prNumberIn(rest);
-      // o código de saída do script é o deste gh: último comando, sem nada encadeado depois
-      if ((op === 'pr_checks' || (op === 'run_watch' && call.exitStatus)) && last && !seg.next) call.ciExit = true;
+      if (!operation) return;
+      call.ops.push(operation);
+      if (operation === 'pr_merge' || operation === 'pr_checks') call.number ??= prNumberIn(rest);
+      // the script's exit code is this gh's: last command, with nothing chained after it
+      if ((operation === 'pr_checks' || (operation === 'run_watch' && call.exitStatus)) && last && !seg.next) call.ciExit = true;
     }
   });
   return call.ops.length ? call : undefined;
 }
 
-/** Servidor MCP do GitHub (mcp__github__…, mcp__claude_ai_GitHub__…). */
+/** GitHub MCP server (mcp__github__…, mcp__claude_ai_GitHub__…). */
 function mcpGitHub(name: string): string | undefined {
-  const m = /^mcp__([^_].*?)__(.+)$/.exec(name);
-  return m && /github/i.test(m[1]) ? m[2] : undefined;
+  const match = /^mcp__([^_].*?)__(.+)$/.exec(name);
+  return match && /github/i.test(match[1]) ? match[2] : undefined;
 }
 
-function num(v: unknown): number | undefined {
-  if (typeof v === 'number' && Number.isInteger(v) && v > 0) return v;
-  if (typeof v === 'string' && /^\d{1,7}$/.test(v)) return Number(v);
+function num(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) return value;
+  if (typeof value === 'string' && /^\d{1,7}$/.test(value)) return Number(value);
   return undefined;
 }
 
 /**
- * Guarda a chamada se ela pode gerar um evento do GitHub: Bash com `git push`/`gh pr|run|release`
- * ou ferramenta de um servidor MCP do GitHub. Undefined = não interessa.
+ * Keeps the call if it can produce a GitHub event: Bash with `git push`/`gh pr|run|release`
+ * or a tool of a GitHub MCP server. Undefined = not of interest.
  */
 export function githubCallOf(name: string, input: Record<string, unknown>): GitHubCall | undefined {
   if (name === 'Bash') return typeof input.command === 'string' ? bashCall(input.command) : undefined;
@@ -249,13 +266,17 @@ export function githubCallOf(name: string, input: Record<string, unknown>): GitH
   return call.ops.length ? call : undefined;
 }
 
-// ------------------------------------------------------------------ resultado
+// ---------------------------------------------------------------- result
 
 function textOf(content: unknown): string {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
     return content
-      .map((b) => (b && typeof b === 'object' && typeof (b as { text?: unknown }).text === 'string' ? (b as { text: string }).text : ''))
+      .map((block) =>
+        block && typeof block === 'object' && typeof (block as { text?: unknown }).text === 'string'
+          ? (block as { text: string }).text
+          : '',
+      )
       .join('\n');
   }
   return '';
@@ -264,8 +285,8 @@ function textOf(content: unknown): string {
 const PR_URL = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d{1,7})\b/g;
 const RELEASE_URL = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/tag\/([^\s'"<>]+)/;
 /**
- * Depois da linha "To <remoto>" (a do `git fetch` é "From"): "   7917867..32a2814  main -> main",
- * " * [new branch]      x -> x" ou " + a...b main -> main (forced update)".
+ * After the "To <remote>" line (the one from `git fetch` is "From"): "   7917867..32a2814  main -> main",
+ * " * [new branch]      x -> x" or " + a...b main -> main (forced update)".
  */
 const PUSH_TO = /^To \S+/m;
 const PUSH_OK = /^\s*[+* ]?\s*(?:[0-9a-f]{4,40}\.{2,3}[0-9a-f]{4,40}|\[new branch\])\s+\S+\s+->\s+(\S+)/m;
@@ -273,284 +294,301 @@ const PUSH_FAIL = /\[(?:remote )?rejected\]|failed to push|! \[/;
 const PR_EXISTS = /\balready exists\b/i;
 const MERGE_FAIL =
   /\b(?:not mergeable|merge conflicts?|failed to|could not|cannot be merged|permission denied|required status checks?|already merged|will be automatically merged|auto-merge)\b|GraphQL:|HTTP [45]\d\d|^\s*X\s/im;
-/** Cabeçalho de `gh run watch`/`gh run view`: "✓ main CI · 123" (X = falhou, * = rodando). */
+/** Header of `gh run watch`/`gh run view`: "✓ main CI · 123" (X = failed, * = running). */
 const RUN_HEADER = /^\s*([✓✔X✗*])\s+(\S+)\s+(.+?)\s+·\s+\d+\s*$/m;
 const RUN_DONE = /\bRun (.+?) \(\d+\) completed with '(\w+)'/;
 const FAILED_CONCLUSIONS = new Set(['failure', 'timed_out', 'startup_failure']);
 
 type CiResult = { result: 'passed' | 'failed'; branch?: string; workflow?: string };
-/** Leitura do CI: resultado, 'pending' (ainda rodando: nada a concluir) ou undefined (não diz). */
+/** CI reading: result, 'pending' (still running: nothing to conclude) or undefined (says nothing). */
 type CiRead = CiResult | 'pending' | undefined;
 const PENDING = /^(pending|queued|in_progress|waiting|requested|expected)$/i;
 
-function conclusion(c: unknown): 'passed' | 'failed' | undefined {
-  if (typeof c !== 'string') return undefined;
-  const v = c.trim().toLowerCase();
-  if (v === 'success') return 'passed';
-  return FAILED_CONCLUSIONS.has(v) ? 'failed' : undefined;
+function conclusion(value: unknown): 'passed' | 'failed' | undefined {
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'success') return 'passed';
+  return FAILED_CONCLUSIONS.has(normalized) ? 'failed' : undefined;
 }
 
-/** Nome do workflow sem o sufixo "dono/repo#N" do cabeçalho. */
-function workflowName(s: string): string | undefined {
-  const w = s.replace(/\s+[\w.-]+\/[\w.-]+#\d+$/, '').trim();
-  return w ? w.slice(0, 40) : undefined;
+/** Workflow name without the "owner/repo#N" suffix of the header. */
+function workflowName(raw: string): string | undefined {
+  const name = raw.replace(/\s+[\w.-]+\/[\w.-]+#\d+$/, '').trim();
+  return name ? name.slice(0, 40) : undefined;
 }
 
-/** Checagens de PR (gh pr checks): falhou se alguma falhou; passou se todas passaram e nada pendente. */
+/** PR checks (gh pr checks): failed if any failed; passed if all passed and nothing pending. */
 function aggregateChecks(states: Array<{ name?: string; state: string }>): CiRead {
   if (!states.length) return undefined;
-  const failed = states.find((s) => /^(fail|failure|error|timed_out|startup_failure)$/i.test(s.state));
+  const failed = states.find((entry) => /^(fail|failure|error|timed_out|startup_failure)$/i.test(entry.state));
   if (failed) return failed.name ? { result: 'failed', workflow: failed.name.slice(0, 40) } : { result: 'failed' };
-  if (states.some((s) => PENDING.test(s.state))) return 'pending';
-  return states.some((s) => /^(pass|success)$/i.test(s.state)) ? { result: 'passed' } : undefined;
+  if (states.some((entry) => PENDING.test(entry.state))) return 'pending';
+  return states.some((entry) => /^(pass|success)$/i.test(entry.state)) ? { result: 'passed' } : undefined;
 }
 
-/** JSON de `gh run view --json`, `gh pr checks --json` ou das ferramentas MCP de CI. */
-function ciFromJson(j: unknown): CiRead {
-  if (Array.isArray(j)) {
-    const states = j
+/** JSON of `gh run view --json`, `gh pr checks --json` or of the CI MCP tools. */
+function ciFromJson(json: unknown): CiRead {
+  if (Array.isArray(json)) {
+    const states = json
       .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
       .map((x) => ({ name: typeof x.name === 'string' ? x.name : undefined, state: String(x.bucket ?? x.conclusion ?? x.state ?? '') }))
-      .filter((s) => s.state);
+      .filter((entry) => entry.state);
     return aggregateChecks(states);
   }
-  if (!j || typeof j !== 'object') return undefined;
-  const o = j as Record<string, unknown>;
-  const branch = typeof o.head_branch === 'string' ? o.head_branch : typeof o.headBranch === 'string' ? o.headBranch : undefined;
-  const wf = typeof o.workflowName === 'string' ? o.workflowName : typeof o.name === 'string' ? o.name : undefined;
-  const run = conclusion(o.conclusion);
-  if (run && (o.status === undefined || o.status === 'completed')) {
-    const r: CiResult = { result: run };
-    if (branch) r.branch = branch;
-    if (wf) r.workflow = wf.slice(0, 40);
-    return r;
+  if (!json || typeof json !== 'object') return undefined;
+  const record = json as Record<string, unknown>;
+  const branch =
+    typeof record.head_branch === 'string' ? record.head_branch : typeof record.headBranch === 'string' ? record.headBranch : undefined;
+  const workflow =
+    typeof record.workflowName === 'string' ? record.workflowName : typeof record.name === 'string' ? record.name : undefined;
+  const run = conclusion(record.conclusion);
+  if (run && (record.status === undefined || record.status === 'completed')) {
+    const ciResult: CiResult = { result: run };
+    if (branch) ciResult.branch = branch;
+    if (workflow) ciResult.workflow = workflow.slice(0, 40);
+    return ciResult;
   }
-  if (typeof o.status === 'string' && PENDING.test(o.status)) return 'pending';
-  // status combinado de um commit/PR: {state, statuses: [...]}
-  if (typeof o.state === 'string' && Array.isArray(o.statuses)) {
-    if (o.state === 'success') return { result: 'passed' };
-    if (o.state === 'failure' || o.state === 'error') return { result: 'failed' };
-    return o.state === 'pending' ? 'pending' : undefined;
+  if (typeof record.status === 'string' && PENDING.test(record.status)) return 'pending';
+  // combined status of a commit/PR: {state, statuses: [...]}
+  if (typeof record.state === 'string' && Array.isArray(record.statuses)) {
+    if (record.state === 'success') return { result: 'passed' };
+    if (record.state === 'failure' || record.state === 'error') return { result: 'failed' };
+    return record.state === 'pending' ? 'pending' : undefined;
   }
-  if (Array.isArray(o.check_runs)) {
-    return ciFromJson((o.check_runs as Array<Record<string, unknown>>).map((c) => ({ name: c?.name, state: c?.status === 'completed' ? c?.conclusion : c?.status })));
+  if (Array.isArray(record.check_runs)) {
+    return ciFromJson(
+      (record.check_runs as Array<Record<string, unknown>>).map((check) => ({
+        name: check?.name,
+        state: check?.status === 'completed' ? check?.conclusion : check?.status,
+      })),
+    );
   }
   return undefined;
 }
 
 function parseJson(text: string): unknown {
-  const t = text.trim();
-  if (!t || (t[0] !== '{' && t[0] !== '[') || t.length > 200_000) return undefined;
+  const trimmed = text.trim();
+  if (!trimmed || (trimmed[0] !== '{' && trimmed[0] !== '[') || trimmed.length > 200_000) return undefined;
   try {
-    return JSON.parse(t);
+    return JSON.parse(trimmed);
   } catch {
     return undefined;
   }
 }
 
-/** Resultado do CI na saída de gh run watch/view, gh pr checks ou de uma ferramenta MCP. */
+/** CI result from the output of gh run watch/view, gh pr checks or of an MCP tool. */
 function ciFromText(text: string, ops: readonly Op[]): CiRead {
   const run = ops.includes('run_watch') || ops.includes('run_view');
   if (run) {
-    const h = RUN_HEADER.exec(text);
-    if (h?.[1] === '*') return 'pending';
-    if (h) {
-      const r: CiResult = { result: h[1] === '✓' || h[1] === '✔' ? 'passed' : 'failed', branch: h[2] };
-      const wf = workflowName(h[3]);
-      if (wf) r.workflow = wf;
-      return r;
+    const header = RUN_HEADER.exec(text);
+    if (header?.[1] === '*') return 'pending';
+    if (header) {
+      const ciResult: CiResult = { result: header[1] === '✓' || header[1] === '✔' ? 'passed' : 'failed', branch: header[2] };
+      const workflow = workflowName(header[3]);
+      if (workflow) ciResult.workflow = workflow;
+      return ciResult;
     }
-    const d = RUN_DONE.exec(text);
-    const c = d ? conclusion(d[2]) : undefined;
-    if (d && c) return { result: c, workflow: d[1].slice(0, 40) };
+    const done = RUN_DONE.exec(text);
+    const concluded = done ? conclusion(done[2]) : undefined;
+    if (done && concluded) return { result: concluded, workflow: done[1].slice(0, 40) };
   }
-  // JSON inteiro (MCP, --json) ou uma linha de JSON (gh ... --json com --jq de objeto)
+  // whole JSON (MCP, --json) or a single JSON line (gh ... --json with --jq of an object)
   const whole = parseJson(text);
   const fromWhole = whole === undefined ? undefined : ciFromJson(whole);
   if (fromWhole) return fromWhole;
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
   if (run) {
-    for (const l of lines.slice(0, 20)) {
-      const j = parseJson(l);
-      if (j && !Array.isArray(j)) {
-        const r = ciFromJson(j);
-        if (r) return r;
+    for (const line of lines.slice(0, 20)) {
+      const json = parseJson(line);
+      if (json && !Array.isArray(json)) {
+        const ciResult = ciFromJson(json);
+        if (ciResult) return ciResult;
       }
     }
     // gh run view --json conclusion --jq .conclusion → "success"
-    const c = lines.length ? conclusion(lines[0]) : undefined;
-    if (c && ops.includes('run_view')) return { result: c };
+    const concluded = lines.length ? conclusion(lines[0]) : undefined;
+    if (concluded && ops.includes('run_view')) return { result: concluded };
   }
   if (ops.includes('pr_checks')) {
     if (/\bAll checks were successful\b/.test(text)) return { result: 'passed' };
     if (/\bSome checks were not successful\b/.test(text) || /\b[1-9]\d* failing\b/.test(text)) return { result: 'failed' };
     if (/\bSome checks are still pending\b/.test(text)) return 'pending';
-    // saída sem TTY: "nome<TAB>pass|fail|pending|skipping<TAB>duração<TAB>url"
+    // no-TTY output: "name<TAB>pass|fail|pending|skipping<TAB>duration<TAB>url"
     const states = lines
-      .map((l) => /^(.+?)\t(pass|fail|pending|skipping|cancel)\t/.exec(l))
-      .filter((m): m is RegExpExecArray => !!m)
-      .map((m) => ({ name: m[1], state: m[2] }));
+      .map((line) => /^(.+?)\t(pass|fail|pending|skipping|cancel)\t/.exec(line))
+      .filter((match): match is RegExpExecArray => !!match)
+      .map((match) => ({ name: match[1], state: match[2] }));
     return aggregateChecks(states);
   }
   return undefined;
 }
 
-/** Código de saída do comando em primeiro plano ("Exit code 1" no começo do resultado com erro). */
+/** Exit code of the foreground command ("Exit code 1" at the start of the error result). */
 function exitCodeOf(text: string): number | undefined {
-  const m = /^Exit code (\d+)/.exec(text.trimStart());
-  return m ? Number(m[1]) : undefined;
+  const match = /^Exit code (\d+)/.exec(text.trimStart());
+  return match ? Number(match[1]) : undefined;
 }
 
-/** CI pelo código de saída do próprio gh (gh run watch --exit-status, gh pr checks). */
+/** CI from the exit code of gh itself (gh run watch --exit-status, gh pr checks). */
 function ciFromExit(call: GitHubCall, code: number): CiResult | undefined {
-  if (!call.ciExit || code >= 128) return undefined; // morto por sinal: nada se sabe
+  if (!call.ciExit || code >= 128) return undefined; // killed by a signal: nothing is known
   if (call.ops.includes('run_watch')) return { result: code === 0 ? 'passed' : 'failed' };
-  // gh pr checks: 1 = alguma falhou, 8 = pendente
+  // gh pr checks: 1 = some failed, 8 = pending
   if (code === 8) return undefined;
   return { result: code === 0 ? 'passed' : 'failed' };
 }
 
-/** Evento de CI: a branch da saída, senão o PR das checagens, senão a branch do transcript. */
-function ciEvent(call: GitHubCall, ci: CiResult, fallbackBranch?: string): GitHubEvent {
-  const ev: GitHubEvent = { kind: ci.result === 'passed' ? 'ci_passed' : 'ci_failed' };
-  if (ci.workflow) ev.workflow = ci.workflow;
-  if (ci.branch) ev.branch = ci.branch;
-  else if (call.number !== undefined && (call.ops.includes('pr_checks') || call.tool !== 'Bash')) ev.number = call.number;
-  else if (fallbackBranch) ev.branch = fallbackBranch;
-  if (call.repo) ev.repo = call.repo;
-  return ev;
+/** CI event: the branch from the output, else the PR of the checks, else the branch of the transcript. */
+function ciEvent(call: GitHubCall, ciResult: CiResult, fallbackBranch?: string): GitHubEvent {
+  const event: GitHubEvent = { kind: ciResult.result === 'passed' ? 'ci_passed' : 'ci_failed' };
+  if (ciResult.workflow) event.workflow = ciResult.workflow;
+  if (ciResult.branch) event.branch = ciResult.branch;
+  else if (call.number !== undefined && (call.ops.includes('pr_checks') || call.tool !== 'Bash')) event.number = call.number;
+  else if (fallbackBranch) event.branch = fallbackBranch;
+  if (call.repo) event.repo = call.repo;
+  return event;
 }
 
 function gitOperationEvent(call: GitHubCall, tur: Record<string, unknown>): GitHubEvent | undefined {
-  const g = tur.gitOperation;
-  if (!g || typeof g !== 'object') return undefined;
-  const op = g as Record<string, unknown>;
-  const pr = op.pr && typeof op.pr === 'object' ? (op.pr as Record<string, unknown>) : undefined;
-  if (pr && (pr.action === 'created' || pr.action === 'merged')) {
-    const ev: GitHubEvent = { kind: pr.action === 'created' ? 'pr_opened' : 'pr_merged' };
-    const n = num(pr.number) ?? call.number;
-    if (n !== undefined) ev.number = n;
-    const url = typeof pr.url === 'string' ? pr.url : undefined;
-    const m = url ? /github\.com\/([\w.-]+\/[\w.-]+)\/pull\//.exec(url) : null;
-    if (url && m) {
-      ev.url = url;
-      ev.repo = m[1];
-    } else if (call.repo) ev.repo = call.repo;
-    return ev;
+  const gitOperation = tur.gitOperation;
+  if (!gitOperation || typeof gitOperation !== 'object') return undefined;
+  const operation = gitOperation as Record<string, unknown>;
+  const pullRequest = operation.pr && typeof operation.pr === 'object' ? (operation.pr as Record<string, unknown>) : undefined;
+  if (pullRequest && (pullRequest.action === 'created' || pullRequest.action === 'merged')) {
+    const event: GitHubEvent = { kind: pullRequest.action === 'created' ? 'pr_opened' : 'pr_merged' };
+    const prNumber = num(pullRequest.number) ?? call.number;
+    if (prNumber !== undefined) event.number = prNumber;
+    const url = typeof pullRequest.url === 'string' ? pullRequest.url : undefined;
+    const match = url ? /github\.com\/([\w.-]+\/[\w.-]+)\/pull\//.exec(url) : null;
+    if (url && match) {
+      event.url = url;
+      event.repo = match[1];
+    } else if (call.repo) event.repo = call.repo;
+    return event;
   }
-  const push = op.push && typeof op.push === 'object' ? (op.push as Record<string, unknown>) : undefined;
+  const push = operation.push && typeof operation.push === 'object' ? (operation.push as Record<string, unknown>) : undefined;
   if (push && !call.noPush) {
-    const ev: GitHubEvent = { kind: 'push' };
-    if (typeof push.branch === 'string' && push.branch) ev.branch = push.branch.replace(/^(?:refs\/heads\/|origin\/)/, '');
-    return ev;
+    const event: GitHubEvent = { kind: 'push' };
+    if (typeof push.branch === 'string' && push.branch) event.branch = push.branch.replace(/^(?:refs\/heads\/|origin\/)/, '');
+    return event;
   }
   return undefined;
 }
 
 /**
- * Evento do GitHub no resultado de uma chamada guardada (undefined = nada aconteceu, falhou ou não
- * dá para ter certeza). `branch` = branch do transcript, para o CI sem branch na saída.
+ * GitHub event in the result of a stored call (undefined = nothing happened, it failed or it cannot be
+ * sure). `branch` = the transcript's branch, for CI without a branch in the output.
  */
 export function detectGitHubResult(
   call: GitHubCall,
-  r: { content: unknown; tur: Record<string, unknown>; isError: boolean; branch?: string },
+  result: { content: unknown; tur: Record<string, unknown>; isError: boolean; branch?: string },
 ): GitHubEvent | undefined {
-  let text = textOf(r.content);
-  if (!text && typeof r.tur.stdout === 'string') text = `${r.tur.stdout}\n${typeof r.tur.stderr === 'string' ? r.tur.stderr : ''}`;
+  let text = textOf(result.content);
+  if (!text && typeof result.tur.stdout === 'string')
+    text = `${result.tur.stdout}\n${typeof result.tur.stderr === 'string' ? result.tur.stderr : ''}`;
   text = text.slice(0, 200_000);
   const ops = call.ops;
-  if (call.tool !== 'Bash') return mcpEvent(call, text, r.isError, r.branch);
+  if (call.tool !== 'Bash') return mcpEvent(call, text, result.isError, result.branch);
 
-  if (!r.isError) {
-    const fromOp = gitOperationEvent(call, r.tur);
+  if (!result.isError) {
+    const fromOp = gitOperationEvent(call, result.tur);
     if (fromOp) return fromOp;
   }
-  if (ops.includes('pr_merge') && !call.auto && !r.isError && !MERGE_FAIL.test(text)) {
-    const ev: GitHubEvent = { kind: 'pr_merged' };
-    const n = call.number ?? num(/\bpull request (?:[\w.-]+\/[\w.-]+)?#(\d+)/i.exec(text)?.[1]);
-    if (n !== undefined) ev.number = n;
-    if (call.repo) ev.repo = call.repo;
-    return ev;
+  if (ops.includes('pr_merge') && !call.auto && !result.isError && !MERGE_FAIL.test(text)) {
+    const event: GitHubEvent = { kind: 'pr_merged' };
+    const prNumber = call.number ?? num(/\bpull request (?:[\w.-]+\/[\w.-]+)?#(\d+)/i.exec(text)?.[1]);
+    if (prNumber !== undefined) event.number = prNumber;
+    if (call.repo) event.repo = call.repo;
+    return event;
   }
-  if (ops.includes('pr_create') && !r.isError && !PR_EXISTS.test(text)) {
+  if (ops.includes('pr_create') && !result.isError && !PR_EXISTS.test(text)) {
     const urls = [...text.matchAll(PR_URL)];
-    const m = urls.at(-1);
-    if (m) return { kind: 'pr_opened', number: Number(m[2]), repo: m[1], url: m[0] };
+    const match = urls.at(-1);
+    if (match) return { kind: 'pr_opened', number: Number(match[2]), repo: match[1], url: match[0] };
   }
-  if (ops.includes('release_create') && !call.draft && !r.isError) {
-    const m = RELEASE_URL.exec(text);
-    if (m && !m[2].startsWith('untagged-')) return { kind: 'release', tag: safeDecode(m[2]).slice(0, 60), repo: m[1], url: m[0] };
+  if (ops.includes('release_create') && !call.draft && !result.isError) {
+    const match = RELEASE_URL.exec(text);
+    if (match && !match[2].startsWith('untagged-'))
+      return { kind: 'release', tag: safeDecode(match[2]).slice(0, 60), repo: match[1], url: match[0] };
   }
-  if (ops.some((o) => o === 'run_watch' || o === 'run_view' || o === 'pr_checks')) {
-    // erro sem "Exit code N" (bloqueado, recusado, interrompido): o gh nem rodou
+  if (ops.some((operation) => operation === 'run_watch' || operation === 'run_view' || operation === 'pr_checks')) {
+    // error without "Exit code N" (blocked, refused, interrupted): gh never ran
     const read = ciFromText(text, ops);
-    const code = r.isError ? exitCodeOf(text) : 0;
-    const ci = read === 'pending' ? undefined : (read ?? (code !== undefined ? ciFromExit(call, code) : undefined));
-    if (ci) return ciEvent(call, ci, r.branch);
+    const code = result.isError ? exitCodeOf(text) : 0;
+    const ciResult = read === 'pending' ? undefined : (read ?? (code !== undefined ? ciFromExit(call, code) : undefined));
+    if (ciResult) return ciEvent(call, ciResult, result.branch);
   }
   if (ops.includes('push') && !call.noPush && !PUSH_FAIL.test(text)) {
-    const to = PUSH_TO.exec(text);
-    const m = to ? PUSH_OK.exec(text.slice(to.index)) : null;
-    if (m) return { kind: 'push', branch: m[1].replace(/^refs\/heads\//, '') };
+    const pushTo = PUSH_TO.exec(text);
+    const match = pushTo ? PUSH_OK.exec(text.slice(pushTo.index)) : null;
+    if (match) return { kind: 'push', branch: match[1].replace(/^refs\/heads\//, '') };
   }
   return undefined;
 }
 
-function safeDecode(s: string): string {
+function safeDecode(value: string): string {
   try {
-    return decodeURIComponent(s);
+    return decodeURIComponent(value);
   } catch {
-    return s;
+    return value;
   }
 }
 
-/** Resultado de uma ferramenta MCP do GitHub (JSON em texto). */
+/** Result of a GitHub MCP tool (JSON as text). */
 function mcpEvent(call: GitHubCall, text: string, isError: boolean, branch?: string): GitHubEvent | undefined {
   if (isError) return undefined;
-  const op = call.ops[0];
-  const j = parseJson(text);
-  const o = j && typeof j === 'object' && !Array.isArray(j) ? (j as Record<string, unknown>) : undefined;
-  if (op === 'pr_create') {
-    const m = [...text.matchAll(PR_URL)][0];
-    const n = (m ? Number(m[2]) : undefined) ?? num(o?.number);
-    if (n === undefined) return undefined;
-    const ev: GitHubEvent = { kind: 'pr_opened', number: n };
-    const repo = m?.[1] ?? call.repo;
-    if (repo) ev.repo = repo;
-    if (m) ev.url = m[0];
-    return ev;
+  const operation = call.ops[0];
+  const json = parseJson(text);
+  const record = json && typeof json === 'object' && !Array.isArray(json) ? (json as Record<string, unknown>) : undefined;
+  if (operation === 'pr_create') {
+    const match = [...text.matchAll(PR_URL)][0];
+    const prNumber = (match ? Number(match[2]) : undefined) ?? num(record?.number);
+    if (prNumber === undefined) return undefined;
+    const event: GitHubEvent = { kind: 'pr_opened', number: prNumber };
+    const repo = match?.[1] ?? call.repo;
+    if (repo) event.repo = repo;
+    if (match) event.url = match[0];
+    return event;
   }
-  if (op === 'pr_merge') {
-    // JSON {"merged": true, ...}; em texto, "merged" sem sinal de falha
-    const merged = o ? o.merged === true : /\bmerged\b/i.test(text) && !MERGE_FAIL.test(text);
+  if (operation === 'pr_merge') {
+    // JSON {"merged": true, ...}; in text, "merged" without a failure sign
+    const merged = record ? record.merged === true : /\bmerged\b/i.test(text) && !MERGE_FAIL.test(text);
     if (!merged) return undefined;
-    const ev: GitHubEvent = { kind: 'pr_merged' };
-    if (call.number !== undefined) ev.number = call.number;
-    if (call.repo) ev.repo = call.repo;
-    return ev;
+    const event: GitHubEvent = { kind: 'pr_merged' };
+    if (call.number !== undefined) event.number = call.number;
+    if (call.repo) event.repo = call.repo;
+    return event;
   }
-  if (op === 'push') {
-    const ev: GitHubEvent = { kind: 'push' };
-    if (call.branch) ev.branch = call.branch;
-    return ev;
+  if (operation === 'push') {
+    const event: GitHubEvent = { kind: 'push' };
+    if (call.branch) event.branch = call.branch;
+    return event;
   }
-  if (op === 'run_view' && j !== undefined) {
-    const ci = ciFromJson(j);
-    if (ci && ci !== 'pending') return ciEvent(call, ci, branch);
+  if (operation === 'run_view' && json !== undefined) {
+    const ciResult = ciFromJson(json);
+    if (ciResult && ciResult !== 'pending') return ciEvent(call, ciResult, branch);
   }
   return undefined;
 }
 
 /**
- * CI lançado em segundo plano (gh run watch --exit-status, gh pr checks): o desfecho é o código de
- * saída da notificação de término — só quando ele é o do próprio gh (`ciExit`).
+ * CI launched in the background (gh run watch --exit-status, gh pr checks): the outcome is the exit code
+ * of the completion notification — only when it is the gh's own (`ciExit`).
  */
-export function detectGitHubNotification(call: GitHubCall, status: string | undefined, summary: string | undefined, branch?: string): GitHubEvent | undefined {
+export function detectGitHubNotification(
+  call: GitHubCall,
+  status: string | undefined,
+  summary: string | undefined,
+  branch?: string,
+): GitHubEvent | undefined {
   if (!call.ciExit) return undefined;
   const outcome = notificationOutcome('shell', status, summary);
   if (outcome !== 'ok' && outcome !== 'failed') return undefined;
   const exit = summary ? /exit code (-?\d+)/i.exec(summary)?.[1] : undefined;
   const code = exit !== undefined ? Number(exit) : outcome === 'ok' ? 0 : 1;
-  const ci = ciFromExit(call, code);
-  return ci ? ciEvent(call, ci, branch) : undefined;
+  const ciResult = ciFromExit(call, code);
+  return ciResult ? ciEvent(call, ciResult, branch) : undefined;
 }

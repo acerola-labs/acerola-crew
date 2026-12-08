@@ -1,133 +1,139 @@
-// Pedido respondido no próprio terminal: o Claude Code mostra o diálogo de permissão ao mesmo tempo em
-// que roda o hook e, quando você responde lá, NÃO encerra o hook (ele seguiria esperando até o tempo
-// limite). Para tirar o pedido do escritório, o registro procura no fim do transcript a chamada de
-// ferramenta do pedido (o hook não recebe o id do tool_use, então a busca é por nome + assinatura dos
-// argumentos) e espera o tool_result dela: aprovou (a ferramenta rodou) ou recusou (resultado de erro).
+// A request answered in the terminal itself: Claude Code shows the permission dialog at the same time it runs the hook
+// and, when you answer there, does NOT end the hook (it would keep waiting until the time limit). To take the request
+// out of the office, the record looks at the end of the transcript for the request's tool call (the hook does not
+// receive the tool_use id, so the search is by name + argument signature) and waits for its tool_result: approved (the
+// tool ran) or refused (error result).
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 
-/** Quanto do fim do transcript é lido a cada conferência. */
+/** How much of the end of the transcript is read at each check. */
 export const SCAN_TAIL_BYTES = 512 * 1024;
-/** Chamadas mais antigas que isto (antes do pedido) não são candidatas: são de turnos anteriores. */
+/** Calls older than this (before the request) are not candidates: they belong to earlier turns. */
 export const MAX_CALL_AGE_MS = 10 * 60_000;
-/** Corte dos textos na assinatura (o hook também corta argumentos longos antes de mandar). */
+/** Cut of the texts in the signature (the hook also cuts long arguments before sending). */
 const SIG_TEXT_MAX = 2_000;
 
 type Rec = Record<string, unknown>;
 
-function rec(v: unknown): Rec | undefined {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : undefined;
+function rec(value: unknown): Rec | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : undefined;
 }
 
-function cut(v: unknown): unknown {
-  if (typeof v === 'string') return v.length > SIG_TEXT_MAX ? v.slice(0, SIG_TEXT_MAX) : v;
-  if (Array.isArray(v)) return v.map(cut);
-  const r = rec(v);
-  if (!r) return v;
+function cut(value: unknown): unknown {
+  if (typeof value === 'string') return value.length > SIG_TEXT_MAX ? value.slice(0, SIG_TEXT_MAX) : value;
+  if (Array.isArray(value)) return value.map(cut);
+  const record = rec(value);
+  if (!record) return value;
   const out: Rec = {};
-  for (const k of Object.keys(r).sort()) out[k] = cut(r[k]);
+  for (const k of Object.keys(record).sort()) out[k] = cut(record[k]);
   return out;
 }
 
 /**
- * Assinatura de uma chamada de ferramenta, igual para o `tool_input` do hook e o `input` do tool_use
- * no transcript. Ferramentas conhecidas usam só o argumento principal (o Claude Code pode completar
- * campos opcionais antes de chamar o hook); as demais, todos os argumentos (chaves ordenadas, textos
- * cortados).
+ * Signature of a tool call, equal for the hook's `tool_input` and the transcript's tool_use `input`. Known tools use only
+ * the main argument (Claude Code may fill in optional fields before calling the hook); the others use all arguments
+ * (sorted keys, texts cut).
  */
 export function callSignature(tool: string, input: unknown): string {
-  const r = rec(input) ?? {};
-  const s = (k: string) => (typeof r[k] === 'string' ? (cut(r[k]) as string) : '');
+  const record = rec(input) ?? {};
+  const fieldText = (key: string) => (typeof record[key] === 'string' ? (cut(record[key]) as string) : '');
   switch (tool) {
     case 'Bash':
-      return `Bash|${s('command')}`;
+      return `Bash|${fieldText('command')}`;
     case 'Read':
     case 'Edit':
     case 'MultiEdit':
     case 'Write':
     case 'NotebookEdit':
     case 'LS':
-      return `${tool}|${s('file_path') || s('notebook_path') || s('path')}`;
+      return `${tool}|${fieldText('file_path') || fieldText('notebook_path') || fieldText('path')}`;
     case 'WebFetch':
-      return `WebFetch|${s('url')}`;
+      return `WebFetch|${fieldText('url')}`;
     case 'WebSearch':
-      return `WebSearch|${s('query')}`;
+      return `WebSearch|${fieldText('query')}`;
     case 'Glob':
     case 'Grep':
-      return `${tool}|${s('pattern')}|${s('path')}`;
+      return `${tool}|${fieldText('pattern')}|${fieldText('path')}`;
     default:
-      return `${tool}|${JSON.stringify(cut(r))}`;
+      return `${tool}|${JSON.stringify(cut(record))}`;
   }
 }
 
-/** Lê os últimos `bytes` do arquivo (a primeira linha, possivelmente cortada, é descartada). */
+/** Reads the last `bytes` of the file (the first line, possibly cut, is discarded). */
 function readTail(path: string, bytes: number): string[] {
-  const fd = openSync(path, 'r');
+  const fileDescriptor = openSync(path, 'r');
   try {
-    const size = fstatSync(fd).size;
+    const size = fstatSync(fileDescriptor).size;
     const start = Math.max(0, size - bytes);
     const len = size - start;
     if (len <= 0) return [];
     const buf = Buffer.alloc(len);
     let read = 0;
     while (read < len) {
-      const n = readSync(fd, buf, read, len - read, start + read);
-      if (n <= 0) break;
-      read += n;
+      const count = readSync(fileDescriptor, buf, read, len - read, start + read);
+      if (count <= 0) break;
+      read += count;
     }
     const lines = buf.subarray(0, read).toString('utf8').split('\n');
     if (start > 0) lines.shift();
     return lines;
   } finally {
-    closeSync(fd);
+    closeSync(fileDescriptor);
   }
 }
 
+/** Result of looking for a request's tool call in the transcript. */
 export interface CallScan {
-  /** Chamada do pedido encontrada no transcript (a mais recente que casa e ainda não tinha resultado). */
+  /** Call of the request found in the transcript (the most recent match that still had no result). */
   toolUseId?: string;
-  /** A chamada já tem tool_result: o pedido foi respondido (no terminal, ou a sessão seguiu sem ele). */
+  /** The call already has a tool_result: the request was answered (in the terminal, or the session went on without it). */
   answered: boolean;
 }
 
 /**
- * Procura a chamada do pedido no fim do transcript. Com `knownId` (já achada antes), só confere se o
- * resultado chegou. Sem ele, escolhe a chamada mais recente com o mesmo nome e assinatura que ainda não
- * tinha resultado e não é de muito antes do pedido. Arquivo ilegível: lança (quem chama ignora).
+ * Looks for the request's tool call at the end of the transcript. With `knownId` (found before), it only checks whether
+ * the result arrived. Without it, it picks the most recent call with the same name and signature that still has no
+ * result and is not too long before the request. Unreadable file: throws (the caller ignores it).
  */
 export function scanToolCall(
   path: string,
-  q: { tool: string; signature: string; knownId?: string; createdAt: number },
+  request: { tool: string; signature: string; knownId?: string; createdAt: number },
   tailBytes = SCAN_TAIL_BYTES,
 ): CallScan {
   const calls: Array<{ id: string; at: number }> = [];
   const results = new Set<string>();
   for (const line of readTail(path, tailBytes)) {
-    // Filtro barato antes do JSON.parse: só interessam linhas com tool_use ou tool_result.
+    // Cheap filter before JSON.parse: only lines with tool_use or tool_result matter.
     if (!line.includes('"tool_use"') && !line.includes('"tool_result"')) continue;
-    let j: Rec | undefined;
+    let parsed: Rec | undefined;
     try {
-      j = rec(JSON.parse(line));
+      parsed = rec(JSON.parse(line));
     } catch {
       continue;
     }
-    const content = rec(j?.message)?.content;
+    const content = rec(parsed?.message)?.content;
     if (!Array.isArray(content)) continue;
-    const at = typeof j?.timestamp === 'string' ? Date.parse(j.timestamp) : Number.NaN;
+    const atMs = typeof parsed?.timestamp === 'string' ? Date.parse(parsed.timestamp) : Number.NaN;
     for (const raw of content) {
-      const b = rec(raw);
-      if (!b) continue;
-      if (b.type === 'tool_result' && typeof b.tool_use_id === 'string') results.add(b.tool_use_id);
-      else if (b.type === 'tool_use' && typeof b.id === 'string' && !q.knownId && b.name === q.tool && callSignature(q.tool, b.input) === q.signature) {
-        calls.push({ id: b.id, at });
+      const block = rec(raw);
+      if (!block) continue;
+      if (block.type === 'tool_result' && typeof block.tool_use_id === 'string') results.add(block.tool_use_id);
+      else if (
+        block.type === 'tool_use' &&
+        typeof block.id === 'string' &&
+        !request.knownId &&
+        block.name === request.tool &&
+        callSignature(request.tool, block.input) === request.signature
+      ) {
+        calls.push({ id: block.id, at: atMs });
       }
     }
   }
-  if (q.knownId) return { toolUseId: q.knownId, answered: results.has(q.knownId) };
+  if (request.knownId) return { toolUseId: request.knownId, answered: results.has(request.knownId) };
   for (let i = calls.length - 1; i >= 0; i--) {
-    const c = calls[i];
-    if (results.has(c.id)) continue;
-    if (Number.isFinite(c.at) && c.at < q.createdAt - MAX_CALL_AGE_MS) break;
-    return { toolUseId: c.id, answered: false };
+    const call = calls[i];
+    if (results.has(call.id)) continue;
+    if (Number.isFinite(call.at) && call.at < request.createdAt - MAX_CALL_AGE_MS) break;
+    return { toolUseId: call.id, answered: false };
   }
   return { answered: false };
 }

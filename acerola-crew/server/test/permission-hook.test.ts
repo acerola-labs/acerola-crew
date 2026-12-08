@@ -30,13 +30,24 @@ const { decisionOutput, parseOptions, requestBody, trimInput } = (await import(p
  */
 const ASK = {
   questions: [
-    { question: 'Qual banco usar?', header: 'Banco', multiSelect: false, options: [{ label: 'Postgres' }, { label: 'Bearer abcdef123456', description: 'o token' }] },
+    {
+      question: 'Qual banco usar?',
+      header: 'Banco',
+      multiSelect: false,
+      options: [{ label: 'Postgres' }, { label: 'Bearer abcdef123456', description: 'o token' }],
+    },
     null,
-    { question: 'Quais testes rodar?', header: 'Testes', multiSelect: true, options: [{ label: 'Unidade' }, { label: 'E2E' }, { label: 'Lint' }] },
+    {
+      question: 'Quais testes rodar?',
+      header: 'Testes',
+      multiSelect: true,
+      options: [{ label: 'Unidade' }, { label: 'E2E' }, { label: 'Lint' }],
+    },
   ],
   metadata: { source: 'teste' },
 };
-const askJson = (over: Record<string, unknown> = {}) => hookJson({ tool_name: 'AskUserQuestion', tool_input: ASK, permission_suggestions: [], ...over });
+const askJson = (over: Record<string, unknown> = {}) =>
+  hookJson({ tool_name: 'AskUserQuestion', tool_input: ASK, permission_suggestions: [], ...over });
 
 interface HookRun {
   code: number | null;
@@ -48,7 +59,10 @@ interface HookRun {
 function runHook(stdin: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<HookRun> {
   return new Promise((ok, fail) => {
     const t0 = Date.now();
-    const child = spawn(process.execPath, [HOOK, ...args], { env: { PATH: process.env.PATH, HOME: '/nao/existe', ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [HOOK, ...args], {
+      env: { PATH: process.env.PATH, HOME: '/nao/existe', ...env },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (c: string) => (stdout += c));
@@ -105,7 +119,10 @@ describe('permission-hook.mjs (processo)', () => {
     const run = runHook(JSON.stringify(input), ['--port', String(srv.port)]);
     srv.registry!.decide(await pendingId(srv), { behavior: 'allow', suggestion: 0 });
     const out = JSON.parse((await run).stdout);
-    expect(out.hookSpecificOutput.decision).toEqual({ behavior: 'allow', updatedPermissions: [(input.permission_suggestions as unknown[])[0]] });
+    expect(out.hookSpecificOutput.decision).toEqual({
+      behavior: 'allow',
+      updatedPermissions: [(input.permission_suggestions as unknown[])[0]],
+    });
   });
 
   it('recusar com motivo (e interromper): decisão deny com a mensagem para o agente', async () => {
@@ -114,7 +131,11 @@ describe('permission-hook.mjs (processo)', () => {
     srv.registry!.decide(await pendingId(srv), { behavior: 'deny', message: 'use pnpm', interrupt: true });
     const r = await run;
     expect(r.code).toBe(0);
-    expect(JSON.parse(r.stdout).hookSpecificOutput.decision).toEqual({ behavior: 'deny', message: 'Recusado pelo usuário no Crew: use pnpm', interrupt: true });
+    expect(JSON.parse(r.stdout).hookSpecificOutput.decision).toEqual({
+      behavior: 'deny',
+      message: 'Recusado pelo usuário no Crew: use pnpm',
+      interrupt: true,
+    });
   });
 
   it('pergunta respondida no Crew: aprova com a entrada original mais `answers` (textos originais)', async () => {
@@ -123,7 +144,10 @@ describe('permission-hook.mjs (processo)', () => {
     const id = await pendingId(srv);
     // O escritório só viu o rótulo mascarado.
     expect(JSON.stringify(srv.registry!.detail(id)!.questions)).not.toContain('abcdef123456');
-    const answers = [{ question: 0, options: [1] }, { question: 2, options: [2, 0], other: 'e o build' }];
+    const answers = [
+      { question: 0, options: [1] },
+      { question: 2, options: [2, 0], other: 'e o build' },
+    ];
     expect(srv.registry!.decide(id, { behavior: 'answer', answers })).toBe('ok');
     const r = await run;
     expect(r.code).toBe(0);
@@ -132,7 +156,10 @@ describe('permission-hook.mjs (processo)', () => {
         hookEventName: 'PermissionRequest',
         decision: {
           behavior: 'allow',
-          updatedInput: { ...ASK, answers: { 'Qual banco usar?': 'Bearer abcdef123456', 'Quais testes rodar?': 'Unidade, Lint, e o build' } },
+          updatedInput: {
+            ...ASK,
+            answers: { 'Qual banco usar?': 'Bearer abcdef123456', 'Quais testes rodar?': 'Unidade, Lint, e o build' },
+          },
         },
       },
     });
@@ -142,7 +169,10 @@ describe('permission-hook.mjs (processo)', () => {
     srv = await servePermissions();
     const run = runHook(JSON.stringify(askJson()), ['--port', String(srv.port)]);
     srv.registry!.decide(await pendingId(srv), { behavior: 'deny', message: 'decida você' });
-    expect(JSON.parse((await run).stdout).hookSpecificOutput.decision).toEqual({ behavior: 'deny', message: 'Recusado pelo usuário no Crew: decida você' });
+    expect(JSON.parse((await run).stdout).hookSpecificOutput.decision).toEqual({
+      behavior: 'deny',
+      message: 'Recusado pelo usuário no Crew: decida você',
+    });
   });
 
   it('"responder no terminal": sai sem decisão (stdout vazio)', async () => {
@@ -174,7 +204,13 @@ describe('permission-hook.mjs (processo)', () => {
 
   it('stdin inválido, outro evento ou AskUserQuestion sem perguntas: sai sem decisão e sem pedido no Crew', async () => {
     srv = await servePermissions();
-    for (const stdin of ['', 'não é json', '[]', JSON.stringify(hookJson({ hook_event_name: 'PreToolUse' })), JSON.stringify(hookJson({ tool_name: 'AskUserQuestion' }))]) {
+    for (const stdin of [
+      '',
+      'não é json',
+      '[]',
+      JSON.stringify(hookJson({ hook_event_name: 'PreToolUse' })),
+      JSON.stringify(hookJson({ tool_name: 'AskUserQuestion' })),
+    ]) {
       const r = await runHook(stdin, ['--port', String(srv.port)]);
       expect(r, stdin).toMatchObject({ code: 0, stdout: '' });
     }
@@ -202,7 +238,16 @@ describe('permission-hook.mjs (funções)', () => {
 
   it('requestBody: só o que o Crew usa, com textos cortados', () => {
     const body = requestBody(hookJson({ agent_id: 'a1', agent_type: 'Explore', tool_input: { content: 'x'.repeat(20_000) } }), 60_000);
-    expect(Object.keys(body).sort()).toEqual(['agent_id', 'agent_type', 'cwd', 'permission_suggestions', 'session_id', 'timeout_ms', 'tool_input', 'tool_name']);
+    expect(Object.keys(body).sort()).toEqual([
+      'agent_id',
+      'agent_type',
+      'cwd',
+      'permission_suggestions',
+      'session_id',
+      'timeout_ms',
+      'tool_input',
+      'tool_name',
+    ]);
     expect((body.tool_input as { content: string }).content.length).toBe(8_000);
     expect(trimInput({ a: [{ b: 'y'.repeat(9_000) }] })).toEqual({ a: [{ b: 'y'.repeat(8_000) }] });
     // Muitas edições de uma vez: corta mais curto para caber no limite do servidor.
@@ -226,10 +271,17 @@ describe('permission-hook.mjs (funções)', () => {
 
   it('decisionOutput: answer troca as posições pelos textos originais; o que não dá para responder = sem decisão', () => {
     const out = (answers: unknown, input: Record<string, unknown> = askJson()) =>
-      decisionOutput({ status: 'decided', behavior: 'answer', answers }, input) as { hookSpecificOutput: { decision: { behavior: string; updatedInput: { answers: unknown } } } } | undefined;
-    const ok = out([{ question: 2, options: [1] }, { question: 0, other: 'MySQL' }])!;
+      decisionOutput({ status: 'decided', behavior: 'answer', answers }, input) as
+        { hookSpecificOutput: { decision: { behavior: string; updatedInput: { answers: unknown } } } } | undefined;
+    const ok = out([
+      { question: 2, options: [1] },
+      { question: 0, other: 'MySQL' },
+    ])!;
     expect(ok.hookSpecificOutput.decision.behavior).toBe('allow');
-    expect(ok.hookSpecificOutput.decision.updatedInput).toEqual({ ...ASK, answers: { 'Quais testes rodar?': 'E2E', 'Qual banco usar?': 'MySQL' } });
+    expect(ok.hookSpecificOutput.decision.updatedInput).toEqual({
+      ...ASK,
+      answers: { 'Quais testes rodar?': 'E2E', 'Qual banco usar?': 'MySQL' },
+    });
     const single = { question: 0, options: [0] };
     for (const bad of [
       [single], // falta a pergunta 2
@@ -239,8 +291,14 @@ describe('permission-hook.mjs (funções)', () => {
       [single, { question: 2, options: [-1] }],
       [single, { question: 2, options: ['0'] }],
       [single, { question: 2 }],
-      [{ question: 0, options: [0, 1] }, { question: 2, options: [0] }], // escolha única com duas
-      [{ question: 0, options: [0], other: 'e mais' }, { question: 2, options: [0] }],
+      [
+        { question: 0, options: [0, 1] },
+        { question: 2, options: [0] },
+      ], // escolha única com duas
+      [
+        { question: 0, options: [0], other: 'e mais' },
+        { question: 2, options: [0] },
+      ],
       [],
       undefined,
     ]) {
@@ -249,10 +307,17 @@ describe('permission-hook.mjs (funções)', () => {
     // Entrada sem perguntas, outra ferramenta, perguntas com o mesmo texto.
     expect(out([single], askJson({ tool_input: {} }))).toBeUndefined();
     expect(out([single], hookJson())).toBeUndefined();
-    const twin = { questions: [{ question: 'Igual?', options: [{ label: 'A' }] }, { question: 'Igual?', options: [{ label: 'B' }] }] };
+    const twin = {
+      questions: [
+        { question: 'Igual?', options: [{ label: 'A' }] },
+        { question: 'Igual?', options: [{ label: 'B' }] },
+      ],
+    };
     expect(out([single, { question: 1, options: [0] }], askJson({ tool_input: twin }))).toBeUndefined();
     // Aprovar sem respostas não responde a pergunta: sem decisão. Recusar vale.
     expect(decisionOutput({ status: 'decided', behavior: 'allow' }, askJson())).toBeUndefined();
-    expect(decisionOutput({ status: 'decided', behavior: 'deny' }, askJson())).toMatchObject({ hookSpecificOutput: { decision: { behavior: 'deny' } } });
+    expect(decisionOutput({ status: 'decided', behavior: 'deny' }, askJson())).toMatchObject({
+      hookSpecificOutput: { decision: { behavior: 'deny' } },
+    });
   });
 });

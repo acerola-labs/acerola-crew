@@ -13,106 +13,150 @@ async function insertAll<T>(rows: T[], insert: (chunk: T[]) => Promise<unknown>)
   for (let i = 0; i < rows.length; i += CHUNK) await insert(rows.slice(i, i + CHUNK));
 }
 
-const measuresOf = (p: { ms: StatusMs; counts: StatsCounts }) => ({
-  msWaiting: p.ms.waiting,
-  msWorking: p.ms.working,
-  msIdle: p.ms.idle,
-  msShell: p.ms.shell,
-  prompts: p.counts.prompts,
-  toolCalls: p.counts.toolCalls,
-  tasksDone: p.counts.tasksDone,
-  tokensIn: p.counts.tokensIn,
-  tokensOut: p.counts.tokensOut,
-  costUsd: p.counts.costUSD,
+const measuresOf = (part: { ms: StatusMs; counts: StatsCounts }) => ({
+  msWaiting: part.ms.waiting,
+  msWorking: part.ms.working,
+  msIdle: part.ms.idle,
+  msShell: part.ms.shell,
+  prompts: part.counts.prompts,
+  toolCalls: part.counts.toolCalls,
+  tasksDone: part.counts.tasksDone,
+  tokensIn: part.counts.tokensIn,
+  tokensOut: part.counts.tokensOut,
+  costUsd: part.counts.costUSD,
 });
 
-const partOf = (r: ReturnType<typeof measuresOf>): StatsPart => ({
-  ms: { waiting: r.msWaiting, working: r.msWorking, idle: r.msIdle, shell: r.msShell },
-  counts: { prompts: r.prompts, toolCalls: r.toolCalls, tasksDone: r.tasksDone, tokensIn: r.tokensIn, tokensOut: r.tokensOut, costUSD: r.costUsd },
+const partOf = (row: ReturnType<typeof measuresOf>): StatsPart => ({
+  ms: { waiting: row.msWaiting, working: row.msWorking, idle: row.msIdle, shell: row.msShell },
+  counts: {
+    prompts: row.prompts,
+    toolCalls: row.toolCalls,
+    tasksDone: row.tasksDone,
+    tokensIn: row.tokensIn,
+    tokensOut: row.tokensOut,
+    costUSD: row.costUsd,
+  },
 });
 
+/** Postgres implementation of the daily statistics storage: a day is spread over rows and put back together on load. */
 export class PgDayStatsStorage implements DayStatsStorage {
-  constructor(private readonly db: Db) {}
+  constructor(private readonly database: Db) {}
 
   async loadAll(): Promise<StatsDayFile[]> {
-    const days = await this.db.select().from(dayStats).orderBy(asc(dayStats.day));
+    const days = await this.database.select().from(dayStats).orderBy(asc(dayStats.day));
     const out = new Map<string, StatsDayFile>();
-    for (const d of days) out.set(d.day, { version: 1, day: d.day, updatedAt: d.updatedAt.getTime(), hours: [], rooms: [], accounts: [], waits: [] });
+    for (const dayRow of days)
+      out.set(dayRow.day, {
+        version: 1,
+        day: dayRow.day,
+        updatedAt: dayRow.updatedAt.getTime(),
+        hours: [],
+        rooms: [],
+        accounts: [],
+        waits: [],
+      });
 
     // Hours first (every other table hangs from one), keyed by day and start so the parts and the presence find them.
     const hours = new Map<string, StatsDayFile['hours'][number]>();
-    for (const r of await this.db.select().from(dayStatsHours).orderBy(asc(dayStatsHours.hourStart))) {
-      const file = out.get(r.day);
+    for (const row of await this.database.select().from(dayStatsHours).orderBy(asc(dayStatsHours.hourStart))) {
+      const file = out.get(row.day);
       if (!file) continue;
-      const p = partOf(r);
-      const hour: StatsDayFile['hours'][number] = { t: r.hourStart.getTime(), ms: p.ms, waitWallMs: r.waitWallMs, counts: p.counts, rooms: [], accounts: [], agents: [] };
+      const part = partOf(row);
+      const hour: StatsDayFile['hours'][number] = {
+        t: row.hourStart.getTime(),
+        ms: part.ms,
+        waitWallMs: row.waitWallMs,
+        counts: part.counts,
+        rooms: [],
+        accounts: [],
+        agents: [],
+      };
       file.hours.push(hour);
-      hours.set(`${r.day}|${hour.t}`, hour);
+      hours.set(`${row.day}|${hour.t}`, hour);
     }
-    for (const r of await this.db.select().from(dayStatsParts)) {
-      const hour = hours.get(`${r.day}|${r.hourStart.getTime()}`);
-      if (hour) (r.kind === 'room' ? hour.rooms : hour.accounts).push([r.itemKey, partOf(r)]);
+    for (const row of await this.database.select().from(dayStatsParts)) {
+      const hour = hours.get(`${row.day}|${row.hourStart.getTime()}`);
+      if (hour) (row.kind === 'room' ? hour.rooms : hour.accounts).push([row.itemKey, partOf(row)]);
     }
-    for (const r of await this.db.select().from(dayStatsPresence)) {
-      hours.get(`${r.day}|${r.hourStart.getTime()}`)?.agents.push([r.agentKey, r.roomKey, r.accountKey]);
+    for (const row of await this.database.select().from(dayStatsPresence)) {
+      hours.get(`${row.day}|${row.hourStart.getTime()}`)?.agents.push([row.agentKey, row.roomKey, row.accountKey]);
     }
-    for (const r of await this.db.select().from(dayStatsLabels)) {
-      const file = out.get(r.day);
+    for (const row of await this.database.select().from(dayStatsLabels)) {
+      const file = out.get(row.day);
       if (!file) continue;
-      if (r.kind === 'room') file.rooms.push([r.itemKey, r.name]);
-      else file.accounts.push([r.itemKey, { name: r.name, short: r.short ?? '?', color: r.color ?? '#8b98b3' } satisfies AccountMeta]);
+      if (row.kind === 'room') file.rooms.push([row.itemKey, row.name]);
+      else
+        file.accounts.push([row.itemKey, { name: row.name, short: row.short ?? '?', color: row.color ?? '#8b98b3' } satisfies AccountMeta]);
     }
-    for (const r of await this.db.select().from(dayStatsWaits).orderBy(asc(dayStatsWaits.id))) {
-      const file = out.get(r.day);
+    for (const row of await this.database.select().from(dayStatsWaits).orderBy(asc(dayStatsWaits.id))) {
+      const file = out.get(row.day);
       if (!file) continue;
-      const w: WaitRecord = { agentId: r.agentKey, agentName: r.agentName, roomId: r.roomKey, account: r.accountKey, start: r.startedAt.getTime(), end: r.endedAt.getTime() };
-      if (r.reason) w.reason = r.reason;
-      if (r.isOpen) w.open = true;
-      file.waits.push(w);
+      const wait: WaitRecord = {
+        agentId: row.agentKey,
+        agentName: row.agentName,
+        roomId: row.roomKey,
+        account: row.accountKey,
+        start: row.startedAt.getTime(),
+        end: row.endedAt.getTime(),
+      };
+      if (row.reason) wait.reason = row.reason;
+      if (row.isOpen) wait.open = true;
+      file.waits.push(wait);
     }
     return [...out.values()];
   }
 
   async saveDay(file: StatsDayFile): Promise<void> {
     const day = file.day;
-    await this.db.transaction(async (tx) => {
-      await tx
+    await this.database.transaction(async (transaction) => {
+      await transaction
         .insert(dayStats)
         .values({ day, updatedAt: new Date(file.updatedAt || Date.now()) })
         .onConflictDoUpdate({ target: dayStats.day, set: { updatedAt: sql`excluded.updated_at` } });
       // The whole day is replaced: deleting the hours also deletes their parts and presence (ON DELETE CASCADE).
-      await tx.delete(dayStatsHours).where(sql`${dayStatsHours.day} = ${day}`);
-      await tx.delete(dayStatsLabels).where(sql`${dayStatsLabels.day} = ${day}`);
-      await tx.delete(dayStatsWaits).where(sql`${dayStatsWaits.day} = ${day}`);
+      await transaction.delete(dayStatsHours).where(sql`${dayStatsHours.day} = ${day}`);
+      await transaction.delete(dayStatsLabels).where(sql`${dayStatsLabels.day} = ${day}`);
+      await transaction.delete(dayStatsWaits).where(sql`${dayStatsWaits.day} = ${day}`);
 
       await insertAll(file.hours, (chunk) =>
-        tx.insert(dayStatsHours).values(chunk.map((h) => ({ day, hourStart: new Date(h.t), waitWallMs: h.waitWallMs, ...measuresOf(h) }))),
+        transaction
+          .insert(dayStatsHours)
+          .values(chunk.map((hour) => ({ day, hourStart: new Date(hour.t), waitWallMs: hour.waitWallMs, ...measuresOf(hour) }))),
       );
-      const parts = file.hours.flatMap((h) => [
-        ...h.rooms.map(([itemKey, p]) => ({ day, hourStart: new Date(h.t), kind: 'room', itemKey, ...measuresOf(p) })),
-        ...h.accounts.map(([itemKey, p]) => ({ day, hourStart: new Date(h.t), kind: 'account', itemKey, ...measuresOf(p) })),
+      const parts = file.hours.flatMap((hour) => [
+        ...hour.rooms.map(([itemKey, part]) => ({ day, hourStart: new Date(hour.t), kind: 'room', itemKey, ...measuresOf(part) })),
+        ...hour.accounts.map(([itemKey, part]) => ({ day, hourStart: new Date(hour.t), kind: 'account', itemKey, ...measuresOf(part) })),
       ]);
-      await insertAll(parts, (chunk) => tx.insert(dayStatsParts).values(chunk));
-      const presence = file.hours.flatMap((h) => h.agents.map(([agentKey, roomKey, accountKey]) => ({ day, hourStart: new Date(h.t), agentKey, roomKey, accountKey })));
-      await insertAll(presence, (chunk) => tx.insert(dayStatsPresence).values(chunk));
+      await insertAll(parts, (chunk) => transaction.insert(dayStatsParts).values(chunk));
+      const presence = file.hours.flatMap((hour) =>
+        hour.agents.map(([agentKey, roomKey, accountKey]) => ({ day, hourStart: new Date(hour.t), agentKey, roomKey, accountKey })),
+      );
+      await insertAll(presence, (chunk) => transaction.insert(dayStatsPresence).values(chunk));
 
       const labels = [
         ...file.rooms.map(([itemKey, name]) => ({ day, kind: 'room', itemKey, name, short: null, color: null })),
-        ...file.accounts.map(([itemKey, m]) => ({ day, kind: 'account', itemKey, name: m.name, short: m.short, color: m.color })),
+        ...file.accounts.map(([itemKey, meta]) => ({
+          day,
+          kind: 'account',
+          itemKey,
+          name: meta.name,
+          short: meta.short,
+          color: meta.color,
+        })),
       ];
-      await insertAll(labels, (chunk) => tx.insert(dayStatsLabels).values(chunk));
+      await insertAll(labels, (chunk) => transaction.insert(dayStatsLabels).values(chunk));
       await insertAll(file.waits, (chunk) =>
-        tx.insert(dayStatsWaits).values(
-          chunk.map((w) => ({
+        transaction.insert(dayStatsWaits).values(
+          chunk.map((wait) => ({
             day,
-            agentKey: w.agentId,
-            agentName: w.agentName,
-            roomKey: w.roomId,
-            accountKey: w.account,
-            startedAt: new Date(w.start),
-            endedAt: new Date(w.end),
-            reason: w.reason ?? null,
-            isOpen: w.open === true,
+            agentKey: wait.agentId,
+            agentName: wait.agentName,
+            roomKey: wait.roomId,
+            accountKey: wait.account,
+            startedAt: new Date(wait.start),
+            endedAt: new Date(wait.end),
+            reason: wait.reason ?? null,
+            isOpen: wait.open === true,
           })),
         ),
       );
@@ -120,6 +164,6 @@ export class PgDayStatsStorage implements DayStatsStorage {
   }
 
   async deleteBefore(key: string): Promise<void> {
-    await this.db.delete(dayStats).where(lt(dayStats.day, key));
+    await this.database.delete(dayStats).where(lt(dayStats.day, key));
   }
 }

@@ -1,6 +1,6 @@
-// Modelo do escritório: agentes (reais e de demonstração), salas, feed e avisos.
-// Os observadores de fontes (sources/watcher.ts) chamam os métodos de mutação; o hub SSE
-// chama commit() (com throttle) para obter o snapshot novo, o feed e os avisos pendentes.
+// Office model: agents (real and demo), rooms, feed and notices.
+// The source observers (sources/watcher.ts) call the mutation methods; the SSE hub
+// calls commit() (throttled) to get the new snapshot, the feed and the pending notices.
 import type {
   AccountInfo,
   Activity,
@@ -36,75 +36,80 @@ import { ROOM_NAME_MAX } from './room-aliases.module';
 import { normalizeCwd, roomDisplayNames, SlotAllocator } from './rooms.module';
 import { tr } from '../../shared/i18n.module';
 
+/** Grace period before a closed main session leaves the office, in milliseconds. */
 export const OFFLINE_GRACE_MS = 20_000;
+/** Grace period before a finished subagent leaves its room, in milliseconds. */
 export const DONE_GRACE_MS = 25_000;
+/** Cooldown before a freed room slot is given out again, in milliseconds. */
 export const SLOT_COOLDOWN_MS = 30_000;
+/** Window in which a repeated notice is dropped, in milliseconds (the default). */
 export const NOTICE_DEDUPE_MS = 10_000;
-/** Aviso "está esperando o shell": no máximo um a cada 10 min por agente. */
+/** "Waiting for the shell" notice: at most one every 10 min per agent. */
 export const SHELL_NOTICE_DEDUPE_MS = 600_000;
-/** Evento do GitHub mais velho que isto (linha antiga relida) não anima a sala nem gera aviso. */
+/** GitHub event older than this (an old line read again) does not animate the room or raise a notice. */
 export const GITHUB_LIVE_MS = 120_000;
 const RECENT_LIMIT = 30;
 /**
- * Atividades de cada agente que vão no snapshot (SSE). O snapshot inteiro sai a cada mudança, e o
- * `recent` completo era ~87% dele; a linha do tempo longa vem de GET /api/agents/:id e o feed já
- * transmite cada atividade à parte.
+ * Activities per agent that go in the snapshot (SSE). The whole snapshot goes out on every change, and the full `recent`
+ * was ~87% of it; the long timeline comes from GET /api/agents/:id, and the feed already sends each activity separately.
  */
 export const SNAPSHOT_RECENT = 8;
 const HISTORY_LIMIT = 200;
 const FEED_LIMIT = 200;
 
+/** Everything the office gets from outside: names, sources, accounts and the optional features. */
 export interface OfficeDeps {
   names: NameStore;
-  /** Nome escolhido pelo usuário para a sala da pasta (model/room-aliases.ts), se houver. */
+  /** Name the user chose for the folder's room (model/room-aliases.ts), if any. */
   roomAlias?: (path: string) => string | undefined;
-  /** Nomeia a sala com o título da sessão do agente principal quando não há apelido (CREW_ROOM_TITLES). */
+  /** Names the room after the title of the main session when there is no alias (CREW_ROOM_TITLES). */
   roomTitles?: boolean;
   version: string;
-  /** Build do cliente servido (ver OfficeSnapshot.meta.build); ausente no modo dev e nos testes. */
+  /** Build of the served client (see OfficeSnapshot.meta.build); absent in dev mode and in tests. */
   build?: () => string | undefined;
   startedAt: number;
-  /** Contas reais, com o nº de sessões abertas de cada uma. */
+  /** Real accounts, with the number of open sessions of each. */
   accounts: (sessions: ReadonlyMap<string, number>) => AccountInfo[];
   /** The file store is on (see meta.files). */
   files?: boolean;
   /** Engines with the names the user chose; without it the snapshot carries none and the client uses the built-in names. */
   engines?: () => EngineInfo[];
   sources: () => SourceInfo[];
-  /** Nome amigável da conta (ex.: "Conta D") para os avisos. */
+  /** Friendly name of the account (e.g. "Conta D") for the notices. */
   accountName: (id: string) => string | undefined;
-  /** Terminal ligado (ver OfficeSnapshot.meta.terminal e ServerConfig.terminal). */
+  /** Terminal turned on (see OfficeSnapshot.meta.terminal and ServerConfig.terminal). */
   terminal?: boolean;
-  /** Pedidos de permissão pendentes por agente (PermissionRegistry.snapshot), postos no snapshot. */
+  /** Pending permission requests per agent (PermissionRegistry.snapshot), put in the snapshot. */
   permissions?: () => ReadonlyMap<string, PermissionRequestInfo>;
   /**
-   * Agentes cuja sessão o registro de mensagens vê conectada (MessageRegistry.reachable): viram AgentInfo.canMessage.
-   * Ausente = mensagens pelo escritório desligadas (OfficeSnapshot.meta.messages).
+   * Agents whose session the message registry sees connected (MessageRegistry.reachable): they become AgentInfo.canMessage.
+   * Absent = messages through the office turned off (OfficeSnapshot.meta.messages).
    */
   messages?: () => ReadonlySet<string>;
-  /** Terminais interativos (PtyManager): estado do recurso e os abertos. */
+  /** Interactive terminals (PtyManager): the feature's state and the open ones. */
   ptys?: () => { status: PtyStatus; list: PtyInfo[] };
   now?: () => number;
 }
 
-/** O que o transcript sabe sobre o agente (aplicado de uma vez). */
+/** What the transcript knows about the agent (applied at once). */
 export interface TranscriptSummary {
   title?: string;
   tasks: TaskItem[];
-  /** Pergunta de fim de turno esperando resposta (AgentInfo.reply). */
+  /** End-of-turn question waiting for an answer (AgentInfo.reply). */
   reply?: PendingReply;
   stats: AgentStats;
   model?: string;
   gitBranch?: string;
   permissionMode?: string;
-  /** Primeiro evento conhecido (subagentes: o início real, depois de ler o começo do arquivo). */
+  /** First known event (subagents: the real start, after reading the start of the file). */
   firstAt?: number;
   lastAt?: number;
 }
 
+/** Data to register a main agent (a session) in its room. */
 export interface MainInput {
   id: string;
-  /** Ferramenta do agente (AgentInfo.provider); ausente = 'claude'. Os subagentes herdam a do principal. */
+  /** Tool of the agent (AgentInfo.provider); absent = 'claude'. Subagents inherit the main agent's. */
   provider?: Provider;
   account: string;
   sessionId: string;
@@ -115,21 +120,22 @@ export interface MainInput {
   waitingFor?: string;
 }
 
+/** Data to register a subagent under its parent agent. */
 export interface SubInput {
   id: string;
   parentId: string;
   sessionId: string;
   role: string;
-  /** Tipo do subagente ("code-reviewer"), quando a chamada indicou um: vira o nome do personagem. */
+  /** Type of the subagent ("code-reviewer"), when the call named one: it becomes the character's name. */
   subagentType?: string;
   title?: string;
   background: boolean;
   startedAt: number;
-  /** Entra ocioso (membro de equipe esperando a próxima tarefa). */
+  /** Enters idle (a team member waiting for the next task). */
   idle?: boolean;
-  /** Ferramenta do subagente quando não é a do pai (ex.: OpenCode sob um agente do Claude Code); ausente = a do pai. */
+  /** Tool of the subagent when it is not its parent's (e.g. OpenCode under a Claude Code agent); absent = the parent's. */
   provider?: Provider;
-  /** Conta do subagente quando não é a do pai (OpenCode sob um agente do Claude Code: os tokens vão para a conta dele); ausente = a do pai. */
+  /** Account of the subagent when it is not its parent's (OpenCode under a Claude Code agent: the tokens go to its account); absent = the parent's. */
   account?: string;
 }
 
@@ -137,34 +143,36 @@ interface AgentRecord {
   info: AgentInfo;
   history: Activity[];
   removeAt?: number;
-  /** Início do turno atual (para "Concluiu em X"). */
+  /** Start of the current turn (for the "finished in X" activity). */
   turnStart?: number;
-  /** Atividade "Concluiu" sintetizada pela mudança de status (substituída pela do transcript, se vier). */
+  /** "Done" activity synthesized by the status change (replaced by the transcript's, if it comes). */
   synthDone?: { id: string; at: number };
-  /** Atividade "Precisa de você" sintetizada; ao sair da espera, a atividade anterior volta a ser a atual. */
+  /** "Needs you" activity synthesized; when leaving the wait, the previous activity becomes the current one again. */
   synthWait?: { id: string; prev?: Activity };
-  /** Balão "Esperando o shell" sintetizado neste episódio do status 'shell' (e a atividade que ele cobriu). */
+  /** "Waiting for the shell" bubble synthesized in this episode of the 'shell' status (and the activity it covered). */
   shellWait?: { id: string; prev?: Activity };
 }
 
-/** O que terminou (para a atividade 'ShellDone' e o aviso). */
+/** What finished (for the 'ShellDone' activity and its notice). */
 export interface ShellDoneInput {
-  /** Id do job (tarefa em segundo plano ou tool_use): torna a atividade idempotente numa releitura. */
+  /** Id of the job (background task or tool_use): makes the activity idempotent when re-read. */
   id: string;
   label: string;
   startedAt: number;
   command?: string;
 }
 
-/** Personagem escolhido no editor (já validado: ver shared/appearance.ts). */
+/** Character chosen in the editor (already validated: see shared/appearance.ts). */
 export interface CharacterInput {
   name: string;
   seed: number;
   parts: AppearanceParts;
 }
 
+/** Outcome of an editor change: 'ok', 'not-found' (no such main agent), or 'conflict' with the reason. */
 export type CharacterResult = { result: 'ok' } | { result: 'not-found' } | { result: 'conflict'; message: string };
 
+/** What commit() hands the hub: the snapshot, whether it changed, and the feed and notices to send. */
 export interface CommitResult {
   snapshot: OfficeSnapshot;
   changed: boolean;
@@ -174,30 +182,35 @@ export interface CommitResult {
 
 type NoticeKind = 'arrive' | 'room' | 'wait' | 'deliver' | 'done' | 'leave' | 'shell' | 'shellDone' | 'github' | 'character';
 
-/** Pergunta ainda sem resposta (o balão dela já diz que o agente espera você). */
-function isOpenQuestion(a: Activity | undefined): boolean {
-  return a?.kind === 'ask' && a.text !== SPECIAL.answered().text;
+/** A question still without an answer (its bubble already says the agent is waiting for you). */
+function isOpenQuestion(activity: Activity | undefined): boolean {
+  return activity?.kind === 'ask' && activity.text !== SPECIAL.answered().text;
 }
 
 function zeroStats(): AgentStats {
   return { toolCalls: 0, tokensIn: 0, tokensOut: 0, subagents: 0 };
 }
 
-function cloneAgent(a: AgentInfo): AgentInfo {
-  const c: AgentInfo = { ...a, recent: a.recent.slice(), tasks: a.tasks.map((t) => ({ ...t })), stats: { ...a.stats } };
-  if (a.shells) c.shells = a.shells.map((j) => ({ ...j }));
-  if (a.parts) c.parts = { ...a.parts };
-  return c;
+function cloneAgent(agent: AgentInfo): AgentInfo {
+  const copy: AgentInfo = {
+    ...agent,
+    recent: agent.recent.slice(),
+    tasks: agent.tasks.map((task) => ({ ...task })),
+    stats: { ...agent.stats },
+  };
+  if (agent.shells) copy.shells = agent.shells.map((j) => ({ ...j }));
+  if (agent.parts) copy.parts = { ...agent.parts };
+  return copy;
 }
 
 /**
- * Nomes em uso, comparados sem diferenciar caixa nem forma Unicode: pickName e NameStore.assign só chamam `has`, então
- * "Ana" (guardado ou do pool) conta como ocupado quando "ana" foi escolhido para uma sala.
+ * Names in use, compared without distinguishing case or Unicode form: pickName and NameStore.assign only call `has`, so
+ * "Ana" (saved or from the pool) counts as taken when "ana" was chosen for a room.
  */
 class NameSet extends Set<string> {
   private folded = new Set<string>();
   override add(name: string): this {
-    // O construtor de Set chama add antes dos campos existirem: só use `new NameSet()` sem argumentos.
+    // The Set constructor calls add before the fields exist: only use `new NameSet()` without arguments.
     this.folded?.add(nameKey(name));
     return super.add(name);
   }
@@ -206,8 +219,9 @@ class NameSet extends Set<string> {
   }
 }
 
-const byStart = (a: ShellJob, b: ShellJob) => a.startedAt - b.startedAt || a.id.localeCompare(b.id);
+const byStart = (first: ShellJob, second: ShellJob) => first.startedAt - second.startedAt || first.id.localeCompare(second.id);
 
+/** The office model: holds the agents, rooms, feed and notices, and builds the snapshot the client draws. */
 export class Office {
   private agents = new Map<string, AgentRecord>();
   private rooms = new Map<string, { path: string; createdAt: number }>();
@@ -224,10 +238,10 @@ export class Office {
   private demo: DemoSimulator | null = null;
   private demoSnap: OfficeSnapshot | null = null;
   private booting = false;
-  /** Fontes bootando agora (beginBoot/endBoot contados): o boot só termina quando todas terminaram. */
+  /** Sessions booting now (beginBoot/endBoot counted): the boot only ends when all of them are done. */
   private bootDepth = 0;
   private bootFeed: FeedItem[] = [];
-  /** Festa/alarme das salas (eventos do GitHub). */
+  /** Party/alarm of the rooms (GitHub events). */
   private effects = new RoomEffects();
   private seq = 0;
   private readonly now: () => number;
@@ -236,24 +250,24 @@ export class Office {
     this.now = deps.now ?? Date.now;
   }
 
-  /** Avisado (síncrono) sempre que algo muda; o hub decide quando fazer commit(). */
-  onChange(cb: () => void): () => void {
-    this.listeners.add(cb);
-    return () => void this.listeners.delete(cb);
+  /** Called (synchronously) whenever something changes; the hub decides when to call commit(). */
+  onChange(callback: () => void): () => void {
+    this.listeners.add(callback);
+    return () => void this.listeners.delete(callback);
   }
 
   markDirty(): void {
     this.dirty = true;
-    this.listeners.forEach((cb) => cb());
+    this.listeners.forEach((callback) => callback());
   }
 
   // ---------------------------------------------------------------- boot
 
   /**
-   * Durante o boot: sem avisos; o feed é montado em ordem cronológica no final. Contado: cada fonte de agentes
-   * (sources/source.ts) chama beginBoot ao começar a reconstruir as sessões abertas e endBoot ao terminar (num
-   * `finally`, inclusive se o boot for assíncrono); o escritório só fica "pronto" (feed ordenado, balões de
-   * espera, sem avisos atrasados) quando a última termina.
+   * During the boot: no notices; the feed is assembled in chronological order at the end. Counted: each agent source
+   * (sources/source.ts) calls beginBoot when it starts rebuilding the open sessions and endBoot when it finishes (in a
+   * `finally`, including if the boot is async); the office only becomes "ready" (feed sorted, waiting bubbles, no late
+   * notices) when the last one finishes.
    */
   beginBoot(): void {
     if (this.bootDepth++ > 0) return;
@@ -262,14 +276,14 @@ export class Office {
   }
 
   endBoot(): void {
-    if (this.bootDepth === 0) return; // endBoot sem beginBoot: ignorado
+    if (this.bootDepth === 0) return; // endBoot without beginBoot: ignored
     if (--this.bootDepth > 0) return;
     this.booting = false;
-    const sorted = this.bootFeed.sort((a, b) => a.activity.at - b.activity.at).slice(-FEED_LIMIT);
+    const sorted = this.bootFeed.sort((first, second) => first.activity.at - second.activity.at).slice(-FEED_LIMIT);
     this.bootFeed = [];
     this.feed = [...this.feed, ...sorted].slice(-FEED_LIMIT);
-    // Quem já estava esperando por você quando o servidor subiu ganha o balão "Precisa de você"
-    // (durante o boot nada é sintetizado; sem aviso, porque não é novidade).
+    // Whoever was already waiting for you when the server came up gets the "Needs you" bubble
+    // (during the boot nothing is synthesized; no notice, because it is not news).
     for (const rec of this.agents.values()) {
       const info = rec.info;
       if (info.status !== 'waiting' || rec.synthWait || isOpenQuestion(info.activity)) continue;
@@ -281,12 +295,12 @@ export class Office {
     this.markDirty();
   }
 
-  /** Alguma fonte ainda está bootando. */
+  /** Some source is still booting now. */
   isBooting(): boolean {
     return this.booting;
   }
 
-  // ---------------------------------------------------------------- consultas
+  // ---------------------------------------------------------------- queries
 
   has(id: string): boolean {
     return this.agents.has(id);
@@ -296,12 +310,12 @@ export class Office {
     return this.agents.get(id)?.info;
   }
 
-  /** Agentes reais presentes (inclusive em período de graça). */
+  /** Present real agents (including during the grace period). */
   list(): AgentInfo[] {
-    return [...this.agents.values()].map((r) => r.info);
+    return [...this.agents.values()].map((record) => record.info);
   }
 
-  /** Pasta do projeto da sala (cwd original, sem normalizar). */
+  /** Folder of the room's project (original cwd, not normalized). */
   roomPath(roomId: string): string | undefined {
     return this.rooms.get(roomId)?.path;
   }
@@ -313,76 +327,82 @@ export class Office {
   detail(id: string): AgentDetail | undefined {
     const rec = this.agents.get(id);
     if (rec) return { agent: cloneAgent(rec.info), history: rec.history.slice() };
-    const demo = this.demoSnap?.agents.find((a) => a.id === id);
+    const demo = this.demoSnap?.agents.find((agent) => agent.id === id);
     return demo ? { agent: cloneAgent(demo), history: demo.recent.slice() } : undefined;
   }
 
-  recentFeed(n: number): FeedItem[] {
-    return this.feed.slice(-n);
+  recentFeed(count: number): FeedItem[] {
+    return this.feed.slice(-count);
   }
 
   isDemo(): boolean {
     return this.demo !== null;
   }
 
-  // ---------------------------------------------------------------- agentes principais
+  // ---------------------------------------------------------------- main agents
 
-  addMain(p: MainInput): void {
+  addMain(input: MainInput): void {
     const now = this.now();
-    const existing = this.agents.get(p.id);
+    const existing = this.agents.get(input.id);
     if (existing) {
-      // Sessão que voltou durante o período de graça.
+      // Session that came back during the grace period.
       delete existing.removeAt;
-      this.setStatus(p.id, p.status, p.waitingFor);
+      this.setStatus(input.id, input.status, input.waitingFor);
       return;
     }
-    const roomId = normalizeCwd(p.cwd);
+    const roomId = normalizeCwd(input.cwd);
     this.ensureRoom(roomId, now);
-    const chosen = this.roomCharacter(roomId, p.id, p.sessionId);
-    // A mesma sessão retomada noutro processo (ex.: "Assumir aqui") mantém o nome, mesmo com o processo antigo
-    // ainda saindo do escritório.
-    const person = chosen ?? this.deps.names.assign(p.sessionId, this.takenNames(undefined, p.sessionId));
-    // A aparência também é da sessão (e não do processo): reaberta com --resume, a conversa volta com o mesmo visual.
-    const saved = chosen ? undefined : this.deps.names.appearance(p.sessionId);
+    const chosen = this.roomCharacter(roomId, input.id, input.sessionId);
+    // The same session resumed in another process (e.g. "Take over here") keeps the name, even with the old process
+    // still leaving the office.
+    const person = chosen ?? this.deps.names.assign(input.sessionId, this.takenNames(undefined, input.sessionId));
+    // The appearance also belongs to the session (not the process): reopened with --resume, the conversation comes back with the same look.
+    const saved = chosen ? undefined : this.deps.names.appearance(input.sessionId);
     const info: AgentInfo = {
-      id: p.id,
+      id: input.id,
       kind: 'main',
       roomId,
       name: person.name,
       look: person.look,
-      role: p.role,
-      sessionId: p.sessionId,
-      account: p.account,
-      status: p.status,
+      role: input.role,
+      sessionId: input.sessionId,
+      account: input.account,
+      status: input.status,
       recent: [],
       tasks: [],
-      startedAt: p.startedAt,
-      lastEventAt: p.startedAt,
+      startedAt: input.startedAt,
+      lastEventAt: input.startedAt,
       statusSince: now,
       stats: zeroStats(),
-      seed: chosen?.seed ?? saved?.seed ?? hash32(p.id),
+      seed: chosen?.seed ?? saved?.seed ?? hash32(input.id),
     };
-    if (p.provider && p.provider !== 'claude') info.provider = p.provider;
+    if (input.provider && input.provider !== 'claude') info.provider = input.provider;
     if (chosen) {
       info.custom = true;
       if (chosen.parts) info.parts = { ...chosen.parts };
     } else if (saved) {
       if (saved.parts) info.parts = { ...saved.parts };
     } else {
-      this.deps.names.setAppearance(p.sessionId, { seed: info.seed });
+      this.deps.names.setAppearance(input.sessionId, { seed: info.seed });
     }
-    if (p.status === 'waiting') info.waitingFor = p.waitingFor ?? tr('responder no terminal');
+    if (input.status === 'waiting') info.waitingFor = input.waitingFor ?? tr('responder no terminal');
     const rec: AgentRecord = { info, history: [] };
-    if (p.status === 'working') rec.turnStart = now;
-    this.agents.set(p.id, rec);
-    const acc = this.deps.accountName(p.account);
-    this.notice('arrive', p.id, 'info', tr('👋 {0} chegou em {1}{2}', [info.name, this.roomName(roomId), acc ? ` (${acc})` : '']), roomId);
+    if (input.status === 'working') rec.turnStart = now;
+    this.agents.set(input.id, rec);
+    const acc = this.deps.accountName(input.account);
+    this.notice(
+      'arrive',
+      input.id,
+      'info',
+      tr('👋 {0} chegou em {1}{2}', [info.name, this.roomName(roomId), acc ? ` (${acc})` : '']),
+      roomId,
+    );
     this.markDirty();
   }
 
   /**
-   * A sessão mudou de pasta (entrou numa worktree, por exemplo): o principal e os subagentes dele vão para a sala do
-   * cwd novo, e a sala antiga some se ficou vazia.
+   * The session changed folder (went into a worktree, for example): the main agent and its subagents go to the room of
+   * the new cwd, and the old room goes away if it was left empty.
    */
   moveMain(id: string, cwd: string): void {
     const rec = this.agents.get(id);
@@ -393,31 +413,31 @@ export class Office {
     const now = this.now();
     this.ensureRoom(roomId, now);
     const family = new Set([id]);
-    for (let grew = true; grew; ) {
+    for (let grew = true; grew;) {
       grew = false;
-      for (const r of this.agents.values()) {
-        if (r.info.parentId && family.has(r.info.parentId) && !family.has(r.info.id)) {
-          family.add(r.info.id);
+      for (const record of this.agents.values()) {
+        if (record.info.parentId && family.has(record.info.parentId) && !family.has(record.info.id)) {
+          family.add(record.info.id);
           grew = true;
         }
       }
     }
     for (const member of family) {
-      const r = this.agents.get(member);
-      if (r) r.info.roomId = roomId;
+      const record = this.agents.get(member);
+      if (record) record.info.roomId = roomId;
     }
     this.dropEmptyRooms();
     this.notice('arrive', id, 'info', tr('🚚 {0} foi para {1}', [rec.info.name, this.roomName(roomId)]), roomId);
     this.markDirty();
   }
 
-  /** Mesmo processo, sessão nova (/clear, /resume): o personagem continua, tarefas e números zeram. */
+  /** Same process, new session (/clear, /resume): the character stays, tasks and numbers reset. */
   switchSession(id: string, sessionId: string): void {
     const rec = this.agents.get(id);
     if (!rec || rec.info.sessionId === sessionId) return;
     const info = rec.info;
-    // Personagem do projeto: o nome escolhido não vira o nome sorteado da sessão nova, e a sessão nova vira a dona dele
-    // (se outro agente da sala salvou por último, o dono é ele e fica como está).
+    // Project character: the chosen name does not become the drawn name of the new session, and the new session becomes its owner
+    // (if another agent of the room saved last, the owner is that one and it stays as it is).
     if (info.custom) {
       const owner = this.deps.names.character(info.roomId)?.owner;
       if (owner === undefined || owner === info.sessionId) this.deps.names.claimCharacter(info.roomId, sessionId);
@@ -450,14 +470,21 @@ export class Office {
 
     if (status === 'working' && (prev === 'idle' || prev === 'shell' || rec.turnStart === undefined)) rec.turnStart = now;
     if (status === 'shell' && prev !== 'shell') {
-      // Terminou o turno com shell(s) rodando: o balão (fillShellActivity) e o aviso falam da espera, não de "concluiu".
+      // The turn ended with shell(s) running: the bubble (fillShellActivity) and the notice talk about the wait, not about "done".
       const { label } = this.shellSummary(rec);
-      this.notice('shell', id, 'info', tr('⏳ {0} está esperando o shell em {1}{2}', [info.name, room, label ? `: ${label}` : '']), info.roomId, {
-        dedupeMs: SHELL_NOTICE_DEDUPE_MS,
-      });
+      this.notice(
+        'shell',
+        id,
+        'info',
+        tr('⏳ {0} está esperando o shell em {1}{2}', [info.name, room, label ? `: ${label}` : '']),
+        info.roomId,
+        {
+          dedupeMs: SHELL_NOTICE_DEDUPE_MS,
+        },
+      );
     }
     if (prev === 'shell' && status !== 'shell' && rec.shellWait) {
-      // Saiu da espera sem nada novo no transcript: volta a mostrar o que estava antes do balão sintetizado.
+      // Left the wait with nothing new in the transcript: go back to showing what was there before the synthesized bubble.
       if (info.activity?.id === rec.shellWait.id && rec.shellWait.prev) info.activity = rec.shellWait.prev;
       delete rec.shellWait;
     }
@@ -471,7 +498,7 @@ export class Office {
       this.notice('wait', id, 'alert', tr('✋ {0} precisa de você em {1}: {2}', [info.name, room, reason]), info.roomId);
     }
     if (prev === 'waiting' && status !== 'waiting' && rec.synthWait) {
-      // Saiu da espera sem nada novo no transcript: volta a mostrar o que estava fazendo.
+      // Left the wait with nothing new in the transcript: go back to showing what it was doing.
       if (info.activity?.id === rec.synthWait.id && rec.synthWait.prev) info.activity = rec.synthWait.prev;
       delete rec.synthWait;
     }
@@ -479,7 +506,11 @@ export class Office {
       const cur = info.activity;
       const interrupted = cur?.kind === 'wait' && cur.text === SPECIAL.interrupted().text;
       if (!this.booting && cur?.kind !== 'done' && !interrupted) {
-        const act: Activity = { id: `${id}#done:${++this.seq}`, at: now, ...SPECIAL.turnDone(rec.turnStart ? now - rec.turnStart : undefined) };
+        const act: Activity = {
+          id: `${id}#done:${++this.seq}`,
+          at: now,
+          ...SPECIAL.turnDone(rec.turnStart ? now - rec.turnStart : undefined),
+        };
         if (rec.turnStart) act.durationMs = now - rec.turnStart;
         this.addActivity(id, act, true);
         rec.synthDone = { id: act.id, at: now };
@@ -490,8 +521,8 @@ export class Office {
   }
 
   /**
-   * Ocupado, mas o transcript não diz nada novo há um tempo (a última atividade é o fim do turno
-   * anterior — ex.: esperando subagentes em segundo plano): mostra algo coerente com "trabalhando".
+   * Busy, but the transcript has said nothing new for a while (the last activity is the end of the previous turn, e.g.
+   * waiting for background subagents): shows something coherent with "working".
    */
   fillWorkingActivity(id: string): void {
     const rec = this.agents.get(id);
@@ -499,16 +530,16 @@ export class Office {
     const cur = rec.info.activity;
     const now = this.now();
     if (cur && (cur.kind !== 'done' || now - cur.at < 15_000)) return;
-    // Parado num comando em primeiro plano (sem resultado ainda): não está "pensando", está esperando o comando.
+    // Stuck on a foreground command (no result yet): it is not "thinking", it is waiting for the command.
     if (rec.info.shells?.some((j) => !j.background)) return;
-    const busySubs = [...this.agents.values()].some((r) => r.info.parentId === id && r.info.status === 'working');
+    const busySubs = [...this.agents.values()].some((record) => record.info.parentId === id && record.info.status === 'working');
     const desc = busySubs ? SPECIAL.supervising() : SPECIAL.think();
     this.addActivity(id, { id: `${id}#busy:${++this.seq}`, at: now, ...desc }, true, { filler: true });
   }
 
   // ---------------------------------------------------------------- shells
 
-  /** Shells que o agente está esperando (lista vazia = nenhum; o campo some do snapshot). */
+  /** Shells the agent is waiting for (empty list = none; the field disappears from the snapshot). */
   setShells(id: string, jobs: readonly ShellJob[]): void {
     const rec = this.agents.get(id);
     if (!rec) return;
@@ -522,10 +553,10 @@ export class Office {
   }
 
   /**
-   * Status 'shell': o balão mostra "Esperando o shell: <rótulo>" — nunca o "Concluiu em …" do fim do turno.
-   * Só cobre o que ficou para trás (fim de turno, atividades anteriores à espera, o próprio balão com outro
-   * rótulo); o que acontece durante a espera (ex.: o fim de um dos shells) continua aparecendo.
-   * O primeiro balão de cada espera vai para o feed; as atualizações, não.
+   * Status 'shell': the bubble shows "Waiting for the shell: <label>" — never the "Done in …" of the end of the turn.
+   * It only covers what was left behind (end of turn, activities before the wait, the bubble itself with another
+   * label); what happens during the wait (e.g. the end of one of the shells) keeps showing.
+   * The first bubble of each wait goes to the feed; the updates do not.
    */
   fillShellActivity(id: string): void {
     const rec = this.agents.get(id);
@@ -546,59 +577,74 @@ export class Office {
   }
 
   /**
-   * Um shell em segundo plano terminou: atividade 'ShellDone' (o mundo comemora; `error` = falhou/morto)
-   * e aviso de sucesso/falha. `live: false` = releitura do passado (só histórico, sem aviso).
+   * A background shell finished: a 'ShellDone' activity (the world celebrates; `error` = failed/killed) and a success or
+   * failure notice. `live: false` = re-reading the past (history only, no notice).
    */
-  shellDone(id: string, job: ShellDoneInput, outcome: ShellOutcome, at: number, opts: { live?: boolean; summary?: string } = {}): void {
+  shellDone(
+    id: string,
+    job: ShellDoneInput,
+    outcome: ShellOutcome,
+    endedAt: number,
+    opts: { live?: boolean; summary?: string } = {},
+  ): void {
     const rec = this.agents.get(id);
     if (!rec) return;
     const info = rec.info;
     const live = opts.live !== false;
-    const ms = Math.max(0, at - job.startedAt);
-    const act: Activity = { id: `${id}#shell-done:${job.id}`, at, ...SPECIAL.shellDone(job.label, outcome, ms, opts.summary ?? job.command) };
-    if (outcome === 'ok') act.durationMs = ms;
+    const durationMs = Math.max(0, endedAt - job.startedAt);
+    const act: Activity = {
+      id: `${id}#shell-done:${job.id}`,
+      at: endedAt,
+      ...SPECIAL.shellDone(job.label, outcome, durationMs, opts.summary ?? job.command),
+    };
+    if (outcome === 'ok') act.durationMs = durationMs;
     this.addActivity(id, act, true, { feed: live });
     if (!live || outcome === 'killed') return;
     const room = this.roomName(info.roomId);
     const text =
-      outcome === 'ok' ? tr('✅ {0}: shell terminou em {1} — {2}', [info.name, room, job.label]) : tr('❌ {0}: shell falhou em {1} — {2}', [info.name, room, job.label]);
+      outcome === 'ok'
+        ? tr('✅ {0}: shell terminou em {1} — {2}', [info.name, room, job.label])
+        : tr('❌ {0}: shell falhou em {1} — {2}', [info.name, room, job.label]);
     this.notice('shellDone', id, outcome === 'ok' ? 'success' : 'warn', text, info.roomId, { dedupeKey: `${id}|shellDone|${job.id}` });
   }
 
   /**
-   * Evento do GitHub visto no transcript (PR aberto/mergeado, push, CI, release; ver shared/github.ts):
-   * atividade no histórico e, ao vivo, aviso e efeito na sala (festa ou alarme). `key` (o tool_use)
-   * torna a atividade idempotente numa releitura; `live: false` ou linha antiga = só histórico.
+   * GitHub event seen in the transcript (PR opened/merged, push, CI, release; see shared/github.ts): an activity in the
+   * history and, live, a notice and an effect in the room (party or alarm). `key` (the tool_use) makes the activity
+   * idempotent when re-read; `live: false` or an old line = history only.
    */
-  githubEvent(id: string, ev: GitHubEvent, opts: { key: string; at: number; live?: boolean }): void {
+  githubEvent(id: string, event: GitHubEvent, opts: { key: string; at: number; live?: boolean }): void {
     const rec = this.agents.get(id);
     if (!rec) return;
     const info = rec.info;
     const now = this.now();
     const live = opts.live !== false && !this.booting && now - opts.at < GITHUB_LIVE_MS;
-    const d = describeGitHubEvent(ev, info.name, this.roomName(info.roomId));
-    this.addActivity(id, { id: `${id}#gh:${opts.key}:${ev.kind}`, at: opts.at, ...d.activity }, true, { feed: live });
+    const described = describeGitHubEvent(event, info.name, this.roomName(info.roomId));
+    this.addActivity(id, { id: `${id}#gh:${opts.key}:${event.kind}`, at: opts.at, ...described.activity }, true, { feed: live });
     if (!live) return;
-    // o mesmo CI visto de novo (gh run view depois do watch) não repete o aviso por 2 min
-    const ci = ev.kind === 'ci_failed' || ev.kind === 'ci_passed';
-    this.notice('github', id, d.level, d.notice, info.roomId, { dedupeKey: `${info.roomId}|gh|${githubEventKey(ev)}`, dedupeMs: ci ? 120_000 : NOTICE_DEDUPE_MS });
-    if (this.effects.apply(info.roomId, ev, now, id)) this.markDirty();
+    // the same CI seen again (gh run view after the watch) does not repeat the notice for 2 min
+    const isCiEvent = event.kind === 'ci_failed' || event.kind === 'ci_passed';
+    this.notice('github', id, described.level, described.notice, info.roomId, {
+      dedupeKey: `${info.roomId}|gh|${githubEventKey(event)}`,
+      dedupeMs: isCiEvent ? 120_000 : NOTICE_DEDUPE_MS,
+    });
+    if (this.effects.apply(info.roomId, event, now, id)) this.markDirty();
   }
 
-  /** Rótulo do shell mais antigo (Bash antes de Monitor), quantos são e o detalhe (comando). */
+  /** Label of the oldest shell (Bash before Monitor), how many there are, and the detail (command). */
   private shellSummary(rec: AgentRecord): { label?: string; count: number; detail?: string } {
     let jobs = rec.info.shells ?? [];
     if (!jobs.length) {
-      // Sem shells próprios conhecidos: algum subagente pode ter disparado o comando.
+      // No own shells known: some subagent may have started the command.
       jobs = this.descendants(rec.info.id)
-        .flatMap((r) => r.info.shells ?? [])
+        .flatMap((record) => record.info.shells ?? [])
         .filter((j) => j.background)
         .sort(byStart);
     }
     const shells = jobs.filter((j) => j.kind === 'shell' && j.background);
     const main = shells[0] ?? jobs.find((j) => j.kind === 'shell') ?? jobs[0];
     if (!main) return { count: 0 };
-    // "Esperando 2 shells": conta os Bash em segundo plano (monitores só se não houver nenhum).
+    // "Waiting for 2 shells": counts the background Bash (monitors only if there are none).
     const out: { label?: string; count: number; detail?: string } = { label: main.label, count: shells.length || jobs.length };
     if (main.command) out.detail = main.command;
     return out;
@@ -612,11 +658,11 @@ export class Office {
     info.status = 'offline';
     info.statusSince = now;
     delete info.waitingFor;
-    // Os shells morrem com a sessão.
+    // The shells die with the session.
     delete info.shells;
     delete rec.shellWait;
     rec.removeAt = now + OFFLINE_GRACE_MS;
-    // Subagentes ainda presentes saem junto.
+    // Subagents still present leave with it.
     for (const sub of this.descendants(id)) {
       delete sub.info.shells;
       if (sub.info.status !== 'done') {
@@ -629,46 +675,46 @@ export class Office {
     this.markDirty();
   }
 
-  // ---------------------------------------------------------------- subagentes
+  // ---------------------------------------------------------------- subagents
 
-  addSub(p: SubInput): boolean {
-    const parent = this.agents.get(p.parentId);
+  addSub(input: SubInput): boolean {
+    const parent = this.agents.get(input.parentId);
     if (!parent) return false;
     const now = this.now();
-    const existing = this.agents.get(p.id);
+    const existing = this.agents.get(input.id);
     if (existing) {
-      this.reactivateSub(p.id);
+      this.reactivateSub(input.id);
       return true;
     }
     const taken = this.takenNames();
-    // Com tipo, o personagem chama-se pelo tipo ("code-reviewer" → "Code Reviewer"), e dois do mesmo
-    // tipo ao mesmo tempo ficam "Code Reviewer" e "Code Reviewer 2". Sem tipo, continua o sorteio.
-    const typed = p.subagentType ? nameFromType(p.subagentType) : null;
-    const person = typed ? { name: uniqueName(typed.name, taken), look: typed.look } : this.deps.names.assign(p.id, taken);
+    // With a type, the character is called by the type ("code-reviewer" → "Code Reviewer"), and two of the same type at the
+    // same time become "Code Reviewer" and "Code Reviewer 2". Without a type, the draw continues.
+    const typed = input.subagentType ? nameFromType(input.subagentType) : null;
+    const person = typed ? { name: uniqueName(typed.name, taken), look: typed.look } : this.deps.names.assign(input.id, taken);
     const info: AgentInfo = {
-      id: p.id,
+      id: input.id,
       kind: 'sub',
-      parentId: p.parentId,
+      parentId: input.parentId,
       roomId: parent.info.roomId,
       name: person.name,
       look: person.look,
-      role: p.role,
-      sessionId: p.sessionId,
-      account: p.account ?? parent.info.account,
-      status: p.idle ? 'idle' : 'working',
+      role: input.role,
+      sessionId: input.sessionId,
+      account: input.account ?? parent.info.account,
+      status: input.idle ? 'idle' : 'working',
       recent: [],
       tasks: [],
-      startedAt: p.startedAt,
-      lastEventAt: p.startedAt,
+      startedAt: input.startedAt,
+      lastEventAt: input.startedAt,
       statusSince: now,
       stats: zeroStats(),
-      seed: hash32(p.id),
+      seed: hash32(input.id),
     };
-    const provider = p.provider ?? parent.info.provider;
+    const provider = input.provider ?? parent.info.provider;
     if (provider && provider !== 'claude') info.provider = provider;
-    if (p.title) info.title = p.title;
-    if (p.background) info.background = true;
-    this.agents.set(p.id, { info, history: [], turnStart: now });
+    if (input.title) info.title = input.title;
+    if (input.background) info.background = true;
+    this.agents.set(input.id, { info, history: [], turnStart: now });
     this.markDirty();
     return true;
   }
@@ -683,19 +729,30 @@ export class Office {
     delete info.shells;
     rec.removeAt = now + DONE_GRACE_MS;
     if (!this.booting && info.activity?.kind !== 'done') {
-      const act: Activity = { id: `${id}#done:${++this.seq}`, at: now, ...SPECIAL.turnDone(now - info.startedAt), durationMs: now - info.startedAt };
+      const act: Activity = {
+        id: `${id}#done:${++this.seq}`,
+        at: now,
+        ...SPECIAL.turnDone(now - info.startedAt),
+        durationMs: now - info.startedAt,
+      };
       this.addActivity(id, act, true);
       rec.synthDone = { id: act.id, at: now };
     }
     if (opts.notify !== false) {
       const parent = info.parentId ? this.agents.get(info.parentId)?.info : undefined;
       const what = info.title ? `“${info.title}”` : tr('o trabalho');
-      this.notice('deliver', id, 'success', tr('📦 {0} entregou {1} para {2}', [info.name, what, parent?.name ?? tr('o agente principal')]), info.roomId);
+      this.notice(
+        'deliver',
+        id,
+        'success',
+        tr('📦 {0} entregou {1} para {2}', [info.name, what, parent?.name ?? tr('o agente principal')]),
+        info.roomId,
+      );
     }
     this.markDirty();
   }
 
-  /** Subagente concluído voltou a escrever (ex.: recebeu nova mensagem): volta ao trabalho. */
+  /** A finished subagent started writing again (e.g. got a new message): back to work. */
   reactivateSub(id: string): void {
     const rec = this.agents.get(id);
     if (!rec || rec.info.kind !== 'sub' || rec.info.status !== 'done') return;
@@ -709,92 +766,94 @@ export class Office {
   }
 
   isSubDone(id: string): boolean {
-    const s = this.agents.get(id)?.info.status;
-    return s === 'done' || s === 'offline';
+    const status = this.agents.get(id)?.info.status;
+    return status === 'done' || status === 'offline';
   }
 
-  // ---------------------------------------------------------------- dados do transcript
+  // ---------------------------------------------------------------- transcript data
 
-  applyTranscript(id: string, t: TranscriptSummary): void {
+  applyTranscript(id: string, summary: TranscriptSummary): void {
     const rec = this.agents.get(id);
     if (!rec) return;
     const info = rec.info;
     let changed = false;
-    const set = <K extends keyof AgentInfo>(k: K, v: AgentInfo[K] | undefined) => {
-      if (JSON.stringify(info[k]) === JSON.stringify(v)) return;
-      if (v === undefined) delete info[k];
-      else info[k] = v;
+    const set = <K extends keyof AgentInfo>(key: K, value: AgentInfo[K] | undefined) => {
+      if (JSON.stringify(info[key]) === JSON.stringify(value)) return;
+      if (value === undefined) delete info[key];
+      else info[key] = value;
       changed = true;
     };
     if (info.kind === 'main') {
-      set('title', t.title);
+      set('title', summary.title);
       if (changed && this.deps.roomTitles) this.recomputeRoomNames();
     }
-    set('tasks', t.tasks.map((x) => ({ ...x })));
-    set('reply', t.reply ? { ...t.reply, options: t.reply.options.map((o) => ({ ...o })) } : undefined);
-    set('stats', { ...t.stats });
-    set('model', t.model);
-    set('gitBranch', t.gitBranch);
-    set('permissionMode', t.permissionMode);
-    if (info.kind === 'sub' && t.firstAt !== undefined && t.firstAt < info.startedAt) {
-      info.startedAt = t.firstAt;
+    set(
+      'tasks',
+      summary.tasks.map((task) => ({ ...task })),
+    );
+    set('reply', summary.reply ? { ...summary.reply, options: summary.reply.options.map((option) => ({ ...option })) } : undefined);
+    set('stats', { ...summary.stats });
+    set('model', summary.model);
+    set('gitBranch', summary.gitBranch);
+    set('permissionMode', summary.permissionMode);
+    if (info.kind === 'sub' && summary.firstAt !== undefined && summary.firstAt < info.startedAt) {
+      info.startedAt = summary.firstAt;
       changed = true;
     }
-    if (t.lastAt !== undefined && t.lastAt > info.lastEventAt) {
-      info.lastEventAt = t.lastAt;
+    if (summary.lastAt !== undefined && summary.lastAt > info.lastEventAt) {
+      info.lastEventAt = summary.lastAt;
       changed = true;
     }
     if (changed) this.markDirty();
   }
 
   /**
-   * Registra uma atividade. `feed: false` = só histórico (ex.: releitura do fim de um transcript
-   * antigo ao abrir uma sessão retomada — não é novidade para o feed ao vivo). `replace`: troca no lugar a de mesmo id
-   * que já esteja lá (sem isso, fica a primeira).
+   * Records an activity. `feed: false` = history only (e.g. re-reading the end of an old transcript when a resumed session
+   * opens — it is not news for the live feed). `replace`: swaps in place the one with the same id that is already there
+   * (without it, the first one stays).
    */
   addActivity(id: string, activity: Activity, current: boolean, opts: { feed?: boolean; filler?: boolean; replace?: boolean } = {}): void {
     const rec = this.agents.get(id);
     if (!rec) return;
     const info = rec.info;
-    // "Concluiu" vindo do transcript substitui o que sintetizamos pela mudança de status.
+    // "Done" coming from the transcript replaces the one we synthesized from the status change.
     if (activity.kind === 'done' && rec.synthDone && activity.at - rec.synthDone.at < 60_000) {
       const synthId = rec.synthDone.id;
       const replaced: Activity = { ...activity, id: synthId };
-      const swap = (list: Activity[]) => list.map((a) => (a.id === synthId ? replaced : a));
+      const swap = (list: Activity[]) => list.map((entry) => (entry.id === synthId ? replaced : entry));
       info.recent = swap(info.recent);
       rec.history = swap(rec.history);
-      // Subagente entregue: a resposta final (lida depois do "Concluiu" sintetizado) é a atividade atual; o balão volta ao "Concluiu".
+      // Subagent delivered: the final answer (read after the synthesized "Done") is the current activity; the bubble goes back to "Done".
       if (info.activity?.id === synthId || (current && info.status === 'done')) info.activity = replaced;
-      // Codex: o item do feed do sintetizado também passa a mostrar o do rollout (o Claude fica como sempre foi).
+      // Codex: the synthesized feed item also starts showing the one from the rollout (Claude stays as it always was).
       if (info.provider === 'codex') this.updateFeed(synthId, replaced);
       delete rec.synthDone;
       this.markDirty();
       return;
     }
-    // Releitura de um transcript regravado: não duplica o que já está no histórico.
-    const old = info.recent.find((a) => a.id === activity.id);
+    // Re-reading a rewritten transcript: does not duplicate what is already in the history.
+    const old = info.recent.find((entry) => entry.id === activity.id);
     if (old) {
       if (!opts.replace) return;
-      // A mesma chamada mais bem descrita (Codex: o parsed_cmd do comando concluído): no lugar, com o horário de
-      // antes e sem item novo no feed.
+      // The same call described better (Codex: the parsed_cmd of the finished command): in place, with the earlier time and no new feed item.
       const replaced: Activity = { ...activity, at: old.at };
-      const swap = (list: Activity[]) => list.map((a) => (a.id === replaced.id ? replaced : a));
+      const swap = (list: Activity[]) => list.map((entry) => (entry.id === replaced.id ? replaced : entry));
       info.recent = swap(info.recent);
       rec.history = swap(rec.history);
       if (info.activity?.id === replaced.id) info.activity = replaced;
       this.markDirty();
       return;
     }
-    // Subagente entregue ('done' só existe nele): o que chega até ele voltar é do mesmo turno, e o sintetizado vale.
+    // Subagent delivered ('done' only exists in it): what arrives until it returns belongs to the same turn, and the synthesized one counts.
     if (activity.kind !== 'done' && info.status !== 'done') delete rec.synthDone;
     info.recent = [...info.recent, activity].slice(-RECENT_LIMIT);
     rec.history.push(activity);
     if (rec.history.length > HISTORY_LIMIT) rec.history.splice(0, rec.history.length - HISTORY_LIMIT);
     if (current || !info.activity) info.activity = activity;
     if (activity.at > info.lastEventAt) info.lastEventAt = activity.at;
-    // Uma instrução nova começa um turno (base do "Concluiu em X").
+    // A new instruction starts a turn (basis of "Finished in X").
     if (activity.kind === 'prompt') rec.turnStart = activity.at;
-    // `filler` (só preenche o balão do personagem) nunca vai para o feed.
+    // `filler` (only fills the character's bubble) never goes to the feed.
     if (!opts.filler) {
       const item: FeedItem = {
         id: activity.id,
@@ -812,56 +871,59 @@ export class Office {
   }
 
   /**
-   * Atividades anteriores à janela lida no boot (do começo do transcript, lido em segundo plano):
-   * entram só no histórico longo (GET /api/agents/:id), sem feed, sem mudar a atividade atual.
+   * Activities older than the window read at boot (from the start of the transcript, read in the background): they go only
+   * into the long history (GET /api/agents/:id), with no feed and without changing the current activity.
    */
   mergeHistory(id: string, older: readonly Activity[]): void {
     const rec = this.agents.get(id);
     if (!rec || !older.length) return;
-    const seen = new Set(rec.history.map((a) => a.id));
-    const add = older.filter((a) => !seen.has(a.id));
+    const seen = new Set(rec.history.map((entry) => entry.id));
+    const add = older.filter((entry) => !seen.has(entry.id));
     if (!add.length) return;
-    rec.history = [...add, ...rec.history].sort((a, b) => a.at - b.at).slice(-HISTORY_LIMIT);
+    rec.history = [...add, ...rec.history].sort((first, second) => first.at - second.at).slice(-HISTORY_LIMIT);
   }
 
-  // ---------------------------------------------------------------- pedidos de permissão (server/permissions)
+  // ---------------------------------------------------------------- permission requests (server/permissions)
 
   /**
-   * Aviso de pedido de permissão (ou de pergunta do AskUserQuestion) vindo do hook; usa o dedupe do "precisa de
-   * você" (o mesmo pedido, outro caminho).
+   * Permission request notice (or AskUserQuestion question) coming from the hook; it uses the dedupe of "needs you"
+   * (the same request, another path).
    */
   noticePermission(id: string, what: string, kind: 'permission' | 'question' = 'permission'): void {
     const info = this.agents.get(id)?.info;
     if (!info) return;
     const room = this.roomName(info.roomId);
-    const text = kind === 'question' ? tr('❓ {0} tem uma pergunta em {1}: {2}', [info.name, room, what]) : tr('🔐 {0} pede permissão em {1}: {2}', [info.name, room, what]);
+    const text =
+      kind === 'question'
+        ? tr('❓ {0} tem uma pergunta em {1}: {2}', [info.name, room, what])
+        : tr('🔐 {0} pede permissão em {1}: {2}', [info.name, room, what]);
     this.notice('wait', id, 'alert', text, info.roomId);
     this.markDirty();
   }
 
-  /** Decisão para um pedido fictício do demo. true = o pedido era do demo (e foi respondido). */
-  decideDemoPermission(requestId: string, d: PermissionDecision): boolean {
+  /** Decision for a fake request of the demo. true = the request was the demo's (and it was answered). */
+  decideDemoPermission(requestId: string, decision: PermissionDecision): boolean {
     if (!this.demo) return false;
     const now = this.now();
-    if (!this.demo.decidePermission(requestId, d, now)) return false;
+    if (!this.demo.decidePermission(requestId, decision, now)) return false;
     this.demoSnap = this.demo.snapshot(now);
     this.markDirty();
     return true;
   }
 
-  /** Pedido fictício do demo (já vem completo no snapshot). */
+  /** Fake request of the demo (it already comes complete in the snapshot). */
   demoPermission(requestId: string): PermissionRequestInfo | undefined {
-    return this.demoSnap?.agents.find((a) => a.permission?.id === requestId)?.permission;
+    return this.demoSnap?.agents.find((agent) => agent.permission?.id === requestId)?.permission;
   }
 
-  // ---------------------------------------------------------------- mensagens pelo escritório (server/messages)
+  // ---------------------------------------------------------------- messages through the office (server/messages)
 
-  /** Agente fictício do demo (só existe no snapshot), para o registro de mensagens. */
+  /** Fake agent of the demo (exists only in the snapshot), for the message registry. */
   demoAgent(id: string): AgentInfo | undefined {
-    return this.demoSnap?.agents.find((a) => a.id === id);
+    return this.demoSnap?.agents.find((agent) => agent.id === id);
   }
 
-  /** Entrega fictícia de uma mensagem a um agente do demo. false = ele já saiu (ou o demo foi desligado). */
+  /** Fake delivery of a message to a demo agent. false = it already left (or the demo was turned off). */
   deliverDemoMessage(agentId: string, text: string): boolean {
     if (!this.demo) return false;
     const now = this.now();
@@ -871,7 +933,7 @@ export class Office {
     return true;
   }
 
-  // ---------------------------------------------------------------- demonstração
+  // ---------------------------------------------------------------- demo
 
   setDemo(enabled: boolean): void {
     if (enabled === this.isDemo()) return;
@@ -887,28 +949,34 @@ export class Office {
     this.markDirty();
   }
 
-  // ---------------------------------------------------------------- personagem do projeto (editor)
+  // ---------------------------------------------------------------- project character (editor)
 
-  /** Escolhe nome e aparência do agente principal `id` e grava como o personagem da sala dele. */
+  /** Picks the name and look of the main agent `id` and saves them as the character of its room. */
   setCharacter(id: string, input: CharacterInput): CharacterResult {
     const rec = this.editable(id);
     if (!rec) return { result: 'not-found' };
     const info = rec.info;
-    // Quem está saindo conta aqui: ao reabrir dentro do período de graça, ele volta com o nome dele.
+    // Who is leaving counts here: when reopened within the grace period, it comes back with its name.
     const conflict = this.nameConflict(input.name, id, info.roomId, true);
     if (conflict) return { result: 'conflict', message: conflict };
     const before = info.name;
     const parts = Object.keys(input.parts).length ? { ...input.parts } : undefined;
-    // Outro principal da sala que estava com o personagem continua com o nome atual, agora guardado como o da sessão
-    // dele: depois de um reinício, cada sessão volta quem era, e não com o personagem que esta salvou.
-    for (const r of this.agents.values()) {
-      const o = r.info;
-      if (o.id === id || o.kind !== 'main' || o.roomId !== info.roomId || !o.custom) continue;
-      this.deps.names.remember(o.sessionId, { name: o.name, look: o.look }, { seed: o.seed, parts: o.parts });
-      delete o.custom;
+    // Another main agent of the room that had the character keeps the current name, now saved as its session's one: after a restart,
+    // each session gets back who it was, and not the character this one saved.
+    for (const record of this.agents.values()) {
+      const other = record.info;
+      if (other.id === id || other.kind !== 'main' || other.roomId !== info.roomId || !other.custom) continue;
+      this.deps.names.remember(other.sessionId, { name: other.name, look: other.look }, { seed: other.seed, parts: other.parts });
+      delete other.custom;
     }
-    this.deps.names.setCharacter(info.roomId, { name: input.name, look: info.look, seed: input.seed, ...(parts ? { parts } : {}), owner: info.sessionId });
-    // O personagem também fica guardado na sessão: se outro agente da sala salvar depois, este não perde o visual.
+    this.deps.names.setCharacter(info.roomId, {
+      name: input.name,
+      look: info.look,
+      seed: input.seed,
+      ...(parts ? { parts } : {}),
+      owner: info.sessionId,
+    });
+    // The character is also kept in the session: if another agent of the room saves later, this one does not lose its look.
     this.deps.names.remember(info.sessionId, { name: input.name, look: info.look }, { seed: input.seed, parts });
     info.name = input.name;
     info.seed = input.seed;
@@ -916,15 +984,18 @@ export class Office {
     else delete info.parts;
     info.custom = true;
     const room = this.roomName(info.roomId);
-    const text = before === input.name ? tr('✏️ {0} mudou de visual em {1}', [input.name, room]) : tr('✏️ {0} agora é {1} em {2}', [before, input.name, room]);
+    const text =
+      before === input.name
+        ? tr('✏️ {0} mudou de visual em {1}', [input.name, room])
+        : tr('✏️ {0} agora é {1} em {2}', [before, input.name, room]);
     this.notice('character', id, 'info', text, info.roomId, { dedupeMs: 0 });
     this.markDirty();
     return { result: 'ok' };
   }
 
   /**
-   * "Voltar ao sorteio": o agente volta ao nome da sessão e à seed do id; a sala só perde o personagem se ele for desta
-   * sessão (o que outra sessão da sala salvou depois continua dela).
+   * "Back to the draw": the agent returns to the session's name and to the id's seed; the room only loses the character if
+   * it belongs to this session (what another session of the room saved later stays with it).
    */
   resetCharacter(id: string): 'ok' | 'not-found' {
     const rec = this.editable(id);
@@ -933,7 +1004,7 @@ export class Office {
     const owner = this.deps.names.character(info.roomId)?.owner;
     if (owner === undefined || owner === info.sessionId) this.deps.names.clearCharacter(info.roomId);
     if (info.custom) {
-      // O personagem salvo também ficou na sessão: esquece para o sorteio valer de novo.
+      // The saved character also stayed in the session: forget it, so the draw works again.
       this.deps.names.forget(info.sessionId);
       const person = this.deps.names.assign(info.sessionId, this.takenNames(id));
       info.name = person.name;
@@ -947,61 +1018,61 @@ export class Office {
     return 'ok';
   }
 
-  /** Agente principal real e presente (nem subagente, nem demo, nem saindo). */
+  /** Real and present main agent (not a subagent, not demo, not leaving). */
   private editable(id: string): AgentRecord | undefined {
     const rec = this.agents.get(id);
     return rec && rec.info.kind === 'main' && rec.removeAt === undefined ? rec : undefined;
   }
 
   /**
-   * Personagem escolhido para a sala, se o nome dele estiver livre; quem o recebe vira a dona. Quem está saindo não
-   * conta: costuma ser a mesma sessão reaberta (pid novo) dentro do período de graça. Uma sessão que não é a dona e já
-   * tem nome guardado mantém o dela: depois de um reinício, a ordem de chegada não troca identidades nem muda o
-   * personagem de uma sessão no meio dela.
+   * Character chosen for the room, if its name is free; whoever receives it becomes the owner. Whoever is leaving does not
+   * count: it is usually the same session reopened (new pid) within the grace period. A session that is not the owner and
+   * already has a saved name keeps its own: after a restart, arrival order does not swap identities nor change a session's
+   * character in the middle of it.
    */
   private roomCharacter(roomId: string, id: string, sessionId: string): StoredCharacter | undefined {
-    const c = this.deps.names.character(roomId);
-    if (!c) return undefined;
-    if (c.owner !== undefined && c.owner !== sessionId && this.deps.names.get(sessionId)) return undefined;
-    if (this.nameConflict(c.name, id, roomId)) return undefined;
+    const stored = this.deps.names.character(roomId);
+    if (!stored) return undefined;
+    if (stored.owner !== undefined && stored.owner !== sessionId && this.deps.names.get(sessionId)) return undefined;
+    if (this.nameConflict(stored.name, id, roomId)) return undefined;
     this.deps.names.claimCharacter(roomId, sessionId);
-    return c;
+    return stored;
   }
 
   /**
-   * Por que `name` não pode ser o personagem de `id` na sala `roomId` (undefined = pode). Quem está saindo só conta com
-   * `leaving`: na chegada costuma ser a mesma sessão reaberta; no editor, é alguém que pode voltar com esse nome.
+   * Why `name` cannot be the character of `id` in room `roomId` (undefined = it can). Whoever is leaving only counts with
+   * `leaving`: on arrival it is usually the same session reopened; in the editor, it is someone who may come back with that name.
    */
   private nameConflict(name: string, id: string, roomId: string, leaving = false): string | undefined {
     const key = nameKey(name);
-    for (const r of this.agents.values()) {
-      if (r.info.id === id || (r.removeAt !== undefined && !leaving) || nameKey(r.info.name) !== key) continue;
-      return tr('{0} já está no escritório em {1}', [r.info.name, this.roomName(r.info.roomId)]);
+    for (const record of this.agents.values()) {
+      if (record.info.id === id || (record.removeAt !== undefined && !leaving) || nameKey(record.info.name) !== key) continue;
+      return tr('{0} já está no escritório em {1}', [record.info.name, this.roomName(record.info.roomId)]);
     }
-    for (const a of this.demoSnap?.agents ?? []) {
-      if (nameKey(a.name) === key) return tr('{0} já está no escritório em {1}', [a.name, this.roomName(a.roomId)]);
+    for (const agent of this.demoSnap?.agents ?? []) {
+      if (nameKey(agent.name) === key) return tr('{0} já está no escritório em {1}', [agent.name, this.roomName(agent.roomId)]);
     }
-    for (const [n, room] of this.deps.names.reservedNames(roomId)) {
-      if (nameKey(n) === key) return tr('{0} já é o personagem de {1}', [n, this.roomName(room)]);
+    for (const [reservedName, reservedRoom] of this.deps.names.reservedNames(roomId)) {
+      if (nameKey(reservedName) === key) return tr('{0} já é o personagem de {1}', [reservedName, this.roomName(reservedRoom)]);
     }
     return undefined;
   }
 
-  // ---------------------------------------------------------------- relógio
+  // ---------------------------------------------------------------- clock
 
-  /** Avança o demo e remove quem já cumpriu o período de graça. Chamar a cada ~250 ms. */
+  /** Advances the demo and removes those who already served the grace period. Call about every 250 ms. */
   tick(): void {
     const now = this.now();
     if (this.demo) {
-      const r = this.demo.tick(now);
-      if (r.changed) {
+      const result = this.demo.tick(now);
+      if (result.changed) {
         this.demoSnap = this.demo.snapshot(now);
         this.recomputeRoomNames();
         this.dirty = true;
       }
-      if (r.feed.length) this.pushFeed(r.feed);
-      this.pendingNotices.push(...r.notices);
-      if (r.changed || r.feed.length || r.notices.length) this.markDirty();
+      if (result.feed.length) this.pushFeed(result.feed);
+      this.pendingNotices.push(...result.notices);
+      if (result.changed || result.feed.length || result.notices.length) this.markDirty();
     }
     let removed = false;
     for (const [id, rec] of this.agents) {
@@ -1010,7 +1081,7 @@ export class Office {
         removed = true;
       }
     }
-    // festa acabou / alarme expirou: o snapshot sai sem o efeito
+    // party over / alarm expired: the snapshot goes out without the effect
     if (this.effects.prune(now)) this.markDirty();
     if (removed) {
       this.dropEmptyRooms();
@@ -1018,7 +1089,7 @@ export class Office {
     }
   }
 
-  /** Fecha uma revisão: devolve o snapshot (novo, se algo mudou), o feed e os avisos pendentes. */
+  /** Closes a revision: returns the snapshot (new, if anything changed), the feed and the pending notices. */
   commit(): CommitResult {
     const feed = this.pendingFeed;
     const notices = this.pendingNotices;
@@ -1031,42 +1102,45 @@ export class Office {
     return { snapshot: this.last, changed: true, feed, notices };
   }
 
-  // ---------------------------------------------------------------- internos
+  // ---------------------------------------------------------------- internals
 
   private build(): OfficeSnapshot {
     const now = this.now();
     const entries = new Map(this.rooms);
-    for (const r of this.demoSnap?.rooms ?? []) entries.set(r.id, { path: r.path, createdAt: r.createdAt });
+    for (const demoRoom of this.demoSnap?.rooms ?? []) entries.set(demoRoom.id, { path: demoRoom.path, createdAt: demoRoom.createdAt });
     this.slots.sync(entries.keys(), now);
     const rooms: RoomInfo[] = [...entries]
-      .map(([id, r]) => ({
+      .map(([id, room]) => ({
         id,
         name: this.roomName(id),
-        path: r.path,
+        path: room.path,
         slot: this.slots.slotOf(id) ?? 0,
         seed: hash32(id),
-        createdAt: r.createdAt,
+        createdAt: room.createdAt,
       }))
-      .sort((a, b) => a.slot - b.slot);
-    // festa/alarme (eventos do GitHub): das salas reais ou do demo
+      .sort((first, second) => first.slot - second.slot);
+    // party/alarm (GitHub events): from the real rooms or from the demo
     for (const room of rooms) {
-      const effect = this.effects.get(room.id, now) ?? this.demoSnap?.rooms.find((r) => r.id === room.id)?.effect;
+      const effect = this.effects.get(room.id, now) ?? this.demoSnap?.rooms.find((demoRoom) => demoRoom.id === room.id)?.effect;
       if (effect) room.effect = { ...effect };
     }
     const perms = this.deps.permissions?.();
-    const real = [...this.agents.values()].map((r) => applyPermission(cloneAgent(r.info), perms?.get(r.info.id)));
+    const real = [...this.agents.values()].map((record) => applyPermission(cloneAgent(record.info), perms?.get(record.info.id)));
     const reach = this.deps.messages?.();
-    // Mensagens pelo escritório: principais presentes cuja sessão está com o plugin conectado. No demo quem decide é
-    // o simulador; com o recurso desligado, ninguém recebe.
-    for (const a of real) if (reach?.has(a.id) && a.kind === 'main' && a.status !== 'offline' && a.status !== 'done') a.canMessage = true;
-    const demoAgents = (this.demoSnap?.agents ?? []).map((a) => {
-      if (reach || !a.canMessage) return a;
-      const { canMessage: _off, ...rest } = a;
+    // Messages through the office: main agents present whose session has the plugin connected. In the demo the simulator decides;
+    // with the feature turned off, nobody receives.
+    for (const agent of real)
+      if (reach?.has(agent.id) && agent.kind === 'main' && agent.status !== 'offline' && agent.status !== 'done') agent.canMessage = true;
+    const demoAgents = (this.demoSnap?.agents ?? []).map((agent) => {
+      if (reach || !agent.canMessage) return agent;
+      const { canMessage: _off, ...rest } = agent;
       return rest;
     });
-    const trim = (a: AgentInfo): AgentInfo => (a.recent.length > SNAPSHOT_RECENT ? { ...a, recent: a.recent.slice(-SNAPSHOT_RECENT) } : a);
+    const trim = (agent: AgentInfo): AgentInfo =>
+      agent.recent.length > SNAPSHOT_RECENT ? { ...agent, recent: agent.recent.slice(-SNAPSHOT_RECENT) } : agent;
     const sessions = new Map<string, number>();
-    for (const a of real) if (a.kind === 'main' && a.status !== 'offline') sessions.set(a.account, (sessions.get(a.account) ?? 0) + 1);
+    for (const agent of real)
+      if (agent.kind === 'main' && agent.status !== 'offline') sessions.set(agent.account, (sessions.get(agent.account) ?? 0) + 1);
     const ptys = this.deps.ptys?.();
     return {
       rev: this.rev,
@@ -1091,19 +1165,20 @@ export class Office {
   }
 
   /**
-   * Nomes que o sorteio não pode dar: os de quem está no escritório (menos `exceptId` e os agentes principais da sessão
-   * `exceptSession`) e os escolhidos para as salas.
+   * Names the draw cannot give: those of whoever is in the office (except `exceptId` and the main agents of the session
+   * `exceptSession`) and the ones chosen for the rooms.
    */
   private takenNames(exceptId?: string, exceptSession?: string): Set<string> {
     const used = new NameSet();
-    for (const r of this.agents.values()) {
-      if (r.info.id === exceptId || (exceptSession && r.info.kind === 'main' && r.info.sessionId === exceptSession)) continue;
-      used.add(r.info.name);
+    for (const record of this.agents.values()) {
+      if (record.info.id === exceptId || (exceptSession && record.info.kind === 'main' && record.info.sessionId === exceptSession))
+        continue;
+      used.add(record.info.name);
     }
-    for (const a of this.demoSnap?.agents ?? []) used.add(a.name);
-    // O personagem de uma sala não é "ocupado" para a sessão dona dele (ex.: a sessão que o salvou num worktree e
-    // voltou para a pasta principal): sem isso, ela perdia o próprio nome no reinício.
-    for (const n of this.deps.names.reservedNames(undefined, exceptSession).keys()) used.add(n);
+    for (const agent of this.demoSnap?.agents ?? []) used.add(agent.name);
+    // A room's character is not "taken" for the session that owns it (e.g. the session that saved it in a worktree and came back to
+    // the main folder): without this, it would lose its own name on restart.
+    for (const reservedName of this.deps.names.reservedNames(undefined, exceptSession).keys()) used.add(reservedName);
     return used;
   }
 
@@ -1122,9 +1197,9 @@ export class Office {
     return out;
   }
 
-  /** Tira as salas sem ninguém (nem em período de graça). */
+  /** Removes the rooms with nobody (not even in the grace period). */
   private dropEmptyRooms(): void {
-    const occupied = new Set([...this.agents.values()].map((r) => r.info.roomId));
+    const occupied = new Set([...this.agents.values()].map((record) => record.info.roomId));
     for (const id of [...this.rooms.keys()]) if (!occupied.has(id)) this.rooms.delete(id);
     this.recomputeRoomNames();
   }
@@ -1137,8 +1212,8 @@ export class Office {
   }
 
   private recomputeRoomNames(): void {
-    const paths = new Map([...this.rooms].map(([id, r]) => [id, r.path]));
-    for (const r of this.demoSnap?.rooms ?? []) paths.set(r.id, r.path);
+    const paths = new Map([...this.rooms].map(([id, room]) => [id, room.path]));
+    for (const demoRoom of this.demoSnap?.rooms ?? []) paths.set(demoRoom.id, demoRoom.path);
     this.roomNames = roomDisplayNames(paths);
     for (const [id, path] of paths) {
       const alias = this.deps.roomAlias?.(path) ?? (this.deps.roomTitles ? this.sessionRoomTitle(id) : undefined);
@@ -1146,7 +1221,7 @@ export class Office {
     }
   }
 
-  /** Título da sessão do agente principal da sala (a primeira a chegar, se houver várias), no lugar do nome da pasta. */
+  /** Title of the room's main agent session (the first to arrive, if there are several), in place of the folder's name. */
   private sessionRoomTitle(roomId: string): string | undefined {
     for (const { info } of this.agents.values()) {
       if (info.roomId !== roomId || info.kind !== 'main' || !info.title) continue;
@@ -1156,7 +1231,7 @@ export class Office {
     return undefined;
   }
 
-  /** Um nome de sala mudou (renomear): recalcula e transmite. */
+  /** A room name changed (rename): recomputes and transmits. */
   refreshRoomNames(): void {
     this.recomputeRoomNames();
     this.markDirty();
@@ -1169,16 +1244,16 @@ export class Office {
   }
 
   /**
-   * Troca no lugar a atividade do item do feed de id `id`. Ainda não transmitido, sai já trocado; já transmitido, sai de
-   * novo com o mesmo id, que o cliente trata como atualização.
+   * Swaps in place the activity of the feed item of id `id`. Not yet sent, it goes out already swapped; already sent, it goes out
+   * again with the same id, which the client treats as an update.
    */
   private updateFeed(id: string, activity: Activity): void {
-    const i = this.feed.findIndex((f) => f.id === id);
+    const i = this.feed.findIndex((entry) => entry.id === id);
     if (i < 0) return;
     const item: FeedItem = { ...this.feed[i], activity };
     this.feed[i] = item;
-    const p = this.pendingFeed.findIndex((f) => f.id === id);
-    if (p >= 0) this.pendingFeed[p] = item;
+    const pendingIndex = this.pendingFeed.findIndex((entry) => entry.id === id);
+    if (pendingIndex >= 0) this.pendingFeed[pendingIndex] = item;
     else this.pendingFeed.push(item);
   }
 
@@ -1193,17 +1268,18 @@ export class Office {
     if (this.booting) return;
     const now = this.now();
     const k = opts.dedupeKey ?? `${key}|${kind}`;
-    const window = opts.dedupeMs ?? NOTICE_DEDUPE_MS;
+    const dedupeWindowMs = opts.dedupeMs ?? NOTICE_DEDUPE_MS;
     const last = this.noticeAt.get(k);
-    if (last !== undefined && now - last < window) return;
+    if (last !== undefined && now - last < dedupeWindowMs) return;
     this.noticeAt.set(k, now);
     if (this.noticeAt.size > 2_000) {
-      // Só esquece o que já passou da janela mais longa (a do aviso de shell).
-      for (const [nk, t] of this.noticeAt) if (now - t > Math.max(NOTICE_DEDUPE_MS, SHELL_NOTICE_DEDUPE_MS)) this.noticeAt.delete(nk);
+      // Only forgets what is already past the longest window (the shell notice's).
+      for (const [noticeKey, seenAt] of this.noticeAt)
+        if (now - seenAt > Math.max(NOTICE_DEDUPE_MS, SHELL_NOTICE_DEDUPE_MS)) this.noticeAt.delete(noticeKey);
     }
-    const n: Notice = { id: `n-${now.toString(36)}-${++this.seq}`, level, text, at: now };
-    if (kind !== 'room') n.agentId = key;
-    if (roomId) n.roomId = roomId;
-    this.pendingNotices.push(n);
+    const entry: Notice = { id: `n-${now.toString(36)}-${++this.seq}`, level, text, at: now };
+    if (kind !== 'room') entry.agentId = key;
+    if (roomId) entry.roomId = roomId;
+    this.pendingNotices.push(entry);
   }
 }

@@ -1,9 +1,10 @@
-// Servidor do OpenCode simulado para os testes da fonte: a API v2 que a fonte usa (GET /api/info, /api/session,
-// /api/session/active, /api/session/:id e o stream SSE /api/event). Os eventos são empurrados pelo teste; cada pedido
-// fica em `requests` (a fonte só pode fazer GET). Dados sintéticos: pastas e ids inventados.
+// Fake OpenCode server for the source tests: the API v2 the source uses (GET /api/info, /api/session,
+// /api/session/active, /api/session/:id and the SSE stream /api/event). Events are pushed by the test; each request
+// stays in `requests` (the source may only do GET). Synthetic data: invented folders and ids.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+/** A session of the fake server, as the OpenCode API describes it (the fields the source reads). */
 export interface FakeSession {
   id: string;
   parentID?: string;
@@ -15,16 +16,18 @@ export interface FakeSession {
   archived?: number;
 }
 
+/** A request the fake server received: method, path and the Authorization header, if any. */
 export interface FakeRequest {
   method: string;
   path: string;
   auth?: string;
 }
 
+/** Fake OpenCode server: serves the API v2 the source uses, with the events pushed by the test. */
 export class FakeOpenCode {
   readonly requests: FakeRequest[] = [];
   readonly sessions = new Map<string, FakeSession>();
-  /** Sessões com um turno rodando (GET /api/session/active). */
+  /** Sessions with a turn running (GET /api/session/active). */
   readonly active = new Set<string>();
   private readonly streams = new Set<ServerResponse>();
   private server: Server | null = null;
@@ -37,12 +40,12 @@ export class FakeOpenCode {
     return `http://127.0.0.1:${this.port}`;
   }
 
-  /** Streams de eventos abertos agora (o teste espera ≥ 1 antes de empurrar eventos). */
+  /** Event streams open right now (the test waits for at least 1 before it pushes events). */
   get streamCount(): number {
     return this.streams.size;
   }
 
-  /** Sobe o servidor (na porta dada, ou numa livre). */
+  /** Starts the server (on the given port, or on a free one). */
   async start(port = 0): Promise<void> {
     const server = createServer((req, res) => this.handle(req, res));
     await new Promise<void>((resolve, reject) => {
@@ -53,7 +56,7 @@ export class FakeOpenCode {
     this.port = (server.address() as AddressInfo).port;
   }
 
-  /** Derruba o servidor e as conexões (como se o `opencode serve` tivesse saído). */
+  /** Shuts down the server and its connections (as if `opencode serve` had exited). */
   async stop(): Promise<void> {
     for (const res of this.streams) res.destroy();
     this.streams.clear();
@@ -63,13 +66,13 @@ export class FakeOpenCode {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
-  /** Fecha só o stream de eventos (o servidor continua de pé). */
+  /** Closes only the event streams (the server keeps running). */
   endStreams(): void {
     for (const res of this.streams) res.end();
     this.streams.clear();
   }
 
-  /** Empurra um evento SSE (envelope como o do servidor real: id, type, created, location, data). */
+  /** Pushes an SSE event (envelope like the real server's: id, type, created, location, data). */
   emit(type: string, data: Record<string, unknown>, extra: { directory?: string; created?: number } = {}): void {
     const envelope = {
       id: `evt_test_${++this.eventSeq}`,
@@ -82,14 +85,14 @@ export class FakeOpenCode {
     for (const res of this.streams) res.write(frame);
   }
 
-  /** Só heartbeat (comentário SSE), como o servidor manda para manter a conexão. */
+  /** Only a heartbeat (SSE comment), as the server sends to keep the connection alive. */
   heartbeat(): void {
     for (const res of this.streams) res.write(': heartbeat\n\n');
   }
 
-  /** Pedidos que não são GET (a fonte nunca deve fazer nenhum). */
+  /** Requests that are not GET (the source must never make any). */
   nonGetRequests(): FakeRequest[] {
-    return this.requests.filter((r) => r.method !== 'GET');
+    return this.requests.filter((entry) => entry.method !== 'GET');
   }
 
   private handle(req: IncomingMessage, res: ServerResponse): void {
@@ -100,7 +103,8 @@ export class FakeOpenCode {
       return this.json(res, 401, { _tag: 'UnauthorizedError', message: 'Unauthorized' });
     }
     if (req.method !== 'GET') return this.json(res, 405, { message: 'método não permitido nesta fixture' });
-    if (url.pathname === '/api/info') return this.json(res, 200, { version: this.opts.version ?? '2.1.0', pid: 1, urls: [this.url], paths: { tmp: '/tmp' } });
+    if (url.pathname === '/api/info')
+      return this.json(res, 200, { version: this.opts.version ?? '2.1.0', pid: 1, urls: [this.url], paths: { tmp: '/tmp' } });
     if (url.pathname === '/api/event') return this.openStream(res);
     if (url.pathname === '/api/session/active') {
       const data = Object.fromEntries([...this.active].map((id) => [id, { type: 'running' }]));
@@ -108,14 +112,17 @@ export class FakeOpenCode {
     }
     if (url.pathname === '/api/session') {
       const limit = Number(url.searchParams.get('limit') ?? 50);
-      const data = [...this.sessions.values()].sort((a, b) => b.updated - a.updated).slice(0, limit).map((s) => this.info(s));
+      const data = [...this.sessions.values()]
+        .sort((left, right) => right.updated - left.updated)
+        .slice(0, limit)
+        .map((session) => this.info(session));
       return this.json(res, 200, { data, cursor: { previous: null, next: null } });
     }
-    const m = /^\/api\/session\/([^/]+)$/.exec(url.pathname);
-    if (m) {
-      const s = this.sessions.get(decodeURIComponent(m[1]));
-      if (!s) return this.json(res, 404, { _tag: 'SessionNotFoundError', sessionID: m[1], message: 'Session not found' });
-      return this.json(res, 200, { data: this.info(s) });
+    const match = /^\/api\/session\/([^/]+)$/.exec(url.pathname);
+    if (match) {
+      const session = this.sessions.get(decodeURIComponent(match[1]));
+      if (!session) return this.json(res, 404, { _tag: 'SessionNotFoundError', sessionID: match[1], message: 'Session not found' });
+      return this.json(res, 200, { data: this.info(session) });
     }
     return this.json(res, 404, { message: 'não existe nesta fixture' });
   }
@@ -131,17 +138,17 @@ export class FakeOpenCode {
     res.on('close', () => this.streams.delete(res));
   }
 
-  private info(s: FakeSession) {
+  private info(session: FakeSession) {
     return {
-      id: s.id,
-      ...(s.parentID ? { parentID: s.parentID } : {}),
+      id: session.id,
+      ...(session.parentID ? { parentID: session.parentID } : {}),
       projectID: 'projeto-teste',
       cost: 0,
       tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-      time: { created: s.created, updated: s.updated, ...(s.archived ? { archived: s.archived } : {}) },
-      ...(s.title ? { title: s.title } : {}),
-      ...(s.metadata ? { metadata: s.metadata } : {}),
-      location: { directory: s.directory },
+      time: { created: session.created, updated: session.updated, ...(session.archived ? { archived: session.archived } : {}) },
+      ...(session.title ? { title: session.title } : {}),
+      ...(session.metadata ? { metadata: session.metadata } : {}),
+      location: { directory: session.directory },
     };
   }
 

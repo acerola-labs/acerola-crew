@@ -1,32 +1,47 @@
-// Gravador da linha do tempo do escritório (timelapse). Grava, por um TimelineStorage (Postgres: history.timeline_frames),
-// um keyframe a cada ~5 min e na virada do dia (dia local; formato em shared/timeline.ts) e, a cada snapshot novo do
-// Office em que algo que o player desenha mudou, um delta (no máximo um por segundo). Guarda só os resumos que o
-// /api/snapshot já expõe (atividades mascaradas): nada de transcript.
+// Timelapse recorder of the office. Writes, through a TimelineStorage (Postgres: history.timeline_frames), a keyframe
+// every ~5 min and at the day change (local day; format in shared/timeline.ts) and, on each new Office snapshot in
+// which something the player draws changed, a delta (at most one per second). It keeps only the summaries that
+// /api/snapshot already exposes (masked activities): no transcript.
 //
-// Limites: passou de ~20 MB no dia, grava menos (delta a cada 15 s, keyframe a cada 15 min); passou de ~30 MB, para até a
-// virada do dia. Retenção: os últimos 7 dias (os mais antigos são apagados). Os registros saem em lotes, na ordem, e o
-// player lê o dia como linhas JSON (NDJSON).
-// Falha do armazenamento nunca derruba o servidor: o gravador avisa no log uma vez, espera 1 min e tenta de novo (com um
-// keyframe, já que os deltas do intervalo se perderam).
+// Limits: past ~20 MB in the day, it records less (delta every 15 s, keyframe every 15 min); past ~30 MB, it stops
+// until the day change. Retention: the last 7 days (the older ones are deleted). The records leave in batches, in
+// order, and the player reads the day as JSON lines (NDJSON).
+// A storage failure never brings the server down: the recorder warns in the log once, waits 1 min and tries again
+// (with a keyframe, since the deltas of the interval were lost).
 import type { OfficeSnapshot } from '../../shared/types.type';
-import { compactSnapshot, dayKey, diffFrames, isDemoId, keyframeOf, shiftDay, type TimelineFrame, type TimelineRecord } from '../../shared/timeline.module';
+import {
+  compactSnapshot,
+  dayKey,
+  diffFrames,
+  isDemoId,
+  keyframeOf,
+  shiftDay,
+  type TimelineFrame,
+  type TimelineRecord,
+} from '../../shared/timeline.module';
 import { errMsg, log } from '../log.module';
 
+/** Interval between keyframes (full snapshots) while the day is recording normally. */
 export const KEYFRAME_MS = 5 * 60_000;
+/** Minimum time between two deltas. */
 export const THROTTLE_MS = 1_000;
-/** Acima disto (bytes no dia), grava com menos frequência. */
+/** Above this (bytes in the day), it records less often. */
 export const SOFT_LIMIT_BYTES = 20 * 1024 * 1024;
-/** Acima disto, para de gravar até a virada do dia. */
+/** Above this, it stops recording until the day changes. */
 export const HARD_LIMIT_BYTES = 30 * 1024 * 1024;
+/** Minimum time between two deltas once the day is past the soft limit. */
 export const SLOW_THROTTLE_MS = 15_000;
+/** Interval between keyframes once the day is past the soft limit. */
 export const SLOW_KEYFRAME_MS = 15 * 60_000;
+/** Days kept on disk, counting today. */
 export const RETENTION_DAYS = 7;
+/** Wait before trying to save again after a failure. */
 export const RETRY_MS = 60_000;
 const TICK_MS = 500;
 
 /** One record, with what the storage needs to index it. */
 export interface TimelineRow {
-  /** AAAA-MM-DD (local day of the server). */
+  /** YYYY-MM-DD (local day of the server). */
   day: string;
   at: number;
   record: TimelineRecord;
@@ -34,11 +49,12 @@ export interface TimelineRow {
   bytes: number;
 }
 
+/** Summary of one day stored in the timeline. */
 export interface TimelineDayInfo {
-  /** AAAA-MM-DD. */
+  /** YYYY-MM-DD. */
   day: string;
   bytes: number;
-  /** Horário do primeiro e do último registro (epoch ms). */
+  /** Time of the first and of the last record (epoch ms). */
   from: number;
   to: number;
 }
@@ -48,7 +64,7 @@ export interface TimelineStorage {
   append(rows: TimelineRow[]): Promise<void>;
   /** Bytes stored for the day (0 = nothing recorded). */
   dayBytes(day: string): Promise<number>;
-  /** Deletes the days before `day` (AAAA-MM-DD). */
+  /** Deletes the days before `day` (YYYY-MM-DD). */
   pruneBefore(day: string): Promise<void>;
   /** Days with records, most recent first. */
   days(): Promise<TimelineDayInfo[]>;
@@ -65,7 +81,7 @@ export class MemoryTimelineStorage implements TimelineStorage {
   }
 
   async dayBytes(day: string): Promise<number> {
-    return this.rows.filter((r) => r.day === day).reduce((n, r) => n + r.bytes, 0);
+    return this.rows.filter((row) => row.day === day).reduce((total, row) => total + row.bytes, 0);
   }
 
   async pruneBefore(day: string): Promise<void> {
@@ -74,31 +90,32 @@ export class MemoryTimelineStorage implements TimelineStorage {
 
   async days(): Promise<TimelineDayInfo[]> {
     const out = new Map<string, TimelineDayInfo>();
-    for (const r of this.rows) {
-      const d = out.get(r.day);
-      if (d) {
-        d.bytes += r.bytes;
-        d.from = Math.min(d.from, r.at);
-        d.to = Math.max(d.to, r.at);
-      } else out.set(r.day, { day: r.day, bytes: r.bytes, from: r.at, to: r.at });
+    for (const row of this.rows) {
+      const info = out.get(row.day);
+      if (info) {
+        info.bytes += row.bytes;
+        info.from = Math.min(info.from, row.at);
+        info.to = Math.max(info.to, row.at);
+      } else out.set(row.day, { day: row.day, bytes: row.bytes, from: row.at, to: row.at });
     }
-    return [...out.values()].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+    return [...out.values()].sort((first, second) => (first.day < second.day ? 1 : first.day > second.day ? -1 : 0));
   }
 
   async *lines(day: string): AsyncIterable<string> {
-    for (const r of this.rows) if (r.day === day) yield `${JSON.stringify(r.record)}\n`;
+    for (const row of this.rows) if (row.day === day) yield `${JSON.stringify(row.record)}\n`;
   }
 
   /** The records of a day, for tests. */
   records(day: string): TimelineRecord[] {
-    return this.rows.filter((r) => r.day === day).map((r) => r.record);
+    return this.rows.filter((row) => row.day === day).map((row) => row.record);
   }
 }
 
+/** Options for TimelineRecorder: the storage and the limits (the defaults are the module's constants). */
 export interface TimelineRecorderOptions {
   storage: TimelineStorage;
   now?: () => number;
-  /** Quem é do modo demonstração (gravado com `demo: true`). Padrão: id com prefixo "demo:". */
+  /** Which agents belong to demo mode (recorded with `demo: true`). Default: ids with the "demo:" prefix. */
   isDemo?: (id: string) => boolean;
   keyframeMs?: number;
   throttleMs?: number;
@@ -106,11 +123,12 @@ export interface TimelineRecorderOptions {
   hardBytes?: number;
   slowThrottleMs?: number;
   slowKeyframeMs?: number;
-  /** Dias guardados (contando hoje); 0 ou Infinity = nunca apaga. */
+  /** Days kept (counting today); 0 or Infinity = never deletes. */
   retentionDays?: number;
   retryMs?: number;
 }
 
+/** Records the office timeline: keyframes, deltas and the day rollover, saved in batches through a TimelineStorage. */
 export class TimelineRecorder {
   private readonly storage: TimelineStorage;
   private readonly now: () => number;
@@ -124,26 +142,26 @@ export class TimelineRecorder {
   private readonly retentionDays: number;
   private readonly retryMs: number;
 
-  /** Último estado recebido. */
+  /** Last state received. */
   private latest: TimelineFrame | null = null;
-  /** Estado que o que foi gravado reconstrói até o último registro. */
+  /** State that what was written rebuilds up to the last record. */
   private written: TimelineFrame | null = null;
   private day: string | null = null;
   private bytes = 0;
-  /** O que o armazenamento já tinha do dia em que o servidor subiu (ver `init`). */
+  /** What the storage already had of the day the server started on (see `init`). */
   private initial: { day: string; bytes: number } | null = null;
   private lastKeyAt = 0;
   private lastDeltaAt = 0;
   private pending = false;
   private needKeyframe = true;
   private booted = false;
-  /** O dia chegou ao limite: nada mais até a virada. */
+  /** The day reached the limit: nothing more until the rollover. */
   private limited = false;
   private failedAt: number | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
-  /** Registros ainda não enviados ao armazenamento. */
+  /** Records not yet sent to the storage. */
   private buffer: TimelineRow[] = [];
-  /** Uma operação de armazenamento por vez, na ordem em que foram pedidas. */
+  /** One storage operation at a time, in the order they were asked for. */
   private queue: Promise<void> = Promise.resolve();
 
   constructor(opts: TimelineRecorderOptions) {
@@ -161,8 +179,8 @@ export class TimelineRecorder {
   }
 
   /**
-   * Antes de gravar: lê o tamanho do dia de hoje (servidor reiniciado no meio do dia continua de onde parou, e depois do
-   * limite duro continua parado até a virada). Sem isto o dia começa em zero.
+   * Before recording: reads the size of today (a server restarted in the middle of the day goes on from where it stopped,
+   * and past the hard limit it stays stopped until the rollover). Without this the day starts at zero.
    */
   async init(): Promise<void> {
     const day = dayKey(this.now());
@@ -173,14 +191,14 @@ export class TimelineRecorder {
     }
   }
 
-  /** Relógio interno: deltas pendentes (throttle), keyframes periódicos e virada do dia. */
+  /** Internal clock: pending deltas (throttle), periodic keyframes and the day rollover. */
   start(): void {
     if (this.timer) return;
     this.timer = setInterval(() => this.tick(), TICK_MS);
     this.timer.unref?.();
   }
 
-  /** Para o relógio e marca o fim no dia (o player mostra "sem dados" depois disso). Espere antes de fechar o banco. */
+  /** Stops the clock and marks the end in the day (the player shows "no data" after that). Wait before closing the database. */
   async stop(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
@@ -192,7 +210,7 @@ export class TimelineRecorder {
     await this.flush();
   }
 
-  /** Snapshot novo do Office (o hub chama a cada commit com mudança). */
+  /** New Office snapshot (the hub calls it on every commit with a change). */
   ingest(snap: OfficeSnapshot): void {
     try {
       this.latest = compactSnapshot(snap, this.isDemo);
@@ -213,18 +231,18 @@ export class TimelineRecorder {
     }
   }
 
-  /** Resolve quando tudo o que foi gravado até aqui chegou ao armazenamento (testes, encerramento). */
+  /** Resolves when everything written so far has reached the storage (tests, shutdown). */
   flush(): Promise<void> {
     this.send(true);
     return this.queue;
   }
 
-  /** Para os testes e o /api/health. */
+  /** For the tests and /api/health. */
   get state(): { day: string | null; bytes: number; limited: boolean; failing: boolean; slow: boolean } {
     return { day: this.day, bytes: this.bytes, limited: this.limited, failing: this.failedAt !== null, slow: this.bytes >= this.softBytes };
   }
 
-  // ---------------------------------------------------------------- internos
+  // ---------------------------------------------------------------- internals
 
   private pump(): void {
     if (!this.latest) return;
@@ -248,7 +266,7 @@ export class TimelineRecorder {
     this.written = null;
     this.needKeyframe = true;
     this.bytes = this.initial?.day === day ? this.initial.bytes : 0;
-    // Servidor reiniciado depois do limite: continua parado até a virada (o 'end' já está no dia).
+    // Server restarted after the limit: stays stopped until the rollover (the 'end' is already in the day).
     this.limited = this.bytes >= this.hardBytes;
     this.prune(day);
   }
@@ -280,7 +298,7 @@ export class TimelineRecorder {
     log.warn(`timeline of ${this.day} reached ${Math.round(this.bytes / 1024 / 1024)} MB: recording stops until the day changes.`);
   }
 
-  /** Põe o registro na fila de envio. Devolve false se não há dia aberto (nada a gravar). */
+  /** Puts the record in the send queue. Returns false if no day is open (nothing to write). */
   private append(rec: TimelineRecord): boolean {
     if (!this.day) return false;
     const bytes = Buffer.byteLength(JSON.stringify(rec)) + 1;
@@ -290,8 +308,8 @@ export class TimelineRecorder {
   }
 
   /**
-   * Manda o que está na fila ao armazenamento, em lote e na ordem. Em falha o lote se perde (como se perdia o disco):
-   * avisa uma vez, espera `retryMs` e volta com um keyframe, que reconstrói o estado sem os deltas que faltam.
+   * Sends what is in the queue to the storage, in a batch and in order. On failure the batch is lost (as the disk used to lose it):
+   * warns once, waits `retryMs` and comes back with a keyframe, which rebuilds the state without the missing deltas.
    */
   private send(force = false): void {
     if (!this.buffer.length) return;
@@ -304,7 +322,10 @@ export class TimelineRecorder {
       } catch (err) {
         this.failedAt = this.now();
         this.needKeyframe = true;
-        log.warnOnce('timeline-write', `could not save the timeline (${errMsg(err)}); trying again in ${Math.round(this.retryMs / 1000)} s.`);
+        log.warnOnce(
+          'timeline-write',
+          `could not save the timeline (${errMsg(err)}); trying again in ${Math.round(this.retryMs / 1000)} s.`,
+        );
         return;
       }
       if (this.failedAt !== null) {
@@ -315,10 +336,12 @@ export class TimelineRecorder {
     });
   }
 
-  /** Apaga os dias fora da retenção. */
+  /** Deletes the days outside the retention. */
   private prune(today: string): void {
     if (!(this.retentionDays > 0) || !Number.isFinite(this.retentionDays)) return;
     const oldest = shiftDay(today, -(this.retentionDays - 1));
-    this.queue = this.queue.then(() => this.storage.pruneBefore(oldest)).catch((err) => log.warnOnce('timeline-prune', `could not delete old timeline days (${errMsg(err)}).`));
+    this.queue = this.queue
+      .then(() => this.storage.pruneBefore(oldest))
+      .catch((err) => log.warnOnce('timeline-prune', `could not delete old timeline days (${errMsg(err)}).`));
   }
 }

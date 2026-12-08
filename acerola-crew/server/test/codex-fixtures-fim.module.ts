@@ -1,17 +1,29 @@
-// Construtores SINTÉTICOS do fim de turno do Codex: o task_complete de um turno que termina com erro, no formato do
-// TurnCompleteEvent do 0.160.1 (`error: {message, codex_error_info}`; ex.: o limite de uso). A mensagem é inventada;
-// nada vem de conversas reais.
+// SYNTHETIC constructors for the end of a Codex turn: the task_complete of a turn that ends with an error, in the format of the
+// TurnCompleteEvent of 0.160.1 (`error: {message, codex_error_info}`; e.g. the usage limit). The message is invented;
+// nothing comes from real conversations.
 
-const ts = (at: number) => new Date(at).toISOString();
+const isoTime = (timeMs: number) => new Date(timeMs).toISOString();
 
-/** Mensagem sintética de um limite de uso atingido. */
+/** Synthetic message of a reached usage limit. */
 export const LIMIT_MESSAGE = 'Limite de uso sintético atingido. Tente de novo mais tarde.';
 
-/** task_complete de um turno que terminou com erro (sem resposta final). */
-export function taskCompleteError(turn: string, at: number, durationMs: number, message = LIMIT_MESSAGE, info = 'usage_limit_exceeded'): string {
+/** task_complete of a turn that ended with an error (no final answer). */
+export function taskCompleteError(
+  turn: string,
+  timeMs: number,
+  durationMs: number,
+  message = LIMIT_MESSAGE,
+  info = 'usage_limit_exceeded',
+): string {
   return JSON.stringify({
-    timestamp: ts(at),
+    timestamp: isoTime(timeMs),
     type: 'event_msg',
-    payload: { type: 'task_complete', turn_id: turn, last_agent_message: null, error: { message, codex_error_info: info }, duration_ms: durationMs },
+    payload: {
+      type: 'task_complete',
+      turn_id: turn,
+      last_agent_message: null,
+      error: { message, codex_error_info: info },
+      duration_ms: durationMs,
+    },
   });
 }

@@ -1,22 +1,22 @@
-// Mensagens pelo escritório: a fila do que a página manda aos agentes.
+// Messages through the office: the queue of what the page sends to the agents.
 //
-// A página manda em POST /api/messages; o plugin crew-mensagens (mod/crew-mensagens, uma rodada a cada 2 s
-// em cada sessão aberta) busca as da própria sessão em POST /api/mod/inbox, entrega cada uma como se o usuário a
-// tivesse digitado e confirma em POST /api/mod/inbox/ack. O registro:
-// - marca a PRESENÇA de cada sessão que pergunta pela caixa de entrada (AgentInfo.canMessage, via Office);
-// - guarda as mensagens de cada agente na ordem e acompanha a situação delas (queued → sent → delivered/failed);
-// - falha as que ninguém buscou, as que a sessão não confirmou, as do agente que saiu e as de uma conversa que já
-//   trocou (/clear, /resume): cada mensagem vale só para a sessão em que foi mandada;
-// - põe a atividade "Mensagem pelo Crew" no agente quando a sessão confirma a entrega;
-// - simula a entrega para os agentes do demo (nada vai a uma sessão de verdade).
-// O texto vai à sessão exatamente como foi digitado (é do próprio usuário) e nunca sai nas respostas da página nem
-// no log; só a atividade do feed leva o começo dele, mascarado e cortado.
+// The page posts to POST /api/messages; the crew-mensagens plugin (mod/crew-mensagens, one round every 2 s
+// in each open session) fetches the session's own in POST /api/mod/inbox, delivers each one as if the user had
+// typed it and confirms in POST /api/mod/inbox/ack. The registry:
+// - marks the PRESENCE of each session that asks for the inbox (AgentInfo.canMessage, via Office);
+// - keeps each agent's messages in order and tracks their status (queued → sent → delivered/failed);
+// - fails the ones nobody fetched, the ones the session did not confirm, those of an agent that left and those of a conversation
+//   that has changed (/clear, /resume): each message is only valid for the session it was sent to;
+// - puts the "Message via Crew" activity on the agent when the session confirms delivery;
+// - simulates delivery for the demo agents (nothing goes to a real session).
+// The text goes to the session exactly as typed (it is the user's own) and never appears in page responses or in the
+// log; only the feed activity carries the beginning of it, masked and cut.
 //
-// Agentes do Codex não têm plugin: as mensagens deles vão pelo entregador do Codex (`codex queue`, messages/codex.ts),
-// nunca pela caixa de entrada. No modo Node o próprio servidor roda o comando (opção `codex.run`); no Docker, o
-// auxiliar do host (npm run codex:bridge) busca em POST /api/codex/bridge/poll e confirma em
-// POST /api/codex/bridge/ack. Mesmos estados, prazos e limites; canMessage = há entregador (o binário no modo Node ou
-// o auxiliar visto há até PRESENCE_MS). `delivered` = entrou na fila da sessão (entra quando ela ficar ociosa).
+// Codex agents have no plugin: their messages go through the Codex deliverer (`codex queue`, messages/codex.ts),
+// never through the inbox. In Node mode the server itself runs the command (`codex.run` option); in Docker, the
+// host helper (npm run codex:bridge) fetches from POST /api/codex/bridge/poll and confirms in
+// POST /api/codex/bridge/ack. Same states, deadlines and limits; canMessage = there is a deliverer (the binary in Node mode or
+// the helper seen within PRESENCE_MS). `delivered` = entered the session's queue (it goes in when it becomes idle).
 import { randomBytes } from 'node:crypto';
 import { maskSecrets, truncate } from '../../shared/activity.module';
 import { describeMessage, MESSAGE_MAX, panelCommandReason, slashCommandOf } from '../../shared/messages.module';
@@ -26,44 +26,59 @@ import { ATTACHMENTS_PER_MESSAGE, messageWithAttachments, type Attachment, type 
 import type { CodexQueueResult, CodexQueueRunner } from './codex.module';
 import { tr } from '../../shared/i18n.module';
 
-/** Sessão que perguntou pela caixa de entrada há até este tempo: recebe mensagens (canMessage). */
+/** A session that asked for the inbox within this time receives messages (canMessage). */
 export const PRESENCE_MS = 10_000;
-/** Mensagem na fila que a sessão não buscou neste tempo: falha. */
+/** A queued message the session did not fetch within this time: fails. */
 export const QUEUED_TIMEOUT_MS = 60_000;
-/** Mensagem buscada que a sessão não confirmou neste tempo: falha. */
+/** A fetched message the session did not confirm within this time: fails. */
 export const SENT_TIMEOUT_MS = 30_000;
-/** Mensagem resolvida (entregue ou não) fica este tempo para GET /api/messages/:id e depois some. */
+/** A resolved message (delivered or not) is kept this long for GET /api/messages/:id and then disappears. */
 export const KEEP_MS = 10 * 60_000;
-/** Entrega fictícia de uma mensagem a um agente do demo. */
+/** Simulated delivery of a message to a demo agent. */
 export const DEMO_DELIVERY_MS = 1_000;
+/** Maximum length of a message text, in characters. */
 export const MAX_TEXT = MESSAGE_MAX;
-/** Mensagens ainda não resolvidas por agente (a próxima recebe 429). */
+/** Messages not yet resolved per agent (the next one gets 429). */
 export const MAX_OPEN = 5;
-/** Mensagens entregues ao plugin por rodada. */
+/** Messages delivered to the plugin per round. */
 export const INBOX_BATCH = 5;
-/** Comandos de barra guardados por sessão, e o tamanho do nome e da descrição de cada um. */
+/** Slash commands kept per session, and the size of the name and description of each one. */
 export const COMMANDS_MAX = 500;
+/** Maximum length of a slash command name. */
 export const COMMAND_NAME_MAX = 100;
+/** Maximum length of a slash command description. */
 export const COMMAND_DESCRIPTION_MAX = 200;
 
+/** Failure reason: the session never fetched the message. */
 export const ERR_NOT_FETCHED = tr('a sessão não buscou a mensagem: o plugin crew-mensagens está instalado e a sessão aberta?');
+/** Failure reason: the session fetched the message but did not confirm delivery. */
 export const ERR_NOT_CONFIRMED = tr('a sessão não confirmou a entrega');
+/** Failure reason: the agent left the office. */
 export const ERR_GONE = tr('o agente saiu do escritório');
+/** Failure reason: the session refused the message. */
 export const ERR_REFUSED = tr('a sessão não aceitou a mensagem');
+/** Failure reason: the agent's conversation changed before delivery. */
 export const ERR_SESSION_CHANGED = tr('a conversa do agente mudou (/clear ou /resume) antes da entrega');
-export const ERR_CODEX_UNAVAILABLE =
-  tr('não há como entregar ao Codex agora: rode o Crew fora do Docker com o `codex` no PATH (ou CREW_CODEX_BIN) ou, no Docker, deixe o npm run codex:bridge rodando no Mac');
+/** Failure reason: there is no way to deliver to Codex right now. */
+export const ERR_CODEX_UNAVAILABLE = tr(
+  'não há como entregar ao Codex agora: rode o Crew fora do Docker com o `codex` no PATH (ou CREW_CODEX_BIN) ou, no Docker, deixe o npm run codex:bridge rodando no Mac',
+);
+/** Failure reason: the Codex helper never fetched the message. */
 export const ERR_CODEX_NOT_FETCHED = tr('o auxiliar do Codex não buscou a mensagem: o npm run codex:bridge está rodando no Mac?');
+/** Failure reason: Codex took too long with the earlier messages to this agent. */
 export const ERR_CODEX_SLOW = tr('o Codex demorou demais com as mensagens anteriores a este agente');
+/** Failure reason: the Codex helper did not confirm delivery. */
 export const ERR_CODEX_NOT_CONFIRMED = tr('o auxiliar do Codex não confirmou a entrega');
+/** Failure reason: the agent's Codex account folder is unknown. */
 export const ERR_CODEX_HOME = tr('a pasta da conta do Codex deste agente é desconhecida');
+/** Failure reason: `codex queue` refused the message. */
 export const ERR_CODEX_REFUSED = tr('o codex queue não aceitou a mensagem');
 
 const ERROR_MAX = 300;
 const ID_MAX = 300;
 const ACK_MAX = 50;
 
-/** O que o registro usa do Office (interface mínima: facilita os testes). */
+/** What the registry uses from the Office (minimal interface: makes testing easier). */
 export interface OfficeLike {
   get(id: string): AgentInfo | undefined;
   list(): AgentInfo[];
@@ -71,36 +86,37 @@ export interface OfficeLike {
   addActivity(id: string, activity: Activity, current: boolean): void;
 }
 
-/** Entregador do Codex (`codex queue`). */
+/** Codex deliverer (`codex queue`). */
 export interface CodexDeliveryOptions {
-  /** Modo Node: roda `codex queue` daqui (ausente no Docker ou sem o binário: só o auxiliar do host entrega). */
+  /** Node mode: runs `codex queue` from here (absent in Docker or without the binary: only the host helper delivers). */
   run?: CodexQueueRunner;
-  /** Pasta CODEX_HOME (caminho do host: AccountInfo.configDir) de uma conta do Codex. */
+  /** CODEX_HOME folder (host path: AccountInfo.configDir) of a Codex account. */
   homeOf: (account: string) => string | undefined;
 }
 
 /**
- * Anexos de uma mensagem: a página manda cada arquivo antes (POST /api/messages/attachments, que os guarda em `store`)
- * e a mensagem leva os ids. `write` grava os arquivos no computador da sessão e devolve os caminhos, na ordem (o
- * servidor no modo Node, o auxiliar do host no Docker): a mensagem só sai para a sessão com eles no fim do texto.
+ * Attachments of a message: the page sends each file first (POST /api/messages/attachments, which stores them in `store`)
+ * and the message carries the ids. `write` writes the files on the session's computer and returns the paths, in order (the
+ * server in Node mode, the host helper in Docker): the message only goes to the session with them at the end of the text.
  */
 export interface AttachmentDeliveryOptions {
   store: AttachmentStore;
   write: (id: string, files: readonly Attachment[]) => Promise<string[] | { error: string }>;
 }
 
+/** Options for the message registry: the office, demo and Codex hooks, clock and deadlines. */
 export interface MessageRegistryOptions {
   office: OfficeLike;
-  /** Agente do demo (Office.demoAgent): esses só existem no snapshot. */
+  /** Demo agent (Office.demoAgent): these only exist in the snapshot. */
   demoAgent?: (id: string) => AgentInfo | undefined;
-  /** Entrega fictícia a um agente do demo (Office.deliverDemoMessage); false = ele já saiu. */
+  /** Simulated delivery to a demo agent (Office.deliverDemoMessage); false = it already left. */
   demoDeliver?: (agentId: string, text: string) => boolean;
-  /** Mensagens aos agentes do Codex; ausente = eles não recebem. */
+  /** Messages to Codex agents; absent = they do not receive. */
   codex?: CodexDeliveryOptions;
-  /** Anexos das mensagens (imagens e arquivos colados ou arrastados na caixa); ausente = mensagens sem anexos. */
+  /** Message attachments (images and files pasted or dragged into the box); absent = messages without attachments. */
   attachments?: AttachmentDeliveryOptions;
   now?: () => number;
-  /** Intervalo do relógio interno (start). */
+  /** Interval of the internal clock (start). */
   tickMs?: number;
   presenceMs?: number;
   queuedTimeoutMs?: number;
@@ -109,69 +125,73 @@ export interface MessageRegistryOptions {
   demoDeliveryMs?: number;
 }
 
+/** Outcome of sending a message: the created message, or an error telling why it was not accepted. */
 export type SendResult = { message: OutboxMessage } | { error: 'not-found' | 'too-many' } | { error: 'unavailable'; reason: string };
 
-/** Mensagem entregue ao auxiliar do Codex no host (POST /api/codex/bridge/poll): ele roda `codex queue` com ela. */
+/** Message delivered to the Codex helper on the host (POST /api/codex/bridge/poll): it runs `codex queue` with it. */
 export interface CodexBridgeMessage {
   id: string;
   account: string;
-  /** CODEX_HOME da conta, no host. */
+  /** The account's CODEX_HOME, on the host. */
   codexHome: string;
   thread: string;
-  /** O texto como foi digitado. */
+  /** The text as typed. */
   text: string;
 }
 
-/** Erro de validação do corpo (vira 400). */
+/** Body validation error (becomes 400). */
 export class InvalidRequest extends Error {}
 
 interface Entry {
   msg: OutboxMessage;
-  /** O texto como foi digitado; esvazia quando a mensagem se resolve. */
+  /** The text as typed; emptied when the message is resolved. */
   text: string;
-  /** Atividade do feed quando a entrega se confirma (o começo do texto, mascarado e cortado). */
+  /** Feed activity when delivery is confirmed (the beginning of the text, masked and cut). */
   activity: ReturnType<typeof describeMessage>;
-  /** Sessão do agente quando a mensagem foi mandada: só ela recebe (troca de conversa = falha). */
+  /** The agent's session when the message was sent: only it receives (conversation change = failure). */
   target: string;
-  /** Sessão que buscou a mensagem (sent): só ela confirma a entrega. */
+  /** Session that fetched the message (sent): only it confirms delivery. */
   session?: string;
   sentAt?: number;
-  /** Mensagem a um agente do demo: nunca sai pela caixa de entrada. */
+  /** Message to a demo agent: never goes through the inbox. */
   demo?: boolean;
-  /** Mensagem a um agente do Codex: sai pelo entregador do Codex ('node' = o servidor rodou; 'bridge' = o auxiliar). */
+  /** Message to a Codex agent: goes through the Codex deliverer ('node' = the server ran it; 'bridge' = the helper). */
   codex?: true;
   via?: 'node' | 'bridge';
-  /** Falhou por falta de confirmação: uma confirmação atrasada ainda corrige a situação. */
+  /** Failed for lack of confirmation: a late confirmation still fixes the status. */
   late?: boolean;
-  /** Os anexos ainda estão sendo gravados no computador: a mensagem espera na fila, sem sair para a sessão. */
+  /** The attachments are still being written on the computer: the message waits in the queue, not going out to the session. */
   preparing?: boolean;
 }
 
 type Rec = Record<string, unknown>;
 
-function rec(v: unknown): Rec | undefined {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : undefined;
+function rec(value: unknown): Rec | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : undefined;
 }
 
-function shortStr(v: unknown, max: number): string | undefined {
-  return typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : undefined;
+function shortStr(value: unknown, max: number): string | undefined {
+  return typeof value === 'string' && value.trim() && value.length <= max ? value.trim() : undefined;
 }
 
-/** Agente que ainda está no escritório (não saiu nem concluiu). */
-function present(a: AgentInfo | undefined): a is AgentInfo {
-  return !!a && a.status !== 'offline' && a.status !== 'done';
+/** An agent that is still in the office (has not left or finished). */
+function present(agent: AgentInfo | undefined): agent is AgentInfo {
+  return !!agent && agent.status !== 'offline' && agent.status !== 'done';
 }
 
-const isFinal = (e: Entry) => e.msg.status === 'delivered' || e.msg.status === 'failed';
+const isFinal = (entry: Entry) => entry.msg.status === 'delivered' || entry.msg.status === 'failed';
 
 /**
- * Por que o agente não recebe mensagens agora (undefined = recebe). `reachable`: a sessão tem o plugin conectado (ou,
- * no Codex, há entregador).
+ * Why the agent does not receive messages now (undefined = it receives). `reachable`: the session has the plugin connected (or,
+ * for Codex, there is a deliverer).
  */
-function unavailableReason(a: AgentInfo, reachable: boolean): string | undefined {
-  if (a.kind !== 'main') return tr('subagentes não recebem mensagens: mande para o agente principal');
-  if (!present(a)) return tr('o agente já saiu do escritório');
-  if (!reachable) return a.provider === 'codex' ? ERR_CODEX_UNAVAILABLE : tr('a sessão não está com o plugin crew-mensagens conectado (npm run mod:install)');
+function unavailableReason(agent: AgentInfo, reachable: boolean): string | undefined {
+  if (agent.kind !== 'main') return tr('subagentes não recebem mensagens: mande para o agente principal');
+  if (!present(agent)) return tr('o agente já saiu do escritório');
+  if (!reachable)
+    return agent.provider === 'codex'
+      ? ERR_CODEX_UNAVAILABLE
+      : tr('a sessão não está com o plugin crew-mensagens conectado (npm run mod:install)');
   return undefined;
 }
 
@@ -179,8 +199,8 @@ const COMMAND_NAME = /^[^\s\u0000-\u001f\u007f]+$/;
 const COMMAND_SOURCES: ReadonlySet<string> = new Set(['builtin', 'plugin', 'user', 'mcp']);
 
 /**
- * A lista de comandos de barra que o plugin mandou (`commands` de POST /api/mod/inbox), na ordem dele: item fora do
- * formato ou repetido fica de fora, a descrição vira uma linha mascarada e cortada e a lista para em COMMANDS_MAX.
+ * The list of slash commands the plugin sent (`commands` of POST /api/mod/inbox), in its order: an item outside the
+ * format or repeated is left out, the description becomes a masked and cut single line and the list stops at COMMANDS_MAX.
  */
 export function parseCommands(raw: unknown): SessionCommand[] {
   if (!Array.isArray(raw)) return [];
@@ -188,39 +208,44 @@ export function parseCommands(raw: unknown): SessionCommand[] {
   const names = new Set<string>();
   for (const item of raw) {
     if (out.length >= COMMANDS_MAX) break;
-    const r = rec(item);
-    const name = typeof r?.name === 'string' ? r.name.replace(/^\//, '') : '';
-    if (!r || !name || name.length > COMMAND_NAME_MAX || !COMMAND_NAME.test(name) || names.has(name)) continue;
+    const record = rec(item);
+    const name = typeof record?.name === 'string' ? record.name.replace(/^\//, '') : '';
+    if (!record || !name || name.length > COMMAND_NAME_MAX || !COMMAND_NAME.test(name) || names.has(name)) continue;
     names.add(name);
-    const description = typeof r.description === 'string' ? truncate(maskSecrets(r.description.slice(0, COMMAND_DESCRIPTION_MAX * 4)), COMMAND_DESCRIPTION_MAX) : '';
-    const source = typeof r.source === 'string' && COMMAND_SOURCES.has(r.source) ? (r.source as SessionCommand['source']) : 'builtin';
+    const description =
+      typeof record.description === 'string'
+        ? truncate(maskSecrets(record.description.slice(0, COMMAND_DESCRIPTION_MAX * 4)), COMMAND_DESCRIPTION_MAX)
+        : '';
+    const source =
+      typeof record.source === 'string' && COMMAND_SOURCES.has(record.source) ? (record.source as SessionCommand['source']) : 'builtin';
     out.push({ name, description, source });
   }
   return out;
 }
 
 /**
- * Corpo de POST /api/messages: `{agentId, text, attachments?}`. O texto não é alterado (nem aparado) e só pode vir
- * vazio com anexos (os ids de POST /api/messages/attachments).
+ * Body of POST /api/messages: `{agentId, text, attachments?}`. The text is not altered (nor trimmed) and may only be
+ * empty with attachments (the ids from POST /api/messages/attachments).
  */
 export function parseSend(raw: unknown): { agentId: string; text: string; attachments: string[] } {
-  const r = rec(raw);
-  const agentId = shortStr(r?.agentId, ID_MAX);
-  if (!r || !agentId || typeof r.text !== 'string') throw new InvalidRequest('esperado {agentId, text, attachments?}');
-  const ids = r.attachments ?? [];
-  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !id || id.length > ID_MAX)) throw new InvalidRequest(tr('anexos inválidos'));
+  const record = rec(raw);
+  const agentId = shortStr(record?.agentId, ID_MAX);
+  if (!record || !agentId || typeof record.text !== 'string') throw new InvalidRequest('esperado {agentId, text, attachments?}');
+  const ids = record.attachments ?? [];
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !id || id.length > ID_MAX))
+    throw new InvalidRequest(tr('anexos inválidos'));
   if (ids.length > ATTACHMENTS_PER_MESSAGE) throw new InvalidRequest(tr('no máximo {0} anexos por mensagem', [ATTACHMENTS_PER_MESSAGE]));
-  if (!r.text.trim() && !ids.length) throw new InvalidRequest(tr('a mensagem está vazia'));
-  if (r.text.length > MAX_TEXT) throw new InvalidRequest(tr('a mensagem passa de 20.000 caracteres'));
-  return { agentId, text: r.text, attachments: ids as string[] };
+  if (!record.text.trim() && !ids.length) throw new InvalidRequest(tr('a mensagem está vazia'));
+  if (record.text.length > MAX_TEXT) throw new InvalidRequest(tr('a mensagem passa de 20.000 caracteres'));
+  return { agentId, text: record.text, attachments: ids as string[] };
 }
 
-/** Resultados de uma confirmação ({results: [{id, ok, error?}]}): os válidos, até ACK_MAX. */
+/** Results of a confirmation ({results: [{id, ok, error?}]}): the valid ones, up to ACK_MAX. */
 function ackResults(raw: unknown): Array<{ id: string; ok: boolean; error?: string }> {
-  const r = rec(raw);
-  if (!r || !Array.isArray(r.results)) return [];
+  const record = rec(raw);
+  if (!record || !Array.isArray(record.results)) return [];
   const out: Array<{ id: string; ok: boolean; error?: string }> = [];
-  for (const item of r.results.slice(0, ACK_MAX)) {
+  for (const item of record.results.slice(0, ACK_MAX)) {
     const x = rec(item);
     const id = shortStr(x?.id, ID_MAX);
     if (!x || !id || typeof x.ok !== 'boolean') continue;
@@ -229,13 +254,14 @@ function ackResults(raw: unknown): Array<{ id: string; ok: boolean; error?: stri
   return out;
 }
 
+/** Queue of the messages the page sends to agents, tracking their delivery status until they resolve. */
 export class MessageRegistry {
   private messages = new Map<string, Entry>();
-  /** Última vez que a sessão de cada agente principal perguntou pela caixa de entrada. */
+  /** Last time each main agent's session asked for the inbox. */
   private seen = new Map<string, number>();
-  /** Comandos de barra que a sessão de cada agente principal mandou (some com a presença dela). */
+  /** Slash commands each main agent's session sent (disappear with its presence). */
   private commands = new Map<string, { session: string; list: SessionCommand[] }>();
-  /** Última vez que o auxiliar do Codex no host buscou mensagens. */
+  /** Last time the Codex helper on the host fetched messages. */
   private bridgeAt?: number;
   private timer: ReturnType<typeof setInterval> | null = null;
   private seq = 0;
@@ -272,40 +298,42 @@ export class MessageRegistry {
     this.timer = null;
   }
 
-  /** Mensagens guardadas (inclusive as já resolvidas, até sumirem). */
+  /** Stored messages (including already resolved ones, until they disappear). */
   get size(): number {
     return this.messages.size;
   }
 
   /**
-   * Agentes principais presentes que recebem mensagens agora: os do Claude Code cuja sessão perguntou pela caixa de
-   * entrada há pouco e os do Codex, se há entregador. É o que o Office põe no snapshot.
+   * Present main agents that receive messages now: Claude Code ones whose session asked for the inbox recently
+   * and Codex ones, if there is a deliverer. This is what the Office puts in the snapshot.
    */
   reachable(): Set<string> {
     const out = new Set<string>();
     for (const id of this.seen.keys()) if (this.canMessage(id)) out.add(id);
-    if (this.codexAvailable()) for (const a of this.opts.office.list()) if (a.provider === 'codex' && a.kind === 'main' && present(a)) out.add(a.id);
+    if (this.codexAvailable())
+      for (const agent of this.opts.office.list())
+        if (agent.provider === 'codex' && agent.kind === 'main' && present(agent)) out.add(agent.id);
     return out;
   }
 
   canMessage(agentId: string): boolean {
-    const a = this.opts.office.get(agentId);
-    if (a?.provider === 'codex') return this.codexAvailable() && present(a) && a.kind === 'main';
-    const at = this.seen.get(agentId);
-    if (at === undefined || this.now() - at >= this.presenceMs) return false;
-    return present(a) && a.kind === 'main';
+    const agent = this.opts.office.get(agentId);
+    if (agent?.provider === 'codex') return this.codexAvailable() && present(agent) && agent.kind === 'main';
+    const lastSeen = this.seen.get(agentId);
+    if (lastSeen === undefined || this.now() - lastSeen >= this.presenceMs) return false;
+    return present(agent) && agent.kind === 'main';
   }
 
-  /** Há como entregar ao Codex: o binário no modo Node ou o auxiliar do host visto há pouco. */
+  /** There is a way to deliver to Codex: the binary in Node mode or the host helper seen recently. */
   codexAvailable(): boolean {
-    const c = this.opts.codex;
-    return !!c && (!!c.run || this.bridgeRecent());
+    const codex = this.opts.codex;
+    return !!codex && (!!codex.run || this.bridgeRecent());
   }
 
   /**
-   * Mensagem vinda da página. `{error}`: agente desconhecido (not-found), que não recebe mensagens (unavailable, com
-   * o motivo: subagente, saiu/concluiu, sessão sem o plugin, Codex sem entregador ou um comando de barra que abriria um
-   * painel no terminal da sessão) ou com mensagens demais esperando (too-many). Corpo inválido: lança InvalidRequest.
+   * Message from the page. `{error}`: unknown agent (not-found), one that does not receive messages (unavailable, with
+   * the reason: subagent, left/finished, session without the plugin, Codex without a deliverer or a slash command that would open a
+   * panel in the session's terminal) or with too many messages waiting (too-many). Invalid body: throws InvalidRequest.
    */
   send(raw: unknown): SendResult {
     const { agentId, text, attachments } = parseSend(raw);
@@ -315,14 +343,14 @@ export class MessageRegistry {
     if (!agent) return { error: 'not-found' };
     const reason = unavailableReason(agent, real ? this.canMessage(agentId) : demo!.canMessage === true);
     if (reason) return { error: 'unavailable', reason };
-    // Comando de painel do Claude Code: abriria um menu no terminal da sessão, longe de quem mandou (o texto fica na
-    // caixa). No Codex não há comandos de barra por aqui: o texto vai como mensagem comum.
+    // Claude Code panel command: it would open a menu in the session's terminal, far from whoever sent it (the text stays in the
+    // box). In Codex there are no slash commands here: the text goes as a normal message.
     const panel = agent.provider === 'codex' ? undefined : panelCommandReason(text, this.commandSource(agentId, text));
     if (panel) return { error: 'unavailable', reason: panel };
     let open = 0;
-    for (const e of this.messages.values()) if (e.msg.agentId === agentId && !isFinal(e)) open++;
+    for (const existing of this.messages.values()) if (existing.msg.agentId === agentId && !isFinal(existing)) open++;
     if (open >= MAX_OPEN) return { error: 'too-many' };
-    // Os anexos saem do depósito só agora, com a mensagem aceita (cada um serve a uma mensagem só).
+    // The attachments leave the store only now, with the message accepted (each one serves a single message).
     let files: Attachment[] = [];
     if (attachments.length) {
       const delivery = this.opts.attachments;
@@ -334,7 +362,12 @@ export class MessageRegistry {
 
     const now = this.now();
     const id = `m-${now.toString(36)}-${++this.seq}-${randomBytes(9).toString('base64url')}`;
-    const entry: Entry = { msg: { id, agentId, status: 'queued', createdAt: now, updatedAt: now }, text, activity: describeMessage(text), target: agent.sessionId };
+    const entry: Entry = {
+      msg: { id, agentId, status: 'queued', createdAt: now, updatedAt: now },
+      text,
+      activity: describeMessage(text),
+      target: agent.sessionId,
+    };
     if (demo) entry.demo = true;
     else if (real?.provider === 'codex') entry.codex = true;
     this.messages.set(id, entry);
@@ -344,287 +377,308 @@ export class MessageRegistry {
     return { message: out };
   }
 
-  /** Situação de uma mensagem (sem o texto), ou undefined. */
+  /** Status of a message (without the text), or undefined. */
   get(id: string): OutboxMessage | undefined {
-    const e = this.messages.get(id);
-    return e ? { ...e.msg } : undefined;
+    const entry = this.messages.get(id);
+    return entry ? { ...entry.msg } : undefined;
   }
 
   /**
-   * Rodada do plugin: marca a presença da sessão e entrega as próximas mensagens do agente dela (marcando-as
-   * `sent`). Com `commands`, guarda a lista de comandos de barra da sessão. Sessão sem agente principal conhecido:
-   * nenhuma mensagem. Corpo inválido: lança InvalidRequest.
+   * Plugin round: marks the session's presence and delivers the next messages of its agent (marking them
+   * `sent`). With `commands`, stores the session's slash command list. Session without a known main agent:
+   * no messages. Invalid body: throws InvalidRequest.
    */
   inbox(raw: unknown): InboxMessage[] {
-    const r = rec(raw);
-    const session = shortStr(r?.session, ID_MAX);
-    if (!r || !session) throw new InvalidRequest('esperado {session, account?, commands?}');
-    const agent = this.sessionAgent(session, shortStr(r.account, ID_MAX));
+    const body = rec(raw);
+    const session = shortStr(body?.session, ID_MAX);
+    if (!body || !session) throw new InvalidRequest('esperado {session, account?, commands?}');
+    const agent = this.sessionAgent(session, shortStr(body.account, ID_MAX));
     if (!agent) return [];
-    if (Array.isArray(r.commands)) this.commands.set(agent.id, { session, list: parseCommands(r.commands) });
+    if (Array.isArray(body.commands)) this.commands.set(agent.id, { session, list: parseCommands(body.commands) });
 
     const now = this.now();
     const was = this.canMessage(agent.id);
     this.seen.set(agent.id, now);
-    // Só a mudança de presença mexe no snapshot (a rodada se repete a cada 2 s).
+    // Only a presence change touches the snapshot (the round repeats every 2 s).
     if (!was) this.opts.office.markDirty();
 
     const out: InboxMessage[] = [];
-    for (const e of this.messages.values()) {
+    for (const entry of this.messages.values()) {
       if (out.length >= INBOX_BATCH) break;
-      if (e.demo || e.codex || e.preparing || e.msg.agentId !== agent.id || e.msg.status !== 'queued' || e.target !== session) continue;
-      this.setStatus(e, 'sent', now);
-      e.session = session;
-      e.sentAt = now;
-      out.push({ id: e.msg.id, text: e.text });
+      if (
+        entry.demo ||
+        entry.codex ||
+        entry.preparing ||
+        entry.msg.agentId !== agent.id ||
+        entry.msg.status !== 'queued' ||
+        entry.target !== session
+      )
+        continue;
+      this.setStatus(entry, 'sent', now);
+      entry.session = session;
+      entry.sentAt = now;
+      out.push({ id: entry.msg.id, text: entry.text });
     }
     return out;
   }
 
   /**
-   * A sessão desta rodada ainda não mandou a lista de comandos de barra (ou o Crew reiniciou e a perdeu): a
-   * resposta da caixa de entrada pede a lista (`needCommands`). Sessão desconhecida ou corpo inválido: false.
+   * This round's session has not sent the slash command list yet (or Crew restarted and lost it): the
+   * inbox response asks for the list (`needCommands`). Unknown session or invalid body: false.
    */
   lacksCommands(raw: unknown): boolean {
-    const r = rec(raw);
-    const session = shortStr(r?.session, ID_MAX);
-    if (!r || !session) return false;
-    const agent = this.sessionAgent(session, shortStr(r.account, ID_MAX));
+    const body = rec(raw);
+    const session = shortStr(body?.session, ID_MAX);
+    if (!body || !session) return false;
+    const agent = this.sessionAgent(session, shortStr(body.account, ID_MAX));
     return !!agent && this.commands.get(agent.id)?.session !== session;
   }
 
-  /** Comandos de barra da sessão do agente, na ordem em que o Claude Code os lista; sem lista (ou de outra conversa): []. */
+  /** Slash commands of the agent's session, in the order Claude Code lists them; without a list (or from another conversation): []. */
   commandsOf(agentId: string): SessionCommand[] {
-    const a = this.opts.office.get(agentId);
+    const agent = this.opts.office.get(agentId);
     const known = this.commands.get(agentId);
-    return known && present(a) && a.sessionId === known.session ? known.list.map((c) => ({ ...c })) : [];
+    return known && present(agent) && agent.sessionId === known.session ? known.list.map((command) => ({ ...command })) : [];
   }
 
   /**
-   * A pasta do projeto de um agente principal presente (a sala dele), para listar os arquivos que dá para citar com
-   * `@`. Agente desconhecido, subagente, que já saiu ou sem pasta conhecida: undefined.
+   * The project folder of a present main agent (its room), to list the files that can be cited with
+   * `@`. Unknown agent, subagent, one that already left or without a known folder: undefined.
    */
   projectOf(agentId: string): string | undefined {
-    const a = this.opts.office.get(agentId);
-    return present(a) && a.kind === 'main' && a.roomId.startsWith('/') ? a.roomId : undefined;
+    const agent = this.opts.office.get(agentId);
+    return present(agent) && agent.kind === 'main' && agent.roomId.startsWith('/') ? agent.roomId : undefined;
   }
 
   /**
-   * Confirmação do plugin: `sent` → `delivered` (ok) ou `failed` (com o motivo). Só vale da sessão que buscou a
-   * mensagem; ids desconhecidos ou em outra situação são ignorados. Uma confirmação atrasada (a mensagem já tinha
-   * falhado por falta dela) ainda corrige a situação: o plugin é quem sabe se o texto entrou.
+   * Plugin confirmation: `sent` → `delivered` (ok) or `failed` (with the reason). Only valid from the session that fetched the
+   * message; unknown ids or ones in another status are ignored. A late confirmation (the message had already
+   * failed for lack of it) still fixes the status: the plugin is the one who knows whether the text went in.
    */
   ack(raw: unknown): void {
-    const r = rec(raw);
-    const session = shortStr(r?.session, ID_MAX);
-    if (!r || !session || !Array.isArray(r.results)) throw new InvalidRequest('esperado {session, results: [{id, ok, error?}]}');
+    const body = rec(raw);
+    const session = shortStr(body?.session, ID_MAX);
+    if (!body || !session || !Array.isArray(body.results)) throw new InvalidRequest('esperado {session, results: [{id, ok, error?}]}');
     const now = this.now();
-    for (const x of ackResults(r)) {
-      const e = this.messages.get(x.id);
-      if (!e || e.demo || e.codex || e.session !== session) continue;
-      if (e.msg.status !== 'sent' && !(e.msg.status === 'failed' && e.late)) continue;
-      if (x.ok) this.finish(e, 'delivered', now);
-      else this.fail(e, now, x.error ?? ERR_REFUSED);
+    for (const x of ackResults(body)) {
+      const entry = this.messages.get(x.id);
+      if (!entry || entry.demo || entry.codex || entry.session !== session) continue;
+      if (entry.msg.status !== 'sent' && !(entry.msg.status === 'failed' && entry.late)) continue;
+      if (x.ok) this.finish(entry, 'delivered', now);
+      else this.fail(entry, now, x.error ?? ERR_REFUSED);
     }
   }
 
   /**
-   * Rodada do auxiliar do Codex no host: marca a presença dele e entrega as próximas mensagens aos agentes do Codex
-   * (marcando-as `sent`), na ordem de cada agente (nenhuma de um agente que ainda tem outra em entrega). No modo Node
-   * quem entrega é o servidor: nada sai por aqui (sem entrega dobrada).
+   * Round of the Codex helper on the host: marks its presence and delivers the next messages to Codex agents
+   * (marking them `sent`), in each agent's order (none for an agent that still has another being delivered). In Node mode
+   * the server delivers: nothing goes out through here (no double delivery).
    */
   codexPoll(raw: unknown): CodexBridgeMessage[] {
     if (!rec(raw)) throw new InvalidRequest(tr('esperado um objeto JSON ({})'));
-    const c = this.opts.codex;
-    if (!c) return [];
+    const codex = this.opts.codex;
+    if (!codex) return [];
     const now = this.now();
     const was = this.codexAvailable();
     this.bridgeAt = now;
     if (!was) this.opts.office.markDirty();
-    if (c.run) return [];
+    if (codex.run) return [];
 
     const busy = new Set<string>();
-    for (const e of this.messages.values()) if (e.codex && e.msg.status === 'sent') busy.add(e.msg.agentId);
+    for (const entry of this.messages.values()) if (entry.codex && entry.msg.status === 'sent') busy.add(entry.msg.agentId);
     const out: CodexBridgeMessage[] = [];
-    for (const e of this.messages.values()) {
+    for (const entry of this.messages.values()) {
       if (out.length >= INBOX_BATCH) break;
-      if (!e.codex || e.preparing || e.msg.status !== 'queued' || busy.has(e.msg.agentId)) continue;
-      busy.add(e.msg.agentId);
-      const target = this.codexTarget(e, now);
+      if (!entry.codex || entry.preparing || entry.msg.status !== 'queued' || busy.has(entry.msg.agentId)) continue;
+      busy.add(entry.msg.agentId);
+      const target = this.codexTarget(entry, now);
       if (!target) continue;
-      this.setStatus(e, 'sent', now);
-      e.sentAt = now;
-      e.via = 'bridge';
-      out.push({ id: e.msg.id, account: target.account, codexHome: target.codexHome, thread: target.thread, text: e.text });
+      this.setStatus(entry, 'sent', now);
+      entry.sentAt = now;
+      entry.via = 'bridge';
+      out.push({ id: entry.msg.id, account: target.account, codexHome: target.codexHome, thread: target.thread, text: entry.text });
     }
     return out;
   }
 
   /**
-   * Confirmação do auxiliar do Codex: `sent` → `delivered` (o `codex queue` aceitou) ou `failed` (com o motivo). Só
-   * vale para as mensagens que ele buscou; a atrasada ainda corrige a situação, como no plugin. Corpo inválido: lança.
+   * Confirmation from the Codex helper: `sent` → `delivered` (`codex queue` accepted) or `failed` (with the reason). Only
+   * valid for the messages it fetched; a late one still fixes the status, as with the plugin. Invalid body: throws.
    */
   codexAck(raw: unknown): void {
-    const r = rec(raw);
-    if (!r || !Array.isArray(r.results)) throw new InvalidRequest('esperado {results: [{id, ok, error?}]}');
+    const body = rec(raw);
+    if (!body || !Array.isArray(body.results)) throw new InvalidRequest('esperado {results: [{id, ok, error?}]}');
     const now = this.now();
     this.bridgeAt = now;
-    for (const x of ackResults(r)) {
-      const e = this.messages.get(x.id);
-      if (!e || !e.codex || e.via !== 'bridge') continue;
-      if (e.msg.status !== 'sent' && !(e.msg.status === 'failed' && e.late)) continue;
-      if (x.ok) this.finish(e, 'delivered', now);
-      else this.fail(e, now, x.error ?? ERR_CODEX_REFUSED);
+    for (const x of ackResults(body)) {
+      const entry = this.messages.get(x.id);
+      if (!entry || !entry.codex || entry.via !== 'bridge') continue;
+      if (entry.msg.status !== 'sent' && !(entry.msg.status === 'failed' && entry.late)) continue;
+      if (x.ok) this.finish(entry, 'delivered', now);
+      else this.fail(entry, now, x.error ?? ERR_CODEX_REFUSED);
     }
   }
 
-  /** Relógio: prazos, agente que saiu, entrega fictícia do demo, presença que venceu e limpeza das resolvidas. */
+  /** Clock: deadlines, agent that left, demo simulated delivery, expired presence and cleanup of resolved ones. */
   tick(): void {
     const now = this.now();
-    for (const [id, e] of this.messages) {
-      if (isFinal(e)) {
-        if (now - e.msg.updatedAt >= this.keepMs) this.messages.delete(id);
+    for (const [id, entry] of this.messages) {
+      if (isFinal(entry)) {
+        if (now - entry.msg.updatedAt >= this.keepMs) this.messages.delete(id);
         continue;
       }
-      if (e.demo) {
-        if (!present(this.opts.demoAgent?.(e.msg.agentId))) this.fail(e, now, ERR_GONE);
-        else if (now - e.msg.createdAt >= this.demoDeliveryMs) {
-          if (this.opts.demoDeliver?.(e.msg.agentId, e.text)) this.finish(e, 'delivered', now);
-          else this.fail(e, now, ERR_GONE);
+      if (entry.demo) {
+        if (!present(this.opts.demoAgent?.(entry.msg.agentId))) this.fail(entry, now, ERR_GONE);
+        else if (now - entry.msg.createdAt >= this.demoDeliveryMs) {
+          if (this.opts.demoDeliver?.(entry.msg.agentId, entry.text)) this.finish(entry, 'delivered', now);
+          else this.fail(entry, now, ERR_GONE);
         }
         continue;
       }
-      const a = this.opts.office.get(e.msg.agentId);
-      if (!present(a)) this.fail(e, now, ERR_GONE);
-      else if (e.msg.status === 'queued' && a.sessionId !== e.target) this.fail(e, now, ERR_SESSION_CHANGED);
-      else if (e.msg.status === 'queued' && now - e.msg.createdAt >= this.queuedTimeoutMs) {
-        this.fail(e, now, !e.codex ? ERR_NOT_FETCHED : this.opts.codex?.run ? ERR_CODEX_SLOW : ERR_CODEX_NOT_FETCHED);
-      } else if (e.msg.status === 'sent' && now - (e.sentAt ?? now) >= this.sentTimeoutMs) {
-        this.fail(e, now, e.codex ? ERR_CODEX_NOT_CONFIRMED : ERR_NOT_CONFIRMED);
-        e.late = true;
+      const agent = this.opts.office.get(entry.msg.agentId);
+      if (!present(agent)) this.fail(entry, now, ERR_GONE);
+      else if (entry.msg.status === 'queued' && agent.sessionId !== entry.target) this.fail(entry, now, ERR_SESSION_CHANGED);
+      else if (entry.msg.status === 'queued' && now - entry.msg.createdAt >= this.queuedTimeoutMs) {
+        this.fail(entry, now, !entry.codex ? ERR_NOT_FETCHED : this.opts.codex?.run ? ERR_CODEX_SLOW : ERR_CODEX_NOT_FETCHED);
+      } else if (entry.msg.status === 'sent' && now - (entry.sentAt ?? now) >= this.sentTimeoutMs) {
+        this.fail(entry, now, entry.codex ? ERR_CODEX_NOT_CONFIRMED : ERR_NOT_CONFIRMED);
+        entry.late = true;
       }
     }
-    // Presença que venceu (ou de quem saiu): o snapshot volta a dizer que não dá para mandar mensagem.
-    for (const [agentId, at] of this.seen) {
-      if (now - at < this.presenceMs && present(this.opts.office.get(agentId))) continue;
+    // Expired presence (or of one that left): the snapshot goes back to saying messages cannot be sent.
+    for (const [agentId, seenAt] of this.seen) {
+      if (now - seenAt < this.presenceMs && present(this.opts.office.get(agentId))) continue;
       this.seen.delete(agentId);
       this.commands.delete(agentId);
       this.opts.office.markDirty();
     }
     if (this.bridgeAt !== undefined && now - this.bridgeAt >= this.presenceMs) {
       this.bridgeAt = undefined;
-      // Sem o binário no modo Node, os agentes do Codex deixam de receber.
+      // Without the binary in Node mode, Codex agents stop receiving.
       if (!this.opts.codex?.run) this.opts.office.markDirty();
     }
     this.pumpCodex();
   }
 
-  // ---------------------------------------------------------------- internos
+  // ---------------------------------------------------------------- internals
 
-  /** O agente principal do Claude Code desta sessão (o plugin é do Claude Code: o Codex e o OpenCode não recebem por aqui). */
+  /** The main Claude Code agent of this session (the plugin is Claude Code's: Codex and OpenCode do not receive through here). */
   private sessionAgent(session: string, account: string | undefined): AgentInfo | undefined {
     return this.opts.office
       .list()
-      .find((a) => a.kind === 'main' && (a.provider ?? 'claude') === 'claude' && a.sessionId === session && (!account || a.account === account) && present(a));
+      .find(
+        (agent) =>
+          agent.kind === 'main' &&
+          (agent.provider ?? 'claude') === 'claude' &&
+          agent.sessionId === session &&
+          (!account || agent.account === account) &&
+          present(agent),
+      );
   }
 
   /**
-   * Grava os anexos da mensagem no computador da sessão e põe os caminhos no fim do texto; até lá ela fica na fila
-   * sem sair. Não gravou: a mensagem falha, com o motivo. A do demo não tem sessão: os anexos são descartados.
+   * Writes the message's attachments on the session's computer and puts the paths at the end of the text; until then it stays in the queue
+   * not going out. If it could not write: the message fails, with the reason. The demo one has no session: attachments are discarded.
    */
-  private attach(e: Entry, files: readonly Attachment[]): void {
+  private attach(entry: Entry, files: readonly Attachment[]): void {
     const delivery = this.opts.attachments;
-    const bytes = files.reduce((n, f) => n + f.data.length, 0);
-    if (!delivery || e.demo) return void delivery?.store.release(bytes);
-    e.preparing = true;
+    const bytes = files.reduce((total, file) => total + file.data.length, 0);
+    if (!delivery || entry.demo) return void delivery?.store.release(bytes);
+    entry.preparing = true;
     delivery
-      .write(e.msg.id, files)
+      .write(entry.msg.id, files)
       .catch((err: unknown) => ({ error: errMsg(err) }))
-      .then((r) => {
+      .then((result) => {
         delivery.store.release(bytes);
-        delete e.preparing;
-        // Enquanto gravava, a mensagem pode ter falhado (o agente saiu, o prazo da fila passou).
-        if (isFinal(e)) return;
-        if ('error' in r) return this.fail(e, this.now(), tr('não deu para gravar os anexos: {0}', [truncate(r.error, ERROR_MAX)]));
-        e.text = messageWithAttachments(e.text, r);
-        if (e.codex) this.pumpCodex();
+        delete entry.preparing;
+        // While writing, the message may have failed (the agent left, the queue deadline passed).
+        if (isFinal(entry)) return;
+        if ('error' in result)
+          return this.fail(entry, this.now(), tr('não deu para gravar os anexos: {0}', [truncate(result.error, ERROR_MAX)]));
+        entry.text = messageWithAttachments(entry.text, result);
+        if (entry.codex) this.pumpCodex();
       });
   }
 
-  /** De onde vem o comando de barra de `text` na sessão do agente; sem a lista dela (ou sem o comando nela), undefined. */
+  /** Where the slash command of `text` comes from in the agent's session; without its list (or without the command in it), undefined. */
   private commandSource(agentId: string, text: string): SessionCommand['source'] | undefined {
     const name = slashCommandOf(text)?.command;
-    return name ? this.commandsOf(agentId).find((c) => c.name === name)?.source : undefined;
+    return name ? this.commandsOf(agentId).find((command) => command.name === name)?.source : undefined;
   }
 
   private bridgeRecent(): boolean {
     return this.bridgeAt !== undefined && this.now() - this.bridgeAt < this.presenceMs;
   }
 
-  /** Thread e pasta da conta de uma mensagem ao Codex; sem elas, a mensagem falha (e devolve undefined). */
-  private codexTarget(e: Entry, now: number): { account: string; codexHome: string; thread: string } | undefined {
-    const a = this.opts.office.get(e.msg.agentId);
-    if (!present(a)) return void this.fail(e, now, ERR_GONE);
-    if (a.sessionId !== e.target) return void this.fail(e, now, ERR_SESSION_CHANGED);
-    const codexHome = this.opts.codex?.homeOf(a.account);
-    if (!codexHome) return void this.fail(e, now, ERR_CODEX_HOME);
-    return { account: a.account, codexHome, thread: a.sessionId };
+  /** Thread and account folder of a message to Codex; without them, the message fails (and returns undefined). */
+  private codexTarget(entry: Entry, now: number): { account: string; codexHome: string; thread: string } | undefined {
+    const agent = this.opts.office.get(entry.msg.agentId);
+    if (!present(agent)) return void this.fail(entry, now, ERR_GONE);
+    if (agent.sessionId !== entry.target) return void this.fail(entry, now, ERR_SESSION_CHANGED);
+    const codexHome = this.opts.codex?.homeOf(agent.account);
+    if (!codexHome) return void this.fail(entry, now, ERR_CODEX_HOME);
+    return { account: agent.account, codexHome, thread: agent.sessionId };
   }
 
   /**
-   * Modo Node: roda `codex queue` para a próxima mensagem de cada agente do Codex (uma por vez por agente, na ordem;
-   * a seguinte sai quando a anterior termina).
+   * Node mode: runs `codex queue` for the next message of each Codex agent (one at a time per agent, in order;
+   * the next goes out when the previous finishes).
    */
   private pumpCodex(): void {
     const run = this.opts.codex?.run;
     if (!run) return;
     const busy = new Set<string>();
-    for (const e of this.messages.values()) if (e.codex && e.msg.status === 'sent') busy.add(e.msg.agentId);
+    for (const entry of this.messages.values()) if (entry.codex && entry.msg.status === 'sent') busy.add(entry.msg.agentId);
     const now = this.now();
-    for (const e of this.messages.values()) {
-      if (!e.codex || e.preparing || e.msg.status !== 'queued' || busy.has(e.msg.agentId)) continue;
-      busy.add(e.msg.agentId);
-      const target = this.codexTarget(e, now);
+    for (const entry of this.messages.values()) {
+      if (!entry.codex || entry.preparing || entry.msg.status !== 'queued' || busy.has(entry.msg.agentId)) continue;
+      busy.add(entry.msg.agentId);
+      const target = this.codexTarget(entry, now);
       if (!target) continue;
-      this.setStatus(e, 'sent', now);
-      e.sentAt = now;
-      e.via = 'node';
-      run({ codexHome: target.codexHome, thread: target.thread, text: e.text }).then(
-        (r) => this.codexDone(e, r),
-        (err: unknown) => this.codexDone(e, { ok: false, error: errMsg(err) }),
+      this.setStatus(entry, 'sent', now);
+      entry.sentAt = now;
+      entry.via = 'node';
+      run({ codexHome: target.codexHome, thread: target.thread, text: entry.text }).then(
+        (result) => this.codexDone(entry, result),
+        (err: unknown) => this.codexDone(entry, { ok: false, error: errMsg(err) }),
       );
     }
   }
 
-  /** Fim de um `codex queue` rodado daqui. */
-  private codexDone(e: Entry, r: CodexQueueResult): void {
-    if (this.messages.get(e.msg.id) !== e) return;
-    if (e.msg.status !== 'sent' && !(e.msg.status === 'failed' && e.late)) return;
+  /** End of a `codex queue` run from here. */
+  private codexDone(entry: Entry, result: CodexQueueResult): void {
+    if (this.messages.get(entry.msg.id) !== entry) return;
+    if (entry.msg.status !== 'sent' && !(entry.msg.status === 'failed' && entry.late)) return;
     const now = this.now();
-    if (r.ok) this.finish(e, 'delivered', now);
-    else this.fail(e, now, truncate(r.error, ERROR_MAX) || ERR_CODEX_REFUSED);
+    if (result.ok) this.finish(entry, 'delivered', now);
+    else this.fail(entry, now, truncate(result.error, ERROR_MAX) || ERR_CODEX_REFUSED);
     this.pumpCodex();
   }
 
-  private setStatus(e: Entry, status: OutboxMessage['status'], now: number): void {
-    e.msg.status = status;
-    e.msg.updatedAt = now;
+  private setStatus(entry: Entry, status: OutboxMessage['status'], now: number): void {
+    entry.msg.status = status;
+    entry.msg.updatedAt = now;
   }
 
-  /** Resolve a mensagem: o texto não é mais necessário. */
-  private finish(e: Entry, status: 'delivered' | 'failed', now: number): void {
-    this.setStatus(e, status, now);
-    delete e.late;
+  /** Resolves the message: the text is no longer needed. */
+  private finish(entry: Entry, status: 'delivered' | 'failed', now: number): void {
+    this.setStatus(entry, status, now);
+    delete entry.late;
     if (status === 'delivered') {
-      delete e.msg.error;
-      // A do demo vai para o agente fictício (Office.deliverDemoMessage).
-      if (!e.demo) this.opts.office.addActivity(e.msg.agentId, { id: `${e.msg.agentId}#msg:${e.msg.id}`, at: now, ...e.activity }, false);
+      delete entry.msg.error;
+      // The demo one goes to the fictional agent (Office.deliverDemoMessage).
+      if (!entry.demo)
+        this.opts.office.addActivity(
+          entry.msg.agentId,
+          { id: `${entry.msg.agentId}#msg:${entry.msg.id}`, at: now, ...entry.activity },
+          false,
+        );
     }
-    e.text = '';
+    entry.text = '';
   }
 
-  private fail(e: Entry, now: number, error: string): void {
-    e.msg.error = error;
-    this.finish(e, 'failed', now);
+  private fail(entry: Entry, now: number, error: string): void {
+    entry.msg.error = error;
+    this.finish(entry, 'failed', now);
   }
 }

@@ -1,14 +1,15 @@
-// Arquivos das entregas: o que pode ser mostrado no escritório. Só arquivos que o próprio agente entregou (o servidor
-// só pede caminhos que estão numa entrega) e, mesmo assim, só tipos de ver (imagem, PDF, vídeo, página, texto) e nunca
-// algo com cara de segredo (.ssh, .env, chaves, credenciais...). Quem lê é o servidor (modo Node, ou pasta montada no
-// Docker) ou o auxiliar do host (scripts/codex-bridge.ts), que confere tudo de novo antes de ler.
-// Node puro e sem dependências: também é importado pelo auxiliar do host (via tsx).
+// Files of the deliveries: what can be shown in the office. Only files that the agent itself delivered (the server only asks
+// for paths that are in a delivery) and, even so, only viewable types (image, PDF, video, page, text) and never something
+// that looks like a secret (.ssh, .env, keys, credentials...). Whoever reads is the server (Node mode, or a folder mounted in
+// Docker) or the host helper (scripts/codex-bridge.ts), which checks everything again before reading.
+// Plain Node with no dependencies: it is also imported by the host helper (via tsx).
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import type { DeliveryAttachmentKind } from '../../shared/types.type';
 import { tr } from '../../shared/i18n.module';
 
+/** Largest file the office will show (bigger ones are refused). */
 export const DELIVERY_FILE_MAX_BYTES = 25 * 1024 * 1024;
 
 const TYPES: Readonly<Record<string, { kind: DeliveryAttachmentKind; type: string }>> = {
@@ -34,22 +35,25 @@ const TYPES: Readonly<Record<string, { kind: DeliveryAttachmentKind; type: strin
   zip: { kind: 'file', type: 'application/zip' },
 };
 
-/** Pastas e nomes que nunca saem, mesmo que um agente os "entregue" (texto injetado num transcript, por exemplo). */
-const SECRET_DIRS = /(^|[\\/])(\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|\.password-store|\.config[\\/]gh|\.config[\\/]gcloud|Keychains|\.crew[\\/]remote-tls)([\\/]|$)/i;
-const SECRET_NAMES = /(^|[\\/])(\.env[^\\/]*|id_[a-z0-9]+|[^\\/]*\.(pem|key|p12|pfx|keystore|jks|kdbx)|[^\\/]*(secret|credential|password|senha|token)[^\\/]*)$/i;
+/** Folders and names that never come out, even if an agent "delivers" them (text injected into a transcript, for example). */
+const SECRET_DIRS =
+  /(^|[\\/])(\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|\.password-store|\.config[\\/]gh|\.config[\\/]gcloud|Keychains|\.crew[\\/]remote-tls)([\\/]|$)/i;
+const SECRET_NAMES =
+  /(^|[\\/])(\.env[^\\/]*|id_[a-z0-9]+|[^\\/]*\.(pem|key|p12|pfx|keystore|jks|kdbx)|[^\\/]*(secret|credential|password|senha|token)[^\\/]*)$/i;
 
+/** The lowercase extension of a file path, without the dot (empty if there is none). */
 export function extensionOf(path: string): string {
   const base = path.split(/[\\/]/).pop() ?? '';
   const dot = base.lastIndexOf('.');
   return dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
 }
 
-/** Tipo de visualização e Content-Type, ou undefined se a extensão não é de ver. */
+/** Viewing type and Content-Type, or undefined if the extension is not viewable. */
 export function fileType(path: string): { kind: DeliveryAttachmentKind; type: string } | undefined {
   return TYPES[extensionOf(path)];
 }
 
-/** Motivo para NÃO mostrar o caminho (só olhando o texto), ou undefined. */
+/** Reason for NOT showing the path (judging only by the text), or undefined. */
 export function pathProblem(path: string): string | undefined {
   if (!path || path.includes('\0') || !isAbsolute(path) || /(^|[\\/])\.\.([\\/]|$)/.test(path)) return tr('caminho inválido');
   if (!fileType(path)) return tr('tipo de arquivo que não se mostra aqui');
@@ -57,29 +61,32 @@ export function pathProblem(path: string): string | undefined {
   return undefined;
 }
 
-/** Confere no disco (links resolvidos, tamanho, arquivo comum). Devolve o caminho real ou o motivo. */
+/** Checks on disk (links resolved, size, regular file). Returns the real path or the reason. */
 export function checkFile(
   path: string,
-  fs: { realpath(p: string): string; stat(p: string): { isFile(): boolean; size: number } } = { realpath: realpathSync, stat: statSync },
+  disk: { realpath(filePath: string): string; stat(filePath: string): { isFile(): boolean; size: number } } = {
+    realpath: realpathSync,
+    stat: statSync,
+  },
 ): { path: string; size: number } | { error: string } {
   const bad = pathProblem(path);
   if (bad) return { error: bad };
   let real: string;
-  let st: { isFile(): boolean; size: number };
+  let stats: { isFile(): boolean; size: number };
   try {
-    real = fs.realpath(path);
-    st = fs.stat(real);
+    real = disk.realpath(path);
+    stats = disk.stat(real);
   } catch {
     return { error: tr('arquivo não encontrado') };
   }
   const realBad = pathProblem(real);
   if (realBad) return { error: realBad };
-  if (!st.isFile()) return { error: tr('não é um arquivo') };
-  if (st.size > DELIVERY_FILE_MAX_BYTES) return { error: tr('arquivo grande demais para ver aqui') };
-  return { path: real, size: st.size };
+  if (!stats.isFile()) return { error: tr('não é um arquivo') };
+  if (stats.size > DELIVERY_FILE_MAX_BYTES) return { error: tr('arquivo grande demais para ver aqui') };
+  return { path: real, size: stats.size };
 }
 
-/** Pastas temporárias onde os agentes guardam rascunhos e prints (a do sistema e as de sempre no macOS e no Linux). */
+/** Temporary folders where the agents keep drafts and screenshots (the system one and the usual ones on macOS and Linux). */
 export function tempRoots(): string[] {
   const out = new Set<string>(['/tmp', '/private/tmp', '/var/folders', '/private/var/folders']);
   try {
@@ -91,24 +98,24 @@ export function tempRoots(): string[] {
 }
 
 /**
- * O arquivo (caminho real) está numa pasta que o auxiliar do host pode ler: uma pasta de projeto que alguma conta do
- * Claude Code conhece (ela, ou uma acima dela, tem <conta>/projects/<pasta codificada>) ou uma das `roots` (pastas
- * temporárias, anexos do Crew). Assim um pedido vindo do container não alcança o resto do computador.
+ * The file (real path) is in a folder the host helper can read: a project folder that some Claude Code account knows (it, or
+ * one above it, has <account>/projects/<encoded folder>) or one of the `roots` (temporary folders, Crew attachments). Thus a
+ * request coming from the container does not reach the rest of the computer.
  */
 export function insideKnownFolder(
   path: string,
-  opts: { accountDirs: readonly string[]; roots: readonly string[]; exists?: (p: string) => boolean },
+  opts: { accountDirs: readonly string[]; roots: readonly string[]; exists?: (filePath: string) => boolean },
 ): boolean {
-  // No Windows o sistema de arquivos não diferencia maiúsculas: C:\Temp e c:\temp são a mesma pasta.
-  const fold = (s: string): string => (process.platform === 'win32' ? s.toLowerCase() : s);
+  // On Windows the file system does not distinguish uppercase from lowercase: C:\Temp and c:\temp are the same folder.
+  const fold = (text: string): string => (process.platform === 'win32' ? text.toLowerCase() : text);
   const target = fold(path);
-  const inRoot = (r: string): boolean => {
-    const root = fold(r.replace(/[\\/]+$/, ''));
+  const inRoot = (folder: string): boolean => {
+    const root = fold(folder.replace(/[\\/]+$/, ''));
     return target.startsWith(`${root}/`) || target.startsWith(`${root}\\`);
   };
-  if (opts.roots.some((r) => r && inRoot(r))) return true;
+  if (opts.roots.some((folder) => folder && inRoot(folder))) return true;
   const exists = opts.exists ?? existsSync;
-  // Mesma codificação de sources/watcher.ts (encodeCwd): todo caractere não alfanumérico vira "-".
+  // Same encoding as sources/watcher.ts (encodeCwd): every non-alphanumeric character becomes "-".
   for (let dir = dirname(path); dir.split(/[\\/]/).filter(Boolean).length >= 2; dir = dirname(dir)) {
     const encoded = dir.replace(/[^a-zA-Z0-9]/g, '-');
     if (opts.accountDirs.some((acc) => exists(join(acc, 'projects', encoded)))) return true;

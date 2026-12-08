@@ -1,72 +1,80 @@
-// Crew rodando no WSL e observando também o Claude Code do Windows da mesma máquina: as sessões dele ficam em
-// /mnt/<unidade>/Users/<perfil>/.claude*, com caminhos (`C:\...`) e PIDs do Windows. Aqui fica a tradução entre os
-// dois lados: reconhecer o WSL, converter caminhos e saber quais PIDs do Windows estão vivos (pelo tasklist.exe,
-// já que um PID do Windows não existe no Linux). Node puro e sem dependências.
+// Crew running in WSL and also watching the Claude Code of Windows on the same machine: its sessions live in
+// /mnt/<drive>/Users/<profile>/.claude*, with paths (`C:\...`) and Windows PIDs. This is the translation between the
+// two sides: recognizing WSL, converting paths and knowing which Windows PIDs are alive (through tasklist.exe, since a
+// Windows PID does not exist in Linux). Plain Node, no dependencies.
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Onde o WSL monta as unidades do Windows (padrão do automount; ver /etc/wsl.conf). */
+/** Where WSL mounts the Windows drives (automount default; see /etc/wsl.conf). */
 export const WSL_MOUNTS = '/mnt';
 
+/** True when Crew runs inside WSL (WSL_DISTRO_NAME is set). */
 export function isWsl(env: NodeJS.ProcessEnv = process.env): boolean {
   return !!env.WSL_DISTRO_NAME?.trim();
 }
 
-/** `pidDomain` do registro de uma sessão cujo processo roda no Windows (ex.: "win32:arthur"). */
+/** `pidDomain` of the record of a session whose process runs on Windows (e.g. "win32:arthur"). */
 export function isWindowsPidDomain(pidDomain: string | undefined): boolean {
   return !!pidDomain?.startsWith('win32');
 }
 
-/** `C:\Users\x` -> `/mnt/c/Users/x`. Sem letra de unidade (UNC, POSIX), devolve como veio. */
+/** `C:\Users\x` -> `/mnt/c/Users/x`. Without a drive letter (UNC, POSIX), returns it as it came. */
 export function windowsPathToWsl(path: string, mounts: string = WSL_MOUNTS): string {
-  const m = /^([A-Za-z]):(?:[\\/]+(.*))?$/.exec(path);
-  if (!m) return path;
-  const rest = (m[2] ?? '').replace(/[\\/]+/g, '/').replace(/\/$/, '');
-  return rest ? `${mounts}/${m[1].toLowerCase()}/${rest}` : `${mounts}/${m[1].toLowerCase()}`;
+  const match = /^([A-Za-z]):(?:[\\/]+(.*))?$/.exec(path);
+  if (!match) return path;
+  const rest = (match[2] ?? '').replace(/[\\/]+/g, '/').replace(/\/$/, '');
+  return rest ? `${mounts}/${match[1].toLowerCase()}/${rest}` : `${mounts}/${match[1].toLowerCase()}`;
 }
 
-/** PIDs de `tasklist /FO CSV /NH` (uma linha por processo: "nome","pid",...). */
+/** PIDs from `tasklist /FO CSV /NH` (one line per process: "name","pid",...). */
 export function parseTasklistPids(csv: string): Set<number> {
   const pids = new Set<number>();
-  for (const m of csv.matchAll(/^"[^"]*","(\d+)"/gm)) pids.add(Number(m[1]));
+  for (const match of csv.matchAll(/^"[^"]*","(\d+)"/gm)) pids.add(Number(match[1]));
   return pids;
 }
 
 const TASKLIST_ARGS = ['/FO', 'CSV', '/NH'];
 const TASKLIST_TIMEOUT_MS = 5_000;
 
-/** O tasklist.exe pelo caminho montado (um serviço pode não ter o PATH do Windows); senão, pelo PATH. */
+/** tasklist.exe by its mounted path (a service may not have the Windows PATH); otherwise, by the PATH. */
 function tasklistBin(mounts: string = WSL_MOUNTS): string {
   const abs = join(mounts, 'c', 'Windows', 'System32', 'tasklist.exe');
   return existsSync(abs) ? abs : 'tasklist.exe';
 }
 
 function runTasklistSync(): string {
-  return execFileSync(tasklistBin(), TASKLIST_ARGS, { encoding: 'utf8', timeout: TASKLIST_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'ignore'] });
+  return execFileSync(tasklistBin(), TASKLIST_ARGS, {
+    encoding: 'utf8',
+    timeout: TASKLIST_TIMEOUT_MS,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
 }
 
 function runTasklist(): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(tasklistBin(), TASKLIST_ARGS, { encoding: 'utf8', timeout: TASKLIST_TIMEOUT_MS }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
+    execFile(tasklistBin(), TASKLIST_ARGS, { encoding: 'utf8', timeout: TASKLIST_TIMEOUT_MS }, (err, stdout) =>
+      err ? reject(err) : resolve(stdout),
+    );
   });
 }
 
+/** Injection points for WindowsPids: the tasklist readers, the clock and the cache age. */
 export interface WindowsPidsOptions {
-  /** Saída do tasklist, bloqueante: só na primeira consulta (o boot precisa da resposta na hora). */
+  /** tasklist output, blocking: only on the first query (the boot needs the answer right away). */
   listSync?: () => string;
-  /** Saída do tasklist, em segundo plano: as renovações. */
+  /** tasklist output, in the background: the refreshes. */
   list?: () => Promise<string>;
   now?: () => number;
-  /** Idade a partir da qual a lista é renovada (padrão 3 s). */
+  /** Age from which the list is refreshed (default 3 s). */
   ttlMs?: number;
 }
 
 /**
- * Quais PIDs do Windows estão vivos, com cache: a primeira consulta lê a lista na hora; as seguintes respondem pelo
- * cache e o renovam em segundo plano quando envelhece (o polling de 1 s nunca espera o tasklist). Sem uma lista
- * confiável (interop desligado, saída inesperada), todo PID conta como vivo: vale o arquivo de sessão, que o
- * Claude Code apaga ao sair.
+ * Which Windows PIDs are alive, with a cache: the first query reads the list right away; the following ones answer from the
+ * cache and refresh it in the background when it ages (the 1 s polling never waits for tasklist). Without a reliable list
+ * (interop off, unexpected output), every PID counts as alive: the session file is what counts, and Claude Code deletes it
+ * on exit.
  */
 export class WindowsPids {
   private pids: Set<number> | undefined;
@@ -97,7 +105,7 @@ export class WindowsPids {
     return this.pids ? this.pids.has(pid) : true;
   }
 
-  /** Espera a renovação em andamento (testes). */
+  /** Waits for the refresh in progress (tests). */
   async idle(): Promise<void> {
     await this.refreshing;
   }
@@ -116,7 +124,7 @@ export class WindowsPids {
 
   private store(csv: string | undefined): void {
     const pids = csv === undefined ? undefined : parseTasklistPids(csv);
-    // Lista vazia não é o Windows sem processos: é uma saída que não entendemos.
+    // An empty list is not Windows with no processes: it is an output we do not understand.
     this.pids = pids?.size ? pids : undefined;
     this.fetchedAt = this.now();
   }
@@ -124,7 +132,7 @@ export class WindowsPids {
 
 let shared: WindowsPids | undefined;
 
-/** Um PID do Windows está vivo? (instância única do processo: um tasklist serve todas as contas). */
+/** Is a Windows PID alive? (single process instance: one tasklist serves all accounts). */
 export function windowsPidAlive(pid: number): boolean {
   shared ??= new WindowsPids();
   return shared.isAlive(pid);

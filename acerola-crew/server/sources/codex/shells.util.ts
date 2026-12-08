@@ -1,47 +1,49 @@
-// Comandos em segundo plano do Codex, lidos das linhas cruas do rollout (status 'shell'). O C7 não tem sinal de shell,
-// então este detector anda ao lado dele, linha a linha, e só diz quando um processo começa a rodar sozinho e quando
-// ele termina; quem guarda os processos vivos é o ShellTracker da fonte (o mesmo do Claude).
+// Background commands of Codex, read from the raw rollout lines (status 'shell'). The C7 has no shell signal, so this
+// detector runs alongside it, line by line, and only says when a process starts running on its own and when it ends;
+// the source's ShellTracker (the same one Claude uses) keeps the live processes.
 //
-// Unified exec: o exec_command cuja saída diz "Process running with session ID N" (no cabeçalho, antes de
-// "\nOutput:\n") deixou o processo N rodando depois de devolver a vez ao modelo; o write_stdin na sessão N cuja saída
-// diz "Process exited with code X" e o item_completed CommandExecution com `process_id: "N"` dizem que ele acabou.
-// Code mode: o exec (custom tool com JS) cuja saída diz "Script running with cell ID N" deixou a célula N rodando; o
-// wait {cell_id: N} cuja saída já não diz "Script running" diz como ela acabou ("Script failed", "Script terminated"
-// ou o resto). Um exec_command que termina na própria saída rodou em primeiro plano: não é shell.
+// Unified exec: the exec_command whose output says "Process running with session ID N" (in the header, before
+// "\nOutput:\n") left process N running after giving the turn back to the model; the write_stdin on session N whose
+// output says "Process exited with code X" and the item_completed CommandExecution with `process_id: "N"` say it has
+// ended. Code mode: the exec (custom tool with JS) whose output says "Script running with cell ID N" left cell N
+// running; the wait {cell_id: N} whose output no longer says "Script running" says how it ended ("Script failed",
+// "Script terminated" or the rest). An exec_command that ends in its own output ran in the foreground: it is not a shell.
 //
-// O processo é identificado pelo call_id do início (único), nunca pelo número da sessão ou da célula, que se repete
-// entre threads e pode voltar depois que o processo morre. Só sai o fim de um processo que este scan viu começar: quase
-// todo comando tem um CommandExecution com `process_id`, inclusive os de primeiro plano.
+// The process is identified by the call_id of its start (unique), never by the session or cell number, which repeats
+// across threads and can come back after the process dies. Only the end of a process this scan saw start comes out:
+// almost every command has a CommandExecution with `process_id`, including the foreground ones.
 //
-// As linhas herdadas de um fork (ordinal < subagent_history_start_ordinal) não contam: o processo é do pai.
+// Lines inherited from a fork (ordinal < subagent_history_start_ordinal) do not count: the process belongs to the parent.
 import { describeShellJob } from '../../../shared/activity.module';
 import { tr } from '../../../shared/i18n.module';
 import { commandText, contentText, maskedCut, parseArguments } from './rollout.util';
 
+/** How a background process ended: normal exit, failure, or killed. */
 export type CodexShellStatus = 'completed' | 'failed' | 'killed';
 
-/** `callId` = o call_id da chamada que deixou o processo rodando; `taskId` = "proc:N" (sessão) ou "cell:N" (célula). */
+/** `callId` = the call_id of the call that left the process running; `taskId` = "proc:N" (session) or "cell:N" (cell). */
 export type CodexShellEvent =
   | { type: 'start'; callId: string; taskId: string; label: string; command?: string }
   | { type: 'end'; callId: string; taskId: string; status: CodexShellStatus; summary?: string };
 
 interface ShellCall {
   name: 'exec_command' | 'write_stdin' | 'wait' | 'exec';
-  /** exec_command: o comando desembrulhado. */
+  /** exec_command: the unwrapped command. */
   command?: string;
-  /** write_stdin: a sessão; wait: a célula. */
+  /** write_stdin: the session; wait: the cell. */
   ref?: string;
 }
 
+/** Running state of the shell calls seen so far in a rollout. */
 export interface CodexShellScan {
-  /** Chamadas de shell ainda sem saída, por call_id (no máximo CALLS_MAX; a mais velha sai). */
+  /** Shell calls still without output, by call_id (at most CALLS_MAX; the oldest one leaves). */
   calls: Map<string, ShellCall>;
-  /** Processos que este scan viu começar e ainda não viu acabar: "proc:N"/"cell:N" → call_id do início. */
+  /** Processes this scan saw start and has not yet seen end: "proc:N"/"cell:N" → call_id of the start. */
   open: Map<string, string>;
 }
 
 const CALLS_MAX = 256;
-/** Só as linhas que podem interessar passam pelo JSON.parse. */
+/** Only the lines that may matter go through JSON.parse. */
 const PREFILTER = /"(?:function_call|custom_tool_call|function_call_output|custom_tool_call_output)"|"process_id"/;
 const PROC_RUNNING = /^Process running with session ID (\d+)/m;
 const PROC_EXITED = /^Process exited with code (-?\d+)/m;
@@ -49,29 +51,31 @@ const CELL_RUNNING = /^Script running with cell ID (\S+)/;
 
 type Rec = Record<string, unknown>;
 
-const rec = (v: unknown): Rec | undefined => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : undefined);
-const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
-const idOf = (v: unknown): string | undefined => (typeof v === 'number' && Number.isFinite(v) ? String(v) : str(v)?.trim() || undefined);
+const rec = (value: unknown): Rec | undefined => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : undefined);
+const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+const idOf = (value: unknown): string | undefined =>
+  typeof value === 'number' && Number.isFinite(value) ? String(value) : str(value)?.trim() || undefined;
 
+/** Creates an empty scan, with no calls and no open processes. */
 export function createShellScan(): CodexShellScan {
   return { calls: new Map(), open: new Map() };
 }
 
-/** Texto da saída de uma ferramenta: string, lista de blocos ({type: 'input_text', text}) ou objeto com content/output/body. */
+/** Text of a tool's output: a string, a list of blocks ({type: 'input_text', text}) or an object with content/output/body. */
 function outputText(raw: unknown): string {
   if (typeof raw === 'string') return raw;
   if (Array.isArray(raw)) return contentText(raw).text;
-  const o = rec(raw);
-  return o ? outputText(o.content ?? o.output ?? o.body ?? '') : '';
+  const obj = rec(raw);
+  return obj ? outputText(obj.content ?? obj.output ?? obj.body ?? '') : '';
 }
 
-/** O cabeçalho do unified exec (Chunk ID, Wall time, Process ...), sem a saída do processo. */
+/** The unified exec header (Chunk ID, Wall time, Process ...), without the process output. */
 function header(text: string): string {
   const cut = text.indexOf('\nOutput:\n');
   return (cut >= 0 ? text.slice(0, cut) : text).slice(0, 2_000);
 }
 
-/** Mapa com teto: a entrada nova (ou renovada) vai para o fim e a mais velha sai. */
+/** Capped map: the new (or renewed) entry goes to the end and the oldest one leaves. */
 function capped<T>(map: Map<string, T>, key: string, value: T): void {
   map.delete(key);
   map.set(key, value);
@@ -82,51 +86,51 @@ function remember(scan: CodexShellScan, callId: string, call: ShellCall): void {
   capped(scan.calls, callId, call);
 }
 
-/** Processo que começou a rodar sozinho. A mesma sessão de novo é outro processo (o anterior morreu sem aviso). */
+/** A process that started running on its own. The same session again is another process (the previous one died without notice). */
 function started(scan: CodexShellScan, callId: string, taskId: string, label: string, command?: string): CodexShellEvent[] {
   capped(scan.open, taskId, callId);
-  const ev: CodexShellEvent = { type: 'start', callId, taskId, label };
-  if (command) ev.command = command;
-  return [ev];
+  const event: CodexShellEvent = { type: 'start', callId, taskId, label };
+  if (command) event.command = command;
+  return [event];
 }
 
-/** Fim de um processo: só o de um que este scan viu começar. */
+/** End of a process: only one this scan saw start. */
 function ended(scan: CodexShellScan, taskId: string, status: CodexShellStatus, summary?: string): CodexShellEvent[] {
   const callId = scan.open.get(taskId);
   if (!callId) return [];
   scan.open.delete(taskId);
-  const ev: CodexShellEvent = { type: 'end', callId, taskId, status };
-  if (summary) ev.summary = summary;
-  return [ev];
+  const event: CodexShellEvent = { type: 'end', callId, taskId, status };
+  if (summary) event.summary = summary;
+  return [event];
 }
 
-function onCall(scan: CodexShellScan, p: Rec): void {
-  const callId = str(p.call_id);
-  const name = str(p.name);
+function onCall(scan: CodexShellScan, payload: Rec): void {
+  const callId = str(payload.call_id);
+  const name = str(payload.name);
   if (!callId || !name) return;
-  if (p.type === 'custom_tool_call') {
+  if (payload.type === 'custom_tool_call') {
     if (name === 'exec') remember(scan, callId, { name: 'exec' });
     return;
   }
   if (name !== 'exec_command' && name !== 'write_stdin' && name !== 'wait') return;
-  const args = parseArguments(p.arguments);
+  const args = parseArguments(payload.arguments);
   if (name === 'exec_command') {
-    // Mascarado ANTES do describeShellJob: o rótulo dele corta o padrão de busca em 24 caracteres antes de mascarar.
+    // Masked BEFORE describeShellJob: its label cuts the search pattern at 24 characters before masking.
     const command = maskedCut(commandText(args.cmd));
     remember(scan, callId, command ? { name, command } : { name });
     return;
   }
-  // write_stdin {session_id}; wait {cell_id} (o wait do multiagente v1, com `ids`, não é do code mode)
+  // write_stdin {session_id}; wait {cell_id} (the multi-agent v1 wait, with `ids`, is not from code mode)
   const ref = idOf(name === 'write_stdin' ? args.session_id : args.cell_id);
   if (ref) remember(scan, callId, { name, ref });
 }
 
-function onOutput(scan: CodexShellScan, p: Rec): CodexShellEvent[] {
-  const callId = str(p.call_id);
+function onOutput(scan: CodexShellScan, payload: Rec): CodexShellEvent[] {
+  const callId = str(payload.call_id);
   const call = callId ? scan.calls.get(callId) : undefined;
   if (!callId || !call) return [];
   scan.calls.delete(callId);
-  const text = outputText(p.output);
+  const text = outputText(payload.output);
   switch (call.name) {
     case 'exec_command': {
       const session = PROC_RUNNING.exec(header(text))?.[1];
@@ -146,15 +150,19 @@ function onOutput(scan: CodexShellScan, p: Rec): CodexShellEvent[] {
     case 'wait': {
       const head = text.trimStart();
       if (CELL_RUNNING.test(head)) return [];
-      const status: CodexShellStatus = head.startsWith('Script terminated') ? 'killed' : head.startsWith('Script failed') ? 'failed' : 'completed';
+      const status: CodexShellStatus = head.startsWith('Script terminated')
+        ? 'killed'
+        : head.startsWith('Script failed')
+          ? 'failed'
+          : 'completed';
       return ended(scan, `cell:${call.ref}`, status);
     }
   }
 }
 
-/** item_completed CommandExecution com process_id: o processo da sessão N acabou. */
-function onItem(scan: CodexShellScan, p: Rec): CodexShellEvent[] {
-  const item = rec(p.item);
+/** item_completed CommandExecution with process_id: the process of session N has ended. */
+function onItem(scan: CodexShellScan, payload: Rec): CodexShellEvent[] {
+  const item = rec(payload.item);
   const session = idOf(item?.process_id);
   if (!item || item.type !== 'CommandExecution' || !session) return [];
   const exit = typeof item.exit_code === 'number' && Number.isFinite(item.exit_code) ? item.exit_code : undefined;
@@ -163,8 +171,8 @@ function onItem(scan: CodexShellScan, p: Rec): CodexShellEvent[] {
 }
 
 /**
- * Eventos de shell de uma linha crua do rollout. `historyStart` é o subagent_history_start_ordinal do thread (as
- * linhas com ordinal menor são herança do pai). Linha inválida ou sem interesse devolve [].
+ * Shell events of a raw rollout line. `historyStart` is the thread's subagent_history_start_ordinal (the lines with a
+ * smaller ordinal are inherited from the parent). An invalid or uninteresting line returns [].
  */
 export function scanShellLine(scan: CodexShellScan, raw: string, opts: { historyStart?: number } = {}): CodexShellEvent[] {
   if (!PREFILTER.test(raw)) return [];
@@ -177,14 +185,14 @@ export function scanShellLine(scan: CodexShellScan, raw: string, opts: { history
   if (!j) return [];
   const ordinal = typeof j.ordinal === 'number' ? j.ordinal : undefined;
   if (opts.historyStart !== undefined && ordinal !== undefined && ordinal < opts.historyStart) return [];
-  const p = rec(j.payload);
-  if (!p) return [];
-  if (j.type === 'event_msg') return p.type === 'item_completed' ? onItem(scan, p) : [];
+  const payload = rec(j.payload);
+  if (!payload) return [];
+  if (j.type === 'event_msg') return payload.type === 'item_completed' ? onItem(scan, payload) : [];
   if (j.type !== 'response_item') return [];
-  if (p.type === 'function_call' || p.type === 'custom_tool_call') {
-    onCall(scan, p);
+  if (payload.type === 'function_call' || payload.type === 'custom_tool_call') {
+    onCall(scan, payload);
     return [];
   }
-  if (p.type === 'function_call_output' || p.type === 'custom_tool_call_output') return onOutput(scan, p);
+  if (payload.type === 'function_call_output' || payload.type === 'custom_tool_call_output') return onOutput(scan, payload);
   return [];
 }

@@ -2,13 +2,17 @@
 // for the logo, the favicons and the app icons never wait on the bucket.
 import type { FileStore } from './file-store.module';
 
+/** The names of the custom brand images. */
 export const BRAND_NAMES = ['logo', 'signage'] as const;
+/** One of the custom brand image names. */
 export type BrandName = (typeof BRAND_NAMES)[number];
-export const isBrandName = (v: unknown): v is BrandName => (BRAND_NAMES as readonly unknown[]).includes(v);
+/** Type guard: true when the value is a known brand image name. */
+export const isBrandName = (value: unknown): value is BrandName => (BRAND_NAMES as readonly unknown[]).includes(value);
 
 /** Largest brand PNG accepted. */
 export const BRAND_MAX_BYTES = 1024 * 1024;
 
+/** A brand image's bytes and their content hash. */
 export interface BrandImage {
   body: Buffer;
   sha256: string;
@@ -16,6 +20,7 @@ export interface BrandImage {
 
 const keyOf = (name: BrandName): string => `brand/${name}.png`;
 
+/** Keeps the custom logo and signage images in memory, backed by the object store. */
 export class BrandStore {
   private readonly cache = new Map<BrandName, BrandImage>();
 

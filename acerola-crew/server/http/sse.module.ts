@@ -1,17 +1,18 @@
-// Transmissão em tempo real (Server-Sent Events) em GET /api/stream.
-// Eventos nomeados: snapshot | feed | notice (o `data` é o JSON do protocolo em shared/types.ts).
-// Snapshots saem com throttle (~200 ms); feed e avisos vão em lote logo depois do snapshot.
+// Real-time streaming (Server-Sent Events) at GET /api/stream.
+// Named events: snapshot | feed | notice (the `data` is the protocol JSON in shared/types.ts).
+// Snapshots go out throttled (~200 ms); feed and notices go in a batch right after the snapshot.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Notice, OfficeSnapshot } from '../../shared/types.type';
 import type { Office } from '../model/office.module';
 import { isLoopbackHost } from './guard.util';
 
-/** Cliente lento demais (buffer acumulado acima disto) é desconectado; o EventSource reconecta. */
+/** A slow client (buffered amount above this) is disconnected; the EventSource reconnects. */
 const MAX_BUFFERED = 8 * 1024 * 1024;
 
+/** Pushes office snapshots, feed items and notices to connected browsers over Server-Sent Events. */
 export class Hub {
   private clients = new Set<ServerResponse>();
-  /** Clientes que abriram a página por um Host local (os únicos que podem responder pedidos de permissão). */
+  /** Clients that opened the page through a local Host (the only ones that may answer permission requests). */
   private local = new WeakSet<ServerResponse>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private pinger: ReturnType<typeof setInterval> | null = null;
@@ -21,7 +22,7 @@ export class Hub {
   private noticeCbs = new Set<(notice: Notice) => void>();
   private readonly throttleMs: number;
   private readonly pingMs: number;
-  /** Quem pode responder pelo escritório; padrão: Host local. */
+  /** Who may answer through the office; default: local Host. */
   private readonly canAnswer: (req: IncomingMessage) => boolean;
 
   constructor(
@@ -46,7 +47,7 @@ export class Hub {
     if (this.pinger) clearInterval(this.pinger);
     this.timer = null;
     this.pinger = null;
-    for (const c of this.clients) c.end();
+    for (const client of this.clients) client.end();
     this.clients.clear();
   }
 
@@ -54,30 +55,30 @@ export class Hub {
     return this.clients.size;
   }
 
-  /** Avisado a cada snapshot novo transmitido (ex.: o gravador da linha do tempo). */
-  onSnapshot(cb: (snap: OfficeSnapshot) => void): () => void {
-    this.snapshotCbs.add(cb);
-    return () => void this.snapshotCbs.delete(cb);
+  /** Notified on every snapshot sent (e.g. the timeline recorder). */
+  onSnapshot(callback: (snap: OfficeSnapshot) => void): () => void {
+    this.snapshotCbs.add(callback);
+    return () => void this.snapshotCbs.delete(callback);
   }
 
   /**
-   * Avisado a cada aviso transmitido (ex.: as notificações push). Chamado depois de o aviso já ter saído para os
-   * clientes: quem escuta não muda a ordem nem o conteúdo do que o SSE envia, e uma exceção aqui não derruba a
-   * transmissão.
+   * Notified on every notice sent (e.g. the push notifications). Called after the notice has already gone out to the clients:
+   * whoever listens does not change the order or the content of what SSE sends, and an exception here does not break the
+   * transmission.
    */
-  onNotice(cb: (notice: Notice) => void): () => void {
-    this.noticeCbs.add(cb);
-    return () => void this.noticeCbs.delete(cb);
+  onNotice(callback: (notice: Notice) => void): () => void {
+    this.noticeCbs.add(callback);
+    return () => void this.noticeCbs.delete(callback);
   }
 
-  /** Páginas conectadas por um Host local (localhost/127.x): quem pode responder pelo escritório. */
+  /** Pages connected through a local Host (localhost/127.x): who may answer through the office. */
   get localSize(): number {
-    let n = 0;
-    for (const c of this.clients) if (this.local.has(c) && !c.destroyed && !c.writableEnded) n++;
-    return n;
+    let count = 0;
+    for (const client of this.clients) if (this.local.has(client) && !client.destroyed && !client.writableEnded) count++;
+    return count;
   }
 
-  /** Conecta um cliente: snapshot completo + últimos 50 itens do feed, depois o fluxo ao vivo. */
+  /** Connects a client: full snapshot + the last 50 feed items, then the live stream. */
   attach(req: IncomingMessage, res: ServerResponse): void {
     req.socket.setTimeout(0);
     req.socket.setNoDelay(true);
@@ -99,37 +100,37 @@ export class Hub {
     res.on('error', drop);
   }
 
-  /** Fecha a revisão agora e transmite o que houver. Devolve o snapshot atual. */
+  /** Closes the revision now and sends what there is. Returns the current snapshot. */
   flush(): OfficeSnapshot {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.lastFlush = Date.now();
-    const r = this.office.commit();
-    if (r.changed) {
-      this.writeAll(frame('snapshot', r.snapshot));
-      for (const cb of this.snapshotCbs) {
+    const result = this.office.commit();
+    if (result.changed) {
+      this.writeAll(frame('snapshot', result.snapshot));
+      for (const callback of this.snapshotCbs) {
         try {
-          cb(r.snapshot);
+          callback(result.snapshot);
         } catch {
-          // quem escuta não atrapalha a transmissão
+          // whoever listens does not disrupt the transmission
         }
       }
     }
-    if (r.feed.length) this.writeAll(frame('feed', r.feed));
-    for (const n of r.notices) {
-      this.writeAll(frame('notice', n));
-      for (const cb of this.noticeCbs) {
+    if (result.feed.length) this.writeAll(frame('feed', result.feed));
+    for (const notice of result.notices) {
+      this.writeAll(frame('notice', notice));
+      for (const callback of this.noticeCbs) {
         try {
-          cb(n);
+          callback(notice);
         } catch {
-          // quem escuta não atrapalha a transmissão
+          // whoever listens does not disrupt the transmission
         }
       }
     }
-    return r.snapshot;
+    return result.snapshot;
   }
 
-  /** Snapshot atual (depois de transmitir o que estiver pendente), com `serverTime` de agora. */
+  /** Current snapshot (after sending what is pending), with `serverTime` of now. */
   current(): OfficeSnapshot {
     return { ...this.flush(), serverTime: Date.now() };
   }
@@ -145,21 +146,22 @@ export class Hub {
   }
 
   private writeAll(chunk: string): void {
-    for (const c of this.clients) {
-      if (c.destroyed || c.writableEnded) {
-        this.clients.delete(c);
+    for (const client of this.clients) {
+      if (client.destroyed || client.writableEnded) {
+        this.clients.delete(client);
         continue;
       }
-      if (c.writableLength > MAX_BUFFERED) {
-        this.clients.delete(c);
-        c.destroy();
+      if (client.writableLength > MAX_BUFFERED) {
+        this.clients.delete(client);
+        client.destroy();
         continue;
       }
-      c.write(chunk);
+      client.write(chunk);
     }
   }
 }
 
+/** Formats one Server-Sent Events frame with the given event name and JSON data. */
 export function frame(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }

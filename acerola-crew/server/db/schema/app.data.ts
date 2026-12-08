@@ -7,7 +7,7 @@ import { files } from './storage.data';
 
 /**
  * Full-text search document of a row, kept by Postgres itself (a generated column): the words of what the user named,
- * in Portuguese and without telling accents apart ("jose" finds "José"). `crew_pt` is created in the migration that adds
+ * in Portuguese and without telling accents apart ("jose" finds the accented spelling too).`crew_pt` is created in the migration that adds
  * these columns. Read it only through server/db/repositories/search.ts.
  */
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
@@ -16,6 +16,7 @@ const searchOf = (expr: ReturnType<typeof sql>) => tsvector('search').generatedA
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
 
+/** Engines the office shows (Claude Code, Codex, OpenCode): name, color and an optional uploaded icon. */
 export const engines = app.table('engines', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -27,6 +28,7 @@ export const engines = app.table('engines', {
   updatedAt: updatedAt(),
 });
 
+/** Accounts of each engine (for example, a Claude Code or Codex profile), keyed by the external key. */
 export const accounts = app.table(
   'accounts',
   {
@@ -40,9 +42,13 @@ export const accounts = app.table(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [unique('accounts_engine_key_unique').on(t.engineId, t.externalKey), index('accounts_search_idx').using('gin', t.search)],
+  (table) => [
+    unique('accounts_engine_key_unique').on(table.engineId, table.externalKey),
+    index('accounts_search_idx').using('gin', table.search),
+  ],
 );
 
+/** Rooms: one per project folder, with the path key and an optional display name. */
 export const rooms = app.table(
   'rooms',
   {
@@ -55,7 +61,10 @@ export const rooms = app.table(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [check('rooms_name_length', sql`${t.name} is null or char_length(${t.name}) between 1 and 40`), index('rooms_search_idx').using('gin', t.search)],
+  (table) => [
+    check('rooms_name_length', sql`${table.name} is null or char_length(${table.name}) between 1 and 40`),
+    index('rooms_search_idx').using('gin', table.search),
+  ],
 );
 
 /** Columns every stored character look shares: name, gender of the sprite, seed and editor parts (versioned). */
@@ -67,6 +76,7 @@ const look = () => ({
   partsVersion: smallint('parts_version').notNull().default(1),
 });
 
+/** The character that lives in each room, with its look, name and editor parts. */
 export const characters = app.table(
   'characters',
   {
@@ -78,9 +88,10 @@ export const characters = app.table(
     search: searchOf(sql`name`),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check('characters_look_valid', sql`${t.look} in ('f', 'm')`), index('characters_search_idx').using('gin', t.search)],
+  (table) => [check('characters_look_valid', sql`${table.look} in ('f', 'm')`), index('characters_search_idx').using('gin', table.search)],
 );
 
+/** Names given to agents, per session key, with the look of their character. */
 export const agentNames = app.table(
   'agent_names',
   {
@@ -90,9 +101,14 @@ export const agentNames = app.table(
     search: searchOf(sql`name`),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ name: 'agent_names_pkey', columns: [t.sessionKey] }), check('agent_names_look_valid', sql`${t.look} in ('f', 'm')`), index('agent_names_search_idx').using('gin', t.search)],
+  (table) => [
+    primaryKey({ name: 'agent_names_pkey', columns: [table.sessionKey] }),
+    check('agent_names_look_valid', sql`${table.look} in ('f', 'm')`),
+    index('agent_names_search_idx').using('gin', table.search),
+  ],
 );
 
+/** Saved character styles (look, name and parts) that can be reused. */
 export const characterStyles = app.table(
   'character_styles',
   {
@@ -101,5 +117,8 @@ export const characterStyles = app.table(
     search: searchOf(sql`name`),
     createdAt: createdAt(),
   },
-  (t) => [check('character_styles_look_valid', sql`${t.look} in ('f', 'm')`), index('character_styles_search_idx').using('gin', t.search)],
+  (table) => [
+    check('character_styles_look_valid', sql`${table.look} in ('f', 'm')`),
+    index('character_styles_search_idx').using('gin', table.search),
+  ],
 );

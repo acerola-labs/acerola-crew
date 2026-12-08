@@ -1,37 +1,37 @@
-// Salas do escritório: identidade (cwd normalizado), nome exibido e posição (slot) no prédio.
+// Rooms of the office: identity (normalized cwd), display name and position (slot) in the building.
 
 /**
- * cwd normalizado (id da sala), igual para o Claude Code e o Codex na mesma pasta:
- * - sem o prefixo de caminho estendido do Windows (`\\?\C:\x` → `C:\x`; `\\?\UNC\srv\x` → `\\srv\x`);
- * - URI `file:///C:/x` → `C:\x` e `file:///home/x` → `/home/x`, com `%xx` decodificado;
- * - letra do drive em maiúscula (`c:\x` → `C:\x`);
- * - sem barras `/` repetidas nem barra `/` final.
- * Barras invertidas e as maiúsculas do resto do caminho não mudam: o Claude grava `D:\Projetos\x`, então os ids das
- * salas atuais continuam iguais. Só operações de texto (sem node:path), para dar o mesmo id no Windows e no Linux.
+ * Normalized cwd (the room id), the same for Claude Code and Codex in the same folder:
+ * - without the Windows extended-length prefix (`\\?\C:\x` → `C:\x`; `\\?\UNC\srv\x` → `\\srv\x`);
+ * - URI `file:///C:/x` → `C:\x` and `file:///home/x` → `/home/x`, with `%xx` decoded;
+ * - the drive letter in uppercase (`c:\x` → `C:\x`);
+ * - without repeated `/` slashes or a trailing `/` slash.
+ * Backslashes and the uppercase letters of the rest of the path do not change: Claude writes `D:\Projetos\x`, so the ids of
+ * the current rooms stay the same. Only text operations (no node:path), so the same id comes out on Windows and Linux.
  */
 export function normalizeCwd(cwd: string): string {
-  let p = fromFileUri(stripExtendedPrefix(cwd.trim()));
-  p = p.replace(/^[a-z](?=:(?:[\\/]|$))/, (d) => d.toUpperCase());
-  p = p.replace(/\/{2,}/g, '/');
-  return p.length > 1 ? p.replace(/\/+$/, '') : p;
+  let normalized = fromFileUri(stripExtendedPrefix(cwd.trim()));
+  normalized = normalized.replace(/^[a-z](?=:(?:[\\/]|$))/, (drive) => drive.toUpperCase());
+  normalized = normalized.replace(/\/{2,}/g, '/');
+  return normalized.length > 1 ? normalized.replace(/\/+$/, '') : normalized;
 }
 
 /** `\\?\UNC\srv\x` → `\\srv\x`; `\\?\C:\x` → `C:\x`. */
-function stripExtendedPrefix(p: string): string {
-  if (/^\\\\\?\\UNC\\/i.test(p)) return `\\\\${p.slice(8)}`;
-  if (p.startsWith('\\\\?\\')) return p.slice(4);
-  return p;
+function stripExtendedPrefix(text: string): string {
+  if (/^\\\\\?\\UNC\\/i.test(text)) return `\\\\${text.slice(8)}`;
+  if (text.startsWith('\\\\?\\')) return text.slice(4);
+  return text;
 }
 
-/** `file:///C:/x` → `C:\x`; `file:///home/x` → `/home/x` (`%xx` decodificado). Outro texto volta igual. */
-function fromFileUri(p: string): string {
-  const m = /^file:\/\/(?:localhost)?(\/.*)$/i.exec(p);
-  if (!m) return p;
+/** `file:///C:/x` → `C:\x`; `file:///home/x` → `/home/x` (`%xx` decoded). Other text comes back as is. */
+function fromFileUri(uri: string): string {
+  const match = /^file:\/\/(?:localhost)?(\/.*)$/i.exec(uri);
+  if (!match) return uri;
   let path: string;
   try {
-    path = decodeURIComponent(m[1]);
+    path = decodeURIComponent(match[1]);
   } catch {
-    return p;
+    return uri;
   }
   const win = /^\/([a-zA-Z]):(\/.*)?$/.exec(path);
   if (!win) return path;
@@ -44,21 +44,21 @@ function segments(path: string): string[] {
 }
 
 /**
- * Nome de cada sala: o basename do caminho; salas com o mesmo basename ganham o(s) diretório(s)
- * pai até ficarem distintas (ex.: "applications/app" e "outro/app").
+ * Name of each room: the basename of the path; rooms with the same basename get the parent directory(ies) until they are
+ * distinct (e.g. "applications/app" and "other/app").
  */
 export function roomDisplayNames(rooms: ReadonlyMap<string, string>): Map<string, string> {
   const segs = new Map([...rooms].map(([id, path]) => [id, segments(path)]));
   const depth = new Map([...rooms.keys()].map((id) => [id, 1]));
   const nameOf = (id: string) => {
-    const s = segs.get(id)!;
-    return s.length ? s.slice(-depth.get(id)!).join('/') : rooms.get(id) || '/';
+    const pathSegments = segs.get(id)!;
+    return pathSegments.length ? pathSegments.slice(-depth.get(id)!).join('/') : rooms.get(id) || '/';
   };
   for (let guard = 0; guard < 16; guard++) {
     const groups = new Map<string, string[]>();
     for (const id of rooms.keys()) {
-      const n = nameOf(id);
-      groups.set(n, [...(groups.get(n) ?? []), id]);
+      const name = nameOf(id);
+      groups.set(name, [...(groups.get(name) ?? []), id]);
     }
     let grew = false;
     for (const ids of groups.values()) {
@@ -76,8 +76,8 @@ export function roomDisplayNames(rooms: ReadonlyMap<string, string>): Map<string
 }
 
 /**
- * Distribui slots: a sala nova pega o menor slot livre que não esteja em espera.
- * Um slot liberado só volta a ser usado após `cooldownMs` (tempo da animação de saída).
+ * Distributes slots: the new room takes the lowest free slot that is not on hold.
+ * A freed slot is only reused after `cooldownMs` (the exit animation time).
  */
 export class SlotAllocator {
   private slots = new Map<string, number>();
@@ -85,7 +85,7 @@ export class SlotAllocator {
 
   constructor(private readonly cooldownMs = 30_000) {}
 
-  /** Ajusta as alocações ao conjunto atual de salas. Devolve true se algo mudou. */
+  /** Adjusts the allocations to the current set of rooms. Returns true if anything changed. */
   sync(ids: Iterable<string>, now: number): boolean {
     const live = new Set(ids);
     let changed = false;

@@ -1,7 +1,7 @@
 // Terminal do Codex: linhas sintéticas de rollout (paginated e legacy) viram as entradas do terminal.
 import { describe, expect, it } from 'vitest';
 import type { TerminalEntry } from '../../../shared/types.type';
-import { R, threadId } from '../../test/codex-fixtures.module';
+import { RolloutFixtures, threadId } from '../../test/codex-fixtures.module';
 import { fernet, sendEncrypted, spawnEncrypted } from '../../test/codex-fixtures-live.util';
 import { parseSessionMeta } from './rollout.util';
 import { createCodexTerminalParser } from './terminal.util';
@@ -47,7 +47,7 @@ function ord(line: string, ordinal: number): string {
 
 /** session_meta de um subagente com fork: as linhas com ordinal < start são a história herdada do pai. */
 function subMeta(t: string, start: number): string {
-  const j = JSON.parse(R.meta(t, { cwd: CWD }));
+  const j = JSON.parse(RolloutFixtures.meta(t, { cwd: CWD }));
   j.payload.subagent_history_start_ordinal = start;
   return JSON.stringify(j);
 }
@@ -55,19 +55,19 @@ function subMeta(t: string, start: number): string {
 describe('terminal do Codex', () => {
   it('paginated: prompt, raciocínio resumido, comando com a saída, diff, MCP e fim do turno', () => {
     const out = entries([
-      R.meta(T, { cwd: '/projetos/loja' }),
-      R.message('developer', 'instruções injetadas que não aparecem'),
-      R.message('user', '<environment_context>nada</environment_context>'),
-      R.user(T, 't', 'u1', 'Rode os testes com o token sk-ant-abcdefghijklmnop'),
-      R.reasoning(T, 't', 'r1', ['**Lendo** o projeto']),
+      RolloutFixtures.meta(T, { cwd: '/projetos/loja' }),
+      RolloutFixtures.message('developer', 'instruções injetadas que não aparecem'),
+      RolloutFixtures.message('user', '<environment_context>nada</environment_context>'),
+      RolloutFixtures.user(T, 't', 'u1', 'Rode os testes com o token sk-ant-abcdefghijklmnop'),
+      RolloutFixtures.reasoning(T, 't', 'r1', ['**Lendo** o projeto']),
       // A chamada vem depois do prompt, como no rollout real, e vira a entrada da ferramenta na hora; o
       // CommandExecution de mesmo id só traz o resultado.
-      R.functionCall('c1', 'exec_command', { cmd: 'npm test' }),
-      R.command(T, 't', 'c1', 'npm test', { exit: 1, output: 'FAIL src/a.test.ts\n' }),
-      R.fileChange(T, 't', 'p1', { '/projetos/loja/src/a.ts': { type: 'update', unified_diff: '@@ -1 +1 @@\n-velho\n+novo\n' } }),
-      R.mcp(T, 't', 'm1', 'github', 'get_issue', { owner: 'o', repo: 'r', issue_number: 1 }, { result: 'Issue 1: bug' }),
-      R.agent(T, 't', 'a1', 'Corrigi o **teste**.'),
-      R.taskComplete('t', Date.now(), 65_000),
+      RolloutFixtures.functionCall('c1', 'exec_command', { cmd: 'npm test' }),
+      RolloutFixtures.command(T, 't', 'c1', 'npm test', { exit: 1, output: 'FAIL src/a.test.ts\n' }),
+      RolloutFixtures.fileChange(T, 't', 'p1', { '/projetos/loja/src/a.ts': { type: 'update', unified_diff: '@@ -1 +1 @@\n-velho\n+novo\n' } }),
+      RolloutFixtures.mcp(T, 't', 'm1', 'github', 'get_issue', { owner: 'o', repo: 'r', issue_number: 1 }, { result: 'Issue 1: bug' }),
+      RolloutFixtures.agent(T, 't', 'a1', 'Corrigi o **teste**.'),
+      RolloutFixtures.taskComplete('t', Date.now(), 65_000),
     ]);
     expect(out.map((e) => e.kind)).toEqual(['user', 'thinking', 'tool', 'result', 'tool', 'tool', 'result', 'assistant', 'system']);
     expect(out[0]).toMatchObject({ kind: 'user', id: 'u1:u', text: 'Rode os testes com o token sk-***' });
@@ -84,7 +84,7 @@ describe('terminal do Codex', () => {
 
   it('saída longa: truncada e marcada; turno interrompido', () => {
     const long = Array.from({ length: 400 }, (_, i) => `linha ${i}`).join('\n');
-    const out = entries([R.meta(T), R.command(T, 't', 'c1', 'cat log.txt', { output: long }), R.turnAborted('t')]);
+    const out = entries([RolloutFixtures.meta(T), RolloutFixtures.command(T, 't', 'c1', 'cat log.txt', { output: long }), RolloutFixtures.turnAborted('t')]);
     expect(out[1]).toMatchObject({ kind: 'result', truncated: true });
     expect((out[1] as { text: string }).text.split('\n').length).toBeLessThanOrEqual(120);
     expect(out[2]).toMatchObject({ kind: 'system', text: 'Interrompido pelo usuário', level: 'warn' });
@@ -93,33 +93,33 @@ describe('terminal do Codex', () => {
   it('0.160.1: comando encerrado pelo Codex no fim do turno (failed, código -1, depois do task_complete) fica de fora, com ou sem saída; com o turno aberto, o -1 aparece', () => {
     const at = Date.parse('2026-10-09T12:00:00Z');
     const out = entries([
-      R.meta(T, { at }),
-      R.taskStarted('turn1', at + 1),
-      R.command(T, 'turn1', 'exec-1', 'npm test', { output: 'ok', at: at + 2 }),
-      R.taskComplete('turn1', at + 3, 3_000),
-      R.command(T, 'turn1', 'exec-2', 'npm run dev', { exit: -1, status: 'failed', output: '', at: at + 4 }),
-      R.command(T, 'turn1', 'exec-3', 'npm run watch', { exit: -1, status: 'failed', output: 'compilando…\n'.repeat(20), at: at + 5 }),
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('turn1', at + 1),
+      RolloutFixtures.command(T, 'turn1', 'exec-1', 'npm test', { output: 'ok', at: at + 2 }),
+      RolloutFixtures.taskComplete('turn1', at + 3, 3_000),
+      RolloutFixtures.command(T, 'turn1', 'exec-2', 'npm run dev', { exit: -1, status: 'failed', output: '', at: at + 4 }),
+      RolloutFixtures.command(T, 'turn1', 'exec-3', 'npm run watch', { exit: -1, status: 'failed', output: 'compilando…\n'.repeat(20), at: at + 5 }),
     ]);
     expect(shape(out)).toEqual([
       ['tool', 'Bash(npm test)'],
       ['result', 'ok'],
       ['system', 'Turno concluído em 3s'],
     ]);
-    const open = entries([R.taskStarted('turn2', at), R.command(T, 'turn2', 'exec-4', 'npm test', { exit: -1, status: 'failed', output: '', at: at + 1 })]);
+    const open = entries([RolloutFixtures.taskStarted('turn2', at), RolloutFixtures.command(T, 'turn2', 'exec-4', 'npm test', { exit: -1, status: 'failed', output: '', at: at + 1 })]);
     expect(results(open)).toMatchObject([{ toolUseId: 'exec-4', error: true, text: 'Código de saída -1' }]);
     // Interrompido também fecha o turno.
-    const aborted = entries([R.taskStarted('turn3', at), R.turnAborted('turn3', at + 1), R.command(T, 'turn3', 'exec-5', 'npm run dev', { exit: -1, status: 'failed', at: at + 2 })]);
+    const aborted = entries([RolloutFixtures.taskStarted('turn3', at), RolloutFixtures.turnAborted('turn3', at + 1), RolloutFixtures.command(T, 'turn3', 'exec-5', 'npm run dev', { exit: -1, status: 'failed', at: at + 2 })]);
     expect(tools(aborted)).toEqual([]);
   });
 
   it('legacy: prompt, resposta, raciocínio e o par function_call / saída', () => {
     const out = entries([
-      R.meta(T, { history: null }),
-      R.legacyUser('Liste os arquivos'),
-      R.legacyReasoning('vou listar'),
-      R.functionCall('c1', 'shell', { command: ['bash', '-lc', 'ls'] }),
-      R.functionOutput('c1', JSON.stringify({ output: 'a.ts\nb.ts', metadata: { exit_code: 0 } })),
-      R.legacyAgent('Dois arquivos.'),
+      RolloutFixtures.meta(T, { history: null }),
+      RolloutFixtures.legacyUser('Liste os arquivos'),
+      RolloutFixtures.legacyReasoning('vou listar'),
+      RolloutFixtures.functionCall('c1', 'shell', { command: ['bash', '-lc', 'ls'] }),
+      RolloutFixtures.functionOutput('c1', JSON.stringify({ output: 'a.ts\nb.ts', metadata: { exit_code: 0 } })),
+      RolloutFixtures.legacyAgent('Dois arquivos.'),
     ]);
     expect(out.map((e) => [e.kind, 'text' in e ? e.text : 'title' in e ? e.title : ''])).toEqual([
       ['user', 'Liste os arquivos'],
@@ -132,10 +132,10 @@ describe('terminal do Codex', () => {
 
   it('code mode do app: a mensagem enviada a você vira resposta, uma vez só', () => {
     const out = entries([
-      R.meta(T),
-      R.delivered('call_msg', 'Achei o **bug**'),
-      R.mcp(T, 't', 'call_msg', 'codex_apps', 'user_messaging_send_message', { text: 'Achei o **bug**' }, { result: 'ok' }),
-      R.message('assistant', 'contexto que não aparece'),
+      RolloutFixtures.meta(T),
+      RolloutFixtures.delivered('call_msg', 'Achei o **bug**'),
+      RolloutFixtures.mcp(T, 't', 'call_msg', 'codex_apps', 'user_messaging_send_message', { text: 'Achei o **bug**' }, { result: 'ok' }),
+      RolloutFixtures.message('assistant', 'contexto que não aparece'),
     ]);
     expect(out).toEqual([{ kind: 'assistant', id: 'call_msg', at: expect.any(Number), text: 'Achei o **bug**' }]);
   });
@@ -145,13 +145,13 @@ describe('terminal do Codex', () => {
   // contexto (que têm gêmeo em item_completed) continuam de fora.
   it('paginated ignora os eventos legacy e as mensagens de contexto; a chamada de response_item vira entrada e a saída a completa', () => {
     const out = entries([
-      R.meta(T),
-      R.legacyUser('dup'),
-      R.legacyAgent('dup'),
-      R.message('user', 'contexto'),
-      R.message('assistant', 'contexto'),
-      R.functionCall('c1', 'exec_command', { cmd: 'ls' }),
-      R.functionOutput('c1', 'x'),
+      RolloutFixtures.meta(T),
+      RolloutFixtures.legacyUser('dup'),
+      RolloutFixtures.legacyAgent('dup'),
+      RolloutFixtures.message('user', 'contexto'),
+      RolloutFixtures.message('assistant', 'contexto'),
+      RolloutFixtures.functionCall('c1', 'exec_command', { cmd: 'ls' }),
+      RolloutFixtures.functionOutput('c1', 'x'),
     ]);
     expect(out.map((e) => [e.kind, e.id])).toEqual([
       ['tool', 'c1'],
@@ -163,23 +163,23 @@ describe('terminal do Codex', () => {
 describe('terminal do Codex — response_item no paginated', () => {
   it('o function_call vira a entrada na hora (comando em andamento) e a saída completa a mesma entrada', () => {
     const p = createCodexTerminalParser();
-    p.push(R.meta(T));
-    expect(p.push(R.functionCall('c1', 'shell_command', { command: 'npm test', workdir: CWD }))).toEqual([
+    p.push(RolloutFixtures.meta(T));
+    expect(p.push(RolloutFixtures.functionCall('c1', 'shell_command', { command: 'npm test', workdir: CWD }))).toEqual([
       { kind: 'tool', id: 'c1', at: expect.any(Number), tool: 'Bash', title: 'Bash(npm test)', input: 'npm test', inputKind: 'command' },
     ]);
     // shell_command de rollout migrado (≤ 0.142): não há CommandExecution; o resultado vem da saída.
-    expect(p.push(R.functionOutput('c1', 'Exit code: 1\nWall time: 5.8 seconds\nOutput:\nFAIL src/a.test.ts'))).toEqual([
+    expect(p.push(RolloutFixtures.functionOutput('c1', 'Exit code: 1\nWall time: 5.8 seconds\nOutput:\nFAIL src/a.test.ts'))).toEqual([
       { kind: 'result', id: 'c1:r', at: expect.any(Number), toolUseId: 'c1', text: 'Exit code: 1\nWall time: 5.8 seconds\nOutput:\nFAIL src/a.test.ts', error: true },
     ]);
   });
 
   it('function_call e CommandExecution de mesmo id: uma ferramenta e um resultado, nas duas ordens; reler não repete', () => {
-    const call = R.functionCall('c1', 'exec_command', { cmd: 'npm run lint', yield_time_ms: 10_000 });
-    const done = R.command(T, 't', 'c1', 'npm run lint', { output: 'sem problemas' });
-    const output = R.functionOutput('c1', 'Chunk ID: 1\nWall time: 1.2 seconds\nProcess exited with code 0\nOutput:\nsem problemas');
+    const call = RolloutFixtures.functionCall('c1', 'exec_command', { cmd: 'npm run lint', yield_time_ms: 10_000 });
+    const done = RolloutFixtures.command(T, 't', 'c1', 'npm run lint', { output: 'sem problemas' });
+    const output = RolloutFixtures.functionOutput('c1', 'Chunk ID: 1\nWall time: 1.2 seconds\nProcess exited with code 0\nOutput:\nsem problemas');
     for (const lines of [
-      [R.meta(T), call, done, output],
-      [R.meta(T), done, call, output],
+      [RolloutFixtures.meta(T), call, done, output],
+      [RolloutFixtures.meta(T), done, call, output],
     ]) {
       const p = createCodexTerminalParser();
       const first = lines.flatMap((l) => p.push(l));
@@ -196,12 +196,12 @@ describe('terminal do Codex — response_item no paginated', () => {
 
   it('exec_command que segue rodando: a saída "Process running" não fecha a entrada; o CommandExecution de mesmo id traz o resultado', () => {
     const out = entries([
-      R.meta(T),
-      R.functionCall('c1', 'exec_command', { cmd: 'npm run build', yield_time_ms: 30_000 }),
-      R.functionOutput('c1', 'Chunk ID: 1\nWall time: 30.0 seconds\nProcess running with session ID 7\nOriginal token count: 3\nOutput:\ncompilando'),
-      R.functionCall('w1', 'write_stdin', { session_id: 7, chars: '', yield_time_ms: 30_000 }),
-      R.command(T, 't', 'c1', 'npm run build', { exit: 2, output: 'erro de tipo' }),
-      R.functionOutput('w1', 'Chunk ID: 2\nWall time: 4.1 seconds\nProcess exited with code 2\nOutput:\nerro de tipo'),
+      RolloutFixtures.meta(T),
+      RolloutFixtures.functionCall('c1', 'exec_command', { cmd: 'npm run build', yield_time_ms: 30_000 }),
+      RolloutFixtures.functionOutput('c1', 'Chunk ID: 1\nWall time: 30.0 seconds\nProcess running with session ID 7\nOriginal token count: 3\nOutput:\ncompilando'),
+      RolloutFixtures.functionCall('w1', 'write_stdin', { session_id: 7, chars: '', yield_time_ms: 30_000 }),
+      RolloutFixtures.command(T, 't', 'c1', 'npm run build', { exit: 2, output: 'erro de tipo' }),
+      RolloutFixtures.functionOutput('w1', 'Chunk ID: 2\nWall time: 4.1 seconds\nProcess exited with code 2\nOutput:\nerro de tipo'),
     ]);
     expect(out.map((e) => [e.kind, e.id])).toEqual([
       ['tool', 'c1'],
@@ -217,16 +217,16 @@ describe('terminal do Codex — response_item no paginated', () => {
 
   it('erro pela saída: código de saída nos dois formatos e as falhas do exec_command e do apply_patch', () => {
     const out = entries([
-      R.meta(T),
-      R.functionCall('a', 'exec_command', { cmd: 'ls' }),
-      R.functionOutput('a', 'Chunk ID: 1\nWall time: 0.1 seconds\nProcess exited with code 0\nOutput:\na.ts'),
-      R.functionCall('b', 'exec_command', { cmd: 'npm test' }),
-      R.functionOutput('b', 'Chunk ID: 2\nWall time: 3.0 seconds\nProcess exited with code 2\nOutput:\nFAIL'),
-      R.functionCall('c', 'shell_command', { command: 'git status' }),
-      R.functionOutput('c', 'Exit code: 0\nWall time: 0.2 seconds\nOutput:\nnada a commitar'),
-      R.functionCall('d', 'exec_command', { cmd: 'programa-que-nao-existe' }),
-      R.functionOutput('d', 'exec_command failed for `programa-que-nao-existe`: arquivo não encontrado'),
-      R.customToolCall('e', 'apply_patch', '*** Begin Patch\n*** Delete File: src/velho.ts\n*** End Patch'),
+      RolloutFixtures.meta(T),
+      RolloutFixtures.functionCall('a', 'exec_command', { cmd: 'ls' }),
+      RolloutFixtures.functionOutput('a', 'Chunk ID: 1\nWall time: 0.1 seconds\nProcess exited with code 0\nOutput:\na.ts'),
+      RolloutFixtures.functionCall('b', 'exec_command', { cmd: 'npm test' }),
+      RolloutFixtures.functionOutput('b', 'Chunk ID: 2\nWall time: 3.0 seconds\nProcess exited with code 2\nOutput:\nFAIL'),
+      RolloutFixtures.functionCall('c', 'shell_command', { command: 'git status' }),
+      RolloutFixtures.functionOutput('c', 'Exit code: 0\nWall time: 0.2 seconds\nOutput:\nnada a commitar'),
+      RolloutFixtures.functionCall('d', 'exec_command', { cmd: 'programa-que-nao-existe' }),
+      RolloutFixtures.functionOutput('d', 'exec_command failed for `programa-que-nao-existe`: arquivo não encontrado'),
+      RolloutFixtures.customToolCall('e', 'apply_patch', '*** Begin Patch\n*** Delete File: src/velho.ts\n*** End Patch'),
       customOutput('e', 'apply_patch verification failed: src/velho.ts não existe'),
     ]);
     expect(results(out).map((r) => [r.toolUseId, r.error ?? false])).toEqual([
@@ -240,8 +240,8 @@ describe('terminal do Codex — response_item no paginated', () => {
 
   it('comandos desembrulhados (pwsh, powershell, cmd): Bash(git status) em vez de Bash(pwsh.exe -Command ...)', () => {
     const out = entries([
-      R.meta(T),
-      R.functionCall('c1', 'shell_command', { command: 'pwsh.exe -NoProfile -Command "git status"' }),
+      RolloutFixtures.meta(T),
+      RolloutFixtures.functionCall('c1', 'shell_command', { command: 'pwsh.exe -NoProfile -Command "git status"' }),
       commandItem('exec-1', ['pwsh.exe', '-Command', 'npm test']),
       commandItem('exec-2', ['cmd.exe', '/d', '/s', '/c', 'dir']),
       commandItem('exec-3', ['powershell.exe', '-NoProfile', '-Command', 'git push origin main']),
@@ -259,12 +259,12 @@ describe('terminal do Codex — response_item no paginated', () => {
     const adds = ['*** Begin Patch', `*** Add File: ${CWD}/src/b.ts`, '+export const b = 1;', `*** Add File: ${CWD}/src/c.ts`, '+export const c = 2;', '*** End Patch'].join('\n');
     const three = ['*** Begin Patch', `*** Update File: ${CWD}/src/a.ts`, '@@', '-a', '+b', `*** Add File: ${CWD}/src/d.ts`, '+d', `*** Delete File: ${CWD}/src/e.ts`, '*** End Patch'].join('\n');
     const out = entries([
-      R.meta(T, { cwd: CWD }),
-      R.customToolCall('p1', 'apply_patch', update),
-      R.fileChange(T, 't', 'p1', { [`${CWD}/src/a.ts`]: { type: 'update', unified_diff: '@@ -1 +1 @@\n-velho\n+novo\n' } }),
+      RolloutFixtures.meta(T, { cwd: CWD }),
+      RolloutFixtures.customToolCall('p1', 'apply_patch', update),
+      RolloutFixtures.fileChange(T, 't', 'p1', { [`${CWD}/src/a.ts`]: { type: 'update', unified_diff: '@@ -1 +1 @@\n-velho\n+novo\n' } }),
       customOutput('p1', 'Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess. Updated the following files:\nM src/a.ts'),
-      R.customToolCall('p2', 'apply_patch', adds),
-      R.customToolCall('p3', 'apply_patch', three),
+      RolloutFixtures.customToolCall('p2', 'apply_patch', adds),
+      RolloutFixtures.customToolCall('p3', 'apply_patch', three),
     ]);
     expect(tools(out).map((t) => [t.id, t.tool, t.title, t.inputKind])).toEqual([
       ['p1', 'Edit', 'Edit(src/a.ts)', 'diff'],
@@ -277,11 +277,11 @@ describe('terminal do Codex — response_item no paginated', () => {
 
   it('MCP pelo nome ou pelo namespace, com o mesmo nome do McpToolCall (que só traz o resultado)', () => {
     const out = entries([
-      R.meta(T),
-      R.functionCall('m1', 'mcp__docs__buscar', { termo: 'frete' }),
-      R.functionCall('m2', 'buscar', { termo: 'cupom' }, Date.now(), 'mcp__docs'),
-      R.mcp(T, 't', 'm2', 'docs', 'buscar', { termo: 'cupom' }, { result: 'achei 2 cupons' }),
-      R.functionOutput('m2', 'achei 2 cupons'),
+      RolloutFixtures.meta(T),
+      RolloutFixtures.functionCall('m1', 'mcp__docs__buscar', { termo: 'frete' }),
+      RolloutFixtures.functionCall('m2', 'buscar', { termo: 'cupom' }, Date.now(), 'mcp__docs'),
+      RolloutFixtures.mcp(T, 't', 'm2', 'docs', 'buscar', { termo: 'cupom' }, { result: 'achei 2 cupons' }),
+      RolloutFixtures.functionOutput('m2', 'achei 2 cupons'),
     ]);
     expect(tools(out).map((t) => [t.id, t.tool, t.title, t.inputKind])).toEqual([
       ['m1', 'mcp__docs__buscar', 'docs - buscar (MCP)', 'json'],
@@ -292,8 +292,8 @@ describe('terminal do Codex — response_item no paginated', () => {
 
   it('update_plan, request_user_input, spawn_agent, send_message e followup_task com títulos próprios', () => {
     const out = entries([
-      R.meta(T),
-      R.functionCall('u1', 'update_plan', {
+      RolloutFixtures.meta(T),
+      RolloutFixtures.functionCall('u1', 'update_plan', {
         explanation: 'Três passos',
         plan: [
           { step: 'Ler o carrinho', status: 'completed' },
@@ -301,13 +301,13 @@ describe('terminal do Codex — response_item no paginated', () => {
           { step: 'Rodar os testes', status: 'pending' },
         ],
       }),
-      R.functionCall('q1', 'request_user_input', {
+      RolloutFixtures.functionCall('q1', 'request_user_input', {
         questions: [{ id: 'arred', header: 'Frete', question: 'Arredondar para cima?', options: [{ label: 'Sim', description: 'sempre' }, { label: 'Não' }] }],
       }),
-      R.functionCall('q2', 'request_user_input_async', { questions: [{ title: 'Qual banco?', options: ['Postgres', 'SQLite'] }] }),
-      R.functionCall('s1', 'spawn_agent', { task_name: 'revisar testes', agent_type: 'worker', message: 'Revise os testes do frete', fork_turns: 'none' }, Date.now(), 'collaboration'),
-      R.functionCall('x1', 'send_message', { target: '/root/revisar_testes', message: 'Inclua o caso de frete zero' }, Date.now(), 'collaboration'),
-      R.functionCall('f1', 'followup_task', { target: '/root/revisar_testes', message: 'Agora o frete grátis' }, Date.now(), 'collaboration'),
+      RolloutFixtures.functionCall('q2', 'request_user_input_async', { questions: [{ title: 'Qual banco?', options: ['Postgres', 'SQLite'] }] }),
+      RolloutFixtures.functionCall('s1', 'spawn_agent', { task_name: 'revisar testes', agent_type: 'worker', message: 'Revise os testes do frete', fork_turns: 'none' }, Date.now(), 'collaboration'),
+      RolloutFixtures.functionCall('x1', 'send_message', { target: '/root/revisar_testes', message: 'Inclua o caso de frete zero' }, Date.now(), 'collaboration'),
+      RolloutFixtures.functionCall('f1', 'followup_task', { target: '/root/revisar_testes', message: 'Agora o frete grátis' }, Date.now(), 'collaboration'),
     ]);
     expect(tools(out).map((t) => [t.id, t.tool, t.title, t.input])).toEqual([
       ['u1', 'update_plan', 'update_plan(1/3 concluídas)', 'Três passos\n\n☒ Ler o carrinho\n◐ Corrigir o arredondamento\n☐ Rodar os testes'],
@@ -322,13 +322,13 @@ describe('terminal do Codex — response_item no paginated', () => {
 
   it('segredos mascarados no plano, na pergunta, nas mensagens e no comando; o texto do write_stdin nunca aparece', () => {
     const out = entries([
-      R.meta(T),
-      R.functionCall('u1', 'update_plan', { plan: [{ step: `Trocar ${TOKEN}`, status: 'pending' }] }),
-      R.functionCall('q1', 'request_user_input', { questions: [{ question: `Uso o ${TOKEN}?`, options: [{ label: TOKEN }] }] }),
-      R.functionCall('s1', 'spawn_agent', { task_name: `tarefa ${TOKEN}`, message: `Use ${TOKEN}` }),
-      R.functionCall('x1', 'send_message', { target: '/root/a', message: `chave ${TOKEN}` }),
-      R.functionCall('c1', 'shell_command', { command: `curl -H "Authorization: Bearer ${TOKEN}" https://exemplo.test` }),
-      R.functionCall('w1', 'write_stdin', { session_id: 3, chars: 'senha-do-banco\n' }),
+      RolloutFixtures.meta(T),
+      RolloutFixtures.functionCall('u1', 'update_plan', { plan: [{ step: `Trocar ${TOKEN}`, status: 'pending' }] }),
+      RolloutFixtures.functionCall('q1', 'request_user_input', { questions: [{ question: `Uso o ${TOKEN}?`, options: [{ label: TOKEN }] }] }),
+      RolloutFixtures.functionCall('s1', 'spawn_agent', { task_name: `tarefa ${TOKEN}`, message: `Use ${TOKEN}` }),
+      RolloutFixtures.functionCall('x1', 'send_message', { target: '/root/a', message: `chave ${TOKEN}` }),
+      RolloutFixtures.functionCall('c1', 'shell_command', { command: `curl -H "Authorization: Bearer ${TOKEN}" https://exemplo.test` }),
+      RolloutFixtures.functionCall('w1', 'write_stdin', { session_id: 3, chars: 'senha-do-banco\n' }),
     ]);
     expect(tools(out)).toHaveLength(6);
     const all = JSON.stringify(out);
@@ -340,7 +340,7 @@ describe('terminal do Codex — response_item no paginated', () => {
   });
 
   it('0.160.1: spawn_agent e send_message com a mensagem cifrada mostram "(mensagem cifrada)", nunca o texto cifrado', () => {
-    const out = entries([R.meta(T), spawnEncrypted('s1', 'listar_arquivos', Date.now()), sendEncrypted('x1', '/root/listar_arquivos', Date.now())]);
+    const out = entries([RolloutFixtures.meta(T), spawnEncrypted('s1', 'listar_arquivos', Date.now()), sendEncrypted('x1', '/root/listar_arquivos', Date.now())]);
     expect(tools(out).map((t) => [t.id, t.tool, t.title, t.input])).toEqual([
       ['s1', 'Agent', 'Agent(explorer: listar_arquivos)', '(mensagem cifrada)'],
       ['x1', 'send_message', 'send_message(/root/listar_arquivos)', '(mensagem cifrada)'],
@@ -350,7 +350,7 @@ describe('terminal do Codex — response_item no paginated', () => {
 
   it('0.160.1: o CollabAgentToolCall (formato paginated) com o prompt cifrado mostra "(mensagem cifrada)", nunca o texto cifrado; o legível segue como está', () => {
     const out = entries([
-      R.meta(T),
+      RolloutFixtures.meta(T),
       item({ type: 'CollabAgentToolCall', id: 'ca1', tool: 'spawn_agent', prompt: fernet('ca1') }),
       item({ type: 'CollabAgentToolCall', id: 'ca2', tool: 'spawn_agent', prompt: 'Liste os arquivos do módulo' }),
     ]);
@@ -362,8 +362,8 @@ describe('terminal do Codex — response_item no paginated', () => {
 
   it('code mode: o exec (script em JavaScript) não vira entrada; os itens de dentro sim', () => {
     const out = entries([
-      R.meta(T),
-      R.customToolCall('call_js', 'exec', 'text(await tools.exec_command({ cmd: "npm test" }))'),
+      RolloutFixtures.meta(T),
+      RolloutFixtures.customToolCall('call_js', 'exec', 'text(await tools.exec_command({ cmd: "npm test" }))'),
       commandItem('exec-1', ['pwsh.exe', '-Command', 'npm test'], { exit: 1, output: 'FAIL a.test.ts' }),
       customOutput('call_js', [{ type: 'input_text', text: 'Script failed' }]),
     ]);
@@ -375,9 +375,9 @@ describe('terminal do Codex — response_item no paginated', () => {
 
   it('janela sem o cabeçalho (rollout grande): a chamada já vira entrada e o exec do code mode continua de fora', () => {
     const out = entries([
-      R.customToolCall('call_js', 'exec', 'await tools.exec_command({ cmd: "ls" })'),
-      R.functionCall('c1', 'shell_command', { command: 'ls' }),
-      R.functionOutput('c1', 'Exit code: 0\nWall time: 0.1 seconds\nOutput:\na.ts'),
+      RolloutFixtures.customToolCall('call_js', 'exec', 'await tools.exec_command({ cmd: "ls" })'),
+      RolloutFixtures.functionCall('c1', 'shell_command', { command: 'ls' }),
+      RolloutFixtures.functionOutput('c1', 'Exit code: 0\nWall time: 0.1 seconds\nOutput:\na.ts'),
       customOutput('call_js', 'Script completed'),
     ]);
     expect(shape(out)).toEqual([
@@ -387,24 +387,24 @@ describe('terminal do Codex — response_item no paginated', () => {
   });
 
   it('mensagem para você pelo user_messaging como function_call direto: continua sendo a resposta, uma vez só', () => {
-    const call = R.functionCall('call_msg', 'user_messaging_send_message', { text: 'Achei o **bug**' }, Date.now(), 'mcp__codex_apps');
-    const delivered = R.delivered('call_msg', 'Achei o **bug**');
+    const call = RolloutFixtures.functionCall('call_msg', 'user_messaging_send_message', { text: 'Achei o **bug**' }, Date.now(), 'mcp__codex_apps');
+    const delivered = RolloutFixtures.delivered('call_msg', 'Achei o **bug**');
     for (const lines of [
-      [R.meta(T), call, delivered],
-      [R.meta(T), delivered, call],
+      [RolloutFixtures.meta(T), call, delivered],
+      [RolloutFixtures.meta(T), delivered, call],
     ]) {
-      expect(entries([...lines, R.functionOutput('call_msg', 'ok')])).toEqual([{ kind: 'assistant', id: 'call_msg', at: expect.any(Number), text: 'Achei o **bug**' }]);
+      expect(entries([...lines, RolloutFixtures.functionOutput('call_msg', 'ok')])).toEqual([{ kind: 'assistant', id: 'call_msg', at: expect.any(Number), text: 'Achei o **bug**' }]);
     }
   });
 
   it('subagente com fork: a história herdada (ordinal abaixo do subagent_history_start_ordinal) e o session_meta copiado do pai não aparecem', () => {
     const header = ord(subMeta(threadId(2), 4), 0);
-    const parentCopy = ord(R.meta(T, { cwd: '/projetos/pai' }), 1);
+    const parentCopy = ord(RolloutFixtures.meta(T, { cwd: '/projetos/pai' }), 1);
     const own = [
-      ord(R.functionCall('old', 'shell_command', { command: 'ls' }), 2),
-      ord(R.functionOutput('old', 'Exit code: 0\nOutput:\na.ts'), 3),
-      ord(R.functionCall('new', 'shell_command', { command: 'npm test' }), 4),
-      ord(R.customToolCall('p1', 'apply_patch', `*** Begin Patch\n*** Update File: ${CWD}/src/a.ts\n@@\n-a\n+b\n*** End Patch`), 5),
+      ord(RolloutFixtures.functionCall('old', 'shell_command', { command: 'ls' }), 2),
+      ord(RolloutFixtures.functionOutput('old', 'Exit code: 0\nOutput:\na.ts'), 3),
+      ord(RolloutFixtures.functionCall('new', 'shell_command', { command: 'npm test' }), 4),
+      ord(RolloutFixtures.customToolCall('p1', 'apply_patch', `*** Begin Patch\n*** Update File: ${CWD}/src/a.ts\n@@\n-a\n+b\n*** End Patch`), 5),
     ];
     const expected = [
       ['tool', 'Bash(npm test)'],
@@ -416,6 +416,6 @@ describe('terminal do Codex — response_item no paginated', () => {
     const p = createCodexTerminalParser({ meta: parseSessionMeta(JSON.parse(header).payload) });
     expect(shape(own.flatMap((l) => p.push(l)))).toEqual(expected);
     // Sem herança (resume): só o 1º session_meta vale.
-    expect(shape(entries([R.meta(T, { cwd: CWD }), R.meta(T, { cwd: '/projetos/pai' }), own[3]]))).toEqual([['tool', 'Edit(src/a.ts)']]);
+    expect(shape(entries([RolloutFixtures.meta(T, { cwd: CWD }), RolloutFixtures.meta(T, { cwd: '/projetos/pai' }), own[3]]))).toEqual([['tool', 'Edit(src/a.ts)']]);
   });
 });

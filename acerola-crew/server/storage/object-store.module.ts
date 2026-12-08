@@ -2,11 +2,13 @@
 // app talks to `ObjectStore`, never to the SDK.
 import { DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
+/** An object read from the store: its bytes and its content type. */
 export interface StoredObject {
   body: Buffer;
   contentType: string;
 }
 
+/** Where the bytes of the app's files live: put, get, delete and a health check. */
 export interface ObjectStore {
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   /** The object, or null when there is none under that key. */
@@ -26,8 +28,8 @@ export class MemoryObjectStore implements ObjectStore {
   }
 
   async get(key: string): Promise<StoredObject | null> {
-    const o = this.objects.get(key);
-    return o ? { body: Buffer.from(o.body), contentType: o.contentType } : null;
+    const stored = this.objects.get(key);
+    return stored ? { body: Buffer.from(stored.body), contentType: stored.contentType } : null;
   }
 
   async delete(key: string): Promise<void> {
@@ -37,6 +39,7 @@ export class MemoryObjectStore implements ObjectStore {
   async check(): Promise<void> {}
 }
 
+/** Connection settings of the S3 store. */
 export interface S3Config {
   /** Base URL of the S3 API (http://garage:3900 in the compose). */
   endpoint: string;
@@ -48,6 +51,7 @@ export interface S3Config {
 
 const NOT_FOUND = new Set(['NoSuchKey', 'NotFound']);
 
+/** The S3-backed object store (Garage or any S3-compatible service). */
 export class S3ObjectStore implements ObjectStore {
   private readonly client: S3Client;
 
@@ -73,7 +77,11 @@ export class S3ObjectStore implements ObjectStore {
       const res = await this.client.send(new GetObjectCommand({ Bucket: this.config.bucket, Key: key }));
       return { body: Buffer.from(await res.Body!.transformToByteArray()), contentType: res.ContentType ?? 'application/octet-stream' };
     } catch (err) {
-      if (NOT_FOUND.has((err as { name?: string }).name ?? '') || (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404) return null;
+      if (
+        NOT_FOUND.has((err as { name?: string }).name ?? '') ||
+        (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404
+      )
+        return null;
       throw err;
     }
   }
@@ -101,11 +109,20 @@ export function parseS3Config(env: NodeJS.ProcessEnv): { config?: S3Config; warn
   const accessKey = env.CREW_S3_ACCESS_KEY?.trim();
   const secretKey = env.CREW_S3_SECRET_KEY?.trim();
   if (!endpoint && !accessKey && !secretKey) return {};
-  if (!endpoint || !accessKey || !secretKey) return { warning: 'CREW_S3_ENDPOINT, CREW_S3_ACCESS_KEY and CREW_S3_SECRET_KEY must be set together; the file store stays off.' };
+  if (!endpoint || !accessKey || !secretKey)
+    return { warning: 'CREW_S3_ENDPOINT, CREW_S3_ACCESS_KEY and CREW_S3_SECRET_KEY must be set together; the file store stays off.' };
   try {
     new URL(endpoint);
   } catch {
     return { warning: `CREW_S3_ENDPOINT is not a URL (${endpoint}); the file store stays off.` };
   }
-  return { config: { endpoint, region: env.CREW_S3_REGION?.trim() || 'garage', bucket: env.CREW_S3_BUCKET?.trim() || 'crew', accessKey, secretKey } };
+  return {
+    config: {
+      endpoint,
+      region: env.CREW_S3_REGION?.trim() || 'garage',
+      bucket: env.CREW_S3_BUCKET?.trim() || 'crew',
+      accessKey,
+      secretKey,
+    },
+  };
 }

@@ -1,19 +1,19 @@
-// Cliente do app-server do Codex (8.2 da spec) sobre um par de streams: o stdout/stdin do
-// `codex app-server proxy`, que repassa bytes ao socket AF_UNIX do daemon compartilhado. Este módulo não cria
-// processo nem confere o daemon (isso é do serviço): só WebSocket (`GET /rpc`, espera o 101) + JSON-RPC,
-// initialize/initialized, descoberta e inscrição de threads e os pedidos de aprovação de comando e de arquivo.
+// Client of the Codex app-server (spec 8.2) over a pair of streams: the stdout/stdin of the `codex app-server proxy`,
+// which relays bytes to the AF_UNIX socket of the shared daemon. This module does not create a process nor check the
+// daemon (that is the service's job): only WebSocket (`GET /rpc`, waits for the 101) + JSON-RPC, initialize/initialized,
+// discovery and subscription of threads and the command and file approval requests.
 //
-// Só `item/commandExecution/requestApproval` (de um comando: nem rede nem writeStdin) e
-// `item/fileChange/requestApproval` viram evento, e só eles podem ser respondidos. Qualquer outro pedido do servidor
-// (perguntas, permissões, ferramentas dinâmicas, renovação de token, atestado, elicitação MCP, aprovações v1) NUNCA
-// recebe resposta: a primeira resposta vence, e uma resposta do Crew quebraria a sessão do TUI.
+// Only `item/commandExecution/requestApproval` (for a command: neither network nor writeStdin) and
+// `item/fileChange/requestApproval` become events, and only they can be answered. Any other server request
+// (questions, permissions, dynamic tools, token renewal, attestation, MCP elicitation, v1 approvals) NEVER gets an
+// answer: the first answer wins, and an answer from Crew would break the TUI session.
 import { EventEmitter } from 'node:events';
 import { tr } from '../../../../shared/i18n.module';
 import type { CodexDecision } from '../../../../shared/types.type';
 import { RpcError, RpcPeer } from './rpc.module';
 import { WsConnection } from './ws.module';
 
-/** Notificações que o Crew não usa (deltas de texto, saída de comandos, áudio): o app-server nem as manda. */
+/** Notifications Crew does not use (text deltas, command output, audio): the app-server does not even send them. */
 export const OPT_OUT_NOTIFICATIONS: readonly string[] = [
   'item/agentMessage/delta',
   'item/plan/delta',
@@ -35,13 +35,14 @@ export const OPT_OUT_NOTIFICATIONS: readonly string[] = [
 const COMMAND_APPROVAL = 'item/commandExecution/requestApproval';
 const FILE_APPROVAL = 'item/fileChange/requestApproval';
 const DECISIONS: ReadonlySet<string> = new Set<CodexDecision>(['accept', 'acceptForSession', 'decline', 'cancel']);
-/** Invalid Request: o app-server usa o mesmo código para as duas recusas do resume (a mensagem distingue). */
+/** Invalid Request: the app-server uses the same code for both refusals of the resume (the message tells them apart). */
 const INVALID_REQUEST = -32600;
 const LIST_LIMIT = 100;
 const MAX_LIST_PAGES = 50;
-/** Patches de itens fileChange guardados (para montar o pedido de arquivo). */
+/** Stored fileChange item patches (to build the file request). */
 const MAX_PATCHES = 200;
 
+/** An approval request from Codex (a command or a file change) that the card can answer. */
 export interface ApprovalRequest {
   requestId: string | number;
   threadId: string;
@@ -49,29 +50,30 @@ export interface ApprovalRequest {
   command?: string;
   cwd?: string;
   reason?: string;
-  /** Patch do item (fileChange), quando o app-server o mandou em item/started. */
+  /** Patch of the item (fileChange), when the app-server sent it in item/started. */
   patch?: string;
-  /** Decisões oferecidas (`availableDecisions`, só as quatro do CodexDecision), quando o app-server as mandou. */
+  /** Decisions offered (`availableDecisions`, only the four of CodexDecision), when the app-server sent them. */
   decisions?: CodexDecision[];
 }
 
+/** Outcome of resuming a thread: ok, no rollout, not a daemon thread, or another error. */
 export type ResumeResult = 'ok' | 'no-rollout' | 'not-daemon' | 'error';
 
 type Rec = Record<string, unknown>;
 
-function rec(v: unknown): Rec | undefined {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : undefined;
+function rec(value: unknown): Rec | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : undefined;
 }
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v ? v : undefined;
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value ? value : undefined;
 }
 
 function errMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Thread do revisor automático (guardian): não vira evento nem fica inscrita. */
+/** Thread of the automatic reviewer (guardian): it does not become an event and is not subscribed. */
 export function isGuardianThread(thread: Rec | undefined): boolean {
   if (!thread) return false;
   if (thread.threadSource === 'guardian_review') return true;
@@ -80,40 +82,43 @@ export function isGuardianThread(thread: Rec | undefined): boolean {
   return sub?.other === 'guardian' || src?.internal === 'guardian' || src?.custom === 'guardian';
 }
 
-/** Patch no formato do apply_patch montado das mudanças de um item fileChange (`changes[]`). */
+/** Patch in the apply_patch format built from the changes of a fileChange item (`changes[]`). */
 export function patchFromChanges(changes: unknown): string {
   if (!Array.isArray(changes)) return '';
   const lines: string[] = [];
-  for (const c of changes) {
-    const r = rec(c);
-    const path = str(r?.path);
-    if (!r || !path) continue;
-    const kind = rec(r.kind);
+  for (const change of changes) {
+    const entry = rec(change);
+    const path = str(entry?.path);
+    if (!entry || !path) continue;
+    const kind = rec(entry.kind);
     if (kind?.type === 'add') lines.push(`*** Add File: ${path}`);
     else if (kind?.type === 'delete') lines.push(`*** Delete File: ${path}`);
     else {
       lines.push(`*** Update File: ${path}`);
-      const to = str(kind?.move_path);
-      if (to) lines.push(`*** Move to: ${to}`);
+      const moveTo = str(kind?.move_path);
+      if (moveTo) lines.push(`*** Move to: ${moveTo}`);
     }
-    const diff = str(r.diff);
+    const diff = str(entry.diff);
     if (diff) lines.push(diff.replace(/\n$/, ''));
   }
   return lines.length ? ['*** Begin Patch', ...lines, '*** End Patch'].join('\n') : '';
 }
 
 /**
- * Pedido de comando que o cartão mostra como é: `kind` "command" (ausente vale "command", nos servidores antigos) e sem
- * `networkApprovalContext`. Um pedido de rede (o cartão mostraria um comando, ou nada, e "aprovar nesta sessão"
- * liberaria o host) e um `writeStdin` (o cartão não mostraria o que vai ser digitado) ficam só com o terminal.
+ * A command request the card shows as it is: `kind` "command" (absent counts as "command", on older servers) and without
+ * `networkApprovalContext`. A network request (the card would show a command, or nothing, and "approve for this session"
+ * would free the host) and a `writeStdin` (the card would not show what is going to be typed) stay with the terminal only.
  */
-function isPlainCommand(p: Rec): boolean {
-  return (p.kind === undefined || p.kind === null || p.kind === 'command') && (p.networkApprovalContext === undefined || p.networkApprovalContext === null);
+function isPlainCommand(payload: Rec): boolean {
+  return (
+    (payload.kind === undefined || payload.kind === null || payload.kind === 'command') &&
+    (payload.networkApprovalContext === undefined || payload.networkApprovalContext === null)
+  );
 }
 
 function decisionsOf(raw: unknown): CodexDecision[] | undefined {
   if (!Array.isArray(raw)) return undefined;
-  return raw.filter((d): d is CodexDecision => typeof d === 'string' && DECISIONS.has(d));
+  return raw.filter((decision): decision is CodexDecision => typeof decision === 'string' && DECISIONS.has(decision));
 }
 
 function resumeFailure(err: unknown): ResumeResult {
@@ -126,9 +131,9 @@ function resumeFailure(err: unknown): ResumeResult {
 const patchKey = (threadId: string, itemId: string): string => `${threadId}\n${itemId}`;
 
 /**
- * Uma conexão com o app-server de uma conta. Eventos: 'approval' (ApprovalRequest), 'approvalResolved'
- * ({ requestId }), 'threadStarted' (threadId), 'threadClosed' (threadId), 'threadActivity' (threadId: qualquer
- * notificação ou pedido do servidor com o threadId, menos o thread/closed) e 'close' (motivo), uma vez só.
+ * One connection to the app-server of an account. Events: 'approval' (ApprovalRequest), 'approvalResolved'
+ * ({ requestId }), 'threadStarted' (threadId), 'threadClosed' (threadId), 'threadActivity' (threadId: any
+ * notification or server request with the threadId, except thread/closed) and 'close' (reason), once only.
  */
 export class CodexAppServerClient extends EventEmitter {
   private ws?: WsConnection;
@@ -136,24 +141,24 @@ export class CodexAppServerClient extends EventEmitter {
   private starting?: Promise<void>;
   private ready = false;
   private closedReason?: string;
-  /** Pedidos de aprovação abertos, pelo id ORIGINAL (0 e "0" são pedidos distintos); `answered` = já respondemos. */
+  /** Open approval requests, by the ORIGINAL id (0 and "0" are distinct requests); `answered` = we already answered. */
   private readonly approvals = new Map<string | number, { threadId: string; answered: boolean }>();
-  /** "<threadId>\n<itemId>" → patch do item fileChange. */
+  /** "<threadId>\n<itemId>" → patch of the fileChange item. */
   private readonly patches = new Map<string, string>();
-  /** Threads que deixamos de seguir (unsubscribe começou): o `serverRequest/resolved` delas não vem mais, então um pedido novo não vira cartão. */
+  /** Threads we stopped following (unsubscribe started): their `serverRequest/resolved` no longer comes, so a new request does not become a card. */
   private readonly released = new Set<string>();
 
   constructor(private readonly opts: { input: NodeJS.ReadableStream; output: NodeJS.WritableStream; clientName: string; version: string }) {
     super();
   }
 
-  /** Handshake WebSocket (`GET /rpc`, espera o 101) + initialize/initialized. Falhou: rejeita e emite 'close'. */
+  /** WebSocket handshake (`GET /rpc`, waits for the 101) + initialize/initialized. On failure: rejects and emits 'close'. */
   start(): Promise<void> {
     this.starting ??= this.open();
     return this.starting;
   }
 
-  /** Ids das threads carregadas no daemon (todas as páginas). */
+  /** Ids of the threads loaded in the daemon (all the pages). */
   async listLoadedThreads(): Promise<string[]> {
     const ids: string[] = [];
     let cursor: string | undefined;
@@ -167,8 +172,8 @@ export class CodexAppServerClient extends EventEmitter {
   }
 
   /**
-   * Batimento: um pedido barato e sem efeito (thread/loaded/list de 1). Qualquer resposta vale, até um erro do daemon
-   * (ele respondeu). Rejeita sem conexão, com a conexão encerrada ou sem resposta no prazo do RpcPeer.
+   * Heartbeat: a cheap request with no effect (thread/loaded/list of 1). Any answer counts, even an error from the daemon
+   * (it answered). Rejects without a connection, with the connection closed or without an answer within the RpcPeer's deadline.
    */
   async ping(): Promise<void> {
     try {
@@ -178,35 +183,35 @@ export class CodexAppServerClient extends EventEmitter {
     }
   }
 
-  /** Inscreve a conexão numa thread carregada (rejoin), sem overrides. Nunca rejeita. */
+  /** Subscribes the connection to a loaded thread (rejoin), without overrides. Never rejects. */
   async resumeThread(threadId: string): Promise<ResumeResult> {
-    // O replay dos pedidos abertos pode vir antes da resposta do resume: a thread já tem de valer de novo.
+    // The replay of the open requests may come before the resume answer: the thread has to count again already.
     this.released.delete(threadId);
     let res: unknown;
     try {
-      // Sem overrides: com overrides divergentes o app-server pode encerrar e recarregar uma thread ociosa.
+      // No overrides: with diverging overrides the app-server may end and reload an idle thread.
       res = await this.request('thread/resume', { threadId, excludeTurns: true });
     } catch (err) {
       return resumeFailure(err);
     }
     if (!isGuardianThread(rec(rec(res)?.thread))) return 'ok';
-    // O revisor automático não pede aprovação ao usuário: não segurar a thread carregada.
+    // The automatic reviewer does not ask the user for approval: do not hold the loaded thread.
     await this.unsubscribe(threadId);
     return 'not-daemon';
   }
 
-  /** Sai da thread (o daemon a descarrega quando ninguém mais a segura). Fecha os pedidos abertos dela. Nunca rejeita. */
+  /** Leaves the thread (the daemon unloads it when nobody else holds it). Closes its open requests. Never rejects. */
   async unsubscribe(threadId: string): Promise<void> {
     this.released.add(threadId);
     this.dropThread(threadId);
     try {
       await this.request('thread/unsubscribe', { threadId });
     } catch {
-      // notLoaded/notSubscribed ou conexão encerrada: não há o que desfazer.
+      // notLoaded/notSubscribed or the connection closed: there is nothing to undo.
     }
   }
 
-  /** Responde um pedido de aprovação aberto com o id original. Pedido desconhecido, já respondido ou resolvido: nada. */
+  /** Answers an open approval request with the original id. Unknown, already answered or resolved request: nothing. */
   respond(requestId: string | number, decision: CodexDecision): void {
     const open = this.approvals.get(requestId);
     const rpc = this.rpc;
@@ -221,23 +226,23 @@ export class CodexAppServerClient extends EventEmitter {
 
   private async open(): Promise<void> {
     if (this.closedReason !== undefined) throw new Error(this.closedReason);
-    const ws = new WsConnection(this.opts.input, this.opts.output);
-    const rpc = new RpcPeer((text) => ws.send(text));
-    this.ws = ws;
+    const connection = new WsConnection(this.opts.input, this.opts.output);
+    const rpc = new RpcPeer((text) => connection.send(text));
+    this.ws = connection;
     this.rpc = rpc;
     rpc.onNotification((method, params) => this.onNotification(method, params));
     rpc.onRequest((id, method, params) => this.onServerRequest(id, method, params));
-    ws.on('message', (text: string) => {
+    connection.on('message', (text: string) => {
       try {
         rpc.handle(text);
       } catch (err) {
         this.finish(tr('falha ao tratar mensagem do app-server ({0})', [errMessage(err)]));
       }
     });
-    ws.on('close', (reason: string) => this.finish(reason));
-    await new Promise<void>((ok, fail) => {
-      ws.once('open', ok);
-      ws.once('close', (reason: string) => fail(new Error(reason)));
+    connection.on('close', (reason: string) => this.finish(reason));
+    await new Promise<void>((resolveOpen, fail) => {
+      connection.once('open', resolveOpen);
+      connection.once('close', (reason: string) => fail(new Error(reason)));
     });
     try {
       await rpc.request('initialize', {
@@ -258,26 +263,26 @@ export class CodexAppServerClient extends EventEmitter {
   }
 
   private onNotification(method: string, params: unknown): void {
-    const p = rec(params);
-    if (!p) return;
-    const active = str(p.threadId);
+    const payload = rec(params);
+    if (!payload) return;
+    const active = str(payload.threadId);
     if (active && method !== 'thread/closed') this.emit('threadActivity', active);
     switch (method) {
       case 'thread/started': {
-        const thread = rec(p.thread);
+        const thread = rec(payload.thread);
         const id = str(thread?.id);
         if (id && !isGuardianThread(thread)) this.emit('threadStarted', id);
         return;
       }
       case 'thread/closed': {
-        const id = str(p.threadId);
+        const id = str(payload.threadId);
         if (!id) return;
         this.dropThread(id);
         this.emit('threadClosed', id);
         return;
       }
       case 'serverRequest/resolved': {
-        const requestId = p.requestId;
+        const requestId = payload.requestId;
         if ((typeof requestId === 'number' || typeof requestId === 'string') && this.approvals.delete(requestId)) {
           this.emit('approvalResolved', { requestId });
         }
@@ -285,8 +290,8 @@ export class CodexAppServerClient extends EventEmitter {
       }
       case 'item/started':
       case 'item/completed': {
-        const item = rec(p.item);
-        const threadId = str(p.threadId);
+        const item = rec(payload.item);
+        const threadId = str(payload.threadId);
         const itemId = str(item?.id);
         if (item?.type !== 'fileChange' || !threadId || !itemId) return;
         if (method === 'item/completed') this.patches.delete(patchKey(threadId, itemId));
@@ -294,9 +299,9 @@ export class CodexAppServerClient extends EventEmitter {
         return;
       }
       case 'item/fileChange/patchUpdated': {
-        const threadId = str(p.threadId);
-        const itemId = str(p.itemId);
-        if (threadId && itemId) this.remember(patchKey(threadId, itemId), patchFromChanges(p.changes));
+        const threadId = str(payload.threadId);
+        const itemId = str(payload.itemId);
+        if (threadId && itemId) this.remember(patchKey(threadId, itemId), patchFromChanges(payload.changes));
         return;
       }
       default:
@@ -305,29 +310,29 @@ export class CodexAppServerClient extends EventEmitter {
   }
 
   private onServerRequest(id: number | string, method: string, params: unknown): void {
-    const p = rec(params);
-    const threadId = str(p?.threadId);
+    const payload = rec(params);
+    const threadId = str(payload?.threadId);
     if (threadId) this.emit('threadActivity', threadId);
-    // Só aprovação de comando e de arquivo; o resto fica sem resposta (vale o terminal).
+    // Only command and file approval; the rest gets no answer (the terminal counts).
     if (method !== COMMAND_APPROVAL && method !== FILE_APPROVAL) return;
-    // O mesmo id de novo é o replay do resume: um pedido só.
-    if (!p || !threadId || this.approvals.has(id) || this.released.has(threadId)) return;
-    if (method === COMMAND_APPROVAL && !isPlainCommand(p)) return;
+    // The same id again is the replay of the resume: one request only.
+    if (!payload || !threadId || this.approvals.has(id) || this.released.has(threadId)) return;
+    if (method === COMMAND_APPROVAL && !isPlainCommand(payload)) return;
     this.approvals.set(id, { threadId, answered: false });
     const req: ApprovalRequest = { requestId: id, threadId, kind: method === COMMAND_APPROVAL ? 'command' : 'fileChange' };
     if (req.kind === 'command') {
-      const command = str(p.command);
+      const command = str(payload.command);
       if (command) req.command = command;
-      const cwd = str(p.cwd);
+      const cwd = str(payload.cwd);
       if (cwd) req.cwd = cwd;
     } else {
-      const patch = this.patches.get(patchKey(threadId, str(p.itemId) ?? ''));
+      const patch = this.patches.get(patchKey(threadId, str(payload.itemId) ?? ''));
       if (patch) req.patch = patch;
     }
-    const grant = req.kind === 'fileChange' ? str(p.grantRoot) : undefined;
-    const reason = str(p.reason) ?? (grant ? tr('pede para escrever em {0}', [grant]) : undefined);
+    const grant = req.kind === 'fileChange' ? str(payload.grantRoot) : undefined;
+    const reason = str(payload.reason) ?? (grant ? tr('pede para escrever em {0}', [grant]) : undefined);
     if (reason) req.reason = reason;
-    const decisions = decisionsOf(p.availableDecisions);
+    const decisions = decisionsOf(payload.availableDecisions);
     if (decisions) req.decisions = decisions;
     this.emit('approval', req);
   }
@@ -342,7 +347,7 @@ export class CodexAppServerClient extends EventEmitter {
     }
   }
 
-  /** A thread saiu (fechou ou deixamos de segui-la): o resolved dela não vem mais, então os pedidos abertos fecham aqui. */
+  /** The thread left (it closed or we stopped following it): its resolved no longer comes, so the open requests close here. */
   private dropThread(threadId: string): void {
     for (const [requestId, open] of [...this.approvals]) {
       if (open.threadId !== threadId) continue;

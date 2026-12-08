@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { bigint, check, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { storage } from './namespaces.data';
 
+/** The storage.files table: one row per file kept in the object store, with its purpose, size and hash. */
 export const files = storage.table(
   'files',
   {
@@ -19,5 +20,8 @@ export const files = storage.table(
     sha256: text('sha256').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check('files_purpose_valid', sql`${t.purpose} in ('brand', 'engine-icon')`), check('files_size_positive', sql`${t.sizeBytes} > 0`)],
+  (table) => [
+    check('files_purpose_valid', sql`${table.purpose} in ('brand', 'engine-icon')`),
+    check('files_size_positive', sql`${table.sizeBytes} > 0`),
+  ],
 );

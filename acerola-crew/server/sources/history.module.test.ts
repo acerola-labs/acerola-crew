@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentInfo } from '../../shared/types.type';
 import { setQuiet } from '../log.module';
-import { L, symlinkOrSkip, tempDir, writeLines } from '../test/fixtures.module';
+import { LineFixtures, symlinkOrSkip, tempDir, writeLines } from '../test/fixtures.module';
 import { HEAD_BYTES, HISTORY_MAX_AGE_MS, isSessionId, openMainAgent, SessionHistory, TAIL_BYTES, type HistoryAccount } from './history.module';
 import { encodeCwd } from './watcher.module';
 
@@ -49,12 +49,12 @@ describe('SessionHistory.list', () => {
     const { acc } = setup();
     const c = acc('.claude');
     const d = acc('.claude-b');
-    session(c, '/projetos/loja', sid(1), [withCwd(L.prompt('Arruma o carrinho', { at: NOW - 3 * HOUR }), '/projetos/loja'), L.raw('ai-title', { aiTitle: 'Carrinho de compras' })], NOW - 3 * HOUR);
-    session(d, '/projetos/api', sid(2), [withCwd(L.prompt('Cria a rota de login', { at: NOW - 2 * HOUR }), '/projetos/api'), withCwd(L.assistant([L.text('Feito.')], { at: NOW - HOUR }), '/projetos/api')], NOW - HOUR);
+    session(c, '/projetos/loja', sid(1), [withCwd(LineFixtures.prompt('Arruma o carrinho', { at: NOW - 3 * HOUR }), '/projetos/loja'), LineFixtures.raw('ai-title', { aiTitle: 'Carrinho de compras' })], NOW - 3 * HOUR);
+    session(d, '/projetos/api', sid(2), [withCwd(LineFixtures.prompt('Cria a rota de login', { at: NOW - 2 * HOUR }), '/projetos/api'), withCwd(LineFixtures.assistant([LineFixtures.text('Feito.')], { at: NOW - HOUR }), '/projetos/api')], NOW - HOUR);
     // Fora da janela, nome que não é UUID e transcript de subagente: nada disso entra.
-    session(c, '/projetos/velho', sid(3), [L.prompt('antigo', { at: NOW - 8 * 24 * HOUR })], NOW - HISTORY_MAX_AGE_MS - HOUR);
-    session(c, '/projetos/loja', 'anotacoes', [L.prompt('x', { at: NOW - HOUR })], NOW - HOUR);
-    writeLines(join(c.dir, 'projects', encodeCwd('/projetos/loja'), sid(1), 'subagents', 'agent-a1.jsonl'), [L.prompt('sub', { at: NOW - MIN })]);
+    session(c, '/projetos/velho', sid(3), [LineFixtures.prompt('antigo', { at: NOW - 8 * 24 * HOUR })], NOW - HISTORY_MAX_AGE_MS - HOUR);
+    session(c, '/projetos/loja', 'anotacoes', [LineFixtures.prompt('x', { at: NOW - HOUR })], NOW - HOUR);
+    writeLines(join(c.dir, 'projects', encodeCwd('/projetos/loja'), sid(1), 'subagents', 'agent-a1.jsonl'), [LineFixtures.prompt('sub', { at: NOW - MIN })]);
 
     const list = await history([c, d]).list();
     expect(list.map((s) => s.sessionId)).toEqual([sid(2), sid(1)]);
@@ -76,9 +76,9 @@ describe('SessionHistory.list', () => {
   it('título: custom-title.json da sessão; sem horário no fim, lastAt = mtime', async () => {
     const { acc } = setup();
     const c = acc('.claude');
-    const path = session(c, '/p', sid(1), [L.raw('ai-title', { aiTitle: 'Automático' })], NOW - 2 * HOUR);
+    const path = session(c, '/p', sid(1), [LineFixtures.raw('ai-title', { aiTitle: 'Automático' })], NOW - 2 * HOUR);
     // Uma linha com horário no começo (senão a sessão nem entra) e nada com horário no fim do arquivo.
-    writeFileSync(path, `${L.prompt('oi', { at: NOW - 5 * HOUR })}\n${L.raw('ai-title', { aiTitle: 'Automático' })}\n`);
+    writeFileSync(path, `${LineFixtures.prompt('oi', { at: NOW - 5 * HOUR })}\n${LineFixtures.raw('ai-title', { aiTitle: 'Automático' })}\n`);
     utimesSync(path, (NOW - 2 * HOUR) / 1000, (NOW - 2 * HOUR) / 1000);
     mkdirSync(path.replace(/\.jsonl$/, ''), { recursive: true });
     writeFileSync(join(path.replace(/\.jsonl$/, ''), 'custom-title.json'), JSON.stringify({ customTitle: 'Renomeada' }));
@@ -93,7 +93,7 @@ describe('SessionHistory.list', () => {
   it('limite: só as N modificadas por último', async () => {
     const { acc } = setup();
     const c = acc('.claude');
-    for (let i = 1; i <= 5; i++) session(c, `/p${i}`, sid(i), [L.prompt(`p${i}`, { at: NOW - i * HOUR })], NOW - i * HOUR);
+    for (let i = 1; i <= 5; i++) session(c, `/p${i}`, sid(i), [LineFixtures.prompt(`p${i}`, { at: NOW - i * HOUR })], NOW - i * HOUR);
     const list = await history([c], { limit: 3 }).list();
     expect(list.map((s) => s.title)).toEqual(['p1', 'p2', 'p3']);
   });
@@ -101,14 +101,14 @@ describe('SessionHistory.list', () => {
   it('cache por mtime: o arquivo que não mudou não é relido; o que mudou é', async () => {
     const { acc } = setup();
     const c = acc('.claude');
-    const a = session(c, '/a', sid(1), [L.prompt('primeiro', { at: NOW - 2 * HOUR })], NOW - 2 * HOUR);
-    session(c, '/b', sid(2), [L.prompt('segundo', { at: NOW - 3 * HOUR })], NOW - 3 * HOUR);
+    const a = session(c, '/a', sid(1), [LineFixtures.prompt('primeiro', { at: NOW - 2 * HOUR })], NOW - 2 * HOUR);
+    session(c, '/b', sid(2), [LineFixtures.prompt('segundo', { at: NOW - 3 * HOUR })], NOW - 3 * HOUR);
     const h = history([c]);
     await h.list();
     expect(h.reads).toBe(2);
     await h.list();
     expect(h.reads).toBe(2);
-    appendFileSync(a, `${L.raw('ai-title', { aiTitle: 'Novo título' })}\n`);
+    appendFileSync(a, `${LineFixtures.raw('ai-title', { aiTitle: 'Novo título' })}\n`);
     utimesSync(a, (NOW - HOUR) / 1000, (NOW - HOUR) / 1000);
     const list = await h.list();
     expect(h.reads).toBe(3);
@@ -118,11 +118,11 @@ describe('SessionHistory.list', () => {
   it('aberta (com o agente do escritório) vs. encerrada; sem conversa só entra se estiver aberta', async () => {
     const { acc } = setup();
     const c = acc('.claude');
-    session(c, '/a', sid(1), [L.prompt('aberta', { at: NOW - MIN })], NOW - MIN);
-    session(c, '/b', sid(2), [L.prompt('encerrada', { at: NOW - HOUR })], NOW - HOUR);
+    session(c, '/a', sid(1), [LineFixtures.prompt('aberta', { at: NOW - MIN })], NOW - MIN);
+    session(c, '/b', sid(2), [LineFixtures.prompt('encerrada', { at: NOW - HOUR })], NOW - HOUR);
     // Só metadados, sem horário: a sessão recém-aberta entra; a encerrada sem conversa, não.
-    session(c, '/c', sid(3), [L.raw('permission-mode', { permissionMode: 'default' })], NOW - 2 * MIN);
-    session(c, '/d', sid(4), [L.raw('permission-mode', { permissionMode: 'default' })], NOW - 3 * MIN);
+    session(c, '/c', sid(3), [LineFixtures.raw('permission-mode', { permissionMode: 'default' })], NOW - 2 * MIN);
+    session(c, '/d', sid(4), [LineFixtures.raw('permission-mode', { permissionMode: 'default' })], NOW - 3 * MIN);
     const open = new Map([[sid(1), '.claude:100'], [sid(3), '.claude:300']]);
     const list = await history([c], { openAgentOf: (account, id) => (account === '.claude' ? open.get(id) : undefined) }).list();
     expect(list.map((s) => [s.sessionId, s.open, s.agentId])).toEqual([
@@ -135,14 +135,14 @@ describe('SessionHistory.list', () => {
   it('arquivo grande: lê só o começo e o fim (o título do meio não é visto)', async () => {
     const { acc } = setup();
     const c = acc('.claude');
-    const filler = (n: number) => Array.from({ length: n }, (_, i) => L.assistant([L.text(`${'x'.repeat(900)} ${i}`)], { at: NOW - 3 * HOUR + i }));
+    const filler = (n: number) => Array.from({ length: n }, (_, i) => LineFixtures.assistant([LineFixtures.text(`${'x'.repeat(900)} ${i}`)], { at: NOW - 3 * HOUR + i }));
     const lines = [
-      withCwd(L.prompt('Começo', { at: NOW - 4 * HOUR }), '/projetos/grande'),
+      withCwd(LineFixtures.prompt('Começo', { at: NOW - 4 * HOUR }), '/projetos/grande'),
       ...filler(200),
-      L.raw('custom-title', { customTitle: 'Do meio' }),
+      LineFixtures.raw('custom-title', { customTitle: 'Do meio' }),
       ...filler(200),
-      L.raw('ai-title', { aiTitle: 'Do fim' }),
-      L.assistant([L.text('tchau')], { at: NOW - HOUR }),
+      LineFixtures.raw('ai-title', { aiTitle: 'Do fim' }),
+      LineFixtures.assistant([LineFixtures.text('tchau')], { at: NOW - HOUR }),
     ];
     session(c, '/projetos/grande', sid(1), lines, NOW - HOUR);
     const [s] = await history([c]).list();
@@ -154,10 +154,10 @@ describe('SessionHistory.list', () => {
     const { acc } = setup();
     const c = acc('.claude');
     const lines = [
-      L.prompt('Começo', { at: NOW - 4 * HOUR }),
-      ...Array.from({ length: 100 }, (_, i) => L.assistant([L.text(`${'y'.repeat(900)} ${i}`)], { at: NOW - 3 * HOUR + i })),
-      L.raw('ai-title', { aiTitle: 'Antes do resultado' }),
-      L.result('t1', 'z'.repeat(TAIL_BYTES + 10_000), { at: NOW - HOUR }),
+      LineFixtures.prompt('Começo', { at: NOW - 4 * HOUR }),
+      ...Array.from({ length: 100 }, (_, i) => LineFixtures.assistant([LineFixtures.text(`${'y'.repeat(900)} ${i}`)], { at: NOW - 3 * HOUR + i })),
+      LineFixtures.raw('ai-title', { aiTitle: 'Antes do resultado' }),
+      LineFixtures.result('t1', 'z'.repeat(TAIL_BYTES + 10_000), { at: NOW - HOUR }),
     ];
     session(c, '/p', sid(1), lines, NOW - HOUR);
     const [s] = await history([c]).list();
@@ -174,7 +174,7 @@ describe('SessionHistory.resolve', () => {
   it('conta conhecida + id UUID + arquivo dentro de projects/', () => {
     const { root, acc } = setup();
     const c = acc('.claude');
-    const path = session(c, '/projetos/loja', sid(1), [L.prompt('oi')], NOW);
+    const path = session(c, '/projetos/loja', sid(1), [LineFixtures.prompt('oi')], NOW);
     const h = history([c]);
     const ok = h.resolve('.claude', sid(1));
     expect('path' in ok && ok.path.endsWith(join(encodeCwd('/projetos/loja'), `${sid(1)}.jsonl`))).toBe(true);
@@ -192,17 +192,17 @@ describe('SessionHistory.resolve', () => {
   it('link dentro de projects/ apontando para fora não serve', ({ skip }) => {
     const { root, acc } = setup();
     const c = acc('.claude');
-    session(c, '/p', sid(1), [L.prompt('oi')], NOW);
+    session(c, '/p', sid(1), [LineFixtures.prompt('oi')], NOW);
     // Pasta de projeto que é um link para fora (junction: no Windows não pede privilégio).
     mkdirSync(join(root, 'outra'), { recursive: true });
-    writeFileSync(join(root, 'outra', `${sid(3)}.jsonl`), `${L.prompt('segredo')}\n`);
+    writeFileSync(join(root, 'outra', `${sid(3)}.jsonl`), `${LineFixtures.prompt('segredo')}\n`);
     symlinkSync(join(root, 'outra'), join(c.dir, 'projects', 'link'), 'junction');
     const h = history([c]);
     expect(h.resolve('.claude', sid(3))).toEqual({ status: 404, error: 'sessão não encontrada' });
     expect('path' in h.resolve('.claude', sid(1))).toBe(true);
     // Arquivo que é um link para fora também não.
     const outside = join(root, 'fora.jsonl');
-    writeFileSync(outside, `${L.prompt('segredo')}\n`);
+    writeFileSync(outside, `${LineFixtures.prompt('segredo')}\n`);
     symlinkOrSkip(skip, outside, join(c.dir, 'projects', encodeCwd('/p'), `${sid(2)}.jsonl`));
     expect(h.resolve('.claude', sid(2))).toEqual({ status: 404, error: 'sessão não encontrada' });
   });

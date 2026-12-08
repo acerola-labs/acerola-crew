@@ -1,18 +1,17 @@
-// Proteções de borda do servidor HTTP (valem para a API, os estáticos e o Vite no modo dev).
+// Edge protections of the HTTP server (they apply to the API, the static files and Vite in dev mode).
 //
-// 1) DNS rebinding: um site malicioso pode fazer o próprio domínio resolver para 127.0.0.1 e,
-//    assim, ler /api/snapshot "como se fosse a mesma origem". O navegador manda o cabeçalho Host
-//    com o domínio do atacante, então só aceitamos Host que seja um IP literal, `localhost`
-//    (ou `*.localhost`) ou um nome liberado em CREW_ALLOWED_HOSTS.
-// 2) CSRF: requisições que mudam estado (POST) exigem `Content-Type: application/json` — o que um
-//    formulário ou um fetch "simples" de outro site não consegue enviar sem preflight de CORS, que
-//    este servidor nunca autoriza — e, quando há `Origin`, ele precisa ser da mesma origem que o Host
-//    ou um nome de CREW_ALLOWED_HOSTS (outra porta do localhost só passa no modo dev).
+// 1) DNS rebinding: a malicious site can make its own domain resolve to 127.0.0.1 and thus read /api/snapshot "as if it
+//    were the same origin". The browser sends the Host header with the attacker's domain, so we only accept a Host that
+//    is a literal IP, `localhost` (or `*.localhost`) or a name allowed in CREW_ALLOWED_HOSTS.
+// 2) CSRF: requests that change state (POST) require `Content-Type: application/json` — which a form or a "simple" fetch
+//    from another site cannot send without a CORS preflight, which this server never authorizes — and, when there is an
+//    `Origin`, it must be from the same origin as the Host or a name in CREW_ALLOWED_HOSTS (another localhost port only
+//    passes in dev mode).
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
 import { tr } from '../../shared/i18n.module';
 
-/** Nomes liberados por CREW_ALLOWED_HOSTS (lista separada por vírgula; porta é ignorada). */
+/** Names allowed by CREW_ALLOWED_HOSTS (comma-separated list; the port is ignored). */
 export function parseAllowedHosts(raw: string | undefined): Set<string> {
   const out = new Set<string>();
   for (const item of (raw ?? '').split(',')) {
@@ -23,26 +22,26 @@ export function parseAllowedHosts(raw: string | undefined): Set<string> {
 }
 
 /**
- * Nome do host (minúsculo, sem porta e sem colchetes no IPv6) a partir de um cabeçalho Host
- * ou de um `host[:porta]`. Devolve undefined se o valor for inválido.
+ * Host name (lowercase, without the port and without brackets in IPv6) from a Host header or from a `host[:port]`.
+ * Returns undefined if the value is invalid.
  */
 export function hostnameOf(value: string | undefined): string | undefined {
   if (!value) return undefined;
-  const v = value.trim().toLowerCase();
-  if (!v) return undefined;
-  if (v.startsWith('[')) {
-    const end = v.indexOf(']');
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return undefined;
+  if (normalized.startsWith('[')) {
+    const end = normalized.indexOf(']');
     if (end < 0) return undefined;
-    const rest = v.slice(end + 1);
+    const rest = normalized.slice(end + 1);
     if (rest && !validPortSuffix(rest)) return undefined;
-    return v.slice(1, end);
+    return normalized.slice(1, end);
   }
-  const m = /^([a-z0-9._-]+)(:\d{1,5})?$/.exec(v);
-  if (m?.[2] && !validPortSuffix(m[2])) return undefined;
-  return m ? m[1].replace(/\.$/, '') : undefined;
+  const match = /^([a-z0-9._-]+)(:\d{1,5})?$/.exec(normalized);
+  if (match?.[2] && !validPortSuffix(match[2])) return undefined;
+  return match ? match[1].replace(/\.$/, '') : undefined;
 }
 
-/** Valida se a `:porta` possui formato, conversão e intervalo corretos. */
+/** Checks that the `:port` has the correct format, conversion and range. */
 function validPortSuffix(suffix: string): boolean {
   if (!/^:\d{1,5}$/.test(suffix)) return false;
   const port = Number(suffix.slice(1));
@@ -56,9 +55,9 @@ function isLoopbackName(name: string): boolean {
 }
 
 /**
- * Cabeçalho Host local (`localhost`, `*.localhost`, 127.x ou `[::1]`; porta ignorada)? Usado pelo terminal, pelas
- * permissões e pelas mensagens, que só atendem quem abriu o Crew pelo próprio computador: um IP da rede ou um nome
- * de CREW_ALLOWED_HOSTS (proxy, túnel) não serve. Ausente ou inválido: false.
+ * Local Host header (`localhost`, `*.localhost`, 127.x or `[::1]`; port ignored)? Used by the terminal, the permissions and
+ * the messages, which only serve whoever opened the Crew from the computer itself: an IP from the network or a
+ * CREW_ALLOWED_HOSTS name (proxy, tunnel) does not count. Missing or invalid: false.
  */
 export function isLoopbackHost(host: string | undefined): boolean {
   const name = hostnameOf(host);
@@ -66,9 +65,9 @@ export function isLoopbackHost(host: string | undefined): boolean {
 }
 
 /**
- * Host aceito? IP literal (não há DNS envolvido, logo não há rebinding), `localhost`/`*.localhost`
- * (os navegadores resolvem sempre para o loopback) ou um nome de CREW_ALLOWED_HOSTS.
- * Sem cabeçalho Host (HTTP/1.0, ferramentas de linha de comando): aceito — navegadores sempre enviam.
+ * Host accepted? A literal IP (there is no DNS involved, so there is no rebinding), `localhost`/`*.localhost` (browsers
+ * always resolve to the loopback) or a CREW_ALLOWED_HOSTS name. With no Host header (HTTP/1.0, command-line tools):
+ * accepted — browsers always send it.
  */
 export function hostAllowed(host: string | undefined, allowed: ReadonlySet<string>): boolean {
   if (host === undefined) return true;
@@ -78,11 +77,16 @@ export function hostAllowed(host: string | undefined, allowed: ReadonlySet<strin
 }
 
 /**
- * Origin aceito para requisições que mudam estado: ausente (curl, scripts), da mesma origem que o
- * Host da requisição ou um nome de CREW_ALLOWED_HOSTS. Outra porta do localhost/loopback só
- * passa com `looseLoopback` (modo dev, Vite), como no terminal (http/pty.ts).
+ * Accepted Origin for requests that change state: missing (curl, scripts), from the same origin as the request's Host or
+ * a CREW_ALLOWED_HOSTS name. Another localhost/loopback port only passes with `looseLoopback` (dev mode, Vite), as in the
+ * terminal (http/pty.ts).
  */
-export function originAllowed(origin: string | undefined, host: string | undefined, allowed: ReadonlySet<string>, looseLoopback = false): boolean {
+export function originAllowed(
+  origin: string | undefined,
+  host: string | undefined,
+  allowed: ReadonlySet<string>,
+  looseLoopback = false,
+): boolean {
   if (origin === undefined) return true;
   if (origin === 'null') return false;
   let url: URL;
@@ -97,6 +101,7 @@ export function originAllowed(origin: string | undefined, host: string | undefin
   return !!name && ((looseLoopback && isLoopbackName(name)) || allowed.has(name));
 }
 
+/** Whether a Content-Type header is JSON (any parameters allowed). */
 export function isJsonContentType(value: string | undefined): boolean {
   return !!value && /^application\/json\s*(;|$)/i.test(value.trim());
 }
@@ -112,16 +117,17 @@ function reject(res: ServerResponse, status: number, message: string): void {
   res.end(body);
 }
 
+/** Options of createRequestGuard. */
 export interface GuardOptions {
-  /** Nomes extras aceitos no Host/Origin (CREW_ALLOWED_HOSTS). */
+  /** Extra names accepted in Host/Origin (CREW_ALLOWED_HOSTS). */
   allowedHosts?: ReadonlySet<string>;
-  /** Aceita Origin de qualquer porta do loopback (só no modo dev, para o Vite em outra porta). */
+  /** Accepts an Origin from any loopback port (dev mode only, for Vite on another port). */
   looseLoopbackOrigin?: boolean;
 }
 
 /**
- * Devolve um filtro para o início de cada requisição: responde (e devolve true) quando a
- * requisição deve ser recusada; senão devolve false e não toca na resposta.
+ * Returns a filter for the start of each request: responds (and returns true) when the request must be refused; otherwise
+ * returns false and does not touch the response.
  */
 export function createRequestGuard(opts: GuardOptions = {}): (req: IncomingMessage, res: ServerResponse) => boolean {
   const allowed = opts.allowedHosts ?? new Set<string>();

@@ -1,56 +1,62 @@
-// Ligações entre os threads do Codex (source.ts): o pai de cada subagente no escritório (o direto ou o principal da
-// árvore), a profundidade e o projeto de cada thread. Sem estado próprio: lê os threads e o escritório da fonte.
+// Links between the Codex threads (source.ts): the parent of each subagent in the office (the direct one or the root of the
+// tree), the depth and the project of each thread. No state of its own: it reads the threads and the office from the source.
 import type { CodexSourceOptions, ThreadTracker } from './source-types.util';
 
+/** Works out the parent, depth, root and project of each Codex thread, from the trackers and the office. */
 export class CodexThreadTree {
-  constructor(private readonly threads: Map<string, ThreadTracker>, private readonly opts: Pick<CodexSourceOptions, 'office'>) {}
+  constructor(
+    private readonly threads: Map<string, ThreadTracker>,
+    private readonly opts: Pick<CodexSourceOptions, 'office'>,
+  ) {}
 
   /**
-   * Pai do subagente no escritório: o pai direto enquanto ele está lá e não entregou, ou enquanto ele ainda pode entrar
-   * (o sub espera por ele); senão (neto cujo pai já concluiu ou saiu) o principal da árvore, se estiver lá. Sem nenhum
-   * dos dois, o pai direto (o sub espera).
+   * Parent of the subagent in the office: the direct parent while it is there and has not delivered, or while it can still
+   * enter (the sub waits for it); otherwise (a grandchild whose parent has already finished or left) the root of the tree, if
+   * it is there. With neither of them, the direct parent (the sub waits).
    */
-  parentKey(t: ThreadTracker): string | undefined {
-    if (!t.parentThreadId) return undefined;
-    const direct = `${t.acc.id}:${t.parentThreadId}`;
+  parentKey(thread: ThreadTracker): string | undefined {
+    if (!thread.parentThreadId) return undefined;
+    const direct = `${thread.acc.id}:${thread.parentThreadId}`;
     if (this.activeInOffice(direct) || !this.parentDone(direct)) return direct;
-    const root = this.rootKey(t);
+    const root = this.rootKey(thread);
     return root && root !== direct && this.opts.office.has(root) ? root : direct;
   }
 
   /**
-   * O pai direto já entregou ou saiu: sem tracker (fechou), entregue ou encerrado no escritório, ou lido e ocioso fora
-   * dele (concluiu antes de entrar). Um pai presente que ainda pode entrar (trabalhando, ou com o rollout ainda não lido)
-   * não conta como concluído.
+   * The direct parent has already delivered or left: no tracker (closed), delivered or ended in the office, or read and idle
+   * outside it (it finished before entering). A parent that is present and can still enter (working, or with the rollout not
+   * read yet) does not count as finished.
    */
   parentDone(key: string): boolean {
-    const p = this.threads.get(key);
-    if (!p) return true;
+    const parent = this.threads.get(key);
+    if (!parent) return true;
     if (this.opts.office.has(key)) return this.opts.office.isSubDone(key);
-    return p.subDone || (p.meta !== undefined && p.status === 'idle');
+    return parent.subDone || (parent.meta !== undefined && parent.status === 'idle');
   }
 
-  /** Ancestrais do subagente entre os threads conhecidos (1 = filho do principal, 2 = neto); o pai vem antes do neto. */
-  depthOf(t: ThreadTracker): number {
+  /** Ancestors of the subagent among the known threads (1 = child of the root, 2 = grandchild); the parent comes before the grandchild. */
+  depthOf(thread: ThreadTracker): number {
     let depth = 0;
-    for (let p: ThreadTracker | undefined = t; p?.parentThreadId && depth < 8; depth++) p = this.threads.get(`${p.acc.id}:${p.parentThreadId}`);
+    for (let current: ThreadTracker | undefined = thread; current?.parentThreadId && depth < 8; depth++) {
+      current = this.threads.get(`${current.acc.id}:${current.parentThreadId}`);
+    }
     return depth;
   }
 
-  /** Principal da árvore: session_meta.session_id (o thread raiz), do próprio sub ou do pai dele. */
-  rootKey(t: ThreadTracker): string | undefined {
-    const parent = t.parentThreadId ? this.threads.get(`${t.acc.id}:${t.parentThreadId}`) : undefined;
-    const root = t.meta?.sessionId ?? parent?.meta?.sessionId;
-    return root ? `${t.acc.id}:${root.toLowerCase()}` : undefined;
+  /** Root of the tree: session_meta.session_id (the root thread), from the subagent itself or from its parent. */
+  rootKey(thread: ThreadTracker): string | undefined {
+    const parent = thread.parentThreadId ? this.threads.get(`${thread.acc.id}:${thread.parentThreadId}`) : undefined;
+    const root = thread.meta?.sessionId ?? parent?.meta?.sessionId;
+    return root ? `${thread.acc.id}:${root.toLowerCase()}` : undefined;
   }
 
-  /** No escritório e ainda ativo (nem concluído, nem encerrado). */
+  /** In the office and still active (neither finished nor ended). */
   activeInOffice(key: string): boolean {
     return this.opts.office.has(key) && !this.opts.office.isSubDone(key);
   }
 
-  /** Projeto conhecido do thread (session_meta ou hook). */
-  cwdOf(t: ThreadTracker): string | undefined {
-    return t.meta?.cwd ?? t.hookCwd;
+  /** Known project of the thread (session_meta or hook). */
+  cwdOf(thread: ThreadTracker): string | undefined {
+    return thread.meta?.cwd ?? thread.hookCwd;
   }
 }

@@ -1,26 +1,27 @@
-// Canal paralelo de aprovação do Codex (spec R2.8 e §8.2, contrato C6): por conta Codex, junta-se ao daemon do
-// app-server que o TUI já subiu (NUNCA o inicia nem o configura), assina as threads dele (thread/loaded/list e
-// thread/started → thread/resume sem overrides) e repassa ao PermissionRegistry os pedidos de aprovação de comando e de
-// arquivo ('parallel'). Vale a 1ª resposta (escritório ou terminal); o serverRequest/resolved fecha o cartão.
+// Codex parallel approval channel (spec R2.8 and §8.2, contract C6): per Codex account, it joins the app-server daemon that
+// the TUI has already started (it NEVER starts or configures it), subscribes to the daemon's threads (thread/loaded/list and
+// thread/started -> thread/resume without overrides), and passes the command and file approval requests to the
+// PermissionRegistry ('parallel'). The first answer (office or terminal) wins; serverRequest/resolved closes the card.
 //
-// - Daemon no ar: pré-filtro pela pasta <CODEX_HOME>/app-server-control/ (o arquivo do socket AF_UNIX não aparece para
-//   o Node no Windows; a pasta sim) e confirmação por `codex app-server daemon version` (código 0). Só então abre o
-//   `codex app-server proxy` (repassa bytes entre o stdio e o socket). Sem shell, sem janela, com o CODEX_HOME da conta no
-//   ambiente; nada é escrito em CODEX_HOME.
-// - Sem daemon: confere de novo a cada DISCOVERY_MS. Queda da conexão (o proxy saiu, o daemon reiniciou, ou o daemon não
-//   respondeu ao batimento: com ele morto, o proxy segue vivo e nada fecha): os pedidos
-//   abertos daquela conexão fecham (o resolved deles não vem mais), owns() fica falso (o próximo pedido da thread volta ao
-//   hook) e a reconexão espera de BACKOFF_MIN_MS a BACKOFF_MAX_MS. Proxy aberto sem a conexão ficar pronta em
-//   HANDSHAKE_TIMEOUT_MS também cai; a queda antes de ficar pronta deixa uma linha no log com o motivo.
-// - owns(): a thread foi assinada nesta conexão (resume 'ok', ou um pedido dela chegou: o app-server só manda pedidos a
-//   quem assina a thread, e assina sozinho os subagentes que nascem com a conexão aberta). 'not-daemon' (outro escritor,
-//   ou guardian) fica com o hook; 'no-rollout' (antes do 1º turno) tenta de novo depois de RESUME_RETRY_MS.
-// - Nunca segura uma thread que o usuário fechou (assinada, a thread fica carregada no daemon com a trava de escritor
-//   presa): só assina thread que está no thread/loaded/list atual ou que acabou de chegar em thread/started (o resume de
-//   uma thread descarregada faria o daemon carregá-la), e desassina UNSUBSCRIBE_AFTER_MS depois de o turno dela fechar
-//   (setTurnOpen), até o turno reabrir. Com o turno aberto e nenhum evento da thread por STALE_RELEASE_MS (o TUI fechou
-//   no meio do turno, por exemplo esperando uma aprovação), também desassina: a presença não serve de sinal, porque a
-//   assinatura do Crew mantém a thread carregada e a trava presa.
+// - Daemon running: a pre-filter on the <CODEX_HOME>/app-server-control/ folder (the AF_UNIX socket file does not show up for
+//   Node on Windows; the folder does), and confirmation by `codex app-server daemon version` (exit code 0). Only then it opens
+//   `codex app-server proxy` (relays bytes between stdio and the socket). No shell, no window, with the account's CODEX_HOME in
+//   the environment; nothing is written to CODEX_HOME.
+// - No daemon: checks again every DISCOVERY_MS. Connection drop (the proxy exited, the daemon restarted, or the daemon did not
+//   answer the heartbeat: with the daemon dead, the proxy stays alive and nothing closes): the open requests of that connection
+//   close (their resolved will no longer come), owns() turns false (the next request of the thread goes back to the hook), and
+//   the reconnection waits from BACKOFF_MIN_MS to BACKOFF_MAX_MS. A proxy that is open without the connection ready within
+//   HANDSHAKE_TIMEOUT_MS also drops; a drop before it is ready leaves a line in the log with the reason.
+// - owns(): the thread was subscribed on this connection (resume 'ok', or one of its requests arrived: the app-server only sends
+//   requests to whoever subscribes to the thread, and it subscribes subagents by itself when they are born with the connection
+//   open). 'not-daemon' (another writer, or guardian) stays with the hook; 'no-rollout' (before the first turn) retries after
+//   RESUME_RETRY_MS.
+// - It never holds a thread the user closed (subscribed, the thread stays loaded in the daemon with the writer lock held): it
+//   only subscribes a thread that is in the current thread/loaded/list or that just arrived in thread/started (resuming an
+//   unloaded thread would make the daemon load it), and unsubscribes UNSUBSCRIBE_AFTER_MS after its turn closes (setTurnOpen),
+//   until the turn reopens. With the turn open and no event from the thread for STALE_RELEASE_MS (the TUI closed in the middle of
+//   the turn, waiting for an approval, for example), it also unsubscribes: presence is not a signal, because the Crew's
+//   subscription keeps the thread loaded and the lock held.
 import { execFile, spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,96 +32,108 @@ import type { ParallelRequestInput, ParallelSink, PermissionRegistry } from '../
 import { unwrapCommand } from '../command.util';
 import { CodexAppServerClient, type ApprovalRequest } from './client.module';
 
-/** Sem conexão: intervalo entre as conferências do daemon de cada conta. */
+/** No connection: interval between the daemon checks of each account. */
 export const DISCOVERY_MS = 30_000;
-/** Reconexão depois de uma queda: começa em 1 s e dobra até 30 s (volta a 1 s quando a conexão fica pronta). */
+/** Reconnection after a drop: starts at 1 s and doubles up to 30 s (back to 1 s when the connection is ready). */
 export const BACKOFF_MIN_MS = 1_000;
+/** Upper bound of the reconnection backoff. */
 export const BACKOFF_MAX_MS = 30_000;
-/** Thread ainda sem rollout (antes do primeiro turno): tenta o resume de novo depois disto. */
+/** Thread still without a rollout (before the first turn): tries the resume again after this. */
 export const RESUME_RETRY_MS = 5_000;
-/** Turno fechado (setTurnOpen false): desassina a thread depois disto, se o turno não reabrir antes. */
+/** Turn closed (setTurnOpen false): unsubscribes the thread after this, if the turn does not reopen first. */
 export const UNSUBSCRIBE_AFTER_MS = 60_000;
 /**
- * Turno aberto sem nenhum evento da thread (notificação ou pedido do app-server, turno reaberto) por isto: desassina.
- * O mesmo prazo máximo que o Codex dá a uma thread ociosa sem inscritos antes de descarregá-la. Um comando longo não
- * manda eventos (a saída vem em deltas, que o Crew dispensa): passado o prazo, os pedidos seguintes voltam ao hook.
+ * Open turn with no event from the thread (notification or app-server request, reopened turn) for this long: unsubscribes.
+ * The same maximum deadline Codex gives an idle thread with no subscribers before unloading it. A long command sends no
+ * events (its output comes as deltas, which the Crew ignores): past the deadline, the next requests go back to the hook.
  */
 export const STALE_RELEASE_MS = 30 * 60_000;
-/** Proxy aberto sem a conexão ficar pronta (101 + initialize) até aqui: cai e tenta de novo com backoff. */
+/** Proxy open without the connection ready (101 + initialize) up to here: drops and retries with backoff. */
 export const HANDSHAKE_TIMEOUT_MS = 15_000;
 /**
- * Batimento da conexão pronta: um ping (thread/loaded/list de 1) a cada HEARTBEAT_MS; sem resposta em
- * HEARTBEAT_TIMEOUT_MS, a conexão cai. Com o daemon morto, o proxy (filho do Crew) segue vivo e nada fecha.
+ * Heartbeat of the ready connection: a ping (a thread/loaded/list of 1) every HEARTBEAT_MS; with no answer within
+ * HEARTBEAT_TIMEOUT_MS, the connection drops. With the daemon dead, the proxy (a child of the Crew) stays alive and nothing closes.
  */
 export const HEARTBEAT_MS = 15_000;
+/** Deadline for the heartbeat answer: past it, the connection drops. */
 export const HEARTBEAT_TIMEOUT_MS = 10_000;
 const DAEMON_CHECK_TIMEOUT_MS = 5_000;
 const TICK_MS = 1_000;
-/** Pedido sem `availableDecisions`: o escritório oferece as quatro. */
+/** Request without `availableDecisions`: the office offers all four. */
 const ALL_DECISIONS: readonly CodexDecision[] = ['accept', 'acceptForSession', 'decline', 'cancel'];
-/** Decisões que o cartão oferece (o escritório nunca manda cancel): sem nenhuma delas, o pedido fica só no terminal. */
+/** Decisions the card offers (the office never sends cancel): without any of them, the request stays in the terminal only. */
 const OFFICE_DECISIONS: ReadonlySet<CodexDecision> = new Set<CodexDecision>(['accept', 'acceptForSession', 'decline']);
 
-/** O `codex app-server proxy` de uma conta (o processo, ou um falso nos testes). */
+/** The `codex app-server proxy` of an account (the process, or a fake one in the tests). */
 export interface CodexProxy {
   stdin: NodeJS.WritableStream;
   stdout: NodeJS.ReadableStream;
   kill(): void;
-  on(ev: 'exit', cb: () => void): void;
+  on(event: 'exit', callback: () => void): void;
 }
 
+/** Options of CodexAppServerService: the accounts, the registry, the binary and the test hooks. */
 export interface CodexAppServerServiceOptions {
-  /** Contas do Codex: `id` do Crew (o mesmo que o registro passa ao owns) e a pasta CODEX_HOME. */
+  /** Codex accounts: `id` of the Crew (the same one the registry passes to owns) and the CODEX_HOME folder. */
   accounts: () => Array<{ id: string; home: string }>;
   registry: Pick<PermissionRegistry, 'registerParallel' | 'resolveParallel'>;
-  /** Executável do Codex (findCodexBin de messages/codex.ts); ausente = o canal não liga. */
+  /** Codex executable (findCodexBin from messages/codex.ts); missing = the channel does not start. */
   codexBin?: string;
   spawnProxy?: (bin: string, home: string) => CodexProxy;
   log?: (msg: string) => void;
-  /** Versão do Crew (clientInfo do initialize). */
+  /** Crew version (the initialize clientInfo). */
   version?: string;
-  /** Confere se o daemon da conta está no ar (testes); padrão: daemonRunning. */
+  /** Checks whether the account's daemon is running (tests); default: daemonRunning. */
   daemonCheck?: (bin: string, home: string) => Promise<boolean>;
   now?: () => number;
-  /** Intervalo do relógio interno (start). */
+  /** Interval of the internal clock (start). */
   tickMs?: number;
-  /** Prazo para a conexão ficar pronta (testes); padrão: HANDSHAKE_TIMEOUT_MS. Relógio de verdade, não o `now`. */
+  /** Deadline for the connection to be ready (tests); default: HANDSHAKE_TIMEOUT_MS. Real clock, not `now`. */
   handshakeTimeoutMs?: number;
-  /** Intervalo e prazo do batimento (testes); padrão: HEARTBEAT_MS e HEARTBEAT_TIMEOUT_MS. Relógio de verdade. */
+  /** Heartbeat interval and deadline (tests); default: HEARTBEAT_MS and HEARTBEAT_TIMEOUT_MS. Real clock. */
   heartbeatMs?: number;
   heartbeatTimeoutMs?: number;
 }
 
-function isDir(p: string): boolean {
+function isDir(path: string): boolean {
   try {
-    return statSync(p).isDirectory();
+    return statSync(path).isDirectory();
   } catch {
     return false;
   }
 }
 
-/** `codex app-server daemon version` com o CODEX_HOME da conta: código 0 = o daemon está no ar. Só consulta. Nunca rejeita. */
+/** `codex app-server daemon version` with the account's CODEX_HOME: exit code 0 = the daemon is running. Only queries. Never rejects. */
 export function daemonRunning(bin: string, home: string): Promise<boolean> {
   return new Promise((done) => {
     try {
-      execFile(bin, ['app-server', 'daemon', 'version'], { env: { ...process.env, CODEX_HOME: home }, timeout: DAEMON_CHECK_TIMEOUT_MS, windowsHide: true, maxBuffer: 64 * 1024 }, (err) => done(!err));
+      execFile(
+        bin,
+        ['app-server', 'daemon', 'version'],
+        { env: { ...process.env, CODEX_HOME: home }, timeout: DAEMON_CHECK_TIMEOUT_MS, windowsHide: true, maxBuffer: 64 * 1024 },
+        (err) => done(!err),
+      );
     } catch {
       done(false);
     }
   });
 }
 
-/** Abre o `codex app-server proxy` da conta (o socket padrão do CODEX_HOME). Falha ao abrir (ENOENT) vira 'exit'. */
+/** Opens the account's `codex app-server proxy` (the default socket of the CODEX_HOME). A failure to open (ENOENT) becomes 'exit'. */
 export function spawnCodexProxy(bin: string, home: string): CodexProxy {
-  const child = spawn(bin, ['app-server', 'proxy'], { env: { ...process.env, CODEX_HOME: home }, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
-  // EPIPE ao escrever depois que o proxy saiu: a queda é tratada pelo 'exit'.
+  const child = spawn(bin, ['app-server', 'proxy'], {
+    env: { ...process.env, CODEX_HOME: home },
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  // EPIPE when writing after the proxy exited: the drop is handled by 'exit'.
   child.stdin.on('error', () => {});
   const listeners: Array<() => void> = [];
   let exited = false;
   const onExit = (): void => {
     if (exited) return;
     exited = true;
-    for (const cb of listeners.splice(0)) cb();
+    for (const callback of listeners.splice(0)) callback();
   };
   child.on('exit', onExit);
   child.on('error', onExit);
@@ -131,17 +144,17 @@ export function spawnCodexProxy(bin: string, home: string): CodexProxy {
       try {
         child.kill();
       } catch {
-        // já saiu
+        // already exited
       }
     },
-    on: (_ev, cb) => {
-      if (exited) cb();
-      else listeners.push(cb);
+    on: (_ev, callback) => {
+      if (exited) callback();
+      else listeners.push(callback);
     },
   };
 }
 
-/** Chave do pedido no registro: `<conta>:<requestId>` (um id string vai entre aspas: 0 e "0" são pedidos distintos). */
+/** Request key in the registry: `<account>:<requestId>` (a string id is quoted: 0 and "0" are distinct requests). */
 function requestKey(account: string, requestId: string | number): string {
   return `${account}:${typeof requestId === 'number' ? requestId : JSON.stringify(requestId)}`;
 }
@@ -151,29 +164,29 @@ interface Conn {
   proxy: CodexProxy;
   ready: boolean;
   closed: boolean;
-  /** Threads assinadas nesta conexão (owns). */
+  /** Threads subscribed on this connection (owns). */
   owned: Set<string>;
-  /** Thread assinada → último evento dela (assinatura, notificação ou pedido do app-server, turno reaberto). */
+  /** Subscribed thread -> its last event (subscription, notification or app-server request, reopened turn). */
   activeAt: Map<string, number>;
-  /** Threads com o resume em andamento. */
+  /** Threads with the resume in progress. */
   resuming: Set<string>;
-  /** Threads a tentar de novo (sem rollout, ou erro): thread → a partir de quando. */
+  /** Threads to retry (no rollout, or an error): thread -> from when on. */
   retry: Map<string, number>;
-  /** Threads de outro escritor (Desktop, TUI embutido) ou guardian: ficam com o hook. */
+  /** Threads of another writer (Desktop, embedded TUI) or guardian: they stay with the hook. */
   notDaemon: Set<string>;
-  /** Pedidos com cartão aberto no registro: key → id ORIGINAL do pedido. */
+  /** Requests with an open card in the registry: key -> the ORIGINAL id of the request. */
   open: Map<string, string | number>;
-  /** A descoberta (thread/loaded/list ao ficar pronta) já deu certo. */
+  /** The discovery (thread/loaded/list when ready) has already succeeded. */
   discovered: boolean;
-  /** thread/loaded/list em andamento (um por vez: o pedido pode levar até o prazo do RpcPeer). */
+  /** thread/loaded/list in progress (one at a time: the request may take up to the RpcPeer deadline). */
   listing: boolean;
-  /** Depois de uma falha do thread/loaded/list, a próxima listagem só a partir daqui. */
+  /** After a thread/loaded/list failure, the next listing only starts from here. */
   listAt: number;
-  /** A falha do thread/loaded/list já foi para o log nesta conexão. */
+  /** The thread/loaded/list failure has already been logged on this connection. */
   listWarned: boolean;
-  /** Prazo do handshake (até o onReady). */
+  /** Handshake deadline (until onReady). */
   handshakeTimer?: ReturnType<typeof setTimeout>;
-  /** Batimento: o próximo ping, ou o prazo do ping em andamento. */
+  /** Heartbeat: the next ping, or the deadline of the ping in progress. */
   heartbeatTimer?: ReturnType<typeof setTimeout>;
 }
 
@@ -186,11 +199,12 @@ interface AccountState {
   backoffMs: number;
 }
 
+/** Parallel approval channel: joins each account's app-server daemon and hands its approval requests to the permission registry. */
 export class CodexAppServerService implements ParallelSink {
   private readonly states = new Map<string, AccountState>();
   /**
-   * Turnos fechados (setTurnOpen false), por conta: thread → quando fechou, ou null (fechado, sem prazo armado: uma
-   * listagem viu a thread descarregada; o prazo arma quando ela volta a ser assinada). Fora da conexão: sobrevive à reconexão.
+   * Closed turns (setTurnOpen false), per account: thread -> when it closed, or null (closed, with no deadline armed: a listing
+   * saw the thread unloaded; the deadline arms when it is subscribed again). Outside the connection: survives reconnection.
    */
   private readonly closedTurns = new Map<string, Map<string, number | null>>();
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -218,35 +232,36 @@ export class CodexAppServerService implements ParallelSink {
     this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-    for (const st of [...this.states.values()]) if (st.conn) this.drop(st, st.conn, tr('fechada pelo Crew'));
+    for (const accountState of [...this.states.values()])
+      if (accountState.conn) this.drop(accountState, accountState.conn, tr('fechada pelo Crew'));
     this.states.clear();
     this.closedTurns.clear();
   }
 
-  /** Um ciclo: contas novas/sumidas, conferência do daemon e novas tentativas de resume. Público para os testes. */
+  /** One cycle: new or removed accounts, the daemon check and new resume attempts. Public for the tests. */
   tick(): void {
     const bin = this.opts.codexBin;
     if (this.stopped || !bin) return;
     try {
       const now = this.now();
       const accounts = this.opts.accounts();
-      const ids = new Set(accounts.map((a) => a.id));
-      for (const st of [...this.states.values()]) {
-        if (ids.has(st.id)) continue;
-        // Sai do mapa antes da queda: o drop não avisa "não ficou pronto" de uma conexão que o Crew mesmo fechou.
-        this.states.delete(st.id);
-        this.closedTurns.delete(st.id);
-        if (st.conn) this.drop(st, st.conn, tr('a conta saiu da lista'));
+      const ids = new Set(accounts.map((account) => account.id));
+      for (const accountState of [...this.states.values()]) {
+        if (ids.has(accountState.id)) continue;
+        // Removed from the map before the drop: the drop does not report "not ready" for a connection that the Crew itself closed.
+        this.states.delete(accountState.id);
+        this.closedTurns.delete(accountState.id);
+        if (accountState.conn) this.drop(accountState, accountState.conn, tr('a conta saiu da lista'));
       }
-      for (const a of accounts) {
-        let st = this.states.get(a.id);
-        if (!st) {
-          st = { id: a.id, home: a.home, checking: false, retryAt: 0, backoffMs: BACKOFF_MIN_MS };
-          this.states.set(a.id, st);
+      for (const account of accounts) {
+        let accountState = this.states.get(account.id);
+        if (!accountState) {
+          accountState = { id: account.id, home: account.home, checking: false, retryAt: 0, backoffMs: BACKOFF_MIN_MS };
+          this.states.set(account.id, accountState);
         }
-        if (st.conn) {
-          if (st.conn.ready) this.maintain(st, st.conn, now);
-        } else if (!st.checking && now >= st.retryAt) this.check(st, bin);
+        if (accountState.conn) {
+          if (accountState.conn.ready) this.maintain(accountState, accountState.conn, now);
+        } else if (!accountState.checking && now >= accountState.retryAt) this.check(accountState, bin);
       }
     } catch (err) {
       log.warnOnce(`codex-appserver-tick:${errMsg(err)}`, tr('Codex: falha no relógio do canal paralelo ({0}).', [errMsg(err)]));
@@ -254,12 +269,12 @@ export class CodexAppServerService implements ParallelSink {
   }
 
   decide(key: string, decision: CodexDecision): Promise<'ok' | 'gone' | 'unavailable'> {
-    for (const st of this.states.values()) {
-      const conn = st.conn;
+    for (const accountState of this.states.values()) {
+      const conn = accountState.conn;
       const requestId = conn?.open.get(key);
       if (!conn || requestId === undefined) continue;
       if (!conn.ready || conn.closed) return Promise.resolve('unavailable');
-      // O cartão continua até o resolved: a resposta pode ter perdido a corrida para o terminal.
+      // The card stays until the resolved: the answer may have lost the race to the terminal.
       conn.client.respond(requestId, decision);
       return Promise.resolve('ok');
     }
@@ -272,10 +287,10 @@ export class CodexAppServerService implements ParallelSink {
   }
 
   /**
-   * O turno da thread abriu ou fechou (`account` = o id da conta, o mesmo da chave `<conta>:<requestId>` e do id do
-   * agente). Fechado: desassina UNSUBSCRIBE_AFTER_MS depois (no tick; os pedidos abertos dela fecham e os novos voltam ao
-   * hook). Aberto: cancela o desassinar; se a thread não está assinada, lista de novo e só a assina se ainda estiver
-   * carregada no daemon. Vale também sem conexão (a próxima conexão respeita).
+   * The thread's turn opened or closed (`account` = the account id, the same as in the `<account>:<requestId>` key and the agent's
+   * id). Closed: unsubscribes UNSUBSCRIBE_AFTER_MS later (on the tick; its open requests close and the new ones go back to the
+   * hook). Open: cancels the unsubscribe; if the thread is not subscribed, lists again and subscribes it only if it is still loaded
+   * in the daemon. Also applies without a connection (the next connection respects it).
    */
   setTurnOpen(account: string, threadId: string, open: boolean): void {
     if (this.stopped) return;
@@ -286,50 +301,58 @@ export class CodexAppServerService implements ParallelSink {
       return;
     }
     this.turnReopened(account, threadId);
-    const st = this.states.get(account);
-    const conn = st?.conn;
+    const accountState = this.states.get(account);
+    const conn = accountState?.conn;
     if (conn?.owned.has(threadId)) conn.activeAt.set(threadId, this.now());
-    if (!st || !conn?.ready || conn.closed || conn.owned.has(threadId) || conn.resuming.has(threadId)) return;
-    // Nova tentativa vencida: a próxima listagem decide (assina se estiver carregada; senão desiste).
+    if (!accountState || !conn?.ready || conn.closed || conn.owned.has(threadId) || conn.resuming.has(threadId)) return;
+    // Retry due: the next listing decides (subscribes if it is loaded; otherwise gives up).
     conn.retry.set(threadId, this.now());
-    this.guard(() => this.listLoaded(st, conn));
+    this.guard(() => this.listLoaded(accountState, conn));
   }
 
-  // ---------------------------------------------------------------- conexão
+  // ---------------------------------------------------------------- connection
 
-  private check(st: AccountState, bin: string): void {
-    // Pré-filtro barato: sem a pasta do socket não há daemon (e nenhum processo é aberto).
-    if (!isDir(join(st.home, 'app-server-control'))) {
-      st.retryAt = this.now() + DISCOVERY_MS;
+  private check(accountState: AccountState, bin: string): void {
+    // Cheap pre-filter: without the socket folder there is no daemon (and no process is opened).
+    if (!isDir(join(accountState.home, 'app-server-control'))) {
+      accountState.retryAt = this.now() + DISCOVERY_MS;
       return;
     }
-    st.checking = true;
+    accountState.checking = true;
     let pending: Promise<boolean>;
     try {
-      pending = (this.opts.daemonCheck ?? daemonRunning)(bin, st.home);
+      pending = (this.opts.daemonCheck ?? daemonRunning)(bin, accountState.home);
     } catch {
       pending = Promise.resolve(false);
     }
     void pending
       .catch(() => false)
-      .then((up) => {
-        st.checking = false;
-        if (this.stopped || this.states.get(st.id) !== st || st.conn) return;
-        if (up) this.guard(() => this.connect(st, bin));
-        else st.retryAt = this.now() + DISCOVERY_MS;
+      .then((running) => {
+        accountState.checking = false;
+        if (this.stopped || this.states.get(accountState.id) !== accountState || accountState.conn) return;
+        if (running) this.guard(() => this.connect(accountState, bin));
+        else accountState.retryAt = this.now() + DISCOVERY_MS;
       });
   }
 
-  private connect(st: AccountState, bin: string): void {
+  private connect(accountState: AccountState, bin: string): void {
     let proxy: CodexProxy;
     try {
-      proxy = (this.opts.spawnProxy ?? spawnCodexProxy)(bin, st.home);
+      proxy = (this.opts.spawnProxy ?? spawnCodexProxy)(bin, accountState.home);
     } catch (err) {
-      log.warnOnce(`codex-appserver-spawn:${errMsg(err)}`, tr('Codex ({0}): não consegui abrir o proxy do app-server ({1}).', [st.id, errMsg(err)]));
-      this.backoff(st);
+      log.warnOnce(
+        `codex-appserver-spawn:${errMsg(err)}`,
+        tr('Codex ({0}): não consegui abrir o proxy do app-server ({1}).', [accountState.id, errMsg(err)]),
+      );
+      this.backoff(accountState);
       return;
     }
-    const client = new CodexAppServerClient({ input: proxy.stdout, output: proxy.stdin, clientName: 'crew', version: this.opts.version ?? '0.0.0' });
+    const client = new CodexAppServerClient({
+      input: proxy.stdout,
+      output: proxy.stdin,
+      clientName: 'crew',
+      version: this.opts.version ?? '0.0.0',
+    });
     const conn: Conn = {
       client,
       proxy,
@@ -346,23 +369,28 @@ export class CodexAppServerService implements ParallelSink {
       listAt: 0,
       listWarned: false,
     };
-    st.conn = conn;
-    // Antes dos eventos (um proxy que já saiu chama o 'exit' na hora): o drop limpa o prazo.
+    accountState.conn = conn;
+    // Before the events (a proxy that already exited calls 'exit' right away): the drop clears the deadline.
     const handshakeMs = this.opts.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS;
-    conn.handshakeTimer = setTimeout(() => this.guard(() => this.drop(st, conn, tr('sem handshake em {0} s', [handshakeMs / 1000]))), handshakeMs);
+    conn.handshakeTimer = setTimeout(
+      () => this.guard(() => this.drop(accountState, conn, tr('sem handshake em {0} s', [handshakeMs / 1000]))),
+      handshakeMs,
+    );
     conn.handshakeTimer.unref?.();
-    proxy.on('exit', () => this.drop(st, conn, tr('o proxy do app-server saiu')));
-    client.on('close', (reason: string) => this.drop(st, conn, reason));
-    client.on('approval', (req: ApprovalRequest) => this.guard(() => this.onApproval(st, conn, req)));
-    client.on('approvalResolved', (r: { requestId: string | number }) => this.guard(() => this.onResolved(st, conn, r.requestId)));
+    proxy.on('exit', () => this.drop(accountState, conn, tr('o proxy do app-server saiu')));
+    client.on('close', (reason: string) => this.drop(accountState, conn, reason));
+    client.on('approval', (req: ApprovalRequest) => this.guard(() => this.onApproval(accountState, conn, req)));
+    client.on('approvalResolved', (payload: { requestId: string | number }) =>
+      this.guard(() => this.onResolved(accountState, conn, payload.requestId)),
+    );
     client.on('threadStarted', (threadId: string) =>
       this.guard(() => {
-        // Thread de turno fechado conhecido (o prazo venceu, ou ficou sem prazo): outro cliente acabou de carregá-la. O
-        // prazo recomeça agora, em vez de sumir: a thread é assinada e, sem turno novo, solta UNSUBSCRIBE_AFTER_MS depois
-        // (o "fechado" não chega de novo). Com o prazo ainda correndo, nada muda (o daemon pode anunciar thread/started a
-        // quem retoma a thread). Sem marca, nenhuma é criada: o turno pode estar aberto.
-        this.rearm(st.id, threadId);
-        this.resume(st, conn, threadId);
+        // A thread of a known closed turn (its deadline expired, or was left unarmed): another client has just loaded it. The
+        // deadline restarts now, instead of disappearing: the thread is subscribed and, with no new turn, releases UNSUBSCRIBE_AFTER_MS
+        // later (the "closed" does not come again). With the deadline still running, nothing changes (the daemon may announce
+        // thread/started to whoever resumes the thread). Without a mark, none is created: the turn may be open.
+        this.rearm(accountState.id, threadId);
+        this.resume(accountState, conn, threadId);
       }),
     );
     client.on('threadClosed', (threadId: string) => this.guard(() => this.forget(conn, threadId)));
@@ -370,29 +398,34 @@ export class CodexAppServerService implements ParallelSink {
       if (conn.owned.has(threadId)) conn.activeAt.set(threadId, this.now());
     });
     client.start().then(
-      () => this.guard(() => this.onReady(st, conn)),
+      () => this.guard(() => this.onReady(accountState, conn)),
       () => {
-        // O 'close' do cliente já tratou a queda.
+        // The client's 'close' has already handled the drop.
       },
     );
   }
 
-  private onReady(st: AccountState, conn: Conn): void {
-    if (st.conn !== conn || conn.closed) return;
+  private onReady(accountState: AccountState, conn: Conn): void {
+    if (accountState.conn !== conn || conn.closed) return;
     clearTimeout(conn.handshakeTimer);
     conn.ready = true;
-    st.backoffMs = BACKOFF_MIN_MS;
-    this.say(tr('Codex ({0}): ligado ao daemon do app-server; os pedidos de aprovação do codex no terminal também podem ser respondidos pelo escritório.', [st.id]));
-    this.listLoaded(st, conn);
-    this.heartbeat(st, conn);
+    accountState.backoffMs = BACKOFF_MIN_MS;
+    this.say(
+      tr(
+        'Codex ({0}): ligado ao daemon do app-server; os pedidos de aprovação do codex no terminal também podem ser respondidos pelo escritório.',
+        [accountState.id],
+      ),
+    );
+    this.listLoaded(accountState, conn);
+    this.heartbeat(accountState, conn);
   }
 
   /**
-   * Agenda o próximo ping (um por vez). Resposta: agenda o seguinte. Sem resposta no prazo: a conexão cai (fecha os
-   * cartões dela e mata o proxy pelo processo filho). O ping que falha com a conexão de pé (sem resposta no prazo do
-   * RpcPeer) também derruba.
+   * Schedules the next ping (one at a time). Answer: schedules the following one. No answer within the deadline: the connection
+   * drops (it closes its cards and kills the proxy through the child process). A ping that fails while the connection is up (no
+   * answer within the RpcPeer deadline) also drops it.
    */
-  private heartbeat(st: AccountState, conn: Conn): void {
+  private heartbeat(accountState: AccountState, conn: Conn): void {
     if (conn.closed) return;
     const intervalMs = this.opts.heartbeatMs ?? HEARTBEAT_MS;
     const timeoutMs = this.opts.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS;
@@ -400,16 +433,16 @@ export class CodexAppServerService implements ParallelSink {
       () =>
         this.guard(() => {
           if (conn.closed) return;
-          conn.heartbeatTimer = setTimeout(() => this.guard(() => this.drop(st, conn, tr('o daemon não responde'))), timeoutMs);
+          conn.heartbeatTimer = setTimeout(() => this.guard(() => this.drop(accountState, conn, tr('o daemon não responde'))), timeoutMs);
           conn.heartbeatTimer.unref?.();
           conn.client.ping().then(
             () =>
               this.guard(() => {
                 if (conn.closed) return;
                 clearTimeout(conn.heartbeatTimer);
-                this.heartbeat(st, conn);
+                this.heartbeat(accountState, conn);
               }),
-            (err) => this.guard(() => this.drop(st, conn, tr('o daemon não responde ({0})', [errMsg(err)]))),
+            (err) => this.guard(() => this.drop(accountState, conn, tr('o daemon não responde ({0})', [errMsg(err)]))),
           );
         }),
       intervalMs,
@@ -418,32 +451,37 @@ export class CodexAppServerService implements ParallelSink {
   }
 
   /**
-   * Conexão pronta, a cada tick: arma o prazo das threads assinadas de turno fechado sem prazo (assinadas pela listagem,
-   * sem thread/started), desassina as de turno fechado há UNSUBSCRIBE_AFTER_MS e as de turno aberto sem evento há
-   * STALE_RELEASE_MS, e lista de novo (descoberta que falhou, novas tentativas vencidas).
+   * Connection ready, on every tick: arms the deadline of the subscribed threads of a closed turn with no deadline (subscribed by
+   * the listing, without thread/started), unsubscribes those whose turn has been closed for UNSUBSCRIBE_AFTER_MS and those with an
+   * open turn and no event for STALE_RELEASE_MS, and lists again (a discovery that failed, retries that came due).
    */
-  private maintain(st: AccountState, conn: Conn, now: number): void {
-    const closed = this.closedTurns.get(st.id);
+  private maintain(accountState: AccountState, conn: Conn, now: number): void {
+    const closed = this.closedTurns.get(accountState.id);
     for (const threadId of [...conn.owned]) {
       if (closed?.get(threadId) === null) closed.set(threadId, now);
-      else if (this.idle(st.id, threadId, now)) this.release(conn, threadId);
+      else if (this.idle(accountState.id, threadId, now)) this.release(conn, threadId);
       else if (!closed?.has(threadId) && now - (conn.activeAt.get(threadId) ?? now) >= STALE_RELEASE_MS) {
         this.release(conn, threadId);
-        this.say(tr('Codex ({0}): uma thread assinada ficou {1} min com o turno aberto e sem nenhum evento (o terminal fechou?); o Crew a soltou, e os pedidos dela voltam ao hook ({2}).', [st.id, STALE_RELEASE_MS / 60_000, threadId]));
+        this.say(
+          tr(
+            'Codex ({0}): uma thread assinada ficou {1} min com o turno aberto e sem nenhum evento (o terminal fechou?); o Crew a soltou, e os pedidos dela voltam ao hook ({2}).',
+            [accountState.id, STALE_RELEASE_MS / 60_000, threadId],
+          ),
+        );
       }
     }
     if (now < conn.listAt) return;
-    if (!conn.discovered || [...conn.retry.values()].some((at) => now >= at)) this.listLoaded(st, conn);
+    if (!conn.discovered || [...conn.retry.values()].some((dueAt) => now >= dueAt)) this.listLoaded(accountState, conn);
   }
 
   /**
-   * thread/loaded/list (um por vez) e resume do que está carregado: tudo na descoberta; depois, só as novas tentativas
-   * vencidas. Nova tentativa de thread que não está mais carregada: desiste (o resume faria o daemon carregá-la). Falha com
-   * a conexão de pé (prazo do pedido no RpcPeer, erro do daemon): avisa uma vez por conexão e lista de novo depois de
-   * DISCOVERY_MS, sem perder as novas tentativas e sem derrubar a conexão (com um método desconhecido, reconectar não
-   * adiantaria). Se a conexão caiu no meio, a reconexão lista de novo.
+   * thread/loaded/list (one at a time) and resume of what is loaded: everything at the discovery; afterwards, only the retries
+   * that came due. A retry of a thread that is no longer loaded: gives up (the resume would make the daemon load it again). A
+   * failure with the connection up (the RpcPeer request deadline, a daemon error): warns once per connection and lists again after
+   * DISCOVERY_MS, without losing the retries and without dropping the connection (with an unknown method, reconnecting would not
+   * help). If the connection dropped in the middle, the reconnection lists again.
    */
-  private listLoaded(st: AccountState, conn: Conn): void {
+  private listLoaded(accountState: AccountState, conn: Conn): void {
     if (conn.listing || conn.closed) return;
     conn.listing = true;
     conn.client.listLoadedThreads().then(
@@ -456,12 +494,12 @@ export class CodexAppServerService implements ParallelSink {
           const all = !conn.discovered;
           conn.discovered = true;
           conn.listAt = 0;
-          this.forgetUnloaded(st.id, loaded);
-          for (const [threadId, at] of [...conn.retry]) {
+          this.forgetUnloaded(accountState.id, loaded);
+          for (const [threadId, dueAt] of [...conn.retry]) {
             if (!loaded.has(threadId)) conn.retry.delete(threadId);
-            else if (now >= at) this.resume(st, conn, threadId);
+            else if (now >= dueAt) this.resume(accountState, conn, threadId);
           }
-          if (all) for (const id of ids) this.resume(st, conn, id);
+          if (all) for (const id of ids) this.resume(accountState, conn, id);
         }),
       (err) =>
         this.guard(() => {
@@ -470,46 +508,58 @@ export class CodexAppServerService implements ParallelSink {
           conn.listAt = this.now() + DISCOVERY_MS;
           if (conn.listWarned) return;
           conn.listWarned = true;
-          this.say(tr('Codex ({0}): o thread/loaded/list falhou ({1}); tento de novo em {2} s. Até lá, só as threads que começarem agora entram no canal paralelo.', [st.id, errMsg(err), DISCOVERY_MS / 1000]));
+          this.say(
+            tr(
+              'Codex ({0}): o thread/loaded/list falhou ({1}); tento de novo em {2} s. Até lá, só as threads que começarem agora entram no canal paralelo.',
+              [accountState.id, errMsg(err), DISCOVERY_MS / 1000],
+            ),
+          );
         }),
     );
   }
 
   /**
-   * Fim de uma conexão (uma vez só): fecha os pedidos dela, mata o proxy e agenda a reconexão. Queda antes de ficar pronta
-   * (proxy que saiu, handshake ou initialize recusado, prazo do handshake) vai para o log uma vez por conta e motivo,
-   * menos quando o próprio Crew fechou (stop, conta que saiu da lista).
+   * End of a connection (only once): closes its requests, kills the proxy and schedules the reconnection. A drop before it is
+   * ready (proxy that exited, handshake or initialize refused, handshake deadline) goes to the log once per account and reason,
+   * except when the Crew itself closed it (stop, account removed from the list).
    */
-  private drop(st: AccountState, conn: Conn, reason: string): void {
+  private drop(accountState: AccountState, conn: Conn, reason: string): void {
     if (conn.closed) return;
     conn.closed = true;
     clearTimeout(conn.handshakeTimer);
     clearTimeout(conn.heartbeatTimer);
     const wasReady = conn.ready;
     conn.ready = false;
-    // O cliente esquece os pedidos sem emitir o resolved: os cartões desta conexão fecham aqui.
+    // The client forgets the requests without emitting the resolved: this connection's cards close here.
     for (const key of conn.open.keys()) this.opts.registry.resolveParallel(key);
     conn.open.clear();
     conn.owned.clear();
     conn.activeAt.clear();
     conn.client.close();
     conn.proxy.kill();
-    if (st.conn !== conn) return;
-    st.conn = undefined;
-    this.backoff(st);
+    if (accountState.conn !== conn) return;
+    accountState.conn = undefined;
+    this.backoff(accountState);
     if (this.stopped) return;
-    if (wasReady) this.say(tr('Codex ({0}): a conexão com o app-server caiu ({1}); os pedidos voltam ao hook até reconectar.', [st.id, reason]));
-    else if (this.states.get(st.id) === st) log.warnOnce(`codex-appserver-refused:${st.id}:${reason}`, tr('Codex ({0}): o app-server não ficou pronto ({1}); os pedidos seguem com o hook e tento de novo.', [st.id, reason]));
+    if (wasReady)
+      this.say(
+        tr('Codex ({0}): a conexão com o app-server caiu ({1}); os pedidos voltam ao hook até reconectar.', [accountState.id, reason]),
+      );
+    else if (this.states.get(accountState.id) === accountState)
+      log.warnOnce(
+        `codex-appserver-refused:${accountState.id}:${reason}`,
+        tr('Codex ({0}): o app-server não ficou pronto ({1}); os pedidos seguem com o hook e tento de novo.', [accountState.id, reason]),
+      );
   }
 
-  private backoff(st: AccountState): void {
-    st.retryAt = this.now() + st.backoffMs;
-    st.backoffMs = Math.min(st.backoffMs * 2, BACKOFF_MAX_MS);
+  private backoff(accountState: AccountState): void {
+    accountState.retryAt = this.now() + accountState.backoffMs;
+    accountState.backoffMs = Math.min(accountState.backoffMs * 2, BACKOFF_MAX_MS);
   }
 
-  private guard(fn: () => void): void {
+  private guard(task: () => void): void {
     try {
-      fn();
+      task();
     } catch (err) {
       log.warnOnce(`codex-appserver:${errMsg(err)}`, tr('Codex: falha no canal paralelo ({0}).', [errMsg(err)]));
     }
@@ -517,37 +567,44 @@ export class CodexAppServerService implements ParallelSink {
 
   // ---------------------------------------------------------------- threads
 
-  /** Assina uma thread carregada (só quem chama sabe: veio do thread/loaded/list atual ou de thread/started). */
-  private resume(st: AccountState, conn: Conn, threadId: string): void {
-    // Sai das novas tentativas antes de qualquer saída: uma tentativa vencida que sobrasse (thread já assinada, de outro
-    // escritor ou de turno fechado) faria listar a cada tick.
+  /** Subscribes a loaded thread (only the caller knows: it came from the current thread/loaded/list or from thread/started). */
+  private resume(accountState: AccountState, conn: Conn, threadId: string): void {
+    // Leaves the retries before any exit: a retry that came due and was left over (thread already subscribed, from another writer,
+    // or of a closed turn) would make it list on every tick.
     conn.retry.delete(threadId);
     if (conn.closed || conn.owned.has(threadId) || conn.resuming.has(threadId) || conn.notDaemon.has(threadId)) return;
-    // Turno fechado há UNSUBSCRIBE_AFTER_MS: não segura a thread (assina de novo quando o turno reabrir).
-    if (this.idle(st.id, threadId, this.now())) return;
+    // Turn closed for UNSUBSCRIBE_AFTER_MS: does not hold the thread (subscribes again when the turn reopens).
+    if (this.idle(accountState.id, threadId, this.now())) return;
     conn.resuming.add(threadId);
-    void conn.client.resumeThread(threadId).then((r) =>
+    void conn.client.resumeThread(threadId).then((result) =>
       this.guard(() => {
-        // Fora de `resuming` = a thread fechou (ou a conexão caiu) no meio: o resultado não vale mais.
+        // Not in `resuming` anymore = the thread closed (or the connection dropped) in the middle: the result no longer counts.
         if (!conn.resuming.delete(threadId) || conn.closed) return;
-        if (r === 'ok') this.own(conn, threadId);
-        else if (r === 'not-daemon') conn.notDaemon.add(threadId);
+        if (result === 'ok') this.own(conn, threadId);
+        else if (result === 'not-daemon') conn.notDaemon.add(threadId);
         else {
-          // Erro do daemon (ou sem resposta): a thread não entra no canal até dar certo; uma linha por conta e thread.
-          if (r === 'error') log.warnOnce(`codex-appserver-resume:${st.id}:${threadId}`, tr('Codex ({0}): o thread/resume de uma thread falhou ({1}); os pedidos dela seguem com o hook e tento de novo a cada {2} s.', [st.id, threadId, DISCOVERY_MS / 1000]));
-          conn.retry.set(threadId, this.now() + (r === 'no-rollout' ? RESUME_RETRY_MS : DISCOVERY_MS));
+          // Daemon error (or no answer): the thread does not join the channel until it works; one line per account and thread.
+          if (result === 'error')
+            log.warnOnce(
+              `codex-appserver-resume:${accountState.id}:${threadId}`,
+              tr(
+                'Codex ({0}): o thread/resume de uma thread falhou ({1}); os pedidos dela seguem com o hook e tento de novo a cada {2} s.',
+                [accountState.id, threadId, DISCOVERY_MS / 1000],
+              ),
+            );
+          conn.retry.set(threadId, this.now() + (result === 'no-rollout' ? RESUME_RETRY_MS : DISCOVERY_MS));
         }
       }),
     );
   }
 
-  /** A thread passou a ser assinada nesta conexão: o prazo sem eventos começa agora. */
+  /** The thread is now subscribed on this connection: the no-event deadline starts now. */
   private own(conn: Conn, threadId: string): void {
     if (!conn.owned.has(threadId)) conn.activeAt.set(threadId, this.now());
     conn.owned.add(threadId);
   }
 
-  /** thread/closed: a assinatura acabou (o cliente já fechou os pedidos abertos dela pelo approvalResolved). */
+  /** thread/closed: the subscription ended (the client has already closed its open requests through approvalResolved). */
   private forget(conn: Conn, threadId: string): void {
     conn.owned.delete(threadId);
     conn.activeAt.delete(threadId);
@@ -556,28 +613,28 @@ export class CodexAppServerService implements ParallelSink {
     conn.notDaemon.delete(threadId);
   }
 
-  /** Turno fechado há UNSUBSCRIBE_AFTER_MS: sai da thread (o cliente fecha os pedidos abertos dela pelo approvalResolved). */
+  /** Turn closed for UNSUBSCRIBE_AFTER_MS: leaves the thread (the client closes its open requests through approvalResolved). */
   private release(conn: Conn, threadId: string): void {
     this.forget(conn, threadId);
     void conn.client.unsubscribe(threadId);
   }
 
-  /** O turno fechou há UNSUBSCRIBE_AFTER_MS ou mais (e não reabriu): o Crew não assina nem segura a thread. */
+  /** The turn closed UNSUBSCRIBE_AFTER_MS ago or more (and did not reopen): the Crew neither subscribes to nor holds the thread. */
   private idle(account: string, threadId: string, now: number): boolean {
-    const at = this.closedTurns.get(account)?.get(threadId);
-    return typeof at === 'number' && now - at >= UNSUBSCRIBE_AFTER_MS;
+    const closedAt = this.closedTurns.get(account)?.get(threadId);
+    return typeof closedAt === 'number' && now - closedAt >= UNSUBSCRIBE_AFTER_MS;
   }
 
-  /** Thread de turno fechado conhecido carregada de novo: o prazo vencido ou não armado recomeça agora. Sem marca, nada. */
+  /** Thread of a known closed turn loaded again: the expired or unarmed deadline restarts now. Without a mark, nothing. */
   private rearm(account: string, threadId: string): void {
     const closed = this.closedTurns.get(account);
-    const at = closed?.get(threadId);
-    if (!closed || at === undefined) return;
+    const closedAt = closed?.get(threadId);
+    if (!closed || closedAt === undefined) return;
     const now = this.now();
-    if (at === null || now - at >= UNSUBSCRIBE_AFTER_MS) closed.set(threadId, now);
+    if (closedAt === null || now - closedAt >= UNSUBSCRIBE_AFTER_MS) closed.set(threadId, now);
   }
 
-  /** O turno reabriu (ou a thread foi carregada de novo): cancela o desassinar. */
+  /** The turn reopened (or the thread was loaded again): cancels the unsubscribe. */
   private turnReopened(account: string, threadId: string): void {
     const closed = this.closedTurns.get(account);
     if (!closed) return;
@@ -586,8 +643,8 @@ export class CodexAppServerService implements ParallelSink {
   }
 
   /**
-   * Turnos fechados de threads que o daemon já descarregou ficam sem prazo (o turno continua fechado): o prazo arma de
-   * novo quando a thread volta a ser assinada (thread/started, ou a listagem e o maintain).
+   * Closed turns of threads the daemon has already unloaded stay without a deadline (the turn remains closed): the deadline arms
+   * again when the thread is subscribed again (thread/started, or the listing and maintain).
    */
   private forgetUnloaded(account: string, loaded: ReadonlySet<string>): void {
     const closed = this.closedTurns.get(account);
@@ -595,40 +652,45 @@ export class CodexAppServerService implements ParallelSink {
     for (const threadId of [...closed.keys()]) if (!loaded.has(threadId)) closed.set(threadId, null);
   }
 
-  // ---------------------------------------------------------------- pedidos
+  // ---------------------------------------------------------------- requests
 
-  private onApproval(st: AccountState, conn: Conn, req: ApprovalRequest): void {
+  private onApproval(accountState: AccountState, conn: Conn, req: ApprovalRequest): void {
     if (conn.closed) return;
-    // O app-server só manda o pedido a quem assina a thread.
+    // The app-server only sends the request to whoever subscribes to the thread.
     this.own(conn, req.threadId);
     conn.activeAt.set(req.threadId, this.now());
     conn.retry.delete(req.threadId);
-    // availableDecisions ausente = as quatro; presente sem accept, acceptForSession nem decline (só cancel, ou só emendas
-    // de política) = o escritório não tem o que responder (ele nunca manda cancel): nenhum cartão, vale o terminal (a
-    // thread segue assinada, então o hook dela sai sem decidir).
+    // availableDecisions missing = all four; present without accept, acceptForSession or decline (only cancel, or only policy
+    // amendments) = the office has nothing to answer with (it never sends cancel): no card, the terminal counts (the thread stays
+    // subscribed, so its hook goes without deciding).
     const decisions = req.decisions ?? [...ALL_DECISIONS];
-    if (!decisions.some((d) => OFFICE_DECISIONS.has(d))) {
-      this.say(tr('Codex ({0}): pedido de aprovação sem nenhuma decisão que o escritório saiba dar (aprovar, aprovar nesta sessão ou recusar); fica só com o terminal.', [st.id]));
+    if (!decisions.some((decision) => OFFICE_DECISIONS.has(decision))) {
+      this.say(
+        tr(
+          'Codex ({0}): pedido de aprovação sem nenhuma decisão que o escritório saiba dar (aprovar, aprovar nesta sessão ou recusar); fica só com o terminal.',
+          [accountState.id],
+        ),
+      );
       return;
     }
-    const key = requestKey(st.id, req.requestId);
+    const key = requestKey(accountState.id, req.requestId);
     const input: ParallelRequestInput = {
       key,
-      account: st.id,
+      account: accountState.id,
       threadId: req.threadId,
       tool: req.kind === 'command' ? 'exec_command' : 'apply_patch',
-      // O comando vem como o shell o recebe (`pwsh.exe -NoProfile -Command '…'`): o cartão mostra o de dentro.
+      // The command comes the way the shell receives it (`pwsh.exe -NoProfile -Command '…'`): the card shows the inner one.
       input: { command: req.kind === 'command' ? unwrapCommand(req.command ?? '').text : (req.patch ?? '') },
       decisions,
     };
     if (req.cwd) input.cwd = req.cwd;
     if (req.reason) input.reason = req.reason;
-    // skip (agente fora do escritório, pedidos demais): nenhum cartão, vale o terminal.
+    // skip (agent outside the office, too many requests): no card, the terminal counts.
     if ('id' in this.opts.registry.registerParallel(input)) conn.open.set(key, req.requestId);
   }
 
-  private onResolved(st: AccountState, conn: Conn, requestId: string | number): void {
-    const key = requestKey(st.id, requestId);
+  private onResolved(accountState: AccountState, conn: Conn, requestId: string | number): void {
+    const key = requestKey(accountState.id, requestId);
     if (conn.open.delete(key)) this.opts.registry.resolveParallel(key);
   }
 }

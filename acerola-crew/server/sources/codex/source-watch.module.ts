@@ -1,12 +1,17 @@
-// fs.watch da fonte do Codex (source.ts): a pasta dos locks e o rollout de cada thread só aceleram o próximo ciclo de
-// leitura (o `schedule` da fonte). Desligado (testes) ou sem suporte, o polling cobre.
+// fs.watch of the Codex source (source.ts): the locks folder and each thread's rollout only speed up the next read cycle
+// (the source's `schedule`). Turned off (tests) or unsupported, polling covers it.
 import { watch, type FSWatcher } from 'node:fs';
 import type { ThreadTracker } from './source-types.util';
 
+/** Accelerators for the Codex source: fs.watch on the locks folder and the rollout files, which schedule an earlier read. */
 export class CodexWatchers {
-  constructor(private readonly useWatch: boolean, private readonly dirWatchers: Map<string, FSWatcher>, private readonly schedule: () => void) {}
+  constructor(
+    private readonly useWatch: boolean,
+    private readonly dirWatchers: Map<string, FSWatcher>,
+    private readonly schedule: () => void,
+  ) {}
 
-  // ---------------------------------------------------------------- fs.watch (acelerador)
+  // ---------------------------------------------------------------- fs.watch (accelerator)
 
   watchDir(dir: string): void {
     if (!this.useWatch || this.dirWatchers.has(dir)) return;
@@ -18,24 +23,24 @@ export class CodexWatchers {
       });
       this.dirWatchers.set(dir, w);
     } catch {
-      // sem suporte: o polling cobre
+      // no support: polling covers it
     }
   }
 
-  watchFile(t: ThreadTracker, path: string): void {
+  watchFile(tracker: ThreadTracker, path: string): void {
     if (!this.useWatch) return;
-    this.unwatch(t);
+    this.unwatch(tracker);
     try {
       const w = watch(path, { persistent: false }, () => this.schedule());
       w.on('error', () => w.close());
-      t.watcher = w;
+      tracker.watcher = w;
     } catch {
-      // sem suporte: o polling cobre
+      // no support: polling covers it
     }
   }
 
-  unwatch(t: ThreadTracker): void {
-    t.watcher?.close();
-    delete t.watcher;
+  unwatch(tracker: ThreadTracker): void {
+    tracker.watcher?.close();
+    delete tracker.watcher;
   }
 }

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setQuiet } from '../log.module';
 import { NameStore } from '../model/names.module';
 import { Office } from '../model/office.module';
-import { appendLines, L, tempDir, writeLines } from '../test/fixtures.module';
+import { appendLines, LineFixtures, tempDir, writeLines } from '../test/fixtures.module';
 import { DEFAULT_TIMEOUT_MS, EXPIRY_GRACE_MS, parseDecision, pickSuggestions, PermissionRegistry, UNWATCHED_MS, type WaitResult } from './registry.module';
 import { callSignature, scanToolCall } from './transcript.module';
 
@@ -410,8 +410,8 @@ describe('PermissionRegistry: pedidos órfãos', () => {
       const at = 1_000_000;
       // Uma chamada igual, antiga e já respondida, não conta.
       writeLines(file, [
-        L.assistant([L.tool('toolu_old', 'Bash', { command: 'npm test' })], { at: at - 60_000 }),
-        L.result('toolu_old', 'ok', { at: at - 59_000 }),
+        LineFixtures.assistant([LineFixtures.tool('toolu_old', 'Bash', { command: 'npm test' })], { at: at - 60_000 }),
+        LineFixtures.result('toolu_old', 'ok', { at: at - 59_000 }),
       ]);
       const { office, registry, clock } = setup({ transcript: file });
       const id = registered(registry.register(hookInput()));
@@ -419,11 +419,11 @@ describe('PermissionRegistry: pedidos órfãos', () => {
       clock.advance(1_100);
       registry.tick();
       expect(registry.size).toBe(1);
-      appendLines(file, [L.assistant([L.tool('toolu_new', 'Bash', { command: 'npm test', description: 'x' })], { at })]);
+      appendLines(file, [LineFixtures.assistant([LineFixtures.tool('toolu_new', 'Bash', { command: 'npm test', description: 'x' })], { at })]);
       clock.advance(1_100);
       registry.tick();
       expect(registry.size).toBe(1);
-      appendLines(file, [L.result('toolu_new', 'The user doesn\'t want to proceed', { at: at + 2_000, error: true })]);
+      appendLines(file, [LineFixtures.result('toolu_new', 'The user doesn\'t want to proceed', { at: at + 2_000, error: true })]);
       clock.advance(1_100);
       registry.tick();
       await expect(w.result).resolves.toEqual({ status: 'released', reason: 'answered' });
@@ -458,7 +458,7 @@ describe('PermissionRegistry: pedidos órfãos', () => {
     const tmp = tempDir();
     try {
       const file = join(tmp.dir, 'sess-1.jsonl');
-      writeLines(file, [L.assistant([L.tool('toolu_x', 'Bash', { command: 'npm test' })], { at: 1_000_000 })]);
+      writeLines(file, [LineFixtures.assistant([LineFixtures.tool('toolu_x', 'Bash', { command: 'npm test' })], { at: 1_000_000 })]);
       const { office, registry, clock } = setup({ transcript: file });
       registered(registry.register(hookInput()));
       office.setStatus(MAIN, 'waiting', 'aprovar uma permissão');
@@ -541,10 +541,10 @@ describe('peças puras', () => {
     try {
       const file = join(tmp.dir, 't.jsonl');
       const at = 5_000_000;
-      writeLines(file, [L.assistant([L.tool('t1', 'Bash', { command: 'ls' })], { at }), 'linha quebrada {', L.assistant([L.tool('t2', 'Bash', { command: 'ls' })], { at: at + 1 })]);
+      writeLines(file, [LineFixtures.assistant([LineFixtures.tool('t1', 'Bash', { command: 'ls' })], { at }), 'linha quebrada {', LineFixtures.assistant([LineFixtures.tool('t2', 'Bash', { command: 'ls' })], { at: at + 1 })]);
       const sig = callSignature('Bash', { command: 'ls' });
       expect(scanToolCall(file, { tool: 'Bash', signature: sig, createdAt: at })).toEqual({ toolUseId: 't2', answered: false });
-      appendLines(file, [L.result('t2', 'ok', { at: at + 2 })]);
+      appendLines(file, [LineFixtures.result('t2', 'ok', { at: at + 2 })]);
       expect(scanToolCall(file, { tool: 'Bash', signature: sig, knownId: 't2', createdAt: at })).toEqual({ toolUseId: 't2', answered: true });
       // Muito antes do pedido: não é candidata.
       expect(scanToolCall(file, { tool: 'Bash', signature: sig, createdAt: at + 3_600_000 })).toEqual({ answered: false });

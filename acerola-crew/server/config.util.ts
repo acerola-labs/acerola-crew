@@ -1,4 +1,4 @@
-// Configuração do servidor a partir das variáveis de ambiente (documentadas em server/README.md).
+// Server configuration from the environment variables (documented in server/README.md).
 import { existsSync, readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { homedir } from 'node:os';
@@ -9,24 +9,25 @@ import { parseAllowedHosts } from './http/guard.util';
 import { parseS3Config, type S3Config } from './storage/object-store.module';
 import { tr } from '../shared/i18n.module';
 
+/** Server settings, read once at start from the environment (see loadConfig). */
 export interface ServerConfig {
   port: number;
   host: string;
-  /** `--dev`: Vite em middleware mode (HMR) no mesmo servidor. */
+  /** `--dev`: Vite in middleware mode (HMR) on the same server. */
   dev: boolean;
-  /** Liga o simulador de demonstração ao iniciar. */
+  /** Turns the demo simulator on at start. */
   demo: boolean;
-  /** Rodando dentro de um container (PIDs do registro são do host: não dá para checá-los). */
+  /** Running inside a container (PIDs in the registry belong to the host and cannot be checked). */
   inDocker: boolean;
   home: string;
-  /** Config dirs do Claude Code observados (um por conta). */
+  /** Claude Code config dirs observed (one per account). */
   claudeDirs: string[];
   /**
-   * Pasta de arquivos do Crew (CREW_DATA_DIR): hoje só a marca customizada (brand/) e, no primeiro boot depois de atualizar, os
-   * JSON antigos que o importador lê. Tudo o mais fica no Postgres. Padrão: <repo>/data/app (Docker: /data).
+   * Crew's file folder (CREW_DATA_DIR): today only the custom brand (brand/) and, on the first boot after an update, the
+   * old JSON files the importer reads. Everything else lives in Postgres. Default: <repo>/data/app (Docker: /data).
    */
   dataDir: string;
-  /** Outras pastas onde ficaram arquivos de versões anteriores (~/.crew): o importador as lê também. Vazio no Docker. */
+  /** Other folders where files from earlier versions were left (~/.crew): the importer reads them too. Empty in Docker. */
   legacyDirs: string[];
   /** Postgres connection string (CREW_DATABASE_URL). The app does not start without the database. */
   databaseUrl: string;
@@ -35,55 +36,56 @@ export interface ServerConfig {
   /** Why the object store ended up off with a half-filled configuration (goes to the log at start). */
   s3Warning?: string;
   /**
-   * Pasta com o uso capturado pelo statusline do Claude Code (o mod do Crew):
-   * CREW_USAGE_DIR ou ~/.crew/usage. No Docker, o docker-up monta essa pasta em /usage.
+   * Folder with the usage captured by Claude Code's statusline (Crew's mod):
+   * CREW_USAGE_DIR or ~/.crew/usage. In Docker, docker-up mounts this folder at /usage.
    */
   usageDir: string;
-  /** Nomes extras aceitos no cabeçalho Host/Origin (CREW_ALLOWED_HOSTS); localhost e IPs sempre valem. */
+  /** Extra names accepted in the Host/Origin header (CREW_ALLOWED_HOSTS); localhost and IPs always count. */
   allowedHosts: Set<string>;
   /**
-   * Terminal (GET /api/agents/:id/terminal) ligado: só com bind local, isto é, com o Crew acessível apenas
-   * pelo próprio computador (ver terminalOffReason). É a trava de tudo o que mostra ou age sobre as sessões.
+   * Terminal (GET /api/agents/:id/terminal) on: only with a local bind, that is, with Crew reachable only from
+   * this computer itself (see terminalOffReason). It is the lock on everything that shows or acts on the sessions.
    */
   terminal: boolean;
   /**
-   * Mensagens pelo escritório (POST /api/messages e a caixa de entrada do plugin crew-mensagens) ligadas: a
-   * trava do terminal e CREW_MENSAGENS sem desligar (ver messagesOffReason).
+   * Messages from the office (POST /api/messages and the crew-mensagens plugin's inbox) on: the terminal lock and
+   * CREW_MENSAGENS not turned off (see messagesOffReason).
    */
   messages: boolean;
-  /** Grava a linha do tempo do escritório para o timelapse (no banco); CREW_TIMELINE=0 desliga. */
+  /** Records the office timeline for the timelapse (in the database); CREW_TIMELINE=0 turns it off. */
   timeline: boolean;
-  /** Nomeia cada sala com o título da sessão do agente principal, em vez do nome da pasta; CREW_ROOM_TITLES=1 liga. */
+  /** Names each room with the title of the main agent's session, instead of the folder name; CREW_ROOM_TITLES=1 turns it on. */
   roomTitles: boolean;
-  /** Raiz do projeto (onde fica o package.json); serve dist/client a partir daqui. */
+  /** Project root (where package.json is); serves dist/client from here. */
   rootDir: string;
   version: string;
-  /** Repositório no GitHub ("dono/nome", do campo `repository` do package.json) onde saem as versões novas. */
-  /** Observa as sessões do Codex (sources/codex/); CREW_CODEX=0 desliga. */
+  /** GitHub repository ("owner/name", from the `repository` field of package.json) where new versions are published. */
+  /** Watches the Codex sessions (sources/codex/); CREW_CODEX=0 turns it off. */
   codex: boolean;
-  /** Servidor do OpenCode observado (sources/opencode/); ausente = desligada (sem CREW_OPENCODE_URL). */
+  /** OpenCode server observed (sources/opencode/); absent = off (without CREW_OPENCODE_URL). */
   opencode?: OpenCodeConfig;
-  /** Por que a fonte do OpenCode ficou desligada com a configuração errada (vai para o log ao iniciar). */
+  /** Why the OpenCode source was turned off by a wrong configuration (goes to the log at start). */
   opencodeWarning?: string;
   /**
-   * Canal paralelo de aprovação do Codex (sources/codex/appserver/service.ts: junta-se ao daemon do app-server que o
-   * TUI já subiu): o Codex ligado, fora do Docker, a trava do terminal e CREW_CODEX_APPSERVER sem desligar (ver
+   * Parallel approval channel of Codex (sources/codex/appserver/service.ts: joins the app-server daemon that the
+   * TUI already started): Codex on, outside Docker, the terminal lock and CREW_CODEX_APPSERVER not turned off (see
    * codexAppServerOffReason).
    */
   codexAppServer: boolean;
 }
 
+/** OpenCode server settings: its origin and the optional basic-auth password. */
 export interface OpenCodeConfig {
-  /** Origem do servidor (CREW_OPENCODE_URL, sem barra no fim), ex.: http://127.0.0.1:4096. */
+  /** Server origin (CREW_OPENCODE_URL, without a trailing slash), e.g. http://127.0.0.1:4096. */
   url: string;
-  /** Senha do basic auth (usuário `opencode`): do arquivo de CREW_OPENCODE_PASSWORD_FILE ou de CREW_OPENCODE_PASSWORD. */
+  /** Basic auth password (user `opencode`): from the CREW_OPENCODE_PASSWORD_FILE file or from CREW_OPENCODE_PASSWORD. */
   password?: string;
 }
 
 /**
- * A fonte do OpenCode só liga com CREW_OPENCODE_URL (origem http(s), sem usuário, caminho nem parâmetros). A senha
- * vem do arquivo CREW_OPENCODE_PASSWORD_FILE (preferido) ou da variável CREW_OPENCODE_PASSWORD. Arquivo ilegível
- * desliga a fonte (nunca tenta sem a senha que o servidor pediu).
+ * The OpenCode source only turns on with CREW_OPENCODE_URL (an http(s) origin, without user, path or parameters). The password
+ * comes from the CREW_OPENCODE_PASSWORD_FILE file (preferred) or from the CREW_OPENCODE_PASSWORD variable. An unreadable file
+ * turns the source off (it never tries without the password the server asked for).
  */
 export function parseOpenCodeConfig(env: NodeJS.ProcessEnv): { config?: OpenCodeConfig; warning?: string } {
   const raw = env.CREW_OPENCODE_URL?.trim();
@@ -94,9 +96,14 @@ export function parseOpenCodeConfig(env: NodeJS.ProcessEnv): { config?: OpenCode
   } catch {
     return { warning: tr('CREW_OPENCODE_URL recusada: não é uma URL. OpenCode desligado.') };
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return { warning: tr('CREW_OPENCODE_URL recusada: use http:// ou https://. OpenCode desligado.') };
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    return { warning: tr('CREW_OPENCODE_URL recusada: use http:// ou https://. OpenCode desligado.') };
   if (url.username || url.password || url.search || url.hash || (url.pathname !== '/' && url.pathname !== '')) {
-    return { warning: tr('CREW_OPENCODE_URL recusada: só a origem (http://127.0.0.1:4096), sem usuário, caminho nem parâmetros. OpenCode desligado.') };
+    return {
+      warning: tr(
+        'CREW_OPENCODE_URL recusada: só a origem (http://127.0.0.1:4096), sem usuário, caminho nem parâmetros. OpenCode desligado.',
+      ),
+    };
   }
   const file = env.CREW_OPENCODE_PASSWORD_FILE?.trim();
   let password: string | undefined;
@@ -114,14 +121,15 @@ export function parseOpenCodeConfig(env: NodeJS.ProcessEnv): { config?: OpenCode
   return { config: { url: url.origin, ...(password ? { password } : {}) } };
 }
 
-export function isTruthy(v: string | undefined): boolean {
-  return !!v && /^(1|true|yes|sim|on)$/i.test(v.trim());
+/** True when an environment flag is set to a truthy word (1, true, yes, sim, on). */
+export function isTruthy(value: string | undefined): boolean {
+  return !!value && /^(1|true|yes|sim|on)$/i.test(value.trim());
 }
 
-/** Nomes que o package.json do projeto já teve ('crew' até o rename para acerola-crew). */
+/** Names the project's package.json has had ('crew' until the rename to acerola-crew). */
 const PACKAGE_NAMES = ['acerola-crew', 'crew'];
 
-/** Sobe a partir de `from` até achar o package.json do projeto. */
+/** Walks up from `from` until it finds the project's package.json. */
 export function findRoot(from: string): string {
   let dir = from;
   for (let i = 0; i < 6; i++) {
@@ -131,7 +139,7 @@ export function findRoot(from: string): string {
         const name = (JSON.parse(readFileSync(pkg, 'utf8')) as { name?: unknown }).name;
         if (name && PACKAGE_NAMES.includes(name as string)) return dir;
       } catch {
-        // package.json ilegível: continua subindo
+        // package.json unreadable: keeps walking up
       }
     }
     const parent = dirname(dir);
@@ -141,7 +149,7 @@ export function findRoot(from: string): string {
   return resolve(from, '..');
 }
 
-/** Versão e repositório do package.json. */
+/** Version and repository from package.json. */
 function readPackage(rootDir: string): { version: string } {
   try {
     const pkg = JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf8')) as { version?: unknown; repository?: unknown };
@@ -151,39 +159,40 @@ function readPackage(rootDir: string): { version: string } {
   }
 }
 
+/** True when the server runs inside a container (CREW_IN_DOCKER, or the /.dockerenv marker). */
 export function detectDocker(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.CREW_IN_DOCKER !== undefined) return isTruthy(env.CREW_IN_DOCKER);
   return existsSync('/.dockerenv');
 }
 
 /**
- * Endereço de escuta que só o próprio computador alcança: 127.0.0.0/8, `::1` (com ou sem colchetes)
- * ou `localhost`. `0.0.0.0`, `::`, IPs de rede e nomes quaisquer não contam.
+ * Listen address that only this computer itself can reach: 127.0.0.0/8, `::1` (with or without brackets)
+ * or `localhost`. `0.0.0.0`, `::`, network IPs and any other names do not count.
  */
 export function isLoopbackBind(value: string | undefined): boolean {
-  let v = value?.trim().toLowerCase() ?? '';
-  if (v.startsWith('[') && v.endsWith(']')) v = v.slice(1, -1);
-  if (v === 'localhost') return true;
-  const family = isIP(v);
-  if (family === 4) return v.startsWith('127.');
+  let address = value?.trim().toLowerCase() ?? '';
+  if (address.startsWith('[') && address.endsWith(']')) address = address.slice(1, -1);
+  if (address === 'localhost') return true;
+  const family = isIP(address);
+  if (family === 4) return address.startsWith('127.');
   if (family !== 6) return false;
   try {
-    // Forma canônica (0:0:0:0:0:0:0:1 -> [::1]).
-    return new URL(`http://[${v}]/`).hostname === '[::1]';
+    // Canonical form (0:0:0:0:0:0:0:1 -> [::1]).
+    return new URL(`http://[${address}]/`).hostname === '[::1]';
   } catch {
     return false;
   }
 }
 
 /**
- * Por que o terminal fica desligado (undefined = ligado). Os transcripts têm a conversa inteira, então ele
- * só liga quando o Crew não fica exposto além do próprio computador:
- * - Node: o CREW_HOST precisa ser loopback;
- * - Docker: o processo sempre escuta em 0.0.0.0 dentro do container e quem decide a exposição é a porta
- *   publicada no host, CREW_BIND (o compose.yml repassa o mesmo valor ao container). Ausente
- *   ou vazia = desligado: sem ela não dá para saber se a porta está exposta.
- * CREW_TERMINAL com qualquer valor que não seja "ligado" (0, false, off...) desliga; não existe forma
- * de ligar com a porta exposta.
+ * Why the terminal is off (undefined = on). The transcripts hold the whole conversation, so it only turns on when
+ * Crew is not exposed beyond this computer itself:
+ * - Node: CREW_HOST must be loopback;
+ * - Docker: the process always listens on 0.0.0.0 inside the container, and the published port on the host decides
+ *   the exposure: CREW_BIND (compose.yml passes the same value to the container). Absent or empty = off: without it
+ *   there is no way to know whether the port is exposed.
+ * CREW_TERMINAL with any value that is not "on" (0, false, off...) turns it off; there is no way to turn it on with
+ * the port exposed.
  */
 export function terminalOffReason(env: NodeJS.ProcessEnv, host: string, inDocker: boolean): string | undefined {
   const flag = env.CREW_TERMINAL?.trim();
@@ -197,9 +206,8 @@ export function terminalOffReason(env: NodeJS.ProcessEnv, host: string, inDocker
 }
 
 /**
- * Por que as mensagens pelo escritório ficam desligadas (undefined = ligadas). Elas entram na sessão como se você
- * as tivesse digitado, então seguem a trava do terminal; CREW_MENSAGENS com qualquer valor que não seja
- * "ligado" (0, false, off, no...) desliga só elas.
+ * Why messages from the office are off (undefined = on). They go into the session as if you had typed them, so they
+ * follow the terminal lock; CREW_MENSAGENS with any value that is not "on" (0, false, off, no...) turns off only them.
  */
 export function messagesOffReason(env: NodeJS.ProcessEnv, host: string, inDocker: boolean): string | undefined {
   const flag = env.CREW_MENSAGENS?.trim();
@@ -209,9 +217,9 @@ export function messagesOffReason(env: NodeJS.ProcessEnv, host: string, inDocker
 }
 
 /**
- * Por que o canal paralelo de aprovação do Codex fica desligado (undefined = ligado). Ele responde pedidos do codex no
- * terminal, então segue a trava do terminal; no Docker o daemon (socket AF_UNIX do host) não é alcançável; CREW_CODEX
- * ou CREW_CODEX_APPSERVER com qualquer valor que não seja "ligado" (0, false, off...) desliga.
+ * Why the Codex parallel approval channel is off (undefined = on). It answers codex requests in the terminal, so it
+ * follows the terminal lock; in Docker the daemon (the host's AF_UNIX socket) is not reachable; CREW_CODEX
+ * or CREW_CODEX_APPSERVER with any value that is not "on" (0, false, off...) turns it off.
  */
 export function codexAppServerOffReason(env: NodeJS.ProcessEnv, host: string, inDocker: boolean): string | undefined {
   const codex = env.CREW_CODEX?.trim();
@@ -228,6 +236,7 @@ function s3Settings(env: NodeJS.ProcessEnv): { s3?: S3Config; s3Warning?: string
   return { ...(config ? { s3: config } : {}), ...(warning ? { s3Warning: warning } : {}) };
 }
 
+/** Builds the server configuration from the environment and the command-line arguments. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] = process.argv): ServerConfig {
   const home = env.HOME || homedir();
   const inDocker = detectDocker(env);

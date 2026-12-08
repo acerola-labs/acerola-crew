@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync, statSync, truncateSync, writeFileSync } f
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { R, threadId } from '../../test/codex-fixtures.module';
+import { RolloutFixtures, threadId } from '../../test/codex-fixtures.module';
 import { tempDir } from '../../test/fixtures.module';
 import { SCAN_BLOCK_BYTES, SCAN_MAX_BYTES, isTurnBoundary, lineTimestamp, scanBackward } from './reader.module';
 
@@ -28,17 +28,17 @@ const event = (type: string) => JSON.stringify({ timestamp: new Date(T0).toISOSt
 
 describe('isTurnBoundary', () => {
   it('task_started, task_complete e turn_aborted, e os aliases turn_started e turn_complete', () => {
-    expect(isTurnBoundary(R.taskStarted('t1', T0))).toBe(true);
-    expect(isTurnBoundary(R.taskComplete('t1', T0))).toBe(true);
-    expect(isTurnBoundary(R.turnAborted('t1', T0))).toBe(true);
+    expect(isTurnBoundary(RolloutFixtures.taskStarted('t1', T0))).toBe(true);
+    expect(isTurnBoundary(RolloutFixtures.taskComplete('t1', T0))).toBe(true);
+    expect(isTurnBoundary(RolloutFixtures.turnAborted('t1', T0))).toBe(true);
     expect(isTurnBoundary(event('turn_started'))).toBe(true);
     expect(isTurnBoundary(event('turn_complete'))).toBe(true);
   });
 
   it('texto que só menciona o evento, outros event_msg, outro tipo de linha e JSON cortado não contam', () => {
-    expect(isTurnBoundary(R.user(T, 't1', 'u1', 'o que é "type":"task_started"?', T0))).toBe(false);
-    expect(isTurnBoundary(R.agent(T, 't1', 'a1', 'task_complete', T0))).toBe(false);
-    expect(isTurnBoundary(R.tokens({ input: 1, output: 1, at: T0 }))).toBe(false);
+    expect(isTurnBoundary(RolloutFixtures.user(T, 't1', 'u1', 'o que é "type":"task_started"?', T0))).toBe(false);
+    expect(isTurnBoundary(RolloutFixtures.agent(T, 't1', 'a1', 'task_complete', T0))).toBe(false);
+    expect(isTurnBoundary(RolloutFixtures.tokens({ input: 1, output: 1, at: T0 }))).toBe(false);
     expect(isTurnBoundary(event('item_completed'))).toBe(false);
     expect(isTurnBoundary(event('task_started_extra'))).toBe(false);
     expect(isTurnBoundary(JSON.stringify({ type: 'response_item', payload: { type: 'task_started' } }))).toBe(false);
@@ -48,12 +48,12 @@ describe('isTurnBoundary', () => {
 
 describe('lineTimestamp', () => {
   it('o timestamp da linha em epoch ms; ausente, inválido ou JSON inválido → undefined', () => {
-    expect(lineTimestamp(R.taskStarted('t1', T0 + 5000))).toBe(T0 + 5000);
+    expect(lineTimestamp(RolloutFixtures.taskStarted('t1', T0 + 5000))).toBe(T0 + 5000);
     expect(lineTimestamp(JSON.stringify({ type: 'x', timestamp: '2026-10-09T12:00:07.250Z' }))).toBe(T0 + 7250);
     expect(lineTimestamp(JSON.stringify({ type: 'x' }))).toBeUndefined();
     expect(lineTimestamp(JSON.stringify({ timestamp: 'ontem' }))).toBeUndefined();
     expect(lineTimestamp(JSON.stringify({ timestamp: T0 }))).toBeUndefined();
-    expect(lineTimestamp(R.taskStarted('t1', T0).slice(0, 50))).toBeUndefined();
+    expect(lineTimestamp(RolloutFixtures.taskStarted('t1', T0).slice(0, 50))).toBeUndefined();
     expect(lineTimestamp('null')).toBeUndefined();
     expect(lineTimestamp('não é json')).toBeUndefined();
   });
@@ -66,7 +66,7 @@ describe('scanBackward', () => {
   });
 
   it('linha acima do teto por linha (padrão 8 MiB, como no tail): pulada sem juntar os pedaços, em qualquer alinhamento', () => {
-    const lines = [R.taskStarted('t1', T0), R.agent(T, 't1', 'a1', 'antes', T0 + 1), `{"enorme":"${'x'.repeat(3000)}"}`, R.agent(T, 't1', 'a2', 'depois', T0 + 2)];
+    const lines = [RolloutFixtures.taskStarted('t1', T0), RolloutFixtures.agent(T, 't1', 'a1', 'antes', T0 + 1), `{"enorme":"${'x'.repeat(3000)}"}`, RolloutFixtures.agent(T, 't1', 'a2', 'depois', T0 + 2)];
     writeFileSync(file, text(lines));
     const size = sizeOf(file);
     for (let blockBytes = 1; blockBytes <= 4000; blockBytes += 37) {
@@ -78,17 +78,17 @@ describe('scanBackward', () => {
 
   it('turno aberto a mais de 2 MiB do fim: atravessa os blocos de 1 MiB e devolve desde o task_started', () => {
     const lines = [
-      R.meta(T, { at: T0 }),
-      R.turnContext({ at: T0 }),
-      R.taskStarted('t1', T0 + 1),
-      R.agent(T, 't1', 'a1', 'feito', T0 + 2),
-      R.taskComplete('t1', T0 + 3),
-      R.turnContext({ at: T0 + 4 }),
-      R.taskStarted('t2', T0 + 5),
+      RolloutFixtures.meta(T, { at: T0 }),
+      RolloutFixtures.turnContext({ at: T0 }),
+      RolloutFixtures.taskStarted('t1', T0 + 1),
+      RolloutFixtures.agent(T, 't1', 'a1', 'feito', T0 + 2),
+      RolloutFixtures.taskComplete('t1', T0 + 3),
+      RolloutFixtures.turnContext({ at: T0 + 4 }),
+      RolloutFixtures.taskStarted('t2', T0 + 5),
     ];
     const big = 'x'.repeat(4000);
     for (let i = 0; i < 640; i++) {
-      lines.push(R.functionCall(`call_${i}`, 'shell_command', { command: `echo ${i}` }, T0 + 6 + i), R.functionOutput(`call_${i}`, big, T0 + 6 + i));
+      lines.push(RolloutFixtures.functionCall(`call_${i}`, 'shell_command', { command: `echo ${i}` }, T0 + 6 + i), RolloutFixtures.functionOutput(`call_${i}`, big, T0 + 6 + i));
     }
     writeFileSync(file, text(lines));
     const size = sizeOf(file);
@@ -98,22 +98,22 @@ describe('scanBackward', () => {
   });
 
   it('para na fronteira mais recente: task_complete e turn_aborted também', () => {
-    const done = [R.meta(T, { at: T0 }), R.taskStarted('t1', T0 + 1), R.agent(T, 't1', 'a1', 'ok', T0 + 2), R.taskComplete('t1', T0 + 3), R.tokens({ input: 10, output: 2, at: T0 + 4 })];
+    const done = [RolloutFixtures.meta(T, { at: T0 }), RolloutFixtures.taskStarted('t1', T0 + 1), RolloutFixtures.agent(T, 't1', 'a1', 'ok', T0 + 2), RolloutFixtures.taskComplete('t1', T0 + 3), RolloutFixtures.tokens({ input: 10, output: 2, at: T0 + 4 })];
     writeFileSync(file, text(done));
     expect(scanBackward(file, { size: sizeOf(file) })).toEqual({ lines: done.slice(3), start: offsetOf(done, 3), end: sizeOf(file), hitBoundary: true });
-    const aborted = [R.meta(T, { at: T0 }), R.taskStarted('t1', T0 + 1), R.turnAborted('t1', T0 + 2)];
+    const aborted = [RolloutFixtures.meta(T, { at: T0 }), RolloutFixtures.taskStarted('t1', T0 + 1), RolloutFixtures.turnAborted('t1', T0 + 2)];
     writeFileSync(file, text(aborted));
     expect(scanBackward(file, { size: sizeOf(file) })).toEqual({ lines: aborted.slice(2), start: offsetOf(aborted, 2), end: sizeOf(file), hitBoundary: true });
   });
 
   it('fronteira, acentos e \\r\\n cortados entre blocos, em qualquer alinhamento (blocos de 1 a 200 bytes)', () => {
     const lines = [
-      R.taskComplete('t0', T0),
-      R.user(T, 't1', 'u1', 'Corrija a função de preço — ação rápida ☕', T0 + 1),
-      R.taskStarted('t1', T0 + 2),
-      R.agent(T, 't1', 'a1', 'Olhando o código: ü, ñ, ç, ã, 🚀 '.repeat(3), T0 + 3),
-      R.functionCall('call_1', 'shell_command', { command: 'npm test' }, T0 + 4),
-      R.functionOutput('call_1', 'ok', T0 + 5),
+      RolloutFixtures.taskComplete('t0', T0),
+      RolloutFixtures.user(T, 't1', 'u1', 'Corrija a função de preço — ação rápida ☕', T0 + 1),
+      RolloutFixtures.taskStarted('t1', T0 + 2),
+      RolloutFixtures.agent(T, 't1', 'a1', 'Olhando o código: ü, ñ, ç, ã, 🚀 '.repeat(3), T0 + 3),
+      RolloutFixtures.functionCall('call_1', 'shell_command', { command: 'npm test' }, T0 + 4),
+      RolloutFixtures.functionOutput('call_1', 'ok', T0 + 5),
     ];
     for (const eol of ['\n', '\r\n']) {
       const raw = lines.map((l) => `${l}${eol}`).join('');
@@ -127,9 +127,9 @@ describe('scanBackward', () => {
   });
 
   it('a última linha sem \\n fica de fora, mesmo sendo uma fronteira inteira, e end fica logo depois do último \\n', () => {
-    const done = [R.taskStarted('t1', T0), R.agent(T, 't1', 'a1', 'pronto', T0 + 1), R.taskComplete('t1', T0 + 2)];
+    const done = [RolloutFixtures.taskStarted('t1', T0), RolloutFixtures.agent(T, 't1', 'a1', 'pronto', T0 + 1), RolloutFixtures.taskComplete('t1', T0 + 2)];
     const expected = { lines: [done[2]], start: offsetOf(done, 2), end: Buffer.byteLength(text(done)), hitBoundary: true };
-    for (const tail of [R.taskStarted('t2', T0 + 3).slice(0, 50), R.taskStarted('t2', T0 + 3)]) {
+    for (const tail of [RolloutFixtures.taskStarted('t2', T0 + 3).slice(0, 50), RolloutFixtures.taskStarted('t2', T0 + 3)]) {
       writeFileSync(file, text(done) + tail);
       for (const blockBytes of [7, SCAN_BLOCK_BYTES]) {
         expect(scanBackward(file, { size: sizeOf(file), blockBytes })).toEqual(expected);
@@ -138,10 +138,10 @@ describe('scanBackward', () => {
   });
 
   it('respeita o size passado: o que entrou depois do stat fica para o tail', () => {
-    const first = [R.taskStarted('t1', T0), R.agent(T, 't1', 'a1', 'um', T0 + 1)];
+    const first = [RolloutFixtures.taskStarted('t1', T0), RolloutFixtures.agent(T, 't1', 'a1', 'um', T0 + 1)];
     writeFileSync(file, text(first));
     const size = sizeOf(file);
-    const later = [R.taskComplete('t1', T0 + 2), R.taskStarted('t2', T0 + 3)];
+    const later = [RolloutFixtures.taskComplete('t1', T0 + 2), RolloutFixtures.taskStarted('t2', T0 + 3)];
     appendFileSync(file, `${text(later)}{"parcial`);
 
     expect(scanBackward(file, { size, blockBytes: 16 })).toEqual({ lines: first, start: 0, end: size, hitBoundary: true });
@@ -153,7 +153,7 @@ describe('scanBackward', () => {
   });
 
   it('sem fronteira até o começo do arquivo: todas as linhas completas, hitBoundary false', () => {
-    const lines = [R.meta(T, { at: T0 }), R.user(T, 't1', 'u1', 'oi', T0 + 1), R.agent(T, 't1', 'a1', 'olá', T0 + 2)];
+    const lines = [RolloutFixtures.meta(T, { at: T0 }), RolloutFixtures.user(T, 't1', 'u1', 'oi', T0 + 1), RolloutFixtures.agent(T, 't1', 'a1', 'olá', T0 + 2)];
     writeFileSync(file, text(lines));
     for (const blockBytes of [5, SCAN_BLOCK_BYTES]) {
       expect(scanBackward(file, { size: sizeOf(file), blockBytes })).toEqual({ lines, start: 0, end: sizeOf(file), hitBoundary: false });
@@ -181,14 +181,14 @@ describe('scanBackward', () => {
     const nothing = { lines: [], start: 0, end: 0, hitBoundary: false };
     writeFileSync(file, '');
     expect(scanBackward(file, { size: 0 })).toEqual(nothing);
-    writeFileSync(file, R.taskStarted('t1', T0).slice(0, 50));
+    writeFileSync(file, RolloutFixtures.taskStarted('t1', T0).slice(0, 50));
     expect(scanBackward(file, { size: sizeOf(file), blockBytes: 16 })).toEqual(nothing);
     expect(scanBackward(join(tmp.dir, 'nao-existe.jsonl'), { size: 100 })).toEqual(nothing);
   });
 
   it('pula linhas em branco e tira o \\r do fim', () => {
-    const started = R.taskStarted('t1', T0);
-    const reply = R.agent(T, 't1', 'a1', 'ok', T0 + 1);
+    const started = RolloutFixtures.taskStarted('t1', T0);
+    const reply = RolloutFixtures.agent(T, 't1', 'a1', 'ok', T0 + 1);
     writeFileSync(file, `${started}\r\n\n  \n${reply}\r\n`);
     expect(scanBackward(file, { size: sizeOf(file), blockBytes: 5 })).toEqual({ lines: [started, reply], start: 0, end: sizeOf(file), hitBoundary: true });
     writeFileSync(file, '\n\r\n  \n');
@@ -196,15 +196,15 @@ describe('scanBackward', () => {
   });
 
   it('isBoundary próprio: para na linha mais recente em que ele diz true (ex.: a última com timestamp)', () => {
-    const lines = [R.taskStarted('t1', T0), R.agent(T, 't1', 'a1', 'ok', T0 + 2000), JSON.stringify({ type: 'sem_timestamp' })];
-    writeFileSync(file, `${text(lines)}${R.agent(T, 't1', 'a2', 'parcial', T0 + 9000).slice(0, 40)}`);
+    const lines = [RolloutFixtures.taskStarted('t1', T0), RolloutFixtures.agent(T, 't1', 'a1', 'ok', T0 + 2000), JSON.stringify({ type: 'sem_timestamp' })];
+    writeFileSync(file, `${text(lines)}${RolloutFixtures.agent(T, 't1', 'a2', 'parcial', T0 + 9000).slice(0, 40)}`);
     const r = scanBackward(file, { size: sizeOf(file), isBoundary: (l) => lineTimestamp(l) !== undefined, maxBytes: 64 * 1024 });
     expect(r).toEqual({ lines: lines.slice(1), start: offsetOf(lines, 1), end: Buffer.byteLength(text(lines)), hitBoundary: true });
     expect(lineTimestamp(r.lines[0])).toBe(T0 + 2000);
   });
 
   it('arquivo que encolhe no meio da varredura (reescrito): para sem exceção, com as linhas já lidas e sem fronteira', () => {
-    const lines = [R.taskStarted('t1', T0), R.user(T, 't1', 'u1', 'primeira instrução', T0 + 1), R.agent(T, 't1', 'a1', 'resposta', T0 + 2)];
+    const lines = [RolloutFixtures.taskStarted('t1', T0), RolloutFixtures.user(T, 't1', 'u1', 'primeira instrução', T0 + 1), RolloutFixtures.agent(T, 't1', 'a1', 'resposta', T0 + 2)];
     writeFileSync(file, text(lines));
     const size = sizeOf(file);
     let shrunk = false;

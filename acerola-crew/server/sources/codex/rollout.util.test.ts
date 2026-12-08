@@ -1,6 +1,6 @@
 // Interpretação dos rollouts do Codex (linhas sintéticas nos formatos paginated e legacy).
 import { describe, expect, it } from 'vitest';
-import { R, SOURCES, threadId } from '../../test/codex-fixtures.module';
+import { RolloutFixtures, SOURCES, threadId } from '../../test/codex-fixtures.module';
 import { LIMIT_MESSAGE, taskCompleteError } from '../../test/codex-fixtures-fim.module';
 import { envelope, fernet, spawnEncrypted } from '../../test/codex-fixtures-live.util';
 import { grandchildSource } from '../../test/codex-fixtures-source-ii.module';
@@ -35,15 +35,15 @@ describe('rollout do Codex: paginated', () => {
   it('conversa sai dos item_completed; contexto injetado (response_item message) fica de fora', () => {
     const at = Date.parse('2026-10-09T12:00:00Z');
     const { state, results } = feed([
-      R.meta(T, { at }),
-      R.message('developer', '<permissions instructions> segredo do sistema'),
-      R.message('user', '<environment_context>cwd</environment_context>'),
-      R.taskStarted('turn1', at + 1),
-      R.user(T, 'turn1', 'u1', 'Arrume o teste quebrado da loja', at + 2),
-      R.reasoning(T, 'turn1', 'r1', ['Lendo os testes'], at + 3),
-      R.reasoning(T, 'turn1', 'r2', ['Ainda pensando'], at + 4),
-      R.agent(T, 'turn1', 'a1', 'Corrigi o teste.', at + 5),
-      R.taskComplete('turn1', at + 6, 6_000),
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.message('developer', '<permissions instructions> segredo do sistema'),
+      RolloutFixtures.message('user', '<environment_context>cwd</environment_context>'),
+      RolloutFixtures.taskStarted('turn1', at + 1),
+      RolloutFixtures.user(T, 'turn1', 'u1', 'Arrume o teste quebrado da loja', at + 2),
+      RolloutFixtures.reasoning(T, 'turn1', 'r1', ['Lendo os testes'], at + 3),
+      RolloutFixtures.reasoning(T, 'turn1', 'r2', ['Ainda pensando'], at + 4),
+      RolloutFixtures.agent(T, 'turn1', 'a1', 'Corrigi o teste.', at + 5),
+      RolloutFixtures.taskComplete('turn1', at + 6, 6_000),
     ]);
     expect(texts(results)).toEqual(['Recebeu “Arrume o teste quebrado da loja”', 'Pensando…', 'Escrevendo a resposta', 'Concluiu em 6s']);
     expect(ids(results)).toEqual(['acc:t#u1', 'acc:t#r1', 'acc:t#a1', 'acc:t#turn1:done']);
@@ -60,38 +60,38 @@ describe('rollout do Codex: paginated', () => {
   it('0.160.1: comando encerrado pelo Codex no fim do turno (failed, código -1, depois do task_complete) não vira atividade nem "Erro", com ou sem saída', () => {
     const at = Date.parse('2026-10-09T12:00:00Z');
     const { state, results } = feed([
-      R.meta(T, { at }),
-      R.taskStarted('turn1', at + 1),
-      R.command(T, 'turn1', 'exec-1', 'npm test', { output: 'ok', at: at + 2 }),
-      R.taskComplete('turn1', at + 3, 3_000),
-      R.command(T, 'turn1', 'exec-2', 'npm run dev', { exit: -1, status: 'failed', output: '', at: at + 4 }),
-      R.command(T, 'turn1', 'exec-3', 'npm run watch', { exit: -1, status: 'failed', output: 'compilando…\n'.repeat(200), at: at + 5 }),
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('turn1', at + 1),
+      RolloutFixtures.command(T, 'turn1', 'exec-1', 'npm test', { output: 'ok', at: at + 2 }),
+      RolloutFixtures.taskComplete('turn1', at + 3, 3_000),
+      RolloutFixtures.command(T, 'turn1', 'exec-2', 'npm run dev', { exit: -1, status: 'failed', output: '', at: at + 4 }),
+      RolloutFixtures.command(T, 'turn1', 'exec-3', 'npm run watch', { exit: -1, status: 'failed', output: 'compilando…\n'.repeat(200), at: at + 5 }),
     ]);
     expect(results.slice(4).flatMap((r) => r.activities)).toEqual([]);
     expect(texts(results).at(-1)).toBe('Concluiu em 3s');
     expect(state.current?.id).toBe('acc:t#turn1:done');
     // Com o turno aberto, o -1 continua sendo erro.
-    const open = feed([R.taskStarted('turn2', at), R.command(T, 'turn2', 'exec-4', 'npm test', { exit: -1, status: 'failed', output: '', at: at + 1 })]);
+    const open = feed([RolloutFixtures.taskStarted('turn2', at), RolloutFixtures.command(T, 'turn2', 'exec-4', 'npm test', { exit: -1, status: 'failed', output: '', at: at + 1 })]);
     expect(texts(open.results)).toContain('Erro em Bash');
   });
 
   it('turno que termina com erro (task_complete com error, ex.: limite de uso): um "Concluiu com erro" só, atual, com o erro no detalhe', () => {
     const at = Date.parse('2026-10-09T12:00:00Z');
-    const { state, results } = feed([R.meta(T, { at }), R.taskStarted('turn1', at + 1), R.user(T, 'turn1', 'u1', 'Rode a suíte', at + 2), taskCompleteError('turn1', at + 3, 8_000)]);
+    const { state, results } = feed([RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('turn1', at + 1), RolloutFixtures.user(T, 'turn1', 'u1', 'Rode a suíte', at + 2), taskCompleteError('turn1', at + 3, 8_000)]);
     const end = results.at(-1)!.activities;
     expect(end).toHaveLength(1);
     expect(end[0]).toMatchObject({ current: true, activity: { id: 'acc:t#turn1:done', kind: 'done', icon: '⚠️', text: 'Concluiu com erro em 8s', detail: LIMIT_MESSAGE, error: true, durationMs: 8_000 } });
     expect(texts(results)).not.toContain('Algo deu errado');
     expect(state.current?.id).toBe('acc:t#turn1:done');
     // Sem erro, o de sempre.
-    expect(texts(feed([R.taskComplete('turn2', at, 8_000)]).results)).toEqual(['Concluiu em 8s']);
+    expect(texts(feed([RolloutFixtures.taskComplete('turn2', at, 8_000)]).results)).toEqual(['Concluiu em 8s']);
   });
 
   it('comando: as mesmas atividades do Bash, comando em lista ou texto, erro e recusa', () => {
     const { results, state } = feed([
-      R.command(T, 't', 'call_1', 'npm test', { output: 'ok' }),
-      R.command(T, 't', 'call_2', 'git push origin main', { exit: 1, output: 'rejected\n' }),
-      R.command(T, 't', 'call_3', 'rm -rf build', { status: 'declined' }),
+      RolloutFixtures.command(T, 't', 'call_1', 'npm test', { output: 'ok' }),
+      RolloutFixtures.command(T, 't', 'call_2', 'git push origin main', { exit: 1, output: 'rejected\n' }),
+      RolloutFixtures.command(T, 't', 'call_3', 'rm -rf build', { status: 'declined' }),
     ]);
     const acts = results.flatMap((r) => r.activities.map((a) => a.activity));
     expect(acts.map((a) => [a.id, a.text, a.tool])).toEqual([
@@ -110,15 +110,15 @@ describe('rollout do Codex: paginated', () => {
 
   it('atividade em andamento (function_call sem saída) e o item concluído não duplicam (mesmo call_id)', () => {
     const { results: all, state } = feed([
-      R.meta(T),
-      R.functionCall('call_9', 'exec_command', { cmd: 'npm run build', yield_time_ms: 10_000 }),
-      R.customToolCall('call_x', 'exec', 'await tools.exec_command({cmd: "ls"})'),
+      RolloutFixtures.meta(T),
+      RolloutFixtures.functionCall('call_9', 'exec_command', { cmd: 'npm run build', yield_time_ms: 10_000 }),
+      RolloutFixtures.customToolCall('call_x', 'exec', 'await tools.exec_command({cmd: "ls"})'),
     ]);
     const results = all.slice(1);
     expect(results[0].activities[0].activity).toMatchObject({ id: 'acc:t#call_9', text: 'Compilando o projeto', tool: 'Bash' });
     expect(results[1].activities[0].activity).toMatchObject({ id: 'acc:t#call_x', text: 'Executando código' });
     expect([...state.pending.keys()]).toEqual(['call_9', 'call_x']);
-    const done = parseRolloutLine(state, R.command(T, 't', 'call_9', 'npm run build'), ctx);
+    const done = parseRolloutLine(state, RolloutFixtures.command(T, 't', 'call_9', 'npm run build'), ctx);
     expect(done.activities[0].activity.id).toBe('acc:t#call_9');
     expect(state.pending.has('call_9')).toBe(false);
     // No paginated, só o item concluído conta como ferramenta.
@@ -127,12 +127,12 @@ describe('rollout do Codex: paginated', () => {
 
   it('mudanças de arquivo (mapa do rollout ou lista), apply_patch, MCP e plano', () => {
     const { results, state } = feed([
-      R.fileChange(T, 't', 'call_p', {
+      RolloutFixtures.fileChange(T, 't', 'call_p', {
         '/projetos/loja/src/app.ts': { type: 'update', unified_diff: '@@ -1 +1 @@\n-a\n+b\n', move_path: null },
         '/projetos/loja/src/novo.ts': { type: 'add', content: 'export {}\n' },
       }),
-      R.mcp(T, 't', 'call_m', 'github', 'create_pull_request', { owner: 'o', repo: 'r', title: 'x' }, { result: '{"number": 7, "html_url": "https://github.com/o/r/pull/7"}' }),
-      R.functionCall('call_plan', 'update_plan', { plan: [{ step: 'Ler o código', status: 'completed' }, { step: 'Corrigir', status: 'in_progress' }] }),
+      RolloutFixtures.mcp(T, 't', 'call_m', 'github', 'create_pull_request', { owner: 'o', repo: 'r', title: 'x' }, { result: '{"number": 7, "html_url": "https://github.com/o/r/pull/7"}' }),
+      RolloutFixtures.functionCall('call_plan', 'update_plan', { plan: [{ step: 'Ler o código', status: 'completed' }, { step: 'Corrigir', status: 'in_progress' }] }),
     ]);
     const acts = results.flatMap((r) => r.activities.map((a) => a.activity));
     expect(acts.map((a) => [a.id, a.text])).toEqual([
@@ -159,11 +159,11 @@ describe('rollout do Codex: paginated', () => {
 
   it('code mode do app: a mensagem enviada a você (user_messaging) é a resposta, sem duplicar com a entrega gravada', () => {
     const { results } = feed([
-      R.meta(T),
-      R.customToolCall('call_js', 'exec', 'await tools.user_messaging.send_message({text: "Achei o bug"})'),
-      R.delivered('call_msg', 'Achei o bug no checkout'),
-      R.mcp(T, 't', 'call_msg', 'codex_apps', 'user_messaging_send_message', { text: 'Achei o bug no checkout' }, { result: 'ok' }),
-      R.delivered('call_cut', 'Texto cortado', Date.now(), false),
+      RolloutFixtures.meta(T),
+      RolloutFixtures.customToolCall('call_js', 'exec', 'await tools.user_messaging.send_message({text: "Achei o bug"})'),
+      RolloutFixtures.delivered('call_msg', 'Achei o bug no checkout'),
+      RolloutFixtures.mcp(T, 't', 'call_msg', 'codex_apps', 'user_messaging_send_message', { text: 'Achei o bug no checkout' }, { result: 'ok' }),
+      RolloutFixtures.delivered('call_cut', 'Texto cortado', Date.now(), false),
     ]);
     const acts = results.flatMap((r) => r.activities.map((a) => a.activity));
     expect(acts.map((a) => [a.id, a.text, a.detail])).toEqual([
@@ -176,7 +176,7 @@ describe('rollout do Codex: paginated', () => {
   });
 
   it('uso do plano: só a cota padrão (outro limit_id fica de fora)', () => {
-    const rl = { ...R.rateLimits({}), limit_id: 'codex_outro_modelo' };
+    const rl = { ...RolloutFixtures.rateLimits({}), limit_id: 'codex_outro_modelo' };
     expect(usageFromRateLimits(rl, 1)).toBeUndefined();
     expect(usageFromRateLimits({ ...rl, limit_id: null }, 1)).toMatchObject({ fiveHour: { utilization: 12.5 } });
   });
@@ -184,13 +184,13 @@ describe('rollout do Codex: paginated', () => {
   it('GitHub: o push que deu certo vira evento; o que falhou, não', () => {
     const ok = 'To github.com:o/r.git\n   abc1234..def5678  main -> main\n';
     const rejected = 'To github.com:o/r.git\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs\n';
-    const { results } = feed([R.command(T, 't', 'c1', 'git push', { output: ok }), R.command(T, 't', 'c2', 'git push', { exit: 1, output: rejected })]);
+    const { results } = feed([RolloutFixtures.command(T, 't', 'c1', 'git push', { output: ok }), RolloutFixtures.command(T, 't', 'c2', 'git push', { exit: 1, output: rejected })]);
     expect(results[0].signals).toContainEqual({ type: 'github', event: { kind: 'push', branch: 'main' }, key: 'c1' });
     expect(results[1].signals.some((s) => s.type === 'github')).toBe(false);
   });
 
   it('tokens: total cumulativo, sem somar o cache de novo', () => {
-    const { state } = feed([R.tokens({ input: 1_000, cached: 800, output: 50 }), R.tokens({ input: 3_000, cached: 2_500, output: 120, reasoning: 60 })]);
+    const { state } = feed([RolloutFixtures.tokens({ input: 1_000, cached: 800, output: 50 }), RolloutFixtures.tokens({ input: 3_000, cached: 2_500, output: 120, reasoning: 60 })]);
     expect(state.stats.tokensIn).toBe(3_000);
     expect(state.stats.tokensOut).toBe(120);
   });
@@ -198,7 +198,7 @@ describe('rollout do Codex: paginated', () => {
   it('uso do plano: janela pela duração, idade da linha e sem cota', () => {
     const at = Date.parse('2026-10-09T12:00:00Z');
     // Posições trocadas: vale a duração (10080 = semana).
-    const swapped = usageFromRateLimits(R.rateLimits({ primary: { used: 70, minutes: 10080, resetsAt: 1_900_000_000 }, secondary: { used: 5.5, minutes: 300 } }), at);
+    const swapped = usageFromRateLimits(RolloutFixtures.rateLimits({ primary: { used: 70, minutes: 10080, resetsAt: 1_900_000_000 }, secondary: { used: 5.5, minutes: 300 } }), at);
     expect(swapped).toEqual({
       source: 'codex',
       fetchedAt: at,
@@ -210,10 +210,10 @@ describe('rollout do Codex: paginated', () => {
         { windowMinutes: 300, usedPercent: 5.5, resetsAt: 2_000_000_000_000 },
       ],
     });
-    const none = usageFromRateLimits(R.rateLimits({ primary: null, secondary: null, reached: 'workspace_owner_credits_depleted' }), at);
+    const none = usageFromRateLimits(RolloutFixtures.rateLimits({ primary: null, secondary: null, reached: 'workspace_owner_credits_depleted' }), at);
     expect(none).toEqual({ source: 'codex', fetchedAt: at, noQuota: true });
-    expect(usageFromRateLimits(R.rateLimits({ primary: null, secondary: null }), at)).toBeUndefined();
-    const { state, results } = feed([R.tokens({ input: 1, output: 1, at, rateLimits: { plan: 'pro' } })]);
+    expect(usageFromRateLimits(RolloutFixtures.rateLimits({ primary: null, secondary: null }), at)).toBeUndefined();
+    const { state, results } = feed([RolloutFixtures.tokens({ input: 1, output: 1, at, rateLimits: { plan: 'pro' } })]);
     expect(state.planType).toBe('pro');
     expect(results[0].signals).toContainEqual({ type: 'usage', usage: expect.objectContaining({ fetchedAt: at, fiveHour: { utilization: 12.5, resetsAt: 2_000_000_000_000 } }), plan: 'pro' });
   });
@@ -221,30 +221,30 @@ describe('rollout do Codex: paginated', () => {
   it('uso do plano: windows com só os medidores que o plano tem, na ordem primary, secondary', () => {
     const at = Date.parse('2026-10-09T12:00:00Z');
     // Plano só semanal (pro/prolite desde jul/2026): nada de 5 h.
-    const weekOnly = usageFromRateLimits(R.rateLimits({ primary: { used: 23, minutes: 10080, resetsAt: 1_900_000_000 }, secondary: null }), at);
+    const weekOnly = usageFromRateLimits(RolloutFixtures.rateLimits({ primary: { used: 23, minutes: 10080, resetsAt: 1_900_000_000 }, secondary: null }), at);
     expect(weekOnly).toEqual({
       source: 'codex',
       fetchedAt: at,
       sevenDay: { utilization: 23, resetsAt: 1_900_000_000_000 },
       windows: [{ windowMinutes: 10080, usedPercent: 23, resetsAt: 1_900_000_000_000 }],
     });
-    expect(usageFromRateLimits(R.rateLimits({}), at)?.windows).toEqual([
+    expect(usageFromRateLimits(RolloutFixtures.rateLimits({}), at)?.windows).toEqual([
       { windowMinutes: 300, usedPercent: 12.5, resetsAt: 2_000_000_000_000 },
       { windowMinutes: 10080, usedPercent: 40, resetsAt: 2_000_000_000_000 },
     ]);
     // Outra duração também é medidor do plano (o cartão rotula em horas/dias); fiveHour/sevenDay ficam sem ela.
     // Percentual fora de 0–100 é limitado.
-    expect(usageFromRateLimits(R.rateLimits({ primary: { used: 130, minutes: 60 }, secondary: null }), at)).toEqual({
+    expect(usageFromRateLimits(RolloutFixtures.rateLimits({ primary: { used: 130, minutes: 60 }, secondary: null }), at)).toEqual({
       source: 'codex',
       fetchedAt: at,
       windows: [{ windowMinutes: 60, usedPercent: 100, resetsAt: 2_000_000_000_000 }],
     });
     // Mesma duração nas duas posições: vale a primary (como em fiveHour/sevenDay), sem medidor repetido.
-    const twice = usageFromRateLimits(R.rateLimits({ primary: { used: 7, minutes: 10080 }, secondary: { used: 99, minutes: 10080 } }), at);
+    const twice = usageFromRateLimits(RolloutFixtures.rateLimits({ primary: { used: 7, minutes: 10080 }, secondary: { used: 99, minutes: 10080 } }), at);
     expect(twice?.windows).toEqual([{ windowMinutes: 10080, usedPercent: 7, resetsAt: 2_000_000_000_000 }]);
     expect(twice?.sevenDay).toEqual({ utilization: 7, resetsAt: 2_000_000_000_000 });
     // Sem cota: como antes, sem windows (nenhuma janela informada).
-    expect(usageFromRateLimits(R.rateLimits({ primary: null, secondary: null, reached: 'rate_limit_reached' }), at)).toEqual({ source: 'codex', fetchedAt: at, noQuota: true });
+    expect(usageFromRateLimits(RolloutFixtures.rateLimits({ primary: null, secondary: null, reached: 'rate_limit_reached' }), at)).toEqual({ source: 'codex', fetchedAt: at, noQuota: true });
   });
 
   it('uso do plano: formatos antigos (resets_in_seconds do 0.45/0.46 e o formato plano do 0.40)', () => {
@@ -284,7 +284,7 @@ describe('rollout do Codex: paginated', () => {
 
   it('turno interrompido e ids estáveis numa releitura (inclusive sem id próprio)', () => {
     // Sem session_meta na janela, o formato ainda não é conhecido: a resposta legacy vale.
-    const lines = [R.taskStarted('t9'), R.turnAborted('t9'), R.legacyAgent('x')];
+    const lines = [RolloutFixtures.taskStarted('t9'), RolloutFixtures.turnAborted('t9'), RolloutFixtures.legacyAgent('x')];
     const a = feed(lines);
     const b = feed(lines);
     expect(texts(a.results)).toEqual(['Interrompido por você', 'Escrevendo a resposta']);
@@ -295,22 +295,22 @@ describe('rollout do Codex: paginated', () => {
   it('subagente e neto abortados pelo Codex (turn_aborted "interrupted" quando o pai encerra): "Interrompido", sem "por você"; o principal segue igual', () => {
     const at = Date.parse('2026-10-09T12:00:00Z');
     const P = threadId(7);
-    const turn = (meta: string) => texts(feed([meta, R.taskStarted('t1', at + 1), R.turnAborted('t1', at + 2)]).results);
-    expect(turn(R.meta(T, { at, sessionId: P, source: SOURCES.sub(P, 'worker') }))).toEqual(['Interrompido']);
-    expect(turn(R.meta(threadId(8), { at, sessionId: P, source: grandchildSource(T) }))).toEqual(['Interrompido']);
-    expect(turn(R.meta(P, { at }))).toEqual(['Interrompido por você']);
+    const turn = (meta: string) => texts(feed([meta, RolloutFixtures.taskStarted('t1', at + 1), RolloutFixtures.turnAborted('t1', at + 2)]).results);
+    expect(turn(RolloutFixtures.meta(T, { at, sessionId: P, source: SOURCES.sub(P, 'worker') }))).toEqual(['Interrompido']);
+    expect(turn(RolloutFixtures.meta(threadId(8), { at, sessionId: P, source: grandchildSource(T) }))).toEqual(['Interrompido']);
+    expect(turn(RolloutFixtures.meta(P, { at }))).toEqual(['Interrompido por você']);
   });
 });
 
 describe('rollout do Codex: legacy', () => {
   it('o básico: prompt, raciocínio, resposta e comando concluído (function_call + saída)', () => {
     const { results, state } = feed([
-      R.meta(T, { history: null }),
-      R.legacyUser('Liste os arquivos'),
-      R.legacyReasoning('pensando'),
-      R.functionCall('c1', 'shell', { command: ['bash', '-lc', 'ls -la'] }),
-      R.functionOutput('c1', JSON.stringify({ output: 'erro', metadata: { exit_code: 2 } })),
-      R.legacyAgent('Pronto, listei.'),
+      RolloutFixtures.meta(T, { history: null }),
+      RolloutFixtures.legacyUser('Liste os arquivos'),
+      RolloutFixtures.legacyReasoning('pensando'),
+      RolloutFixtures.functionCall('c1', 'shell', { command: ['bash', '-lc', 'ls -la'] }),
+      RolloutFixtures.functionOutput('c1', JSON.stringify({ output: 'erro', metadata: { exit_code: 2 } })),
+      RolloutFixtures.legacyAgent('Pronto, listei.'),
       // Num legacy, item_completed de UserMessage não existe; se aparecer, não duplica a conversa por isso.
     ]);
     expect(state.mode).toBe('legacy');
@@ -320,7 +320,7 @@ describe('rollout do Codex: legacy', () => {
   });
 
   it('eventos legacy são ignorados num rollout paginated', () => {
-    const { results } = feed([R.meta(T), R.legacyUser('duplicado'), R.legacyAgent('duplicado')]);
+    const { results } = feed([RolloutFixtures.meta(T), RolloutFixtures.legacyUser('duplicado'), RolloutFixtures.legacyAgent('duplicado')]);
     expect(texts(results)).toEqual([]);
   });
 });
@@ -346,9 +346,9 @@ describe('session_meta', () => {
   });
 });
 
-/** CommandExecution com a lista e o parsed_cmd dados (o R.command grava sempre `zsh -lc`). */
+/** CommandExecution com a lista e o parsed_cmd dados (o RolloutFixtures.command grava sempre `zsh -lc`). */
 function execItem(id: string, command: unknown, o: { parsed?: unknown[]; exit?: number; output?: string } = {}): string {
-  const j = JSON.parse(R.command(T, 't', id, 'x', { exit: o.exit, output: o.output }));
+  const j = JSON.parse(RolloutFixtures.command(T, 't', id, 'x', { exit: o.exit, output: o.output }));
   j.payload.item.command = command;
   j.payload.item.parsed_cmd = o.parsed ?? [{ type: 'unknown', cmd: 'x' }];
   return JSON.stringify(j);
@@ -399,9 +399,9 @@ describe('rollout do Codex: comandos do PowerShell e do cmd (P5)', () => {
     const at = Date.parse('2026-10-09T12:00:00Z');
     const read = [{ type: 'read', cmd: 'Get-Content src/soma.ts', name: 'soma.ts', path: 'src/soma.ts' }];
     const { results } = feed([
-      R.functionCall('call_1', 'exec_command', { cmd: 'Get-Content src/soma.ts' }, at),
+      RolloutFixtures.functionCall('call_1', 'exec_command', { cmd: 'Get-Content src/soma.ts' }, at),
       execItem('call_1', ['pwsh.exe', '-Command', 'Get-Content src/soma.ts'], { parsed: read }),
-      R.functionCall('call_2', 'exec_command', { cmd: 'npm test' }, at + 2),
+      RolloutFixtures.functionCall('call_2', 'exec_command', { cmd: 'npm test' }, at + 2),
       execItem('call_2', ['pwsh.exe', '-Command', 'npm test']),
     ]);
     expect(results.flatMap((r) => r.activities.map((a) => [a.activity.id, a.activity.kind, a.replace]))).toEqual([
@@ -425,13 +425,13 @@ describe('rollout do Codex: comandos do PowerShell e do cmd (P5)', () => {
 
 const MIB = 1024 * 1024;
 
-/** A linha com `ordinal` e campos a mais no payload (o R não grava ordinal). */
+/** A linha com `ordinal` e campos a mais no payload (o RolloutFixtures não grava ordinal). */
 function withOrdinal(raw: string, ordinal: number, payload: Record<string, unknown> = {}): string {
   const j = JSON.parse(raw);
   return JSON.stringify({ ...j, ordinal, payload: { ...j.payload, ...payload } });
 }
 
-/** item_completed qualquer (o R não tem CollabAgentToolCall). */
+/** item_completed qualquer (o RolloutFixtures não tem CollabAgentToolCall). */
 function itemLine(thread: string, turn: string, it: Record<string, unknown>, at: number): string {
   return JSON.stringify({ timestamp: new Date(at).toISOString(), type: 'event_msg', payload: { type: 'item_completed', thread_id: thread, turn_id: turn, item: it } });
 }
@@ -451,23 +451,23 @@ describe('session_meta: só o 1º vale e a herança do fork fica de fora (P4, Re
    * (ordinais 2 a 7) antes da do filho (subagent_history_start_ordinal = 8).
    */
   function forkedChild(): string[] {
-    const header = withOrdinal(R.meta(CHILD, { at: t0, source: SOURCES.sub(PARENT, 'explorer'), sessionId: PARENT }), 0, {
+    const header = withOrdinal(RolloutFixtures.meta(CHILD, { at: t0, source: SOURCES.sub(PARENT, 'explorer'), sessionId: PARENT }), 0, {
       subagent_history_start_ordinal: 8,
       base_instructions: { text: 'Instruções base sintéticas. '.repeat(Math.ceil(MIB / 28) + 10) },
     });
     return [
       header,
-      withOrdinal(R.meta(PARENT, { at: tp, source: SOURCES.sub(GRANDPARENT, 'worker'), sessionId: GRANDPARENT, branch: 'feat/pai' }), 1),
-      withOrdinal(R.taskStarted('turn-pai', tp + 1), 2),
-      withOrdinal(R.user(PARENT, 'turn-pai', 'u-pai', 'Pedido herdado do pai', tp + 2), 3),
-      withOrdinal(R.command(PARENT, 'turn-pai', 'c-pai', 'git push', { output: pushOk, at: tp + 3 }), 4),
+      withOrdinal(RolloutFixtures.meta(PARENT, { at: tp, source: SOURCES.sub(GRANDPARENT, 'worker'), sessionId: GRANDPARENT, branch: 'feat/pai' }), 1),
+      withOrdinal(RolloutFixtures.taskStarted('turn-pai', tp + 1), 2),
+      withOrdinal(RolloutFixtures.user(PARENT, 'turn-pai', 'u-pai', 'Pedido herdado do pai', tp + 2), 3),
+      withOrdinal(RolloutFixtures.command(PARENT, 'turn-pai', 'c-pai', 'git push', { output: pushOk, at: tp + 3 }), 4),
       withOrdinal(itemLine(PARENT, 'turn-pai', { type: 'CollabAgentToolCall', id: 'spawn-pai', tool: 'spawn_agent', prompt: 'Neto fantasma' }, tp + 4), 5),
-      withOrdinal(R.tokens({ input: 5_000, output: 300, at: tp + 5, rateLimits: {} }), 6),
-      withOrdinal(R.taskComplete('turn-pai', tp + 6), 7),
-      withOrdinal(R.taskStarted('turn-filho', t0 + 10), 8),
-      withOrdinal(R.user(CHILD, 'turn-filho', 'u-filho', 'Liste os arquivos de src', t0 + 11), 9),
-      withOrdinal(R.command(CHILD, 'turn-filho', 'c-filho', 'ls src', { at: t0 + 12 }), 10),
-      withOrdinal(R.tokens({ input: 100, output: 20, at: t0 + 13 }), 11),
+      withOrdinal(RolloutFixtures.tokens({ input: 5_000, output: 300, at: tp + 5, rateLimits: {} }), 6),
+      withOrdinal(RolloutFixtures.taskComplete('turn-pai', tp + 6), 7),
+      withOrdinal(RolloutFixtures.taskStarted('turn-filho', t0 + 10), 8),
+      withOrdinal(RolloutFixtures.user(CHILD, 'turn-filho', 'u-filho', 'Liste os arquivos de src', t0 + 11), 9),
+      withOrdinal(RolloutFixtures.command(CHILD, 'turn-filho', 'c-filho', 'ls src', { at: t0 + 12 }), 10),
+      withOrdinal(RolloutFixtures.tokens({ input: 100, output: 20, at: t0 + 13 }), 11),
     ];
   }
 
@@ -515,7 +515,7 @@ describe('session_meta: só o 1º vale e a herança do fork fica de fora (P4, Re
 
   it('sem subagente: um session_meta repetido (resume) ou de outro thread é ignorado', () => {
     const other = threadId(13);
-    const { state, results } = feed([R.meta(T, { at: t0 }), R.meta(T, { at: t0 + 5 }), R.meta(other, { at: t0 + 6, cwd: '/projetos/outro' })]);
+    const { state, results } = feed([RolloutFixtures.meta(T, { at: t0 }), RolloutFixtures.meta(T, { at: t0 + 5 }), RolloutFixtures.meta(other, { at: t0 + 6, cwd: '/projetos/outro' })]);
     expect(results.map((r) => [r.signals.map((s) => s.type), r.changed])).toEqual([
       [['meta'], true],
       [[], false],
@@ -554,9 +554,9 @@ describe('segredos mascarados antes do corte do detalhe de erro (P15)', () => {
 
   it('erro de MCP e erro do turno (task_complete) também', () => {
     const [masked, token, leak] = tokens[0];
-    const turnEnd = JSON.parse(R.taskComplete('t1'));
+    const turnEnd = JSON.parse(RolloutFixtures.taskComplete('t1'));
     turnEnd.payload.error = { message: `${prefix}${token}` };
-    const { results } = feed([R.mcp(T, 't1', 'm1', 'github', 'get_me', {}, { error: `${prefix}${token}` }), JSON.stringify(turnEnd)]);
+    const { results } = feed([RolloutFixtures.mcp(T, 't1', 'm1', 'github', 'get_me', {}, { error: `${prefix}${token}` }), JSON.stringify(turnEnd)]);
     // O erro do turno vai na própria conclusão ("Concluiu com erro"), marcada com `error`.
     const details = acts(results)
       .filter((a) => a.error)
@@ -617,17 +617,17 @@ describe('request_user_input: o agente espera você (P9)', () => {
     { id: 'banco', header: 'Banco', question: `Qual banco usar? token ${GHP}`, options: [{ label: 'Postgres', description: 'Recomendado' }, { label: 'SQLite', description: 'Mais simples' }] },
     { id: 'dist', header: 'Limpeza', question: 'Posso apagar a pasta dist?', options: [{ label: 'Sim' }, { label: 'Não' }] },
   ];
-  const ask = (callId: string, qs: unknown[] = questions) => R.functionCall(callId, 'request_user_input', { autoResolutionMs: 60_000, questions: qs }, AT);
+  const ask = (callId: string, qs: unknown[] = questions) => RolloutFixtures.functionCall(callId, 'request_user_input', { autoResolutionMs: 60_000, questions: qs }, AT);
 
   it('pergunta sem output: atividade ask com as perguntas mascaradas, sinal asking com o resumo e a pergunta aberta no estado; o output fecha', () => {
-    const { state, results } = feed([R.meta(T, { at: AT }), R.taskStarted('t1', AT), ask('call_ask')]);
+    const { state, results } = feed([RolloutFixtures.meta(T, { at: AT }), RolloutFixtures.taskStarted('t1', AT), ask('call_ask')]);
     const open = results[2];
     expect(open.activities[0]).toMatchObject({ toolUseId: 'call_ask', current: true });
     expect(open.activities[0].activity).toMatchObject({ id: 'acc:t#call_ask', kind: 'ask', text: 'Esperando você responder', tool: 'request_user_input', detail: 'Qual banco usar? token gh*_***' });
     expect(open.activities[0].activity.questions?.map((q) => q.question)).toEqual(['Qual banco usar? token gh*_***', 'Posso apagar a pasta dist?']);
     expect(open.signals).toEqual([{ type: 'asking', questions: 'Qual banco usar? token gh*_*** · Posso apagar a pasta dist?' }]);
     expect([...state.asking.keys()]).toEqual(['call_ask']);
-    const answered = parseRolloutLine(state, R.functionOutput('call_ask', '{"answers":{"banco":{"answers":["Postgres"]}}}', AT + 5_000), ctx);
+    const answered = parseRolloutLine(state, RolloutFixtures.functionOutput('call_ask', '{"answers":{"banco":{"answers":["Postgres"]}}}', AT + 5_000), ctx);
     expect(answered.signals).toEqual([{ type: 'answered' }]);
     expect(answered.activities.map((a) => a.activity)).toEqual([
       expect.objectContaining({ id: 'acc:t#call_ask:ans', kind: 'ask', text: 'Recebeu a sua resposta', detail: 'Qual banco usar? token gh*_*** · Posso apagar a pasta dist?' }),
@@ -639,7 +639,7 @@ describe('request_user_input: o agente espera você (P9)', () => {
     const prefix = `Pergunta ${'x'.repeat(102)} `;
     expect(prefix.length).toBe(112);
     const token = 'gh' + 'p_' + 'Z9'.repeat(20);
-    const { results } = feed([R.meta(T), ask('c1', [{ id: 'q', header: 'X', question: `${prefix}${token} resto`, options: [] }])]);
+    const { results } = feed([RolloutFixtures.meta(T), ask('c1', [{ id: 'q', header: 'X', question: `${prefix}${token} resto`, options: [] }])]);
     const sig = results[1].signals.find((s) => s.type === 'asking');
     expect(sig).toBeDefined();
     const summary = sig?.type === 'asking' ? sig.questions : '';
@@ -649,26 +649,26 @@ describe('request_user_input: o agente espera você (P9)', () => {
   });
 
   it('fim do turno com a pergunta aberta: answered antes do turnEnd (e do turnStart de um turno novo); já respondida, nada de answered', () => {
-    const base = [R.meta(T, { at: AT }), R.taskStarted('t1', AT), ask('c1')];
-    const done = feed([...base, R.taskComplete('t1', AT + 9_000)]);
+    const base = [RolloutFixtures.meta(T, { at: AT }), RolloutFixtures.taskStarted('t1', AT), ask('c1')];
+    const done = feed([...base, RolloutFixtures.taskComplete('t1', AT + 9_000)]);
     expect(typesOf(done.results[3])).toEqual(['answered', 'turnEnd']);
     expect(done.state.asking.size).toBe(0);
-    expect(typesOf(feed([...base, R.turnAborted('t1', AT + 9_000)]).results[3])).toEqual(['answered', 'turnEnd']);
-    const next = feed([...base, R.taskStarted('t2', AT + 9_000)]);
+    expect(typesOf(feed([...base, RolloutFixtures.turnAborted('t1', AT + 9_000)]).results[3])).toEqual(['answered', 'turnEnd']);
+    const next = feed([...base, RolloutFixtures.taskStarted('t2', AT + 9_000)]);
     expect(typesOf(next.results[3])).toEqual(['answered', 'turnStart']);
     expect(next.state.asking.size).toBe(0);
-    const replied = feed([...base, R.functionOutput('c1', '{"answers":{}}', AT + 1_000), R.taskComplete('t1', AT + 9_000)]);
+    const replied = feed([...base, RolloutFixtures.functionOutput('c1', '{"answers":{}}', AT + 1_000), RolloutFixtures.taskComplete('t1', AT + 9_000)]);
     expect(typesOf(replied.results[4])).toEqual(['turnEnd']);
   });
 
   it('request_user_input_async não abre espera; no legacy e sem atividades (só estado) a pergunta abre e fecha igual', () => {
-    const asyncAsk = feed([R.meta(T), R.functionCall('c2', 'request_user_input_async', { questions: [{ title: 'Posso apagar a pasta dist?', options: ['Sim', 'Não'] }] }, AT)]);
+    const asyncAsk = feed([RolloutFixtures.meta(T), RolloutFixtures.functionCall('c2', 'request_user_input_async', { questions: [{ title: 'Posso apagar a pasta dist?', options: ['Sim', 'Não'] }] }, AT)]);
     expect(signalsOf(asyncAsk.results).some((s) => s.type === 'asking')).toBe(false);
     expect(asyncAsk.state.asking.size).toBe(0);
-    const legacy = feed([R.meta(T, { history: null }), ask('c3'), R.functionOutput('c3', '{"answers":{}}', AT + 1)]);
+    const legacy = feed([RolloutFixtures.meta(T, { history: null }), ask('c3'), RolloutFixtures.functionOutput('c3', '{"answers":{}}', AT + 1)]);
     expect(legacy.results.map(typesOf)).toEqual([['meta'], ['asking'], ['answered']]);
     const state = createCodexState();
-    const quiet = [ask('c4'), R.functionOutput('c4', '{"answers":{}}', AT + 1)].map((l) => parseRolloutLine(state, l, { idPrefix: '', now: 0, activities: false }));
+    const quiet = [ask('c4'), RolloutFixtures.functionOutput('c4', '{"answers":{}}', AT + 1)].map((l) => parseRolloutLine(state, l, { idPrefix: '', now: 0, activities: false }));
     expect(quiet.map(typesOf)).toEqual([['asking'], ['answered']]);
     expect(quiet.flatMap((r) => r.activities)).toEqual([]);
   });
@@ -677,7 +677,7 @@ describe('request_user_input: o agente espera você (P9)', () => {
 describe('update_plan dentro do exec do code mode (P10)', () => {
   const marker = '__crewExecutou';
   /** custom_tool_call `exec` (code mode) com o JS dado. */
-  const codeMode = (callId: string, js: string) => R.customToolCall(callId, 'exec', js, AT);
+  const codeMode = (callId: string, js: string) => RolloutFixtures.customToolCall(callId, 'exec', js, AT);
 
   it('tools.update_plan({...}) no JS vira as tarefas: literal tolerante (aspas simples, crase, chaves sem aspas, vírgula final), sem executar nada', () => {
     const js = [
@@ -685,7 +685,7 @@ describe('update_plan dentro do exec do code mode (P10)', () => {
       "await tools.update_plan({ plan: [ { step: 'Ler o código', status: 'completed' }, { step: \"Escrever o teste\", status: 'in_progress', }, { step: `Rodar a suíte`, status: 'pending' }, ], explanation: `um 'teste'`, });",
       `globalThis.${marker} = true;`,
     ].join('\n');
-    const { state, results } = feed([R.meta(T), codeMode('call_js', js)]);
+    const { state, results } = feed([RolloutFixtures.meta(T), codeMode('call_js', js)]);
     expect(state.tasks).toEqual([
       { id: '1', title: 'Ler o código', status: 'completed' },
       { id: '2', title: 'Escrever o teste', status: 'in_progress' },
@@ -700,7 +700,7 @@ describe('update_plan dentro do exec do code mode (P10)', () => {
   it('vale a última chamada do script; título mascarado; argumento que não é literal, literal ilegível ou script sem plano não mexem nas tarefas', () => {
     const two = "tools.update_plan({ plan: [{ step: 'Velho', status: 'completed' }] });\n" + `tools.update_plan({ plan: [{ step: 'Configurar o ${GHP}', status: 'in_progress' }] });`;
     const { state, results } = feed([
-      R.meta(T),
+      RolloutFixtures.meta(T),
       codeMode('c1', two),
       codeMode('c2', 'const passos = []; tools.update_plan({ plan: passos });'),
       codeMode('c3', "tools.update_plan({ plan: [{ step: 'quebrado', status: 'pending' }"),
@@ -728,11 +728,11 @@ describe('multiagente v2: SubAgentActivity, spawn_agent e agent_message (P11)', 
 
   it('pai: spawn_agent (fork_turns none) e o SubAgentActivity started contam um subagente e emitem um spawn com o id e o título do filho', () => {
     const { state, results } = feed([
-      R.meta(T, { at: AT }),
-      R.taskStarted('t', AT),
-      R.functionCall('call_sp', 'spawn_agent', { task_name: 'revisar_testes', message: `Revise os testes de soma ${GHP}`, agent_type: 'explorer', fork_turns: 'none' }, AT, 'collaboration'),
+      RolloutFixtures.meta(T, { at: AT }),
+      RolloutFixtures.taskStarted('t', AT),
+      RolloutFixtures.functionCall('call_sp', 'spawn_agent', { task_name: 'revisar_testes', message: `Revise os testes de soma ${GHP}`, agent_type: 'explorer', fork_turns: 'none' }, AT, 'collaboration'),
       sub('call_sp', 'started', CHILD, '/root/revisar_testes'),
-      R.functionOutput('call_sp', '{"task_name":"/root/revisar_testes"}', AT),
+      RolloutFixtures.functionOutput('call_sp', '{"task_name":"/root/revisar_testes"}', AT),
     ]);
     expect(acts(results).map((a) => [a.id, a.kind, a.text, a.tool])).toEqual([['acc:t#call_sp', 'delegate', 'Delegando: Revise os testes de soma gh*_***', 'Agent']]);
     expect(spawnsOf(results)).toStrictEqual([{ type: 'spawn', childThreadId: CHILD, title: 'Revise os testes de soma gh*_***' }]);
@@ -741,7 +741,7 @@ describe('multiagente v2: SubAgentActivity, spawn_agent e agent_message (P11)', 
 
   it('started sem o spawn_agent visto: atividade de delegar com o título pelo agent_path; o mesmo started relido não conta; interacted, completed e interrupted não geram nada', () => {
     const { state, results } = feed([
-      R.meta(T),
+      RolloutFixtures.meta(T),
       sub('subagent-7', 'started', CHILD2, '/root/documentar'),
       sub('subagent-7', 'started', CHILD2, '/root/documentar'),
       sub('call_msg', 'interacted', CHILD2, '/root/documentar'),
@@ -759,7 +759,7 @@ describe('multiagente v2: SubAgentActivity, spawn_agent e agent_message (P11)', 
   it('CollabAgentToolCall spawn_agent entra na mesma conta: spawn pelo receiver (sem receiver, sem o id) e o started do mesmo id não conta de novo', () => {
     const collab = (id: string, receivers: string[], prompt: string) =>
       itemLine(T, 't', { type: 'CollabAgentToolCall', id, tool: 'spawn_agent', status: 'completed', sender_thread_id: T, receiver_thread_ids: receivers, receiver_agents: [], agents_states: {}, prompt }, AT);
-    const { state, results } = feed([R.meta(T), collab('call_v1', [CHILD], 'Documente o módulo de soma'), sub('call_v1', 'started', CHILD, '/root/documentar'), collab('call_v2', [], 'Revise o README')]);
+    const { state, results } = feed([RolloutFixtures.meta(T), collab('call_v1', [CHILD], 'Documente o módulo de soma'), sub('call_v1', 'started', CHILD, '/root/documentar'), collab('call_v2', [], 'Revise o README')]);
     expect(spawnsOf(results)).toStrictEqual([
       { type: 'spawn', childThreadId: CHILD, title: 'Documente o módulo de soma' },
       { type: 'spawn', title: 'Revise o README' },
@@ -769,7 +769,7 @@ describe('multiagente v2: SubAgentActivity, spawn_agent e agent_message (P11)', 
 
   it('filho: a 1ª agent_message endereçada a ele (a tarefa) vira o título, mascarada e sem atividade, também só com o estado; o follow-up não troca', () => {
     const { state, results } = feed(
-      [R.taskStarted('tc', AT), agentMessage('/root', '/root/revisar_testes', `Revise os testes de soma ${GHP}`), agentMessage('/root', '/root/revisar_testes', 'Agora documente o módulo')],
+      [RolloutFixtures.taskStarted('tc', AT), agentMessage('/root', '/root/revisar_testes', `Revise os testes de soma ${GHP}`), agentMessage('/root', '/root/revisar_testes', 'Agora documente o módulo')],
       createCodexState(childMeta()),
     );
     expect(state.title).toBe('Revise os testes de soma gh*_***');
@@ -781,20 +781,20 @@ describe('multiagente v2: SubAgentActivity, spawn_agent e agent_message (P11)', 
   });
 
   it('0.160.1, pai: spawn_agent com a mensagem cifrada: título pelo task_name, atividade neutra com o nome da tarefa e nada cifrado em lugar nenhum', () => {
-    const { results } = feed([R.meta(T, { at: AT }), R.taskStarted('t', AT), spawnEncrypted('call_sp', 'listar_arquivos', AT), sub('call_sp', 'started', CHILD, '/root/listar_arquivos')]);
+    const { results } = feed([RolloutFixtures.meta(T, { at: AT }), RolloutFixtures.taskStarted('t', AT), spawnEncrypted('call_sp', 'listar_arquivos', AT), sub('call_sp', 'started', CHILD, '/root/listar_arquivos')]);
     expect(acts(results).map((a) => [a.id, a.kind, a.text, a.tool])).toEqual([['acc:t#call_sp', 'delegate', 'Delegando ao subagente listar_arquivos', 'Agent']]);
     expect(spawnsOf(results)).toStrictEqual([{ type: 'spawn', childThreadId: CHILD, title: 'listar_arquivos' }]);
     expect(JSON.stringify(results)).not.toContain('gAAAAA');
     // CollabAgentToolCall com o prompt cifrado: sem título (o filho dá o dele) e a atividade genérica.
     const collab = itemLine(T, 't', { type: 'CollabAgentToolCall', id: 'call_v1', tool: 'spawn_agent', status: 'completed', receiver_thread_ids: [CHILD2], prompt: fernet('v1') }, AT);
-    const v1 = feed([R.meta(T), collab]);
+    const v1 = feed([RolloutFixtures.meta(T), collab]);
     expect(acts(v1.results).map((a) => a.text)).toEqual(['Chamando um subagente']);
     expect(spawnsOf(v1.results)).toEqual([]);
     expect(JSON.stringify(v1.results)).not.toContain('gAAAAA');
   });
 
   it('0.160.1, filho: o envelope "Message Type: NEW_TASK…" (conteúdo cifrado à parte) dá a tarefa do "Task name", nunca o cabeçalho; payload em claro vale', () => {
-    const { state } = feed([R.taskStarted('tc', AT), envelope({ recipient: '/root/explorar/listar_arquivos', sender: '/root/explorar', at: AT })], createCodexState(childMeta()));
+    const { state } = feed([RolloutFixtures.taskStarted('tc', AT), envelope({ recipient: '/root/explorar/listar_arquivos', sender: '/root/explorar', at: AT })], createCodexState(childMeta()));
     expect(state.title).toBe('listar_arquivos');
     const clear = createCodexState(childMeta());
     parseRolloutLine(clear, envelope({ recipient: '/root/listar', sender: '/root', payload: `Liste os arquivos de src ${GHP}`, at: AT }), { idPrefix: '', now: 0, activities: false });
@@ -815,7 +815,7 @@ describe('multiagente v2: SubAgentActivity, spawn_agent e agent_message (P11)', 
   });
 
   it('raiz: a mensagem de um filho não vira título; herança do fork (ordinal < historyStart) não conta, não emite spawn nem dá título', () => {
-    const root = feed([R.meta(T), agentMessage('/root/revisar_testes', '/root', 'Terminei: 3 testes corrigidos')]);
+    const root = feed([RolloutFixtures.meta(T), agentMessage('/root/revisar_testes', '/root', 'Terminei: 3 testes corrigidos')]);
     expect(root.state.title).toBeUndefined();
     const { state, results } = feed(
       [
@@ -852,11 +852,11 @@ describe('multiagente v2: SubAgentActivity, spawn_agent e agent_message (P11)', 
     const NETO = threadId(22);
     const netoSource = { subagent: { thread_spawn: { parent_thread_id: CHILD, depth: 2, agent_path: '/root/tarefa_filho/tarefa_neto', agent_nickname: 'Hubble', agent_role: 'worker' } } };
     expect(parseSessionMeta({ id: NETO, session_id: T, source: netoSource }).agentPath).toBe('/root/tarefa_filho/tarefa_neto');
-    const send = (target: string) => R.functionCall('call_m', 'send_message', { target, message: fernet('m') }, AT, 'collaboration');
-    expect(texts(feed([R.meta(NETO, { at: AT, sessionId: T, source: netoSource }), send('/root/tarefa_filho')]).results)).toEqual(['Mensagem para o agente pai']);
-    expect(texts(feed([R.meta(T, { at: AT }), send('/root/revisar_testes')]).results)).toEqual(['Mensagem para um subagente']);
+    const send = (target: string) => RolloutFixtures.functionCall('call_m', 'send_message', { target, message: fernet('m') }, AT, 'collaboration');
+    expect(texts(feed([RolloutFixtures.meta(NETO, { at: AT, sessionId: T, source: netoSource }), send('/root/tarefa_filho')]).results)).toEqual(['Mensagem para o agente pai']);
+    expect(texts(feed([RolloutFixtures.meta(T, { at: AT }), send('/root/revisar_testes')]).results)).toEqual(['Mensagem para um subagente']);
     // Subagente sem agent_path: destino absoluto que não é a raiz fica neutro.
-    expect(texts(feed([R.meta(CHILD, { at: AT, sessionId: T, source: SOURCES.sub(T, 'worker') }), send('/root/tarefa_filho')]).results)).toEqual(['Mensagem entre agentes']);
+    expect(texts(feed([RolloutFixtures.meta(CHILD, { at: AT, sessionId: T, source: SOURCES.sub(T, 'worker') }), send('/root/tarefa_filho')]).results)).toEqual(['Mensagem entre agentes']);
   });
 });
 
@@ -866,10 +866,10 @@ describe('Extension (web.search, clock.sleep, image_gen) e web::run (P12)', () =
 
   it('itens de extensão viram atividades próprias e contam como ferramenta; o clock.sleep cai na mesma atividade do function_call; tipo desconhecido não gera nada', () => {
     const { state, results } = feed([
-      R.meta(T),
+      RolloutFixtures.meta(T),
       ext('exec-1', 'web.search', { query: 'vitest each', action: { type: 'search', query: 'vitest each', queries: null }, results: [] }),
       ext('exec-2', 'web.search', { action: { type: 'open_page', url: 'https://vitest.dev/api/' } }),
-      R.functionCall('call_s', 'sleep', { duration_ms: 15_000 }, AT, 'clock'),
+      RolloutFixtures.functionCall('call_s', 'sleep', { duration_ms: 15_000 }, AT, 'clock'),
       ext('call_s', 'clock.sleep', { durationMs: 15_000 }),
       ext('exec-3', 'image_gen.generation', { status: 'completed', revisedPrompt: `Um gato de pixel art ${GHP}`, result: 'x', transparentBackground: null, failure: null, savedPath: 'imagens/gato.png' }),
       ext('exec-4', 'outra.extensao', {}),
@@ -890,11 +890,11 @@ describe('Extension (web.search, clock.sleep, image_gen) e web::run (P12)', () =
 
   it('web::run (function_call run no namespace web): busca, página ou busca genérica, nunca "Usando run"', () => {
     const { results } = feed([
-      R.meta(T),
-      R.functionCall('call_w1', 'run', { search_query: [{ q: 'formato do rollout' }], response_length: 'short' }, AT, 'web'),
-      R.functionCall('call_w2', 'run', { open: [{ ref_id: 'https://example.com/docs' }] }, AT, 'web'),
-      R.functionCall('call_w3', 'run', { search_query: ['texto solto'] }, AT, 'web'),
-      R.functionCall('call_w4', 'run', {}, AT, 'web'),
+      RolloutFixtures.meta(T),
+      RolloutFixtures.functionCall('call_w1', 'run', { search_query: [{ q: 'formato do rollout' }], response_length: 'short' }, AT, 'web'),
+      RolloutFixtures.functionCall('call_w2', 'run', { open: [{ ref_id: 'https://example.com/docs' }] }, AT, 'web'),
+      RolloutFixtures.functionCall('call_w3', 'run', { search_query: ['texto solto'] }, AT, 'web'),
+      RolloutFixtures.functionCall('call_w4', 'run', {}, AT, 'web'),
     ]);
     expect(acts(results).map((a) => [a.id, a.kind, a.text, a.tool])).toEqual([
       ['acc:t#call_w1', 'web', 'Pesquisando “formato do rollout”', 'WebSearch'],
@@ -908,7 +908,7 @@ describe('Extension (web.search, clock.sleep, image_gen) e web::run (P12)', () =
   });
 
   it('no legacy, o function_call já contou: o Extension do clock.sleep não conta de novo nem muda o formato', () => {
-    const { state } = feed([R.meta(T, { history: null }), R.functionCall('call_s', 'sleep', { duration_ms: 1_000 }, AT, 'clock'), ext('call_s', 'clock.sleep', { durationMs: 1_000 })]);
+    const { state } = feed([RolloutFixtures.meta(T, { history: null }), RolloutFixtures.functionCall('call_s', 'sleep', { duration_ms: 1_000 }, AT, 'clock'), ext('call_s', 'clock.sleep', { durationMs: 1_000 })]);
     expect(state.stats.toolCalls).toBe(1);
     expect(state.mode).toBe('legacy');
   });
@@ -930,10 +930,10 @@ describe('segredos mascarados antes de qualquer corte, com um teto alto e fixo (
     ['JWT atravessa o corte, depois de um ghp', (cut) => `${ghp}${' '.repeat(cut - ghp.length - 273)}${jwt} resto`],
   ];
 
-  const turn = (text: string) => [R.meta(T, { at: AT }), R.taskStarted('t1', AT), R.user(T, 't1', 'u1', text, AT + 1)];
+  const turn = (text: string) => [RolloutFixtures.meta(T, { at: AT }), RolloutFixtures.taskStarted('t1', AT), RolloutFixtures.user(T, 't1', 'u1', text, AT + 1)];
   const promptActs = (text: string) => acts(feed(turn(text)).results).filter((a) => a.kind === 'prompt');
   const ask = (text: string) =>
-    feed([R.meta(T, { at: AT }), R.taskStarted('t1', AT), R.functionCall('c1', 'request_user_input', { questions: [{ id: 'q', header: 'X', question: text, options: [] }] }, AT), R.functionOutput('c1', '{"answers":{}}', AT + 1_000)]).results;
+    feed([RolloutFixtures.meta(T, { at: AT }), RolloutFixtures.taskStarted('t1', AT), RolloutFixtures.functionCall('c1', 'request_user_input', { questions: [{ id: 'q', header: 'X', question: text, options: [] }] }, AT), RolloutFixtures.functionOutput('c1', '{"answers":{}}', AT + 1_000)]).results;
 
   /** [ponto, tamanho do corte antigo, texto visível que sai de um texto com o token atravessando o corte] */
   const paths: Array<[string, number, (text: string) => Array<string | undefined>]> = [
@@ -948,7 +948,7 @@ describe('segredos mascarados antes de qualquer corte, com um teto alto e fixo (
           s.type === 'spawn' ? [s.title] : [],
         ),
     ],
-    ['plano', 480, (text) => feed([R.meta(T), R.functionCall('p1', 'update_plan', { plan: [{ step: text, status: 'pending' }] }, AT)]).state.tasks.map((t) => t.title)],
+    ['plano', 480, (text) => feed([RolloutFixtures.meta(T), RolloutFixtures.functionCall('p1', 'update_plan', { plan: [{ step: text, status: 'pending' }] }, AT)]).state.tasks.map((t) => t.title)],
     ['spawn_agent', 600, (text) => [describeCodexTool('spawn_agent', { message: text }).desc.text]],
     [
       'pergunta (request_user_input)',
@@ -959,7 +959,7 @@ describe('segredos mascarados antes de qualquer corte, com um teto alto e fixo (
         return [...asking, ...acts(results).filter((a) => a.id.endsWith(':ans')).map((a) => a.detail)];
       },
     ],
-    ['image_gen', 1_200, (text) => acts(feed([R.meta(T), itemLine(T, 't', { type: 'Extension', kind: 'image_gen.generation', id: 'img1', status: 'completed', revisedPrompt: text }, AT)]).results).map((a) => a.detail)],
+    ['image_gen', 1_200, (text) => acts(feed([RolloutFixtures.meta(T), itemLine(T, 't', { type: 'Extension', kind: 'image_gen.generation', id: 'img1', status: 'completed', revisedPrompt: text }, AT)]).results).map((a) => a.detail)],
     ['erro de comando (firstLine)', 1_120, (text) => acts(feed([execItem('c1', ['bash', '-lc', 'npm run deploy'], { exit: 1, output: `${text}\nlinha 2` })]).results).filter((a) => a.kind === 'error').map((a) => a.detail)],
     [
       'busca do parsed_cmd',
@@ -1031,24 +1031,24 @@ describe('texto livre entregue às descrições compartilhadas chega mascarado (
     // O 'a' à frente: a description é aparada (trim) antes de ir para o detalhe e os brancos iniciais sumiriam.
     { name: 'Bash: description em inglês, no detalhe', cuts: [1_200], shift: 1, run: (t) => textAndDetail(describeCodexTool('exec_command', { cmd: 'frobnicate --x', description: `a${t}` })) },
     { name: 'Bash: description em português, no texto', cuts: [368], shift: PT.length, run: (t) => textAndDetail(describeCodexTool('exec_command', { cmd: 'frobnicate --x', description: `${PT}${t}` })) },
-    { name: 'Bash: CommandExecution', cuts: [1_200], shift: 5, run: (t) => pushed([R.meta(T, { at: AT }), R.command(T, 't1', 'c1', `echo ${t}`, { at: AT })]) },
-    { name: 'Bash: local_shell_call', cuts: [1_200], shift: 5, run: (t) => pushed([R.meta(T, { at: AT }), respItem({ type: 'local_shell_call', call_id: 'l1', action: { command: ['bash', '-lc', `echo ${t}`] } })]) },
+    { name: 'Bash: CommandExecution', cuts: [1_200], shift: 5, run: (t) => pushed([RolloutFixtures.meta(T, { at: AT }), RolloutFixtures.command(T, 't1', 'c1', `echo ${t}`, { at: AT })]) },
+    { name: 'Bash: local_shell_call', cuts: [1_200], shift: 5, run: (t) => pushed([RolloutFixtures.meta(T, { at: AT }), respItem({ type: 'local_shell_call', call_id: 'l1', action: { command: ['bash', '-lc', `echo ${t}`] } })]) },
     { name: 'WebSearch: web_search', cuts: [28, 1_200], run: (t) => textAndDetail(describeCodexTool('web_search', { query: t })) },
     { name: 'WebSearch: web.run', cuts: [28, 1_200], run: (t) => textAndDetail(describeCodexTool('run', { search_query: [{ q: t }] }, 'web')) },
-    { name: 'WebSearch: Extension web.search', cuts: [28, 1_200], run: (t) => pushed([R.meta(T, { at: AT }), itemLine(T, 't', { type: 'Extension', kind: 'web.search', id: 'w1', query: t, action: { type: 'search', query: t } }, AT)]) },
-    { name: 'WebSearch: item WebSearch', cuts: [28, 1_200], run: (t) => pushed([R.meta(T, { at: AT }), itemLine(T, 't', { type: 'WebSearch', id: 'w1', query: t }, AT)]) },
-    { name: 'WebSearch: web_search_call (legacy)', cuts: [28, 1_200], run: (t) => pushed([R.meta(T, { at: AT, history: null }), respItem({ type: 'web_search_call', action: { type: 'search', query: t } })]) },
+    { name: 'WebSearch: Extension web.search', cuts: [28, 1_200], run: (t) => pushed([RolloutFixtures.meta(T, { at: AT }), itemLine(T, 't', { type: 'Extension', kind: 'web.search', id: 'w1', query: t, action: { type: 'search', query: t } }, AT)]) },
+    { name: 'WebSearch: item WebSearch', cuts: [28, 1_200], run: (t) => pushed([RolloutFixtures.meta(T, { at: AT }), itemLine(T, 't', { type: 'WebSearch', id: 'w1', query: t }, AT)]) },
+    { name: 'WebSearch: web_search_call (legacy)', cuts: [28, 1_200], run: (t) => pushed([RolloutFixtures.meta(T, { at: AT, history: null }), respItem({ type: 'web_search_call', action: { type: 'search', query: t } })]) },
     { name: 'Agent: subagent_type', cuts: [1_200], run: (t) => textAndDetail(describeCodexTool('spawn_agent', { message: 'Revise os testes', agent_type: t })) },
     { name: 'AskUserQuestion: pergunta', cuts: [1_200], run: ask('question') },
     { name: 'AskUserQuestion: cabeçalho', cuts: [120], run: ask('header') },
     { name: 'AskUserQuestion: rótulo da opção', cuts: [320], run: ask('label') },
     { name: 'AskUserQuestion: descrição da opção', cuts: [800], run: ask('description') },
     { name: 'AskUserQuestion: pelo nome (caminho genérico)', cuts: [1_200], run: (t) => textAndDetail(describeCodexTool('AskUserQuestion', { questions: [{ question: t, options: [] }] })) },
-    { name: 'resposta: agent_message (legacy)', cuts: [1_200], run: (t) => pushed([R.meta(T, { at: AT, history: null }), R.legacyAgent(t, AT)]) },
+    { name: 'resposta: agent_message (legacy)', cuts: [1_200], run: (t) => pushed([RolloutFixtures.meta(T, { at: AT, history: null }), RolloutFixtures.legacyAgent(t, AT)]) },
     // O 'a' à frente: o texto do AgentMessage é aparado (trim) e os brancos iniciais sumiriam.
-    { name: 'resposta: AgentMessage', cuts: [1_200], shift: 1, run: (t) => pushed([R.meta(T, { at: AT }), R.taskStarted('t1', AT), R.agent(T, 't1', 'a1', `a${t}`, AT)]) },
-    { name: 'resposta: user_messaging.send_message', cuts: [1_200], run: (t) => pushed([R.meta(T, { at: AT }), R.mcp(T, 't1', 'm1', 'user_messaging', 'send_message', { text: t }, { at: AT })]) },
-    { name: 'resposta: entrega do code mode', cuts: [1_200], run: (t) => pushed([R.meta(T, { at: AT }), R.delivered('m2', t, AT)]) },
+    { name: 'resposta: AgentMessage', cuts: [1_200], shift: 1, run: (t) => pushed([RolloutFixtures.meta(T, { at: AT }), RolloutFixtures.taskStarted('t1', AT), RolloutFixtures.agent(T, 't1', 'a1', `a${t}`, AT)]) },
+    { name: 'resposta: user_messaging.send_message', cuts: [1_200], run: (t) => pushed([RolloutFixtures.meta(T, { at: AT }), RolloutFixtures.mcp(T, 't1', 'm1', 'user_messaging', 'send_message', { text: t }, { at: AT })]) },
+    { name: 'resposta: entrega do code mode', cuts: [1_200], run: (t) => pushed([RolloutFixtures.meta(T, { at: AT }), RolloutFixtures.delivered('m2', t, AT)]) },
     { name: 'genérico: Glob (pattern)', cuts: [30, 1_200], run: (t) => textAndDetail(describeCodexTool('Glob', { pattern: t })) },
     { name: 'genérico: Skill', cuts: [368], shift: 15, run: (t) => textAndDetail(describeCodexTool('Skill', { skill: t })) },
     { name: 'genérico: SendMessage', cuts: [1_200], run: (t) => textAndDetail(describeCodexTool('SendMessage', { message: t })) },

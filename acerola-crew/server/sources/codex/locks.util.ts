@@ -1,29 +1,30 @@
-// Sessões abertas do Codex: <CODEX_HOME>/thread-writer-locks/<threadId>.lock fica travado enquanto um processo do
-// Codex tem a thread carregada. A trava é só SONDADA, nunca adquirida: se o Crew a segurasse no instante em que o
-// Codex tenta retomar a thread, o Codex falharia ("already has an active writer"). Por isso aqui só há open 'r' +
-// leitura de 1 byte, stat, statfs e a leitura do /proc/locks.
+// Open Codex sessions: <CODEX_HOME>/thread-writer-locks/<threadId>.lock stays locked while a Codex process has the thread
+// loaded. The lock is only PROBED, never acquired: if Crew held it at the moment Codex tries to resume the thread, Codex
+// would fail ("already has an active writer"). So here there is only open 'r' + a read of 1 byte, stat, statfs and the
+// reading of /proc/locks.
 import { closeSync, openSync, readFileSync, readSync, statfsSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-/** held = alguém segura a trava (sessão viva); free = existe e ninguém segura (órfã); unknown = não dá para saber (vale a regra de existência + 12 h). */
+/** held = someone holds the lock (live session); free = exists and nobody holds it (orphan); unknown = cannot tell (the existence rule + 12 h applies). */
 export type LockState = 'held' | 'free' | 'unknown';
+/** Probes whether a thread's writer lock is held, without ever acquiring it. */
 export interface LockProber {
-  /** 'win32' (EBUSY), 'proc' (/proc/locks), 'exists' (só existência). */
+  /** 'win32' (EBUSY), 'proc' (/proc/locks), 'exists' (existence only). */
   readonly mode: 'win32' | 'proc' | 'exists';
   probe(lockPath: string): LockState;
-  /** Uma sondagem para um ciclo inteiro (o /proc/locks lido uma vez só); sem ela, vale `probe`. */
+  /** One probe for a whole cycle (/proc/locks read only once); without it, `probe` applies. */
   snapshot?(): (lockPath: string) => LockState;
 }
 
 const PROC_LOCKS = '/proc/locks';
 
 /**
- * Tipos de sistema de arquivos (statfs f_type) em que a trava pode ser de outro kernel ou não aparecer como FLOCK no
- * /proc/locks local: 9p (o /mnt/c do WSL2), NFS, CIFS/SMB2, FUSE, virtiofs e o vboxsf das VMs do VirtualBox.
+ * Filesystem types (statfs f_type) where the lock may belong to another kernel or not show up as FLOCK in the local
+ * /proc/locks: 9p (WSL2's /mnt/c), NFS, CIFS/SMB2, FUSE, virtiofs and VirtualBox's vboxsf.
  */
 const FOREIGN_FS = new Set([0x01021997, 0x6969, 0xff534d42, 0xfe534d42, 0x65735546, 0x6a656a63, 0x786f4256]);
 
-/** O mínimo de node:fs que a sondagem do Windows usa (injetável nos testes). Só abre com 'r'. */
+/** The minimum of node:fs that the Windows probe uses (injectable in tests). Only opens with 'r'. */
 export interface ProbeFs {
   openSync(path: string, flags: 'r'): number;
   readSync(fd: number, buffer: Buffer, offset: number, length: number, position: number): number;
@@ -33,32 +34,32 @@ const NODE_FS: ProbeFs = { openSync, readSync, closeSync };
 
 const codeOf = (err: unknown): string | undefined => (err as NodeJS.ErrnoException | undefined)?.code;
 
-/** Arquivo que não existe: ninguém segura a trava (o consumidor trata como lock sumido). */
+/** File that does not exist: nobody holds the lock (the consumer treats it as a vanished lock). */
 const isMissing = (err: unknown) => codeOf(err) === 'ENOENT';
 
 /**
- * Windows: o Codex trava o arquivo inteiro (LockFileEx exclusivo), então ler 1 byte falha com EBUSY
- * (ERROR_LOCK_VIOLATION) enquanto a thread está carregada. Leitura que passa (0 byte: o arquivo é vazio) = free;
- * ENOENT = free; EBUSY (na abertura ou na leitura) = held; outro erro = unknown. O handle é sempre fechado.
+ * Windows: Codex locks the whole file (exclusive LockFileEx), so reading 1 byte fails with EBUSY
+ * (ERROR_LOCK_VIOLATION) while the thread is loaded. A read that passes (0 bytes: the file is empty) = free;
+ * ENOENT = free; EBUSY (on open or on read) = held; other error = unknown. The handle is always closed.
  */
-export function probeWin32(lockPath: string, fs: ProbeFs = NODE_FS): LockState {
+export function probeWin32(lockPath: string, fileSystem: ProbeFs = NODE_FS): LockState {
   const fromError = (err: unknown): LockState => (codeOf(err) === 'EBUSY' ? 'held' : isMissing(err) ? 'free' : 'unknown');
-  let fd: number;
+  let fileDescriptor: number;
   try {
-    fd = fs.openSync(lockPath, 'r');
+    fileDescriptor = fileSystem.openSync(lockPath, 'r');
   } catch (err) {
     return fromError(err);
   }
   try {
-    fs.readSync(fd, Buffer.alloc(1), 0, 1, 0);
+    fileSystem.readSync(fileDescriptor, Buffer.alloc(1), 0, 1, 0);
     return 'free';
   } catch (err) {
     return fromError(err);
   } finally {
     try {
-      fs.closeSync(fd);
+      fileSystem.closeSync(fileDescriptor);
     } catch {
-      // o handle já não vale: nada a liberar
+      // the handle is no longer valid: nothing to release
     }
   }
 }
@@ -71,7 +72,7 @@ function readText(path: string): string | undefined {
   }
 }
 
-/** st_dev (codificação do glibc, a que o Node devolve) → major/minor, como o kernel imprime no /proc/locks. */
+/** st_dev (glibc encoding, which Node returns) → major/minor, as the kernel prints in /proc/locks. */
 export function decodeDev(dev: bigint): { major: number; minor: number } {
   return {
     major: Number(((dev >> 8n) & 0xfffn) | ((dev >> 32n) & 0xfffff000n)),
@@ -80,54 +81,54 @@ export function decodeDev(dev: bigint): { major: number; minor: number } {
 }
 
 /**
- * Linha de trava no /proc/locks: "1: FLOCK  ADVISORY  WRITE 1234 08:01:131074 0 EOF". O kernel imprime major:minor
- * em hexadecimal ("%02x:%02x") e o inode em decimal. Linhas "1: -> FLOCK …" são processos esperando a trava (não a
- * seguram) e não casam.
+ * Lock line in /proc/locks: "1: FLOCK  ADVISORY  WRITE 1234 08:01:131074 0 EOF". The kernel prints major:minor in
+ * hexadecimal ("%02x:%02x") and the inode in decimal. Lines "1: -> FLOCK …" are processes waiting for the lock (they
+ * do not hold it) and do not match.
  */
 const LOCK_LINE = /^\s*\d+:\s+FLOCK\s+\S+\s+WRITE\s+-?\d+\s+([0-9a-f]+):([0-9a-f]+):(\d+)\s/i;
 
 /**
- * Linux: o Codex usa flock(LOCK_EX), que não impede a leitura; o jeito de ver a trava sem pegá-la é achar o
- * dispositivo:inode do arquivo numa linha FLOCK WRITE do /proc/locks (achou = held; não achou = free). Arquivo
- * sumido = free; /proc/locks ilegível ou outro erro no stat = unknown.
+ * Linux: Codex uses flock(LOCK_EX), which does not prevent reading; the way to see the lock without taking it is to
+ * find the device:inode of the file on a FLOCK WRITE line of /proc/locks (found = held; not found = free). Vanished
+ * file = free; unreadable /proc/locks or another error on stat = unknown.
  */
 export function probeProc(
   lockPath: string,
   procLocksPath: string = PROC_LOCKS,
-  statLock: (path: string) => { dev: bigint; ino: bigint } = (p) => statSync(p, { bigint: true }),
+  statLock: (path: string) => { dev: bigint; ino: bigint } = (filePath) => statSync(filePath, { bigint: true }),
 ): LockState {
   return probeProcText(lockPath, () => readText(procLocksPath), statLock);
 }
 
-/** probeProc com o texto do /proc/locks de fora (lido só se o arquivo existir; undefined = ilegível). */
+/** probeProc with the /proc/locks text from outside (read only if the file exists; undefined = unreadable). */
 function probeProcText(
   lockPath: string,
   procText: () => string | undefined,
-  statLock: (path: string) => { dev: bigint; ino: bigint } = (p) => statSync(p, { bigint: true }),
+  statLock: (path: string) => { dev: bigint; ino: bigint } = (filePath) => statSync(filePath, { bigint: true }),
 ): LockState {
-  let st: { dev: bigint; ino: bigint };
+  let stat: { dev: bigint; ino: bigint };
   try {
-    st = statLock(lockPath);
+    stat = statLock(lockPath);
   } catch (err) {
     return isMissing(err) ? 'free' : 'unknown';
   }
   const text = procText();
   if (text === undefined) return 'unknown';
-  const { major, minor } = decodeDev(st.dev);
+  const { major, minor } = decodeDev(stat.dev);
   let anonSameInode = false;
   for (const line of text.split('\n')) {
-    const m = LOCK_LINE.exec(line);
-    if (!m || BigInt(m[3]) !== st.ino) continue;
-    const lineMajor = parseInt(m[1], 16);
-    if (lineMajor === major && parseInt(m[2], 16) === minor) return 'held';
-    // btrfs (subvolumes) e overlayfs: o stat e o /proc/locks mostram dispositivos anônimos (major 0) diferentes para
-    // o mesmo arquivo; aí vale o inode.
+    const match = LOCK_LINE.exec(line);
+    if (!match || BigInt(match[3]) !== stat.ino) continue;
+    const lineMajor = parseInt(match[1], 16);
+    if (lineMajor === major && parseInt(match[2], 16) === minor) return 'held';
+    // btrfs (subvolumes) and overlayfs: stat and /proc/locks show different anonymous devices (major 0) for the
+    // same file; then the inode applies.
     if (lineMajor === 0 && major === 0) anonSameInode = true;
   }
   return anonSameInode ? 'held' : 'free';
 }
 
-/** Só a existência (macOS, Docker, Linux sem /proc/locks): existe → unknown; não existe → free. */
+/** Existence only (macOS, Docker, Linux without /proc/locks): exists → unknown; does not exist → free. */
 function probeExists(lockPath: string): LockState {
   try {
     statSync(lockPath);
@@ -137,29 +138,30 @@ function probeExists(lockPath: string): LockState {
   }
 }
 
+/** Picks how to probe writer locks on this platform: Windows, Linux with /proc/locks, or existence only. */
 export function createLockProber(opts: {
   platform: NodeJS.Platform;
   inDocker: boolean;
   procLocksPath?: string;
-  /** statfs f_type de uma pasta (injetável nos testes). */
+  /** statfs f_type of a folder (injectable in tests). */
   fsType?: (dir: string) => number;
 }): LockProber {
   const byExistence = (): LockProber => ({ mode: 'exists', probe: probeExists });
-  // No Docker as travas do host não atravessam o bind mount (e o /proc/locks é o do contêiner).
+  // In Docker, the host's locks do not cross the bind mount (and /proc/locks is the container's).
   if (opts.inDocker) return byExistence();
-  if (opts.platform === 'win32') return { mode: 'win32', probe: (p) => probeWin32(p) };
+  if (opts.platform === 'win32') return { mode: 'win32', probe: (lockPath) => probeWin32(lockPath) };
   if (opts.platform === 'linux') {
     const procLocksPath = opts.procLocksPath ?? PROC_LOCKS;
     if (readText(procLocksPath) !== undefined) return procProber(procLocksPath, opts.fsType ?? ((dir) => Number(statfsSync(dir).type)));
   }
-  // macOS e outros: não há como ver a trava sem tentar adquiri-la.
+  // macOS and others: there is no way to see the lock without trying to acquire it.
   return byExistence();
 }
 
 /**
- * Linux com /proc/locks: a pasta de travas noutro kernel ou na rede (FOREIGN_FS) vale pela existência, porque a trava
- * de lá não aparece no /proc/locks local e a sessão viva pareceria órfã. O tipo é lido uma vez por pasta; ilegível =
- * local.
+ * Linux with /proc/locks: a lock folder on another kernel or on the network (FOREIGN_FS) counts by existence, because
+ * its lock does not appear in the local /proc/locks and the live session would look orphaned. The type is read once
+ * per folder; unreadable = local.
  */
 function procProber(procLocksPath: string, fsType: (dir: string) => number): LockProber {
   const foreign = new Map<string, boolean>();

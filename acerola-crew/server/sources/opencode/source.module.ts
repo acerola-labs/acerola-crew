@@ -1,17 +1,17 @@
-// Fonte de agentes do OpenCode (AgentSource 'opencode', ver sources/source.ts): observa o servidor `opencode serve` (API
-// v2) pelo SSE /api/event e, no boot, pelos GETs de sessões ativas e recentes. Cada sessão vira um agente:
-// - principal, na sala da pasta dela (location.directory), enquanto está rodando ou teve atividade nos últimos RECENT_MS;
-// - subagente da sessão mãe, quando tem parentID: entra enquanto trabalha e entrega (📦) ao terminar;
-// - subagente de uma sessão do Claude Code, quando metadata.ocgo.thread é o id de uma sessão do Claude presente no
-//   escritório: o mesmo que um subagente nativo (entra, trabalha, entrega). Sem essa sessão, vira principal normal.
-// O vínculo (principal ou subagente, e de quem) é decidido quando a sessão entra; depois só muda de presença.
+// Source of OpenCode agents (AgentSource 'opencode', see sources/source.ts): watches the `opencode serve` server (API
+// v2) through the SSE /api/event and, at boot, through the GETs of active and recent sessions. Each session becomes an agent:
+// - main agent, in the room of its folder (location.directory), while it runs or had activity in the last RECENT_MS;
+// - subagent of the parent session, when it has parentID: joins while it works and delivers (📦) when it finishes;
+// - subagent of a Claude Code session, when metadata.ocgo.thread is the id of a Claude session present in the
+//   office: the same as a native subagent (joins, works, delivers). Without that session, it becomes a normal main agent.
+// The link (main or subagent, and whose) is decided when the session joins; afterwards it only changes presence.
 //
-// Servidor fora do ar (é sob demanda e desliga sozinho depois de 30 min sem sessão ocupada): a fonte tenta de novo com
-// backoff, avisa uma vez por queda e, depois de OFFLINE_GRACE_MS, os agentes dela somem (como sessão fechada). Ao voltar,
-// o boot refaz o escritório. A fonte só lê (GET e /api/event): nunca manda prompt, comando ou permissão.
+// Server down (it is on demand and shuts itself off after 30 min without a busy session): the source retries with
+// backoff, warns once per drop and, after OFFLINE_GRACE_MS, its agents disappear (like a closed session). When it comes back,
+// the boot rebuilds the office. The source only reads (GET and /api/event): it never sends a prompt, command or permission.
 //
-// Limites conhecidos: uma sessão ociosa há mais de RECENT_MS sai do escritório até voltar a trabalhar; um vínculo com o
-// Claude Code só é visto se a sessão do Claude já estiver no escritório quando a sessão do OpenCode entra.
+// Known limits: an idle session for more than RECENT_MS leaves the office until it works again; a link with a
+// Claude Code session is only seen if the Claude session is already in the office when the OpenCode session joins.
 import type { AgentStats, SourceInfo } from '../../../shared/types.type';
 import { tr } from '../../../shared/i18n.module';
 import type { OpenCodeConfig } from '../../config.util';
@@ -23,26 +23,27 @@ import type { AgentSource } from '../source.module';
 import { describeOpenCodeTool } from './activity.util';
 import { OpenCodeClient, OpenCodeHttpError, OpenCodeStallError, readSse, type OpenCodeSessionInfo } from './client.module';
 
-/** Sessão sem atividade e parada há mais que isto sai do escritório. */
+/** Session with no activity and stopped for longer than this leaves the office. */
 export const RECENT_MS = 30 * 60_000;
-/** Servidor fora do ar por mais que isto: os agentes da fonte somem. */
+/** Server down for longer than this: the source's agents disappear. */
 export const OFFLINE_GRACE_MS = 15_000;
-/** Intervalo da varredura (sessões que envelheceram saem; atividade parada volta ao "pensando"). */
+/** Sweep interval (sessions that aged out leave; stopped activity goes back to "thinking"). */
 export const SWEEP_MS = 10_000;
-/** Espera entre tentativas de reconexão: cresce de RETRY_MIN_MS até RETRY_MAX_MS. */
+/** Wait between reconnection attempts: grows from RETRY_MIN_MS up to RETRY_MAX_MS. */
 export const RETRY_MIN_MS = 1_000;
+/** Longest wait between reconnection attempts. */
 export const RETRY_MAX_MS = 30_000;
-/** Stream de eventos sem nenhum byte por tanto tempo: conexão morta, refaz. */
+/** Event stream without any byte for this long: dead connection, reconnect. */
 export const STALL_MS = 120_000;
-/** Sessões mais novas pedidas no boot. */
+/** Newest sessions requested at boot. */
 const RECENT_LIMIT = 100;
-/** Profundidade máxima ao resolver pais (sessão sob sessão sob sessão...). */
+/** Maximum depth when resolving parents (session under session under session...). */
 const MAX_DEPTH = 4;
 
 const MAIN_ROLE = tr('Agente principal (OpenCode)');
 const SUB_ROLE = tr('Subagente (OpenCode)');
 
-/** Tempos da fonte (os padrões são os de produção; os testes encurtam). */
+/** Source timings (the defaults are the production ones; the tests shorten them). */
 export interface OpenCodeTiming {
   recentMs: number;
   graceMs: number;
@@ -52,6 +53,7 @@ export interface OpenCodeTiming {
   stallMs: number;
 }
 
+/** Options to build the OpenCode source: accounts, office, config, and optional clock, fetch and timing overrides. */
 export interface OpenCodeSourceOptions {
   accounts: AccountsService;
   office: Office;
@@ -61,32 +63,33 @@ export interface OpenCodeSourceOptions {
   timing?: Partial<OpenCodeTiming>;
 }
 
-/** Uma sessão do OpenCode conhecida pela fonte (dentro ou fora do escritório). */
+/** An OpenCode session known to the source (inside or outside the office). */
 interface Track {
-  /** sessionID do OpenCode. */
+  /** OpenCode sessionID. */
   id: string;
-  /** Id no Office. */
+  /** Id in the Office. */
   key: string;
   directory: string;
   parentID?: string;
-  /** metadata.ocgo.thread: id de uma sessão do Claude Code. */
+  /** metadata.ocgo.thread: id of a Claude Code session. */
   thread?: string;
   title?: string;
   model?: string;
   createdAt: number;
-  /** Última notícia da sessão (epoch ms): atualização do boot ou de um evento. */
+  /** Last news of the session (epoch ms): boot update or an event. */
   lastAt: number;
   running: boolean;
   inOffice: boolean;
-  /** Chave do dono quando entrou como subagente; ausente = principal. */
+  /** Owner key when it joined as a subagent; absent = main. */
   ownerKey?: string;
   stats: AgentStats;
-  /** Chamadas de ferramenta em andamento: id da chamada → nome. */
+  /** Tool calls in progress: call id → name. */
   calls: Map<string, string>;
 }
 
 type State = 'starting' | 'online' | 'offline';
 
+/** AgentSource that mirrors the OpenCode server's sessions into the office, reconnecting when the server drops. */
 export class OpenCodeSource implements AgentSource {
   readonly provider = 'opencode' as const;
   private readonly accountId: string;
@@ -108,17 +111,25 @@ export class OpenCodeSource implements AgentSource {
 
   constructor(private readonly opts: OpenCodeSourceOptions) {
     this.now = opts.now ?? Date.now;
-    this.timing = { recentMs: RECENT_MS, graceMs: OFFLINE_GRACE_MS, sweepMs: SWEEP_MS, retryMinMs: RETRY_MIN_MS, retryMaxMs: RETRY_MAX_MS, stallMs: STALL_MS, ...opts.timing };
+    this.timing = {
+      recentMs: RECENT_MS,
+      graceMs: OFFLINE_GRACE_MS,
+      sweepMs: SWEEP_MS,
+      retryMinMs: RETRY_MIN_MS,
+      retryMaxMs: RETRY_MAX_MS,
+      stallMs: STALL_MS,
+      ...opts.timing,
+    };
     this.retryWait = this.timing.retryMinMs;
     this.client = new OpenCodeClient({ url: opts.config.url, password: opts.config.password, fetch: opts.fetch });
-    // Uma conta por servidor (sem uso nem plano: o OpenCode não tem limite de plano que a fonte leia).
+    // One account per server (no usage or plan: OpenCode has no plan limit that the source reads).
     const [entry] = opts.accounts.setProviderAccounts('opencode', [
       { dir: opts.config.url, detected: { id: 'opencode', configDir: opts.config.url, short: 'O', name: 'OpenCode', color: '#5ab0a0' } },
     ]);
     this.accountId = entry.id;
   }
 
-  /** Liga: a primeira tentativa (boot) termina antes de a promessa resolver; depois a fonte segue no ciclo de reconexão. */
+  /** Starts: the first attempt (boot) ends before the promise resolves; afterwards the source keeps going in the reconnection cycle. */
   start(): Promise<void> {
     this.stopped = false;
     this.firstTry = new Promise<void>((resolve) => (this.markFirstTry = resolve));
@@ -146,30 +157,36 @@ export class OpenCodeSource implements AgentSource {
 
   sources(): SourceInfo[] {
     let sessions = 0;
-    for (const t of this.tracks.values()) if (t.inOffice && t.ownerKey === undefined) sessions++;
-    const info: SourceInfo = { label: this.accountId, provider: 'opencode', path: this.opts.config.url, sessions, ok: this.state === 'online' };
+    for (const track of this.tracks.values()) if (track.inOffice && track.ownerKey === undefined) sessions++;
+    const info: SourceInfo = {
+      label: this.accountId,
+      provider: 'opencode',
+      path: this.opts.config.url,
+      sessions,
+      ok: this.state === 'online',
+    };
     if (this.error && this.state !== 'online') info.error = this.error;
     return [info];
   }
 
-  /** Sem arquivo de transcript: o terminal desta fonte fica para depois (o parser padrão não se aplica). */
+  /** No transcript file: this source's terminal is left for later (the default parser does not apply). */
   transcriptPathOf(_agentId: string): undefined {
     return undefined;
   }
 
-  // ---------------------------------------------------------------- conexão
+  // ---------------------------------------------------------------- connection
 
   private async run(): Promise<void> {
     while (!this.stopped) {
-      const ac = new AbortController();
-      this.abort = ac;
+      const controller = new AbortController();
+      this.abort = controller;
       try {
-        await this.cycle(ac.signal);
+        await this.cycle(controller.signal);
       } catch (err) {
         if (this.stopped) return;
         this.offline(err);
       } finally {
-        ac.abort();
+        controller.abort();
         this.abort = null;
       }
       if (this.stopped) return;
@@ -178,28 +195,27 @@ export class OpenCodeSource implements AgentSource {
     }
   }
 
-
-  /** Uma conexão: confere o servidor, abre o stream, faz o boot e lê os eventos até a conexão cair (sempre lança). */
+  /** One connection: checks the server, opens the stream, does the boot and reads the events until the connection drops (always throws). */
   private async cycle(signal: AbortSignal): Promise<void> {
     const info = await this.client.info();
     const stream = await this.client.openEvents(signal);
     await this.bootSnapshot();
     this.online(info.version);
-    await readSse(stream, (ev) => this.onEvent(ev), this.timing.stallMs);
+    await readSse(stream, (event) => this.onEvent(event), this.timing.stallMs);
     throw new Error(tr('o servidor fechou a conexão de eventos'));
   }
 
-  /** Boot: as sessões ativas e as recentes, entre office.beginBoot e office.endBoot (sempre em par). */
+  /** Boot: the active and the recent sessions, between office.beginBoot and office.endBoot (always in pairs). */
   private async bootSnapshot(): Promise<void> {
     const office = this.opts.office;
     office.beginBoot();
     try {
       const [activeIds, recent] = await Promise.all([this.client.activeIds(), this.client.recentSessions(RECENT_LIMIT)]);
-      const byId = new Map(recent.map((s) => [s.id, s]));
+      const byId = new Map(recent.map((session) => [session.id, session]));
       for (const id of activeIds) {
         if (byId.has(id)) continue;
-        const s = await this.client.session(id);
-        if (s) byId.set(id, s);
+        const session = await this.client.session(id);
+        if (session) byId.set(id, session);
       }
       this.applySnapshot(new Set(activeIds), [...byId.values()]);
     } finally {
@@ -210,15 +226,15 @@ export class OpenCodeSource implements AgentSource {
   private applySnapshot(active: Set<string>, sessions: OpenCodeSessionInfo[]): void {
     const now = this.now();
     const seen = new Set<string>();
-    for (const s of sessions) {
-      if (s.time?.archived) continue;
-      const at = s.time?.updated ?? s.time?.created ?? now;
-      const running = active.has(s.id);
-      if (!running && now - at >= this.timing.recentMs) continue;
-      seen.add(s.id);
-      this.upsert(s, running, at);
+    for (const session of sessions) {
+      if (session.time?.archived) continue;
+      const timestamp = session.time?.updated ?? session.time?.created ?? now;
+      const running = active.has(session.id);
+      if (!running && now - timestamp >= this.timing.recentMs) continue;
+      seen.add(session.id);
+      this.upsert(session, running, timestamp);
     }
-    // O que o servidor não devolve mais (apagado, ou envelhecido) sai.
+    // What the server no longer returns (deleted, or aged out) leaves.
     for (const id of [...this.tracks.keys()]) if (!seen.has(id)) this.forget(id);
     this.reconcileAll();
   }
@@ -239,7 +255,7 @@ export class OpenCodeSource implements AgentSource {
     this.state = 'offline';
     this.error = describeError(err);
     this.markFirstTry();
-    // Um aviso por queda (não a cada tentativa); os agentes somem só se a queda passar do prazo de graça.
+    // One warning per drop (not per attempt); the agents leave only if the drop goes past the grace period.
     if (was !== 'offline') log.warn(tr('OpenCode ({0}): sem resposta ({1}). Tentando de novo.', [this.opts.config.url, this.error]));
     if (!this.graceTimer) {
       this.graceTimer = setTimeout(() => {
@@ -250,292 +266,316 @@ export class OpenCodeSource implements AgentSource {
     }
   }
 
-  private sleep(ms: number): Promise<void> {
+  private sleep(delayMs: number): Promise<void> {
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.wake = null;
         resolve();
-      }, ms);
+      }, delayMs);
       timer.unref?.();
       this.wake = { timer, resolve };
     });
   }
 
-  /** Servidor caiu de vez: os agentes saem (subagentes entregam, como nas outras fontes ao sumir). */
+  /** Server went down for good: the agents leave (subagents deliver, as in the other sources when they disappear). */
   private dropAll(): void {
     const all = [...this.tracks.values()];
-    for (const t of all.filter((x) => x.ownerKey !== undefined)) this.leave(t);
-    for (const t of all) this.leave(t);
+    for (const track of all.filter((x) => x.ownerKey !== undefined)) this.leave(track);
+    for (const track of all) this.leave(track);
     this.tracks.clear();
   }
 
-  // ---------------------------------------------------------------- eventos ao vivo
+  // ---------------------------------------------------------------- live events
 
   private onEvent(raw: unknown): void {
-    const ev = asEnvelope(raw);
-    if (!ev) return;
-    const sid = str(ev.data.sessionID);
+    const envelope = asEnvelope(raw);
+    if (!envelope) return;
+    const sid = str(envelope.data.sessionID);
     if (!sid) return;
-    if (ev.type === 'session.created') {
-      this.onCreated(sid, ev);
+    if (envelope.type === 'session.created') {
+      this.onCreated(sid, envelope);
       return;
     }
-    if (ev.type === 'session.deleted') {
+    if (envelope.type === 'session.deleted') {
       this.forget(sid);
       return;
     }
-    const t = this.tracks.get(sid);
-    if (!t) {
-      if (ev.type === 'session.execution.started') void this.fetchUnknown(sid);
+    const track = this.tracks.get(sid);
+    if (!track) {
+      if (envelope.type === 'session.execution.started') void this.fetchUnknown(sid);
       return;
     }
-    const at = typeof ev.created === 'number' ? ev.created : this.now();
-    t.lastAt = Math.max(t.lastAt, at);
-    const d = ev.data;
-    switch (ev.type) {
+    const timestamp = typeof envelope.created === 'number' ? envelope.created : this.now();
+    track.lastAt = Math.max(track.lastAt, timestamp);
+    const data = envelope.data;
+    switch (envelope.type) {
       case 'session.renamed':
-        t.title = str(d.title) ?? t.title;
+        track.title = str(data.title) ?? track.title;
         break;
       case 'session.execution.started':
-        t.running = true;
+        track.running = true;
         break;
       case 'session.step.started':
-        t.model = str(rec(d.model)?.id) ?? t.model;
+        track.model = str(rec(data.model)?.id) ?? track.model;
         break;
       case 'session.step.ended': {
-        const tokens = rec(d.tokens);
-        t.stats.tokensIn += num(tokens?.input);
-        t.stats.tokensOut += num(tokens?.output);
+        const tokens = rec(data.tokens);
+        track.stats.tokensIn += num(tokens?.input);
+        track.stats.tokensOut += num(tokens?.output);
         break;
       }
       case 'session.tool.input.started': {
-        const callId = str(d.id);
-        const name = str(d.name);
-        if (callId && name) t.calls.set(callId, name);
+        const callId = str(data.id);
+        const name = str(data.name);
+        if (callId && name) track.calls.set(callId, name);
         break;
       }
       case 'session.tool.called':
-        this.toolCalled(t, d, at);
+        this.toolCalled(track, data, timestamp);
         break;
       case 'session.tool.success': {
-        const callId = str(d.id);
-        if (callId) t.calls.delete(callId);
+        const callId = str(data.id);
+        if (callId) track.calls.delete(callId);
         break;
       }
       case 'session.tool.failed':
-        this.toolFailed(t, d, at);
+        this.toolFailed(track, data, timestamp);
         break;
       case 'session.text.ended':
-        this.text(t, d, at, ev.id);
+        this.text(track, data, timestamp, envelope.id);
         break;
       default:
-        if (ev.type.startsWith('session.execution.')) t.running = false;
+        if (envelope.type.startsWith('session.execution.')) track.running = false;
     }
-    this.reconcile(t);
+    this.reconcile(track);
   }
 
-  private onCreated(sid: string, ev: Envelope): void {
-    const d = ev.data;
-    const at = typeof ev.created === 'number' ? ev.created : this.now();
-    const directory = str(ev.location?.directory) ?? str(rec(d.location)?.directory) ?? '';
-    const s: OpenCodeSessionInfo = { id: sid, location: { directory }, time: { created: at, updated: at } };
-    const parentID = str(d.parentID);
-    if (parentID) s.parentID = parentID;
-    const title = str(d.title);
-    if (title) s.title = title;
-    const metadata = rec(d.metadata);
-    if (metadata) s.metadata = metadata;
-    const model = rec(d.model);
-    if (model) s.model = { id: str(model.id) };
-    this.reconcile(this.upsert(s, false, at));
+  private onCreated(sid: string, envelope: Envelope): void {
+    const data = envelope.data;
+    const timestamp = typeof envelope.created === 'number' ? envelope.created : this.now();
+    const directory = str(envelope.location?.directory) ?? str(rec(data.location)?.directory) ?? '';
+    const session: OpenCodeSessionInfo = { id: sid, location: { directory }, time: { created: timestamp, updated: timestamp } };
+    const parentID = str(data.parentID);
+    if (parentID) session.parentID = parentID;
+    const title = str(data.title);
+    if (title) session.title = title;
+    const metadata = rec(data.metadata);
+    if (metadata) session.metadata = metadata;
+    const model = rec(data.model);
+    if (model) session.model = { id: str(model.id) };
+    this.reconcile(this.upsert(session, false, timestamp));
   }
 
-  /** Sessão que começou a rodar e não estava na lista do boot (uma sessão antiga, acordada): busca os dados dela. */
+  /** Session that started running and was not in the boot list (an old session, woken up): fetches its data. */
   private async fetchUnknown(sid: string): Promise<void> {
     if (this.pendingFetch.has(sid)) return;
     this.pendingFetch.add(sid);
     try {
-      const s = await this.client.session(sid);
-      if (s && !s.time?.archived && this.state === 'online') {
-        const at = s.time?.updated ?? this.now();
-        this.reconcile(this.upsert(s, true, at));
+      const session = await this.client.session(sid);
+      if (session && !session.time?.archived && this.state === 'online') {
+        const timestamp = session.time?.updated ?? this.now();
+        this.reconcile(this.upsert(session, true, timestamp));
       }
     } catch {
-      // Sem a sessão, o próximo evento dela tenta de novo; o aviso de servidor fora do ar já foi dado por quem caiu.
+      // Without the session, its next event tries again; the server-down warning was already given by whoever dropped it.
     } finally {
       this.pendingFetch.delete(sid);
     }
   }
 
-  private toolCalled(t: Track, d: Record<string, unknown>, at: number): void {
-    const callId = str(d.id);
-    const name = (callId && t.calls.get(callId)) || str(d.name) || 'tool';
-    t.stats.toolCalls += 1;
-    if (!this.opts.office.has(t.key)) return;
-    const { desc, tool } = describeOpenCodeTool(name, rec(d.input) ?? {});
-    this.opts.office.addActivity(t.key, { id: `${t.key}#${callId ?? at}`, at, ...desc, tool }, true);
-    this.push(t);
+  private toolCalled(track: Track, data: Record<string, unknown>, timestamp: number): void {
+    const callId = str(data.id);
+    const name = (callId && track.calls.get(callId)) || str(data.name) || 'tool';
+    track.stats.toolCalls += 1;
+    if (!this.opts.office.has(track.key)) return;
+    const { desc, tool } = describeOpenCodeTool(name, rec(data.input) ?? {});
+    this.opts.office.addActivity(track.key, { id: `${track.key}#${callId ?? timestamp}`, at: timestamp, ...desc, tool }, true);
+    this.push(track);
   }
 
-  private toolFailed(t: Track, d: Record<string, unknown>, at: number): void {
-    const callId = str(d.id);
-    const name = (callId && t.calls.get(callId)) || str(d.name) || 'tool';
-    if (callId) t.calls.delete(callId);
-    const error = rec(d.error);
-    // Interrupção pelo usuário não é erro de ferramenta (o evento de execução já mostra que parou).
-    if (error?.type === 'aborted' || !this.opts.office.has(t.key)) return;
+  private toolFailed(track: Track, data: Record<string, unknown>, timestamp: number): void {
+    const callId = str(data.id);
+    const name = (callId && track.calls.get(callId)) || str(data.name) || 'tool';
+    if (callId) track.calls.delete(callId);
+    const error = rec(data.error);
+    // A user interruption is not a tool error (the execution event already shows that it stopped).
+    if (error?.type === 'aborted' || !this.opts.office.has(track.key)) return;
     const msg = str(error?.message);
-    this.opts.office.addActivity(t.key, { id: `${t.key}#${callId ?? at}:err`, at, ...SPECIAL.error(name, msg), tool: name, error: true }, true);
+    this.opts.office.addActivity(
+      track.key,
+      { id: `${track.key}#${callId ?? timestamp}:err`, at: timestamp, ...SPECIAL.error(name, msg), tool: name, error: true },
+      true,
+    );
   }
 
-  private text(t: Track, d: Record<string, unknown>, at: number, eventId: string | undefined): void {
-    const text = str(d.text);
-    if (!text || !this.opts.office.has(t.key)) return;
-    this.opts.office.addActivity(t.key, { id: `${t.key}#text:${eventId ?? at}`, at, ...SPECIAL.respond(text) }, true);
+  private text(track: Track, data: Record<string, unknown>, timestamp: number, eventId: string | undefined): void {
+    const text = str(data.text);
+    if (!text || !this.opts.office.has(track.key)) return;
+    this.opts.office.addActivity(
+      track.key,
+      { id: `${track.key}#text:${eventId ?? timestamp}`, at: timestamp, ...SPECIAL.respond(text) },
+      true,
+    );
   }
 
-  // ---------------------------------------------------------------- sessões e escritório
+  // ---------------------------------------------------------------- sessions and office
 
-  /** Cria ou atualiza o registro da sessão (sem mexer no escritório). */
-  private upsert(s: OpenCodeSessionInfo, running: boolean, at: number): Track {
-    let t = this.tracks.get(s.id);
-    if (!t) {
-      t = { id: s.id, key: `${this.accountId}:${s.id}`, directory: '', createdAt: s.time?.created ?? at, lastAt: at, running, inOffice: false, stats: zeroStats(), calls: new Map() };
-      this.tracks.set(s.id, t);
+  /** Creates or updates the session record (without touching the office). */
+  private upsert(session: OpenCodeSessionInfo, running: boolean, timestamp: number): Track {
+    let track = this.tracks.get(session.id);
+    if (!track) {
+      track = {
+        id: session.id,
+        key: `${this.accountId}:${session.id}`,
+        directory: '',
+        createdAt: session.time?.created ?? timestamp,
+        lastAt: timestamp,
+        running,
+        inOffice: false,
+        stats: zeroStats(),
+        calls: new Map(),
+      };
+      this.tracks.set(session.id, track);
     }
-    t.directory = s.location?.directory || t.directory;
-    t.parentID = s.parentID || undefined;
-    t.thread = threadOf(s.metadata);
-    t.title = s.title || undefined;
-    t.model = s.model?.id || t.model;
-    t.createdAt = s.time?.created ?? t.createdAt;
-    t.lastAt = Math.max(t.lastAt, at);
-    t.running = running;
-    return t;
+    track.directory = session.location?.directory || track.directory;
+    track.parentID = session.parentID || undefined;
+    track.thread = threadOf(session.metadata);
+    track.title = session.title || undefined;
+    track.model = session.model?.id || track.model;
+    track.createdAt = session.time?.created ?? track.createdAt;
+    track.lastAt = Math.max(track.lastAt, timestamp);
+    track.running = running;
+    return track;
   }
 
   private reconcileAll(): void {
-    for (const t of [...this.tracks.values()]) this.reconcile(t);
+    for (const track of [...this.tracks.values()]) this.reconcile(track);
   }
 
   private safeSweep(): void {
     if (this.state !== 'online') return;
     try {
       this.reconcileAll();
-      for (const t of this.tracks.values()) if (t.inOffice && t.ownerKey === undefined && t.running) this.opts.office.fillWorkingActivity(t.key);
+      for (const track of this.tracks.values())
+        if (track.inOffice && track.ownerKey === undefined && track.running) this.opts.office.fillWorkingActivity(track.key);
     } catch (err) {
       log.warnOnce(`opencode-sweep:${errMsg(err)}`, tr('OpenCode: falha na varredura: {0}', [errMsg(err)]));
     }
   }
 
   /**
-   * Põe a sessão no escritório, ou tira, conforme a presença: principal enquanto está aberta (rodando ou recente);
-   * subagente enquanto roda, sob o dono. Idempotente.
+   * Puts the session in the office, or takes it out, according to presence: main while it is open (running or recent);
+   * subagent while it runs, under its owner. Idempotent.
    */
-  private reconcile(t: Track, depth = 0): void {
+  private reconcile(track: Track, depth = 0): void {
     const office = this.opts.office;
-    if (t.inOffice && !office.has(t.key)) {
-      t.inOffice = false;
-      t.ownerKey = undefined;
+    if (track.inOffice && !office.has(track.key)) {
+      track.inOffice = false;
+      track.ownerKey = undefined;
     }
-    const present = t.running || this.now() - t.lastAt < this.timing.recentMs;
-    if (t.inOffice) {
-      const keep = t.ownerKey === undefined ? present : t.running && office.has(t.ownerKey);
+    const present = track.running || this.now() - track.lastAt < this.timing.recentMs;
+    if (track.inOffice) {
+      const keep = track.ownerKey === undefined ? present : track.running && office.has(track.ownerKey);
       if (!keep) {
-        this.leave(t);
+        this.leave(track);
         return;
       }
     } else {
-      const owner = this.ownerFor(t, depth);
-      // Subagente de pai que não está no escritório espera o pai (o pai entra antes, na varredura ou no próximo evento).
-      if (t.parentID && owner === undefined) return;
-      if (owner !== undefined ? !t.running : !present) return;
-      if (!this.enter(t, owner)) return;
+      const owner = this.ownerFor(track, depth);
+      // A subagent whose parent is not in the office waits for the parent (the parent enters first, in the sweep or on the next event).
+      if (track.parentID && owner === undefined) return;
+      if (owner !== undefined ? !track.running : !present) return;
+      if (!this.enter(track, owner)) return;
     }
-    this.sync(t);
+    this.sync(track);
   }
 
-  /** Chave do dono: a sessão mãe (entrando antes, se preciso) ou o agente do Claude Code com o id do metadata. */
-  private ownerFor(t: Track, depth: number): string | undefined {
-    if (t.parentID) {
-      const parent = this.tracks.get(t.parentID);
-      if (!parent || parent === t || depth >= MAX_DEPTH) return undefined;
+  /** Owner key: the parent session (entering first, if needed) or the Claude Code agent with the metadata id. */
+  private ownerFor(track: Track, depth: number): string | undefined {
+    if (track.parentID) {
+      const parent = this.tracks.get(track.parentID);
+      if (!parent || parent === track || depth >= MAX_DEPTH) return undefined;
       if (!parent.inOffice) this.reconcile(parent, depth + 1);
       return parent.inOffice ? parent.key : undefined;
     }
-    return this.claudeKeyOf(t.thread);
+    return this.claudeKeyOf(track.thread);
   }
 
-  /** Principal do Claude Code (não é OpenCode nem Codex) com este id de sessão, se estiver no escritório. */
+  /** Main of Claude Code (not OpenCode nor Codex) with this session id, if it is in the office. */
   private claudeKeyOf(thread: string | undefined): string | undefined {
     if (!thread) return undefined;
-    return this.opts.office.list().find((a) => a.kind === 'main' && (a.provider ?? 'claude') === 'claude' && a.sessionId === thread && a.status !== 'offline')?.id;
+    return this.opts.office
+      .list()
+      .find(
+        (agent) =>
+          agent.kind === 'main' && (agent.provider ?? 'claude') === 'claude' && agent.sessionId === thread && agent.status !== 'offline',
+      )?.id;
   }
 
-  private enter(t: Track, owner: string | undefined): boolean {
+  private enter(track: Track, owner: string | undefined): boolean {
     const office = this.opts.office;
-    // Registro de outro tipo com este id (ex.: subagente já entregue, ainda na graça do dono) não vira principal, nem o
-    // contrário: o addMain sobre um registro existente só tira o removeAt e deixa o subagente órfão. A varredura seguinte tenta de novo.
-    const ex = office.get(t.key);
-    if (ex && ex.kind !== (owner === undefined ? 'main' : 'sub')) return false;
+    // A record of another kind with this id (e.g. a subagent already delivered, still in its owner's grace period) does not become main, nor the
+    // reverse: addMain over an existing record only removes the removeAt and leaves the subagent orphaned. The next sweep tries again.
+    const existing = office.get(track.key);
+    if (existing && existing.kind !== (owner === undefined ? 'main' : 'sub')) return false;
     if (owner === undefined) {
-      if (!t.directory) return false;
+      if (!track.directory) return false;
       office.addMain({
-        id: t.key,
+        id: track.key,
         provider: 'opencode',
         account: this.accountId,
-        sessionId: t.id,
-        cwd: t.directory,
+        sessionId: track.id,
+        cwd: track.directory,
         role: MAIN_ROLE,
-        startedAt: t.createdAt,
-        status: t.running ? 'working' : 'idle',
+        startedAt: track.createdAt,
+        status: track.running ? 'working' : 'idle',
       });
     } else {
       const added = office.addSub({
-        id: t.key,
+        id: track.key,
         parentId: owner,
-        sessionId: t.id,
+        sessionId: track.id,
         role: SUB_ROLE,
-        ...(t.title ? { title: t.title } : {}),
+        ...(track.title ? { title: track.title } : {}),
         background: false,
-        startedAt: t.createdAt,
+        startedAt: track.createdAt,
         provider: 'opencode',
         account: this.accountId,
       });
       if (!added) return false;
     }
-    t.inOffice = true;
-    t.ownerKey = owner;
+    track.inOffice = true;
+    track.ownerKey = owner;
     return true;
   }
 
-  /** Estado da sessão no escritório: status, o que faz agora (boleto de ferramenta, pensando) e os números. */
-  private sync(t: Track): void {
+  /** Session state in the office: status, what it does now (tool ticket, thinking) and the numbers. */
+  private sync(track: Track): void {
     const office = this.opts.office;
-    if (t.ownerKey !== undefined && t.running) office.reactivateSub(t.key);
-    office.setStatus(t.key, t.running ? 'working' : 'idle');
-    if (t.running) office.fillWorkingActivity(t.key);
-    this.push(t);
+    if (track.ownerKey !== undefined && track.running) office.reactivateSub(track.key);
+    office.setStatus(track.key, track.running ? 'working' : 'idle');
+    if (track.running) office.fillWorkingActivity(track.key);
+    this.push(track);
   }
 
-  private leave(t: Track): void {
-    if (!t.inOffice) return;
-    if (t.ownerKey !== undefined) this.opts.office.completeSub(t.key);
-    else this.opts.office.closeMain(t.key);
-    t.inOffice = false;
-    t.ownerKey = undefined;
+  private leave(track: Track): void {
+    if (!track.inOffice) return;
+    if (track.ownerKey !== undefined) this.opts.office.completeSub(track.key);
+    else this.opts.office.closeMain(track.key);
+    track.inOffice = false;
+    track.ownerKey = undefined;
   }
 
   private forget(sid: string): void {
-    const t = this.tracks.get(sid);
-    if (!t) return;
-    this.leave(t);
+    const track = this.tracks.get(sid);
+    if (!track) return;
+    this.leave(track);
     this.tracks.delete(sid);
   }
 
-  /** Título, modelo e números da sessão (o mesmo canal que o transcript usa no Claude Code e no Codex). */
-  private push(t: Track): void {
-    this.opts.office.applyTranscript(t.key, { title: t.title, tasks: [], stats: { ...t.stats }, model: t.model });
+  /** Title, model and numbers of the session (the same channel the transcript uses in Claude Code and Codex). */
+  private push(track: Track): void {
+    this.opts.office.applyTranscript(track.key, { title: track.title, tasks: [], stats: { ...track.stats }, model: track.model });
   }
 }
 
@@ -548,34 +588,41 @@ interface Envelope {
 }
 
 function asEnvelope(raw: unknown): Envelope | undefined {
-  const o = rec(raw);
-  if (!o || typeof o.type !== 'string') return undefined;
-  return { id: str(o.id), type: o.type, created: typeof o.created === 'number' ? o.created : undefined, location: rec(o.location) as Envelope['location'], data: rec(o.data) ?? {} };
+  const record = rec(raw);
+  if (!record || typeof record.type !== 'string') return undefined;
+  return {
+    id: str(record.id),
+    type: record.type,
+    created: typeof record.created === 'number' ? record.created : undefined,
+    location: rec(record.location) as Envelope['location'],
+    data: rec(record.data) ?? {},
+  };
 }
 
 function zeroStats(): AgentStats {
   return { toolCalls: 0, tokensIn: 0, tokensOut: 0, subagents: 0 };
 }
 
-function rec(v: unknown): Record<string, unknown> | undefined {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+function rec(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 }
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-function num(v: unknown): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+function num(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
-/** metadata.ocgo.thread (id de uma sessão do Claude Code), se houver. */
+/** metadata.ocgo.thread (id of a Claude Code session), if any. */
 export function threadOf(metadata: Record<string, unknown> | undefined): string | undefined {
   return str(rec(metadata?.ocgo)?.thread);
 }
 
 function describeError(err: unknown): string {
-  if (err instanceof OpenCodeHttpError) return err.status === 401 || err.status === 403 ? tr('senha recusada ({0})', [err.status]) : `HTTP ${err.status}`;
+  if (err instanceof OpenCodeHttpError)
+    return err.status === 401 || err.status === 403 ? tr('senha recusada ({0})', [err.status]) : `HTTP ${err.status}`;
   if (err instanceof OpenCodeStallError) return tr('sem dados por muito tempo');
   const cause = (err as { cause?: { code?: unknown } } | null)?.cause?.code;
   return typeof cause === 'string' ? cause : errMsg(err);

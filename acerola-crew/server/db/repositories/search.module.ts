@@ -4,8 +4,10 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../client.util';
 
+/** The kinds of thing a search hit can be: room, character, agent, style or account. */
 export type SearchKind = 'room' | 'character' | 'agent' | 'style' | 'account';
 
+/** One search result: what was found, where it lives and how well it matches. */
 export interface SearchHit {
   kind: SearchKind;
   /** Id in its own table (room uuid, session key, style uuid, account key...). */
@@ -18,6 +20,7 @@ export interface SearchHit {
   rank: number;
 }
 
+/** Largest number of hits a single search returns. */
 export const SEARCH_LIMIT_MAX = 50;
 const MAX_TOKENS = 8;
 const MAX_TOKEN_LENGTH = 40;
@@ -31,18 +34,19 @@ export function toPrefixQuery(text: string): string | null {
   if (!words.length) return null;
   return words
     .slice(0, MAX_TOKENS)
-    .map((w) => `${w.slice(0, MAX_TOKEN_LENGTH)}:*`)
+    .map((word) => `${word.slice(0, MAX_TOKEN_LENGTH)}:*`)
     .join(' & ');
 }
 
+/** Postgres implementation of the full-text search over names. */
 export class PgSearch {
-  constructor(private readonly db: Db) {}
+  constructor(private readonly database: Db) {}
 
   async search(text: string, limit = 20): Promise<SearchHit[]> {
     const query = toPrefixQuery(text);
     if (!query) return [];
     const max = Math.max(1, Math.min(SEARCH_LIMIT_MAX, Math.floor(limit)));
-    const { rows } = await this.db.execute<{ kind: SearchKind; id: string; label: string; detail: string | null; rank: number }>(sql`
+    const { rows } = await this.database.execute<{ kind: SearchKind; id: string; label: string; detail: string | null; rank: number }>(sql`
       with q as (select to_tsquery('crew_pt', ${query}) as query)
       select * from (
         select 'room' as kind, r.id::text as id, coalesce(r.name, regexp_replace(r.path, '^.*[/\\\\]', '')) as label, r.path as detail, ts_rank(r.search, q.query)::float8 as rank
@@ -62,6 +66,6 @@ export class PgSearch {
       ) hits
       order by rank desc, label
       limit ${max}`);
-    return rows.map((r) => ({ kind: r.kind, id: r.id, label: r.label, detail: r.detail, rank: r.rank }));
+    return rows.map((row) => ({ kind: row.kind, id: row.id, label: row.label, detail: row.detail, rank: row.rank }));
   }
 }

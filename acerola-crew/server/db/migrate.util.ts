@@ -18,6 +18,7 @@ export function migrationsFolder(): string {
   throw new Error(`database migrations folder not found near ${here}`);
 }
 
+/** Applies the pending migrations from `folder` under an advisory lock, so only one instance does it at a time. */
 export async function runMigrations(pool: pg.Pool, folder: string = migrationsFolder()): Promise<void> {
   // The lock belongs to a connection, so migrate and unlock must use the very same one.
   const client = await pool.connect();

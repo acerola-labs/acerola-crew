@@ -14,7 +14,7 @@ import { NameStore } from '../model/names.module';
 import { Office } from '../model/office.module';
 import type { TerminalParser } from '../sources/terminal.module';
 import { ClaudeWatcher, encodeCwd } from '../sources/watcher.module';
-import { appendLines, L, tempDir, writeLines } from '../test/fixtures.module';
+import { appendLines, LineFixtures, tempDir, writeLines } from '../test/fixtures.module';
 import { createApiHandler } from './app.module';
 import { createRequestGuard } from './guard.util';
 import { Hub } from './sse.module';
@@ -558,7 +558,7 @@ describe('ClaudeWatcher.transcriptPathOf', () => {
     const cwd = '/projetos/loja';
     mkdirSync(join(dir, 'sessions'), { recursive: true });
     const transcript = join(dir, 'projects', encodeCwd(cwd), 'sess-a.jsonl');
-    writeLines(transcript, [L.prompt('Arruma o carrinho')]);
+    writeLines(transcript, [LineFixtures.prompt('Arruma o carrinho')]);
     writeFileSync(
       join(dir, 'sessions', '100.json'),
       JSON.stringify({ pid: 100, sessionId: 'sess-a', cwd, startedAt: Date.now() - 60_000, kind: 'interactive', status: 'busy' }),
@@ -567,7 +567,7 @@ describe('ClaudeWatcher.transcriptPathOf', () => {
     mkdirSync(subDir, { recursive: true });
     writeFileSync(join(subDir, 'agent-b1.meta.json'), JSON.stringify({ agentType: 'Explore', description: 'Mapear', requestShape: 'foreground' }));
     const subPath = join(subDir, 'agent-b1.jsonl');
-    writeLines(subPath, [L.prompt('Mapeie', { agentId: 'b1' }), L.assistant([L.tool('r1', 'Read', { file_path: `${cwd}/a.ts` })], { agentId: 'b1' })]);
+    writeLines(subPath, [LineFixtures.prompt('Mapeie', { agentId: 'b1' }), LineFixtures.assistant([LineFixtures.tool('r1', 'Read', { file_path: `${cwd}/a.ts` })], { agentId: 'b1' })]);
     const accounts = new AccountsService({ dirs: [dir], home: tmp.dir, env: {}, onChange: () => {} });
     const office = new Office({
       names: new NameStore(null),

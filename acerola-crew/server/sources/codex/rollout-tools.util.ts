@@ -1,6 +1,6 @@
-// Descrição das ferramentas do Codex: o que o personagem está fazendo em cada chamada (comando, patch, MCP, busca na web,
-// plano, multiagente...), pelo nome que ela tem no rollout, no hook ou no app. O texto livre do modelo passa pela
-// máscara (rollout-mask.ts) antes de qualquer corte.
+// Descriptions of the Codex tools: what the character is doing in each call (command, patch, MCP, web search,
+// plan, multi-agent...), by the name it has in the rollout, hook or app. Free text from the model goes through the
+// mask (rollout-mask.ts) before any cut.
 import { fileURLToPath } from 'node:url';
 import { describePrompt, describeTool, truncate, type ActivityDescription } from '../../../shared/activity.module';
 import { tr } from '../../../shared/i18n.module';
@@ -10,12 +10,12 @@ import { ACTIVITY_TEXT_MAX, maskedCut, maskedInput, maskedQuestions, maskedText,
 import { contentText } from './rollout-state.module';
 import { rec, str, type Rec } from './rollout-util.util';
 
-// ------------------------------------------------------------------ comandos
+// ------------------------------------------------------------------ commands
 
 /**
- * O comando legível de um CommandExecution/exec: `command` é uma lista (`["/bin/zsh", "-lc", "npm test"]`,
- * `["pwsh.exe", "-Command", "git status"]`, `["cmd.exe", "/c", "dir"]`) ou um texto. O invólucro do shell sai
- * (`command.ts`); sem invólucro, as palavras são juntadas com espaços (as que têm espaço vão entre aspas).
+ * Readable command of a CommandExecution/exec: `command` is a list (`["/bin/zsh", "-lc", "npm test"]`,
+ * `["pwsh.exe", "-Command", "git status"]`, `["cmd.exe", "/c", "dir"]`) or a text. The shell wrapper is removed
+ * (`command.ts`); without a wrapper, the words are joined with spaces (those with spaces go between quotes).
  */
 export function commandText(cmd: unknown): string {
   return unwrapCommand(cmd).text;
@@ -24,86 +24,87 @@ export function commandText(cmd: unknown): string {
 const EXPLORE_CMD = new Set(['read', 'list_files', 'search']);
 
 /**
- * Tipo de um comando concluído pelo `parsed_cmd` do CommandExecution (uma entrada por segmento do comando): só
- * quando todas as entradas são leitura, listagem ou busca (`ls && npm test` continua um comando); vale a primeira.
- * undefined = fica a heurística do Bash sobre o comando desembrulhado.
+ * Type of a completed command from the CommandExecution `parsed_cmd` (one entry per command segment): only
+ * when all entries are read, list or search (`ls && npm test` remains a command); the first one counts.
+ * undefined = the Bash heuristic over the unwrapped command applies.
  */
 export function parsedCmdActivity(parsed: unknown): ActivityDescription | undefined {
   const list = Array.isArray(parsed) ? parsed.map(rec) : [];
   const first = list[0];
-  if (!first || !list.every((p) => p && EXPLORE_CMD.has(String(p.type)))) return undefined;
+  if (!first || !list.every((entry) => entry && EXPLORE_CMD.has(String(entry.type)))) return undefined;
   const path = str(first.path) ?? str(first.name);
   if (first.type === 'read' && path) return describeTool('Read', { file_path: path });
   if (first.type === 'list_files') return describeTool('LS', { path: path ?? '' });
-  // Mascara antes: o Grep corta a busca em 26 antes da máscara e o começo de um token vazaria no texto.
+  // Mask first: Grep cuts the search at 26 before the mask, and the start of a token would leak into the text.
   if (first.type === 'search') return describeTool('Grep', { pattern: maskedCut(str(first.query) ?? '') });
   return undefined;
 }
 
-/** Arquivos tocados por um patch do apply_patch ("*** Add File: x", "*** Update File: y", "*** Delete File: z"). */
+/** Files touched by an apply_patch patch ("*** Add File: x", "*** Update File: y", "*** Delete File: z"). */
 export function patchFiles(patch: string): Array<{ path: string; kind: 'add' | 'update' | 'delete' }> {
   const out: Array<{ path: string; kind: 'add' | 'update' | 'delete' }> = [];
-  for (const m of patch.slice(0, 200_000).matchAll(/^\*\*\* (Add|Update|Delete) File: (.+)$/gm)) {
-    out.push({ path: m[2].trim(), kind: m[1].toLowerCase() as 'add' | 'update' | 'delete' });
+  for (const match of patch.slice(0, 200_000).matchAll(/^\*\*\* (Add|Update|Delete) File: (.+)$/gm)) {
+    out.push({ path: match[2].trim(), kind: match[1].toLowerCase() as 'add' | 'update' | 'delete' });
   }
   return out;
 }
 
-/** Uma mudança de arquivo de um FileChange: o mapa {caminho: {type, content | unified_diff}} ou a lista {path, kind, diff}. */
+/** One file change from a FileChange: the map {path: {type, content | unified_diff}} or the list {path, kind, diff}. */
 export interface FileChangeEntry {
   path: string;
   kind: 'add' | 'update' | 'delete';
-  /** Diff unificado (update) ou o conteúdo (add/delete). */
+  /** Unified diff (update) or the content (add/delete). */
   text: string;
   movePath?: string;
 }
 
-function changeKind(v: unknown): FileChangeEntry['kind'] {
-  const k = typeof v === 'string' ? v : str(rec(v)?.type);
-  return k === 'add' || k === 'delete' ? k : 'update';
+function changeKind(value: unknown): FileChangeEntry['kind'] {
+  const kind = typeof value === 'string' ? value : str(rec(value)?.type);
+  return kind === 'add' || kind === 'delete' ? kind : 'update';
 }
 
+/** Turns the raw FileChange payload (a map keyed by path, or a list) into a list of file changes. */
 export function fileChanges(raw: unknown): FileChangeEntry[] {
   const out: FileChangeEntry[] = [];
-  const push = (path: unknown, c: Rec) => {
-    const p = str(path);
-    if (!p) return;
-    const kind = changeKind(c.type ?? c.kind);
-    const text = str(c.unified_diff) ?? str(c.diff) ?? str(c.content) ?? '';
-    const e: FileChangeEntry = { path: p, kind, text };
-    const move = str(c.move_path) ?? str(rec(c.kind)?.move_path);
-    if (move) e.movePath = move;
-    out.push(e);
+  const push = (path: unknown, change: Rec) => {
+    const filePath = str(path);
+    if (!filePath) return;
+    const kind = changeKind(change.type ?? change.kind);
+    const text = str(change.unified_diff) ?? str(change.diff) ?? str(change.content) ?? '';
+    const entry: FileChangeEntry = { path: filePath, kind, text };
+    const move = str(change.move_path) ?? str(rec(change.kind)?.move_path);
+    if (move) entry.movePath = move;
+    out.push(entry);
   };
-  if (Array.isArray(raw)) for (const c of raw) push(rec(c)?.path, rec(c) ?? {});
-  else if (rec(raw)) for (const [path, c] of Object.entries(rec(raw)!)) push(path, rec(c) ?? {});
+  if (Array.isArray(raw)) for (const item of raw) push(rec(item)?.path, rec(item) ?? {});
+  else if (rec(raw)) for (const [path, change] of Object.entries(rec(raw)!)) push(path, rec(change) ?? {});
   return out;
 }
 
 /**
- * Caminho de um `file://` (cwd e caminhos do Codex vêm como URL). Drive (`file:///C:/x/y` → `C:\x\y`) ou host UNC
- * viram caminho Windows em qualquer plataforma: o Docker também lê rollouts gravados no Windows.
+ * Path of a `file://` (cwd and Codex paths come as URLs). Drive (`file:///C:/x/y` → `C:\x\y`) or UNC host become a
+ * Windows path on any platform: Docker also reads rollouts written on Windows.
  */
-export function pathFromUri(v: unknown): string | undefined {
-  const s = str(v);
-  if (!s) return undefined;
-  if (!s.startsWith('file://')) return s;
+export function pathFromUri(value: unknown): string | undefined {
+  const uri = str(value);
+  if (!uri) return undefined;
+  if (!uri.startsWith('file://')) return uri;
   try {
-    const url = new URL(s);
+    const url = new URL(uri);
     const path = decodeURIComponent(url.pathname);
-    // localhost o parser do file:// já esvazia; host que sobra é UNC. Letra de drive também é Windows.
+    // localhost: the file:// parser already empties it; a host left over is UNC. A drive letter is also Windows.
     const windows = (url.hostname !== '' && url.hostname !== 'localhost') || /^\/[A-Za-z]:/.test(path);
     return fileURLToPath(url, { windows });
   } catch {
     try {
-      return decodeURIComponent(new URL(s).pathname);
+      return decodeURIComponent(new URL(uri).pathname);
     } catch {
-      return s.slice('file://'.length);
+      return uri.slice('file://'.length);
     }
   }
 }
 
-/** Argumentos de uma chamada de função: string JSON (o normal) ou objeto. */
+/** Function call arguments: JSON string (the usual) or object. */
 export function parseArguments(raw: unknown): Rec {
   if (rec(raw)) return rec(raw)!;
   if (typeof raw !== 'string' || !raw.trim()) return {};
@@ -114,14 +115,14 @@ export function parseArguments(raw: unknown): Rec {
   }
 }
 
-/** Nome MCP no formato do Claude Code: `mcp__<servidor>__<ferramenta>`. */
+/** Tool name in the Claude Code MCP format: `mcp__<server>__<tool>`. */
 export function mcpName(server: unknown, tool: unknown): string {
   return `mcp__${String(server ?? '?')}__${String(tool ?? '?')}`;
 }
 
 /**
- * Mensagem do agente para você no code mode do app: a ferramenta `user_messaging.send_message` (MCP do próprio app,
- * `{text}`) faz o papel da resposta. Devolve o texto, ou undefined se não for essa ferramenta.
+ * Agent message for you in the app's code mode: the `user_messaging.send_message` tool (the app's own MCP, `{text}`)
+ * plays the role of the reply. Returns the text, or undefined if it is not that tool.
  */
 export function userMessagingText(server: unknown, tool: unknown, args: unknown): string | undefined {
   if (!/user_messag(?:e|ing)[_.]*send_message$/i.test(`${String(server ?? '')}__${String(tool ?? '')}`)) return undefined;
@@ -133,62 +134,62 @@ const DELIVERY_COMPLETE = 'codex:code-mode-delivery:v1:complete';
 const DELIVERY_INCOMPLETE = 'codex:code-mode-delivery:v1:incomplete:';
 
 /**
- * Resposta entregue no code mode, gravada como `response_item` message/assistant com
- * `metadata.delivered_assistant_message` (o marcador; no "incomplete", o texto cortado vem nele). Undefined = não é.
+ * Reply delivered in code mode, recorded as `response_item` message/assistant with
+ * `metadata.delivered_assistant_message` (the marker; in the "incomplete" case the cut text comes in it). Undefined = it is not one.
  */
 export function deliveredMessage(line: Rec): { id?: string; text: string } | undefined {
   const marker = str(rec(line.metadata)?.delivered_assistant_message);
-  const p = rec(line.payload);
-  if (!marker || !p || p.type !== 'message' || p.role !== 'assistant') return undefined;
+  const payload = rec(line.payload);
+  if (!marker || !payload || payload.type !== 'message' || payload.role !== 'assistant') return undefined;
   let text = '';
-  if (marker === DELIVERY_COMPLETE) text = contentText(p.content).text;
+  if (marker === DELIVERY_COMPLETE) text = contentText(payload.content).text;
   else if (marker.startsWith(DELIVERY_INCOMPLETE)) text = marker.slice(DELIVERY_INCOMPLETE.length);
   if (!text.trim()) return undefined;
-  const id = str(p.id);
+  const id = str(payload.id);
   return id ? { id, text } : { text };
 }
 
-/** Atividade de uma instrução recebida pelo Codex: "Recebeu “…”" (kind 'prompt', a base do "Concluiu em X"). */
+/** Activity of an instruction received by Codex: "Received “…”" (kind 'prompt', the basis of "Finished in X"). */
 export function describeCodexPrompt(text: string): ActivityDescription {
-  // O detalhe sai do describePrompt, que corta antes de mascarar: ele recebe o texto já mascarado.
+  // The detail comes from describePrompt, which cuts before masking: it receives the already masked text.
   const masked = maskedCut(text);
   return { ...describePrompt(masked), text: truncate(tr('Recebeu “{0}”', [truncate(masked, 34)]), 46) };
 }
 
 const PLAN_STATUS = new Set<string>(['pending', 'in_progress', 'completed']);
 
-/** Passos do `update_plan` ({plan: [{step, status}]}) como tarefas. */
+/** `update_plan` steps ({plan: [{step, status}]}) as tasks. */
 export function planTasks(args: Rec): TaskItem[] | undefined {
   if (!Array.isArray(args.plan)) return undefined;
   const out: TaskItem[] = [];
   args.plan.forEach((raw, i) => {
-    const p = rec(raw);
-    const title = str(p?.step);
-    if (!p || !title) return;
-    const status = typeof p.status === 'string' && PLAN_STATUS.has(p.status) ? (p.status as TaskStatus) : 'pending';
+    const entry = rec(raw);
+    const title = str(entry?.step);
+    if (!entry || !title) return;
+    const status = typeof entry.status === 'string' && PLAN_STATUS.has(entry.status) ? (entry.status as TaskStatus) : 'pending';
     out.push({ id: String(i + 1), title: maskedCut(title, 120), status });
   });
   return out;
 }
 
 const PLAN_CALL = 'tools.update_plan(';
-/** Maior literal lido no argumento do tools.update_plan (o resto do script não importa). */
+/** Largest literal read in the argument of tools.update_plan (the rest of the script does not matter). */
 const PLAN_LITERAL_MAX = 20_000;
 const JS_WORD = /[A-Za-z_$][\w$]*/y;
 const JS_COLON = /\s*:/y;
 
 /**
- * Argumento do último `tools.update_plan({...})` do JavaScript do code mode (`exec`): parse tolerante do literal
- * (aspas simples, crase, chaves sem aspas, vírgula final), SEM executar nada. undefined = sem chamada, argumento que
- * não é literal (variável, função) ou literal ilegível.
+ * Argument of the last `tools.update_plan({...})` in the code mode JavaScript (`exec`): tolerant parse of the literal
+ * (single quotes, backticks, unquoted keys, trailing comma), WITHOUT executing anything. undefined = no call, an
+ * argument that is not a literal (variable, function) or an unreadable literal.
  */
-export function planFromScript(js: string): Rec | undefined {
-  const at = js.lastIndexOf(PLAN_CALL);
-  if (at < 0) return undefined;
-  const from = at + PLAN_CALL.length;
-  const open = js.indexOf('{', from);
-  if (open < 0 || js.slice(from, open).trim()) return undefined;
-  const literal = balancedLiteral(js, open);
+export function planFromScript(script: string): Rec | undefined {
+  const callAt = script.lastIndexOf(PLAN_CALL);
+  if (callAt < 0) return undefined;
+  const from = callAt + PLAN_CALL.length;
+  const open = script.indexOf('{', from);
+  if (open < 0 || script.slice(from, open).trim()) return undefined;
+  const literal = balancedLiteral(script, open);
   if (!literal) return undefined;
   try {
     return rec(JSON.parse(looseJson(literal)));
@@ -197,19 +198,19 @@ export function planFromScript(js: string): Rec | undefined {
   }
 }
 
-/** Trecho `{…}` que começa em `start`, respeitando strings ('…', "…", `…`); undefined se não fechar dentro do limite. */
+/** `{…}` snippet starting at `start`, respecting strings ('…', "…", `…`); undefined if it does not close within the limit. */
 function balancedLiteral(text: string, start: number): string | undefined {
   let depth = 0;
   let quote = '';
   const end = Math.min(text.length, start + PLAN_LITERAL_MAX);
   for (let i = start; i < end; i++) {
-    const c = text[i];
+    const character = text[i];
     if (quote) {
-      if (c === '\\') i++;
-      else if (c === quote) quote = '';
-    } else if (c === '"' || c === "'" || c === '`') quote = c;
-    else if (c === '{' || c === '[') depth++;
-    else if (c === '}' || c === ']') {
+      if (character === '\\') i++;
+      else if (character === quote) quote = '';
+    } else if (character === '"' || character === "'" || character === '`') quote = character;
+    else if (character === '{' || character === '[') depth++;
+    else if (character === '}' || character === ']') {
       depth--;
       if (depth === 0) return text.slice(start, i + 1);
     }
@@ -217,25 +218,25 @@ function balancedLiteral(text: string, start: number): string | undefined {
   return undefined;
 }
 
-/** Literal de objeto JS → JSON: aspas simples e crase viram duplas, chaves sem aspas ganham aspas, vírgula final sai. */
+/** JS object literal → JSON: single quotes and backticks become double, unquoted keys get quotes, trailing comma removed. */
 function looseJson(literal: string): string {
   let out = '';
   for (let i = 0; i < literal.length; i++) {
-    const c = literal[i];
-    if (c === '"' || c === "'" || c === '`') {
-      let s = '';
-      for (i++; i < literal.length && literal[i] !== c; i++) {
-        const ch = literal[i];
-        if (ch === '\\' && i + 1 < literal.length) {
+    const character = literal[i];
+    if (character === '"' || character === "'" || character === '`') {
+      let content = '';
+      for (i++; i < literal.length && literal[i] !== character; i++) {
+        const current = literal[i];
+        if (current === '\\' && i + 1 < literal.length) {
           const next = literal[++i];
-          s += next === "'" || next === '`' ? next : `\\${next}`;
-        } else if (ch === '"') s += '\\"';
-        else if (ch === '\n') s += '\\n';
-        else if (ch === '\r') s += '\\r';
-        else if (ch === '\t') s += '\\t';
-        else s += ch;
+          content += next === "'" || next === '`' ? next : `\\${next}`;
+        } else if (current === '"') content += '\\"';
+        else if (current === '\n') content += '\\n';
+        else if (current === '\r') content += '\\r';
+        else if (current === '\t') content += '\\t';
+        else content += current;
       }
-      out += `"${s}"`;
+      out += `"${content}"`;
       continue;
     }
     JS_WORD.lastIndex = i;
@@ -246,34 +247,36 @@ function looseJson(literal: string): string {
       i += word.length - 1;
       continue;
     }
-    out += c;
+    out += character;
   }
   return out.replace(/,(\s*[}\]])/g, '$1');
 }
 
-/** Namespaces cujas ferramentas ganham nome composto (`web::run` → `web.run`, `clock::sleep` → `clock.sleep`). */
+/** Namespaces whose tools get a compound name (`web::run` → `web.run`, `clock::sleep` → `clock.sleep`). */
 const DOTTED_NAMESPACES = new Set(['web', 'clock']);
 
+/** Activity shown while the agent waits for a short pause (the `clock.sleep` tool). */
 export function sleepDesc(): ActivityDescription {
   return { kind: 'wait', icon: '⏳', text: tr('Esperando um pouco') };
 }
 
-/** Busca na web (Extension web.search): página aberta vira leitura (WebFetch); senão a busca (WebSearch). */
+/** Web search (Extension web.search): an opened page becomes a read (WebFetch); otherwise it is a search (WebSearch). */
 export function webDesc(action: unknown, query?: string): { desc: ActivityDescription; tool: string } {
-  const a = rec(action) ?? {};
-  const url = str(a.url);
-  if ((a.type === 'open_page' || a.type === 'find_in_page') && url) return { desc: describeTool('WebFetch', { url }), tool: 'WebFetch' };
-  const q = str(a.query) ?? (Array.isArray(a.queries) ? str(a.queries[0]) : undefined) ?? query;
-  return { desc: describeTool('WebSearch', { query: maskedText(q) }), tool: 'WebSearch' };
+  const fields = rec(action) ?? {};
+  const url = str(fields.url);
+  if ((fields.type === 'open_page' || fields.type === 'find_in_page') && url)
+    return { desc: describeTool('WebFetch', { url }), tool: 'WebFetch' };
+  const searchText = str(fields.query) ?? (Array.isArray(fields.queries) ? str(fields.queries[0]) : undefined) ?? query;
+  return { desc: describeTool('WebSearch', { query: maskedText(searchText) }), tool: 'WebSearch' };
 }
 
-/** web::run: a 1ª busca de `search_query[]` ({q} ou texto) ou a 1ª página de `open[]` ({ref_id}/{url} ou texto). */
+/** web::run: the 1st search of `search_query[]` ({q} or text) or the 1st page of `open[]` ({ref_id}/{url} or text). */
 function webRunDesc(input: Rec): { desc: ActivityDescription; tool: string } {
-  const first = (v: unknown, keys: string[]): string | undefined => {
-    const e: unknown = Array.isArray(v) ? v[0] : undefined;
-    if (typeof e === 'string') return str(e);
-    const o = rec(e);
-    return o ? keys.map((k) => str(o[k])).find((x) => x !== undefined) : undefined;
+  const first = (value: unknown, keys: string[]): string | undefined => {
+    const entry: unknown = Array.isArray(value) ? value[0] : undefined;
+    if (typeof entry === 'string') return str(entry);
+    const fields = rec(entry);
+    return fields ? keys.map((k) => str(fields[k])).find((x) => x !== undefined) : undefined;
   };
   const query = first(input.search_query, ['q', 'query']);
   if (query) return { desc: describeTool('WebSearch', { query: maskedText(query) }), tool: 'WebSearch' };
@@ -283,27 +286,36 @@ function webRunDesc(input: Rec): { desc: ActivityDescription; tool: string } {
 }
 
 /**
- * Rótulo do send_message pelo destino (`target`: caminho absoluto "/root/…" ou relativo a quem manda) e pelo caminho de
- * quem manda, quando conhecido. O relativo é sempre abaixo de quem manda (o Codex não aceita ".." nem "root" nele); sem
- * dados que bastem, o rótulo é neutro.
+ * Label of send_message by its target (`target`: absolute path "/root/…" or relative to the sender) and by the sender's
+ * path, when known. Relative is always below the sender (Codex does not accept ".." or "root" in it); without enough
+ * data, the label is neutral.
  */
 function messageLabel(target: unknown, self: string | undefined): string {
-  const t = typeof target === 'string' ? target.trim() : '';
-  if (t === '/root') return tr('Mensagem para o agente principal');
-  if (t && !t.startsWith('/')) return tr('Mensagem para um subagente');
-  if (self && (t ? t.startsWith(`${self}/`) : self === '/root')) return tr('Mensagem para um subagente');
-  if (self && t && t === self.slice(0, self.lastIndexOf('/'))) return tr('Mensagem para o agente pai');
+  const targetText = typeof target === 'string' ? target.trim() : '';
+  if (targetText === '/root') return tr('Mensagem para o agente principal');
+  if (targetText && !targetText.startsWith('/')) return tr('Mensagem para um subagente');
+  if (self && (targetText ? targetText.startsWith(`${self}/`) : self === '/root')) return tr('Mensagem para um subagente');
+  if (self && targetText && targetText === self.slice(0, self.lastIndexOf('/'))) return tr('Mensagem para o agente pai');
   return tr('Mensagem entre agentes');
 }
 
 /**
- * Atividade de uma ferramenta do Codex pelo nome que ela tem no rollout, no hook ou no app (exec_command, shell,
- * Bash, apply_patch, mcp__…, spawn_agent, exec do code mode...). `name` volta normalizado (Bash, Edit, Write,
- * mcp__…) para o Activity.tool. `from.agentPath` = o caminho de quem chama (codexAgentPath), para o destino do send_message.
+ * Activity of a Codex tool by the name it has in the rollout, hook or app (exec_command, shell, Bash, apply_patch,
+ * mcp__…, spawn_agent, code mode exec...). `name` comes back normalized (Bash, Edit, Write, mcp__…) for Activity.tool.
+ * `from.agentPath` = the caller's path (codexAgentPath), for the send_message target.
  */
-export function describeCodexTool(rawName: string, input: Rec, namespace?: string, from: { agentPath?: string } = {}): { desc: ActivityDescription; tool: string } {
+export function describeCodexTool(
+  rawName: string,
+  input: Rec,
+  namespace?: string,
+  from: { agentPath?: string } = {},
+): { desc: ActivityDescription; tool: string } {
   const name =
-    namespace && /^mcp__/.test(namespace) ? `${namespace.replace(/_+$/, '')}__${rawName}` : namespace && DOTTED_NAMESPACES.has(namespace) ? `${namespace}.${rawName}` : rawName;
+    namespace && /^mcp__/.test(namespace)
+      ? `${namespace.replace(/_+$/, '')}__${rawName}`
+      : namespace && DOTTED_NAMESPACES.has(namespace)
+        ? `${namespace}.${rawName}`
+        : rawName;
   switch (name) {
     case 'Bash':
     case 'shell':
@@ -317,17 +329,24 @@ export function describeCodexTool(rawName: string, input: Rec, namespace?: strin
     case 'write_stdin':
       return { desc: { kind: 'run', icon: '⌨️', text: tr('Interagindo com um comando') }, tool: name };
     case 'apply_patch': {
-      const patch = typeof input.command === 'string' ? input.command : typeof input.input === 'string' ? input.input : typeof input.patch === 'string' ? input.patch : '';
+      const patch =
+        typeof input.command === 'string'
+          ? input.command
+          : typeof input.input === 'string'
+            ? input.input
+            : typeof input.patch === 'string'
+              ? input.patch
+              : '';
       const files = patchFiles(patch);
       const first = files[0];
       if (!first) return { desc: describeTool('Edit', {}), tool: 'Edit' };
       const tool = first.kind === 'add' ? 'Write' : 'Edit';
       const desc = describeTool(tool, { file_path: first.path });
-      if (files.length > 1) desc.detail = truncate(files.map((f) => f.path).join(', '), 300);
+      if (files.length > 1) desc.detail = truncate(files.map((file) => file.path).join(', '), 300);
       return { desc, tool };
     }
     case 'exec':
-      // Code mode do app: o argumento é JavaScript; o comando legível só aparece no CommandExecution ao concluir.
+      // App code mode: the argument is JavaScript; the readable command only appears in the CommandExecution when completed.
       return { desc: { kind: 'run', icon: '⚙️', text: tr('Executando código') }, tool: name };
     case 'update_plan':
       return { desc: { kind: 'plan', icon: '🗒️', text: tr('Atualizando o plano') }, tool: name };
@@ -341,11 +360,18 @@ export function describeCodexTool(rawName: string, input: Rec, namespace?: strin
     case 'spawn_agent':
     case 'Agent': {
       const prompt = plainText(input.message) ?? plainText(input.prompt) ?? plainText(input.task);
-      if (prompt) return { desc: describeTool('Agent', { description: maskedCut(prompt, 60), subagent_type: maskedText(input.agent_type) }), tool: 'Agent' };
-      // Mensagem cifrada (0.160.1) ou ausente: rótulo neutro com o nome da tarefa, nunca o texto cifrado.
+      if (prompt)
+        return {
+          desc: describeTool('Agent', { description: maskedCut(prompt, 60), subagent_type: maskedText(input.agent_type) }),
+          tool: 'Agent',
+        };
+      // Encrypted message (0.160.1) or missing: neutral label with the task name, never the encrypted text.
       const base = describeTool('Agent', { subagent_type: maskedText(input.agent_type) });
       const task = plainText(input.task_name);
-      return { desc: task ? { ...base, text: maskedCut(tr('Delegando ao subagente {0}', [task]), ACTIVITY_TEXT_MAX) } : base, tool: 'Agent' };
+      return {
+        desc: task ? { ...base, text: maskedCut(tr('Delegando ao subagente {0}', [task]), ACTIVITY_TEXT_MAX) } : base,
+        tool: 'Agent',
+      };
     }
     case 'wait':
     case 'wait_agent':
@@ -360,8 +386,11 @@ export function describeCodexTool(rawName: string, input: Rec, namespace?: strin
     case 'request_permissions':
       return { desc: { kind: 'wait', icon: '🔐', text: tr('Pedindo permissões') }, tool: name };
     case 'request_user_input':
-      // Pergunta síncrona: o turno para até você responder (kind 'ask': o escritório não sobrepõe o "Precisa de você").
-      return { desc: { ...describeTool('AskUserQuestion', { questions: maskedQuestions(input.questions) }), text: tr('Esperando você responder') }, tool: name };
+      // Synchronous question: the turn stops until you answer (kind 'ask': the office does not overlay its own needs-you banner).
+      return {
+        desc: { ...describeTool('AskUserQuestion', { questions: maskedQuestions(input.questions) }), text: tr('Esperando você responder') },
+        tool: name,
+      };
     case 'web.run':
       return webRunDesc(input);
     case 'clock.sleep':

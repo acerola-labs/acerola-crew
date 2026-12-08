@@ -3,8 +3,10 @@
 import type { Provider } from '../../shared/types.type';
 import { errMsg, log } from '../log.module';
 
+/** Longest account name accepted, in characters. */
 export const ACCOUNT_NAME_MAX = 40;
 
+/** Persistence port for the account names chosen by the user. */
 export interface AccountNameStorage {
   /** Every chosen name, by account id. */
   load(): Promise<Map<string, string>>;
@@ -26,6 +28,7 @@ export class MemoryAccountNameStorage implements AccountNameStorage {
   }
 }
 
+/** Holds the account names in memory and saves every change through the storage, in order. */
 export class AccountNames {
   private names = new Map<string, string>();
   private queue: Promise<void> = Promise.resolve();
@@ -52,7 +55,10 @@ export class AccountNames {
     if (clean) this.names.set(id, clean);
     else this.names.delete(id);
     const storage = this.storage;
-    if (storage) this.queue = this.queue.then(() => storage.save(id, provider, clean || null)).catch((err) => log.warn(`could not save the account name (${errMsg(err)}).`));
+    if (storage)
+      this.queue = this.queue
+        .then(() => storage.save(id, provider, clean || null))
+        .catch((err) => log.warn(`could not save the account name (${errMsg(err)}).`));
     return clean || undefined;
   }
 

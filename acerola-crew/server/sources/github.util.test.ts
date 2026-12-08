@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { GitHubEvent } from '../../shared/github.module';
 import { bashCall, detectGitHubNotification, detectGitHubResult, githubCallOf, scriptSegments } from './github.util';
 import { createTranscriptState, parseLine, type TranscriptSignal } from './transcript.util';
-import { L } from '../test/fixtures.module';
+import { LineFixtures } from '../test/fixtures.module';
 
 /** Roda um Bash fictício: comando + saída (+ erro / gitOperation). */
 function bash(command: string, output: string, o: { error?: boolean; tur?: Record<string, unknown>; branch?: string } = {}): GitHubEvent | undefined {
@@ -226,27 +226,27 @@ describe('no parser do transcript', () => {
 
   it('tool_use + tool_result viram o sinal github', () => {
     const out = signals([
-      L.assistant([L.tool('t1', 'Bash', { command: 'gh pr create --fill', description: 'Abrir o PR' })]),
-      L.result('t1', 'https://github.com/acme/loja/pull/5'),
+      LineFixtures.assistant([LineFixtures.tool('t1', 'Bash', { command: 'gh pr create --fill', description: 'Abrir o PR' })]),
+      LineFixtures.result('t1', 'https://github.com/acme/loja/pull/5'),
     ]);
     expect(out).toEqual([{ type: 'github', event: { kind: 'pr_opened', number: 5, repo: 'acme/loja', url: 'https://github.com/acme/loja/pull/5' }, toolUseId: 't1' }]);
   });
 
   it('CI em segundo plano: o lançamento não dispara; a notificação (uma vez só) sim', () => {
     const out = signals([
-      L.assistant([L.tool('t2', 'Bash', { command: 'gh run watch 8 --exit-status > /tmp/w.log 2>&1', run_in_background: true })], { gitBranch: 'feat/k' }),
-      L.bgLaunched('t2', 'bk1', { gitBranch: 'feat/k' }),
-      L.shellNotification('queue', { taskId: 'bk1', toolUseId: 't2', status: 'failed', summary: 'Background command "w" failed with exit code 1' }),
-      L.shellNotification('message', { taskId: 'bk1', toolUseId: 't2', status: 'failed', summary: 'Background command "w" failed with exit code 1' }, { gitBranch: 'feat/k' }),
+      LineFixtures.assistant([LineFixtures.tool('t2', 'Bash', { command: 'gh run watch 8 --exit-status > /tmp/w.log 2>&1', run_in_background: true })], { gitBranch: 'feat/k' }),
+      LineFixtures.bgLaunched('t2', 'bk1', { gitBranch: 'feat/k' }),
+      LineFixtures.shellNotification('queue', { taskId: 'bk1', toolUseId: 't2', status: 'failed', summary: 'Background command "w" failed with exit code 1' }),
+      LineFixtures.shellNotification('message', { taskId: 'bk1', toolUseId: 't2', status: 'failed', summary: 'Background command "w" failed with exit code 1' }, { gitBranch: 'feat/k' }),
     ]);
     expect(out).toEqual([{ type: 'github', event: { kind: 'ci_failed', branch: 'feat/k' }, toolUseId: 't2' }]);
   });
 
   it('Read/Grep de um arquivo com essas saídas não dispara', () => {
     const out = signals([
-      L.assistant([L.tool('t3', 'Read', { file_path: '/x/ci.txt' }), L.tool('t4', 'Grep', { pattern: 'pull' })]),
-      L.result('t3', 'X main CI · 1\nhttps://github.com/acme/loja/pull/1'),
-      L.result('t4', 'All checks were successful'),
+      LineFixtures.assistant([LineFixtures.tool('t3', 'Read', { file_path: '/x/ci.txt' }), LineFixtures.tool('t4', 'Grep', { pattern: 'pull' })]),
+      LineFixtures.result('t3', 'X main CI · 1\nhttps://github.com/acme/loja/pull/1'),
+      LineFixtures.result('t4', 'All checks were successful'),
     ]);
     expect(out).toEqual([]);
   });

@@ -134,7 +134,8 @@ function codexEvent(event: string, over: Record<string, unknown> = {}): Record<s
   };
 }
 
-const permission = (over: Record<string, unknown> = {}) => codexEvent('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'npm test', description: 'Rodar os testes' }, ...over });
+const permission = (over: Record<string, unknown> = {}) =>
+  codexEvent('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'npm test', description: 'Rodar os testes' }, ...over });
 
 async function pendingId(s: PermissionServer): Promise<string> {
   for (let i = 0; i < 200; i++) {
@@ -154,7 +155,10 @@ async function deadPort(): Promise<number> {
 }
 
 const nonceAt = (at = Date.now()) => `${at}.${randomBytes(16).toString('hex')}`;
-const signed = (nonce: string, key = KEY, role: 'hook' | 'server' = 'hook') => ({ [NONCE_HEADER]: nonce, [PROOF_HEADER]: keyProof(key, role, nonce) });
+const signed = (nonce: string, key = KEY, role: 'hook' | 'server' = 'hook') => ({
+  [NONCE_HEADER]: nonce,
+  [PROOF_HEADER]: keyProof(key, role, nonce),
+});
 const header = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
 
 /**
@@ -181,7 +185,13 @@ async function fakeCrew(mode: ProofMode, opts: { proveOn?: FakeRoute[]; waitResu
   const server = http.createServer((req, res) => {
     const path = (req.url ?? '').split('?')[0];
     const route: FakeRoute | 'other' =
-      req.method === 'POST' && path === '/api/codex/events' ? 'event' : req.method === 'POST' && path === '/api/permissions' ? 'register' : path.endsWith('/wait') ? 'wait' : 'other';
+      req.method === 'POST' && path === '/api/codex/events'
+        ? 'event'
+        : req.method === 'POST' && path === '/api/permissions'
+          ? 'register'
+          : path.endsWith('/wait')
+            ? 'wait'
+            : 'other';
     const nonce = header(req.headers[NONCE_HEADER]);
     const proof = header(req.headers[PROOF_HEADER]);
     hits.push({ route, nonce, proof });
@@ -234,7 +244,13 @@ function hit(
   const data = body === undefined ? undefined : JSON.stringify(body);
   return new Promise((ok, fail) => {
     const req = http.request(
-      { host: u.hostname, port: u.port, path, method, headers: { ...(data !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers } },
+      {
+        host: u.hostname,
+        port: u.port,
+        path,
+        method,
+        headers: { ...(data !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      },
       (res) => {
         let text = '';
         res.setEncoding('utf8');
@@ -292,7 +308,12 @@ describe('hook.mjs do Codex (processo)', () => {
   it('textos enormes (saída de comando no PostToolUse) vão cortados, cabendo no limite do servidor', async () => {
     srv = await serve();
     writeConfig({ port: srv.port });
-    const big = codexEvent('PostToolUse', { tool_name: 'Bash', tool_use_id: 'c', tool_input: { command: 'cat x' }, tool_response: { output: 'x'.repeat(600_000) } });
+    const big = codexEvent('PostToolUse', {
+      tool_name: 'Bash',
+      tool_use_id: 'c',
+      tool_input: { command: 'cat x' },
+      tool_response: { output: 'x'.repeat(600_000) },
+    });
     const r = await runHook(JSON.stringify(big), { CODEX_HOME: codexHome });
     expect(r).toMatchObject({ code: 0, stdout: '' });
     expect(live.calls).toHaveLength(1);
@@ -322,7 +343,12 @@ describe('hook.mjs do Codex (processo)', () => {
     let run = runHook(JSON.stringify(permission()), { CODEX_HOME: codexHome });
     expect(srv.registry!.decide(await pendingId(srv), { behavior: 'deny', message: 'use pnpm' })).toBe('ok');
     let r = await run;
-    expect(JSON.parse(r.stdout)).toEqual({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'deny', message: 'Recusado pelo usuário no Crew: use pnpm' } } });
+    expect(JSON.parse(r.stdout)).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PermissionRequest',
+        decision: { behavior: 'deny', message: 'Recusado pelo usuário no Crew: use pnpm' },
+      },
+    });
     run = runHook(JSON.stringify(permission()), { CODEX_HOME: codexHome });
     srv.registry!.decide(await pendingId(srv), { behavior: 'terminal' });
     r = await run;
@@ -363,7 +389,13 @@ describe('hook.mjs do Codex (processo)', () => {
   it('stdin inválido ou evento que o Crew não usa: nada é mandado', async () => {
     srv = await serve();
     writeConfig({ port: srv.port });
-    for (const stdin of ['', 'não é json', '[]', JSON.stringify({ hook_event_name: 'Stop' }), JSON.stringify(codexEvent('PreCompact', { trigger: 'auto' }))]) {
+    for (const stdin of [
+      '',
+      'não é json',
+      '[]',
+      JSON.stringify({ hook_event_name: 'Stop' }),
+      JSON.stringify(codexEvent('PreCompact', { trigger: 'auto' })),
+    ]) {
       const r = await runHook(stdin, { CODEX_HOME: codexHome });
       expect(r, stdin).toMatchObject({ code: 0, stdout: '' });
     }
@@ -473,7 +505,10 @@ describe('rotas de permissão: guarda do hook do Codex', () => {
     const n = nonceAt();
     const wrong: Array<Record<string, string>> = [{}, signed(n, OTHER_KEY), signed(n, KEY, 'server'), { [NONCE_HEADER]: n }];
     for (const headers of wrong) {
-      expect((await hit(srv.base, 'POST', '/api/permissions', { [REMOTE]: GATEWAY, ...headers }, codexBody())).status, JSON.stringify(headers)).toBe(403);
+      expect(
+        (await hit(srv.base, 'POST', '/api/permissions', { [REMOTE]: GATEWAY, ...headers }, codexBody())).status,
+        JSON.stringify(headers),
+      ).toBe(403);
     }
     expect(srv.registry!.size).toBe(0);
     expect(srv.registry!.snapshot().get(CODEX_MAIN)).toBeUndefined();
@@ -498,12 +533,18 @@ describe('rotas de permissão: guarda do hook do Codex', () => {
     const claude = await hit(srv.base, 'POST', '/api/permissions', { [REMOTE]: GATEWAY }, hookJson());
     expect(claude).toMatchObject({ status: 201, proof: undefined });
     const claudeId = encodeURIComponent((claude.json as { id: string }).id);
-    expect(await hit(srv.base, 'GET', `/api/permissions/${claudeId}/wait?timeout=0.1`, { [REMOTE]: GATEWAY })).toMatchObject({ status: 200, json: { status: 'pending' }, proof: undefined });
+    expect(await hit(srv.base, 'GET', `/api/permissions/${claudeId}/wait?timeout=0.1`, { [REMOTE]: GATEWAY })).toMatchObject({
+      status: 200,
+      json: { status: 'pending' },
+      proof: undefined,
+    });
   });
 
   it('fora do Docker: de fora do loopback é 403 mesmo com prova; pelo loopback sem prova (hook antigo) vale, sem a prova do servidor', async () => {
     srv = await serve();
-    expect((await hit(srv.base, 'POST', '/api/permissions', { [REMOTE]: '192.168.0.20', ...signed(nonceAt()) }, codexBody())).status).toBe(403);
+    expect((await hit(srv.base, 'POST', '/api/permissions', { [REMOTE]: '192.168.0.20', ...signed(nonceAt()) }, codexBody())).status).toBe(
+      403,
+    );
     expect(srv.registry!.size).toBe(0);
     expect(await hit(srv.base, 'POST', '/api/permissions', {}, codexBody())).toMatchObject({ status: 201, proof: undefined });
   });
@@ -532,7 +573,16 @@ describe('hook.mjs do Codex (funções)', () => {
     expect(hook.keyProof(KEY, 'hook', n)).toBe(keyProof(KEY, 'hook', n));
     expect(hook.keyProof(KEY, 'server', n)).toBe(keyProof(KEY, 'server', n));
     expect(hook.provesServer(KEY, n, keyProof(KEY, 'server', n))).toBe(true);
-    for (const bad of [undefined, '', 'zz', keyProof(KEY, 'hook', n), keyProof(OTHER_KEY, 'server', n), keyProof(KEY, 'server', nonceAt()), keyProof(KEY, 'server', n).toUpperCase(), ['a']]) {
+    for (const bad of [
+      undefined,
+      '',
+      'zz',
+      keyProof(KEY, 'hook', n),
+      keyProof(OTHER_KEY, 'server', n),
+      keyProof(KEY, 'server', nonceAt()),
+      keyProof(KEY, 'server', n).toUpperCase(),
+      ['a'],
+    ]) {
       expect(hook.provesServer(KEY, n, bad), String(bad)).toBe(false);
     }
   });
@@ -540,17 +590,45 @@ describe('hook.mjs do Codex (funções)', () => {
   it('codexHomeOf/accountOf: CODEX_HOME (com ~), transcript_path (sessions/ ou archived_sessions/) e ~/.codex', () => {
     // resolve/join como o hook: no Windows, com a letra do drive e `\`.
     expect(hook.codexHomeOf({ HOME: '/u', CODEX_HOME: '~/.codex-b/' }, {})).toBe(resolve('/u/.codex-b'));
-    expect(hook.codexHomeOf({ HOME: '/u' }, { transcript_path: `/x/.codex-c/sessions/2026/10/09/rollout-a-${CODEX_THREAD}.jsonl` })).toBe(resolve('/x/.codex-c'));
-    expect(hook.codexHomeOf({ HOME: '/u' }, { transcript_path: `/x/.codex-d/archived_sessions/rollout-a.jsonl` })).toBe(resolve('/x/.codex-d'));
+    expect(hook.codexHomeOf({ HOME: '/u' }, { transcript_path: `/x/.codex-c/sessions/2026/10/09/rollout-a-${CODEX_THREAD}.jsonl` })).toBe(
+      resolve('/x/.codex-c'),
+    );
+    expect(hook.codexHomeOf({ HOME: '/u' }, { transcript_path: `/x/.codex-d/archived_sessions/rollout-a.jsonl` })).toBe(
+      resolve('/x/.codex-d'),
+    );
     expect(hook.codexHomeOf({ HOME: '/u' }, { transcript_path: 'relativo/sessions/2026/10/09/r.jsonl' })).toBe(join('/u', '.codex'));
     expect(hook.codexHomeOf({ HOME: '/u' }, { transcript_path: null })).toBe(join('/u', '.codex'));
     expect(hook.accountOf('/u/.codex')).toBe('.codex');
   });
 
   it('permissionBody: provider codex, conta e só o que o Crew usa', () => {
-    const body = hook.permissionBody(permission({ agent_id: 'filho', agent_type: 'worker', tool_input: { command: 'y'.repeat(20_000) } }), '.codex', '/u/.codex', 25_000);
-    expect(Object.keys(body).sort()).toEqual(['account', 'agent_id', 'agent_type', 'codexHome', 'cwd', 'provider', 'session_id', 'timeout_ms', 'tool_input', 'tool_name', 'turn_id']);
-    expect(body).toMatchObject({ provider: 'codex', account: '.codex', codexHome: '/u/.codex', session_id: CODEX_THREAD, tool_name: 'Bash', timeout_ms: 25_000 });
+    const body = hook.permissionBody(
+      permission({ agent_id: 'filho', agent_type: 'worker', tool_input: { command: 'y'.repeat(20_000) } }),
+      '.codex',
+      '/u/.codex',
+      25_000,
+    );
+    expect(Object.keys(body).sort()).toEqual([
+      'account',
+      'agent_id',
+      'agent_type',
+      'codexHome',
+      'cwd',
+      'provider',
+      'session_id',
+      'timeout_ms',
+      'tool_input',
+      'tool_name',
+      'turn_id',
+    ]);
+    expect(body).toMatchObject({
+      provider: 'codex',
+      account: '.codex',
+      codexHome: '/u/.codex',
+      session_id: CODEX_THREAD,
+      tool_name: 'Bash',
+      timeout_ms: 25_000,
+    });
     expect((body.tool_input as { command: string }).command.length).toBe(8_000);
     expect(JSON.stringify(hook.eventBody(codexEvent('Stop'), '.codex', '/u/.codex'))).toContain('"hook_event_name":"Stop"');
   });

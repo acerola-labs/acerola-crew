@@ -1,24 +1,27 @@
-// Chave local do hook do Codex: um segredo de 32 bytes em ~/.crew/codex-hook.key, a pasta do codex-hook.json que o
-// hook já lê (fora do CODEX_HOME). Fora do Docker o servidor cria a chave se faltar; no Docker, o docker:up a cria no host
-// e a monta somente leitura no container (CREW_CODEX_HOOK_KEY). Cada chamada do hook leva um nonce
-// (`<epoch ms>.<16 bytes hex>`) e a prova HMAC dele; o servidor confere idade, reuso e prova (em tempo constante) e
-// responde com a própria prova do mesmo nonce, para o hook saber que fala com o Crew desta máquina, e não com quem
-// ocupou a porta. Nada aqui lança.
+// Local key of the Codex hook: a 32-byte secret in ~/.crew/codex-hook.key, the folder of the codex-hook.json that the hook
+// already reads (outside CODEX_HOME). Outside Docker the server creates the key if it is missing; in Docker, docker:up
+// creates it on the host and mounts it read-only in the container (CREW_CODEX_HOOK_KEY). Each hook call carries a nonce
+// (`<epoch ms>.<16 bytes hex>`) and its HMAC proof; the server checks age, reuse and proof (in constant time) and answers
+// with its own proof of the same nonce, so the hook knows it talks to this machine's Crew, and not to whoever took the port.
+// Nothing here throws.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** File name of the hook key inside its folder. */
 export const HOOK_KEY_FILE = 'codex-hook.key';
+/** Header that carries the proof HMAC. */
 export const PROOF_HEADER = 'x-crew-proof';
+/** Header that carries the nonce. */
 export const NONCE_HEADER = 'x-crew-nonce';
-/** Nonce = `<epoch ms>.<16 bytes hex>`; vale por NONCE_MAX_AGE_MS e uma vez só. */
+/** Nonce = `<epoch ms>.<16 bytes hex>`; valid for NONCE_MAX_AGE_MS and only once. */
 export const NONCE_MAX_AGE_MS = 60_000;
 
 const KEY_BYTES = 32;
 const NONCE_RE = /^(\d{1,16})\.[0-9a-f]{32}$/;
 const PROOF_RE = /^[0-9a-f]{64}$/;
 
-/** A chave em `file`, só se tiver exatamente 32 bytes. */
+/** The key in `file`, only if it has exactly 32 bytes. */
 function readKey(file: string): Buffer | undefined {
   try {
     const key = readFileSync(file);
@@ -29,26 +32,26 @@ function readKey(file: string): Buffer | undefined {
 }
 
 /**
- * Deixa a chave com exatamente `mode`, se ela for do usuário deste processo (fora do Windows, onde o modo não diz nada):
- * corrige uma chave antiga mais aberta (0644) e dá ou tira a leitura do grupo (0640 do docker:up, para o container).
- * Uma chave de outro dono (a montada no container) fica como está.
+ * Sets the key to exactly `mode`, if it belongs to this process's user (outside Windows, where the mode means nothing):
+ * fixes an old key that is more open (0644) and adds or removes group read (0640 from docker:up, for the container).
+ * A key owned by someone else (the one mounted in the container) stays as it is.
  */
 function fixMode(file: string, mode: number): void {
   try {
-    const st = statSync(file);
-    if (st.uid === process.getuid?.() && (st.mode & 0o777) !== mode) chmodSync(file, mode);
+    const stat = statSync(file);
+    if (stat.uid === process.getuid?.() && (stat.mode & 0o777) !== mode) chmodSync(file, mode);
   } catch {
-    // Sem stat ou sem chmod: a chave continua valendo como está.
+    // No stat or no chmod: the key stays valid as it is.
   }
 }
 
 /**
- * Lê `<dir>/codex-hook.key` (32 bytes). create=true cria (aleatório) se faltar. undefined = ausente/ilegível.
- * mode: o modo da chave (0600; 0640 quando o grupo precisa ler, no Docker Engine em Linux), aplicado também a uma
- * chave que já existe.
- * dir = `~/.crew` no host (a mesma pasta do `codex-hook.json` do upstream); no Docker, o arquivo montado
- * (env `CREW_CODEX_HOOK_KEY` com o caminho).
- * Um arquivo com outro tamanho nunca é sobrescrito (nem com create): fica ilegível até alguém apagá-lo.
+ * Reads `<dir>/codex-hook.key` (32 bytes). create=true creates it (random) if missing. undefined = missing or unreadable.
+ * mode: the key's mode (0600; 0640 when the group needs to read, in Docker Engine on Linux), also applied to a key that
+ * already exists.
+ * dir = `~/.crew` on the host (the same folder as the upstream `codex-hook.json`); in Docker, the mounted file (env
+ * `CREW_CODEX_HOOK_KEY` with the path).
+ * A file of another size is never overwritten (not even with create): it stays unreadable until someone deletes it.
  */
 export function loadHookKey(dir: string, opts: { create?: boolean; mode?: number } = {}): Buffer | undefined {
   const file = join(dir, HOOK_KEY_FILE);
@@ -59,9 +62,9 @@ export function loadHookKey(dir: string, opts: { create?: boolean; mode?: number
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const fresh = randomBytes(KEY_BYTES);
-    // 'wx': só cria; se outro processo (o servidor ou o docker:up) criou no meio do caminho, vale a dele.
+    // 'wx': only creates; if another process (the server or docker:up) created it in the meantime, its key counts.
     writeFileSync(file, fresh, { mode, flag: 'wx' });
-    // O umask pode ter tirado a leitura do grupo do 0640.
+    // The umask may have removed the group read from the 0640.
     fixMode(file, mode);
     return fresh;
   } catch {
@@ -69,31 +72,34 @@ export function loadHookKey(dir: string, opts: { create?: boolean; mode?: number
   }
 }
 
-/** HMAC-SHA256(key, `${role}:${nonce}`) em hex. role 'hook' = quem chama prova que é o hook; 'server' = o servidor prova que é o Crew. */
+/** HMAC-SHA256(key, `${role}:${nonce}`) in hex. role 'hook' = the caller proves it is the hook; 'server' = the server proves it is Crew. */
 export function keyProof(key: Buffer, role: 'hook' | 'server', nonce: string): string {
   return createHmac('sha256', key).update(`${role}:${nonce}`).digest('hex');
 }
 
 /**
- * Confere nonce (idade, reuso: guarda os vistos nos últimos NONCE_MAX_AGE_MS) e prova do hook, em tempo constante.
- * A idade vale para trás e para a frente (o relógio da VM do Docker pode derivar). Só nonce com prova válida é guardado
- * (quem não tem a chave não queima nonces nem enche a memória), e cada um sai pela marca de tempo dele, quando a idade
- * passa do limite: antes disso um replay daria certo.
+ * Checks the nonce (age, reuse: keeps the ones seen in the last NONCE_MAX_AGE_MS) and the hook's proof, in constant time.
+ * The age counts backwards and forwards (the Docker VM clock may drift). Only a nonce with a valid proof is kept (whoever
+ * lacks the key does not burn nonces nor fill the memory), and each one leaves by its timestamp, when its age passes the
+ * limit: before that, a replay would succeed.
  */
-export function createProofChecker(key: Buffer | undefined, now: () => number = Date.now): (nonce: string | undefined, proof: string | undefined) => boolean {
-  /** Nonces aceitos → a marca de tempo deles. */
+export function createProofChecker(
+  key: Buffer | undefined,
+  now: () => number = Date.now,
+): (nonce: string | undefined, proof: string | undefined) => boolean {
+  /** Accepted nonces → their timestamp. */
   const seen = new Map<string, number>();
   return (nonce, proof) => {
     if (!key || typeof nonce !== 'string' || typeof proof !== 'string') return false;
-    const m = NONCE_RE.exec(nonce);
-    if (!m || !PROOF_RE.test(proof)) return false;
-    const t = now();
-    const at = Number(m[1]);
-    if (Math.abs(t - at) > NONCE_MAX_AGE_MS) return false;
-    for (const [n, ts] of seen) if (t - ts > NONCE_MAX_AGE_MS) seen.delete(n);
+    const match = NONCE_RE.exec(nonce);
+    if (!match || !PROOF_RE.test(proof)) return false;
+    const currentMs = now();
+    const createdAt = Number(match[1]);
+    if (Math.abs(currentMs - createdAt) > NONCE_MAX_AGE_MS) return false;
+    for (const [seenNonce, seenAt] of seen) if (currentMs - seenAt > NONCE_MAX_AGE_MS) seen.delete(seenNonce);
     if (seen.has(nonce)) return false;
     if (!timingSafeEqual(Buffer.from(keyProof(key, 'hook', nonce), 'hex'), Buffer.from(proof, 'hex'))) return false;
-    seen.set(nonce, at);
+    seen.set(nonce, createdAt);
     return true;
   };
 }

@@ -1,28 +1,28 @@
-// Rotas do terminal interativo (PtyManager, server/pty/manager.ts):
-//   GET  /api/pty                      estado do recurso e terminais abertos
-//   POST /api/pty                      {cwd, account?, cols?, rows?}: sessão nova do Claude Code
-//   GET  /api/pty/:id/stream           SSE: reset (tela guardada) | data | exit
+// Routes of the interactive terminal (PtyManager, server/pty/manager.ts):
+//   GET  /api/pty                      resource status and open terminals
+//   POST /api/pty                      {cwd, account?, cols?, rows?}: new Claude Code session
+//   GET  /api/pty/:id/stream           SSE: reset (saved screen) | data | exit
 //   POST /api/pty/:id/input|resize|close
-//   POST /api/agents/:id/stop          encerra o agente (aqui ou noutro terminal)
-//   POST /api/agents/:id/takeover      assume a sessão: encerra lá e retoma aqui
-// Quem controla um terminal destes executa comandos na máquina: só conexões do próprio computador, com Host
-// local e (quando o navegador manda) Origin da mesma origem. A borda (http/guard.ts) já exige JSON nos POST.
+//   POST /api/agents/:id/stop          ends the agent (here or in another terminal)
+//   POST /api/agents/:id/takeover      takes over the session: ends it there and resumes it here
+// Whoever controls one of these terminals runs commands on the machine: only connections from the computer itself, with a
+// local Host and (when the browser sends it) an Origin of the same origin. The edge (http/guard.ts) already requires JSON on POST.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { PtyError, type PtyManager } from '../pty/manager.module';
 import { HttpError, readJson, sendJson } from './app.module';
 import { isLoopbackHost } from './guard.util';
 import { tr } from '../../shared/i18n.module';
 
-/** /api/agents/:id/(stop|takeover) (ids nunca contêm '/'). */
+/** /api/agents/:id/(stop|takeover) (ids never contain '/'). */
 const AGENT_ACTION_ROUTE = /^\/api\/agents\/([^/]+)\/(stop|takeover)$/;
 
 function isLoopbackAddress(addr: string | undefined): boolean {
   if (!addr) return false;
-  const a = addr.startsWith('::ffff:') ? addr.slice(7) : addr;
-  return a === '::1' || a.startsWith('127.');
+  const address = addr.startsWith('::ffff:') ? addr.slice(7) : addr;
+  return address === '::1' || address.startsWith('127.');
 }
 
-/** Motivo da recusa, ou null. */
+/** Reason for refusing the request, or null. */
 export function ptyRequestProblem(req: IncomingMessage): string | null {
   if (!isLoopbackAddress(req.socket.remoteAddress)) return tr('o terminal interativo só pode ser usado no próprio computador');
   const host = req.headers.host;
@@ -37,12 +37,13 @@ export function ptyRequestProblem(req: IncomingMessage): string | null {
     }
     if (!same) return tr('origem não permitida para o terminal interativo');
   }
-  // Navegadores marcam pedidos de outro site (ou de outra porta do localhost = "same-site").
+  // Browsers mark requests from another site (or from another localhost port = "same-site").
   const site = req.headers['sec-fetch-site'];
   if (site === 'cross-site' || site === 'same-site') return tr('origem não permitida para o terminal interativo');
   return null;
 }
 
+/** Builds the request handler for the /api/pty and /api/agents/:id/* routes. */
 export function createPtyRoutes(ptys: PtyManager): (req: IncomingMessage, res: ServerResponse, path: string) => void {
   const fail = (res: ServerResponse, err: unknown) => {
     if (res.headersSent) return void res.destroy();

@@ -5,13 +5,16 @@ import type { EngineInfo, Provider } from '../../shared/types.type';
 import { errMsg, log } from '../log.module';
 
 // The built-in list lives in shared/ (the page needs it too); the store and its tests start from it.
+/** The built-in list of engines, shared with the page. */
 export { DEFAULT_ENGINES };
 
+/** Largest length of an engine name, in characters. */
 export const ENGINE_NAME_MAX = 24;
 const COLOR = /^#[0-9a-f]{6}$/i;
 // eslint-disable-next-line no-control-regex -- control characters are exactly what a display name must not have
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
+/** A partial change to an engine: the new name and/or color. */
 export type EnginePatch = { name?: string; color?: string };
 
 /** An engine as the storage keeps it: the icon is a file registered in storage.files. */
@@ -23,6 +26,7 @@ export interface EngineRecord {
   icon?: { fileId: string; sha256: string };
 }
 
+/** Persistence of the engines (Postgres in production, memory in tests). */
 export interface EngineStorage {
   /** Every engine, in display order. */
   load(): Promise<EngineRecord[]>;
@@ -33,23 +37,25 @@ export interface EngineStorage {
 
 /** Storage that lives only in this process: tests. */
 export class MemoryEngineStorage implements EngineStorage {
-  readonly data = new Map<Provider, EngineRecord>(DEFAULT_ENGINES.map((e): [Provider, EngineRecord] => [e.id, { id: e.id, name: e.name, color: e.color }]));
+  readonly data = new Map<Provider, EngineRecord>(
+    DEFAULT_ENGINES.map((engine): [Provider, EngineRecord] => [engine.id, { id: engine.id, name: engine.name, color: engine.color }]),
+  );
 
   async load(): Promise<EngineRecord[]> {
-    return [...this.data.values()].map((e) => ({ ...e }));
+    return [...this.data.values()].map((engine) => ({ ...engine }));
   }
 
   async update(id: Provider, patch: EnginePatch): Promise<void> {
-    const e = this.data.get(id);
-    if (e) this.data.set(id, { ...e, ...patch });
+    const existing = this.data.get(id);
+    if (existing) this.data.set(id, { ...existing, ...patch });
   }
 
   /** The tests set the icon through the store, which hands the sha along; here only the id is kept. */
   async setIcon(id: Provider, fileId: string | null): Promise<void> {
-    const e = this.data.get(id);
-    if (!e) return;
-    if (fileId) this.data.set(id, { ...e, icon: { fileId, sha256: e.icon?.sha256 ?? '' } });
-    else this.data.set(id, { id: e.id, name: e.name, color: e.color });
+    const existing = this.data.get(id);
+    if (!existing) return;
+    if (fileId) this.data.set(id, { ...existing, icon: { fileId, sha256: existing.icon?.sha256 ?? '' } });
+    else this.data.set(id, { id: existing.id, name: existing.name, color: existing.color });
   }
 }
 
@@ -62,14 +68,17 @@ export function parseEngineName(raw: unknown): string | null {
 }
 
 /** What the page gets: the record without the file id, with the icon as a URL that changes when the icon does. */
-function toInfo(e: EngineRecord): EngineInfo {
-  const info: EngineInfo = { id: e.id, name: e.name, color: e.color };
-  if (e.icon?.sha256) info.icon = `/api/engines/${e.id}/icon?v=${e.icon.sha256.slice(0, 12)}`;
+function toInfo(record: EngineRecord): EngineInfo {
+  const info: EngineInfo = { id: record.id, name: record.name, color: record.color };
+  if (record.icon?.sha256) info.icon = `/api/engines/${record.id}/icon?v=${record.icon.sha256.slice(0, 12)}`;
   return info;
 }
 
+/** Keeps the engines in memory and saves changes through the storage. */
 export class EngineStore {
-  private engines = new Map<Provider, EngineRecord>(DEFAULT_ENGINES.map((e): [Provider, EngineRecord] => [e.id, { id: e.id, name: e.name, color: e.color }]));
+  private engines = new Map<Provider, EngineRecord>(
+    DEFAULT_ENGINES.map((engine): [Provider, EngineRecord] => [engine.id, { id: engine.id, name: engine.name, color: engine.color }]),
+  );
   private queue: Promise<void> = Promise.resolve();
 
   /** `storage` null = memory only (tests). */
@@ -80,7 +89,7 @@ export class EngineStore {
     try {
       const rows = await this.storage.load();
       // A row the code does not know is ignored; an engine missing from the database keeps its built-in values.
-      for (const r of rows) if (this.engines.has(r.id)) this.engines.set(r.id, { ...r });
+      for (const row of rows) if (this.engines.has(row.id)) this.engines.set(row.id, { ...row });
     } catch (err) {
       log.warn(`could not read the engines (${errMsg(err)}); using the built-in names.`);
     }
@@ -91,8 +100,8 @@ export class EngineStore {
   }
 
   get(id: string): EngineInfo | undefined {
-    const e = this.engines.get(id as Provider);
-    return e ? toInfo(e) : undefined;
+    const engine = this.engines.get(id as Provider);
+    return engine ? toInfo(engine) : undefined;
   }
 
   /** The file the icon of an engine is stored as, if the user uploaded one. */
@@ -107,7 +116,10 @@ export class EngineStore {
     const next: EngineRecord = file ? { ...current, icon: file } : { id: current.id, name: current.name, color: current.color };
     this.engines.set(current.id, next);
     const storage = this.storage;
-    if (storage) this.queue = this.queue.then(() => storage.setIcon(current.id, file?.fileId ?? null)).catch((err) => log.warn(`could not save the engine icon (${errMsg(err)}).`));
+    if (storage)
+      this.queue = this.queue
+        .then(() => storage.setIcon(current.id, file?.fileId ?? null))
+        .catch((err) => log.warn(`could not save the engine icon (${errMsg(err)}).`));
     return toInfo(next);
   }
 
@@ -128,7 +140,10 @@ export class EngineStore {
     const updated: EngineRecord = { ...current, ...next };
     this.engines.set(current.id, updated);
     const storage = this.storage;
-    if (storage) this.queue = this.queue.then(() => storage.update(current.id, next)).catch((err) => log.warn(`could not save the engine (${errMsg(err)}).`));
+    if (storage)
+      this.queue = this.queue
+        .then(() => storage.update(current.id, next))
+        .catch((err) => log.warn(`could not save the engine (${errMsg(err)}).`));
     return toInfo(updated);
   }
 

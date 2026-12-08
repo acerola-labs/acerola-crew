@@ -6,38 +6,55 @@ import type { Provider } from '../../../shared/types.type';
 import type { Db } from '../client.util';
 import { accounts, engines, files } from '../schema/all-tables.module';
 
+/** Postgres storage of the engine list (name, color and icon of each provider). */
 export class PgEngineStorage implements EngineStorage {
-  constructor(private readonly db: Db) {}
+  constructor(private readonly database: Db) {}
 
   async load(): Promise<EngineRecord[]> {
-    const rows = await this.db
+    const rows = await this.database
       .select({ e: engines, sha: files.sha256 })
       .from(engines)
       .leftJoin(files, eq(files.id, engines.iconFileId))
       .orderBy(asc(engines.position));
-    return rows.map(({ e, sha }) => ({ id: e.id as Provider, name: e.name, color: e.color, ...(e.iconFileId && sha ? { icon: { fileId: e.iconFileId, sha256: sha } } : {}) }));
+    return rows.map(({ e: engine, sha }) => ({
+      id: engine.id as Provider,
+      name: engine.name,
+      color: engine.color,
+      ...(engine.iconFileId && sha ? { icon: { fileId: engine.iconFileId, sha256: sha } } : {}),
+    }));
   }
 
   async setIcon(id: Provider, fileId: string | null): Promise<void> {
-    await this.db.update(engines).set({ iconFileId: fileId, updatedAt: sql`now()` }).where(eq(engines.id, id));
+    await this.database
+      .update(engines)
+      .set({ iconFileId: fileId, updatedAt: sql`now()` })
+      .where(eq(engines.id, id));
   }
 
   async update(id: Provider, patch: EnginePatch): Promise<void> {
-    await this.db.update(engines).set({ ...patch, updatedAt: sql`now()` }).where(eq(engines.id, id));
+    await this.database
+      .update(engines)
+      .set({ ...patch, updatedAt: sql`now()` })
+      .where(eq(engines.id, id));
   }
 }
 
+/** Postgres storage of the account names chosen by the user. */
 export class PgAccountNameStorage implements AccountNameStorage {
-  constructor(private readonly db: Db) {}
+  constructor(private readonly database: Db) {}
 
   async load(): Promise<Map<string, string>> {
     const out = new Map<string, string>();
-    for (const r of await this.db.select({ key: accounts.externalKey, name: accounts.name }).from(accounts).where(isNotNull(accounts.name))) if (r.name) out.set(r.key, r.name);
+    for (const row of await this.database
+      .select({ key: accounts.externalKey, name: accounts.name })
+      .from(accounts)
+      .where(isNotNull(accounts.name)))
+      if (row.name) out.set(row.key, row.name);
     return out;
   }
 
   async save(id: string, provider: Provider, name: string | null): Promise<void> {
-    await this.db
+    await this.database
       .insert(accounts)
       .values({ engineId: provider, externalKey: id, name })
       .onConflictDoUpdate({ target: [accounts.engineId, accounts.externalKey], set: { name, updatedAt: sql`now()` } });

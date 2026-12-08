@@ -7,11 +7,13 @@ import type { FileStore } from './file-store.module';
 /** Largest engine icon accepted. */
 export const ENGINE_ICON_MAX_BYTES = 256 * 1024;
 
+/** An engine icon's bytes and their content hash. */
 export interface EngineIconImage {
   body: Buffer;
   sha256: string;
 }
 
+/** Stores, removes and reads the uploaded icon of each engine, through the file store. */
 export class EngineIcons {
   /** Icons already read, by hash: the page asks for the same few images over and over. */
   private readonly cache = new Map<string, Buffer>();
@@ -26,7 +28,12 @@ export class EngineIcons {
   /** Stores the PNG as the engine's icon. Returns the engine, or undefined if there is no such engine. */
   async set(id: string, png: Buffer): Promise<EngineInfo | undefined> {
     if (!this.engines.get(id)) return undefined;
-    const record = await this.files.put({ objectKey: `engines/${id}/icon.png`, purpose: 'engine-icon', contentType: 'image/png', body: png });
+    const record = await this.files.put({
+      objectKey: `engines/${id}/icon.png`,
+      purpose: 'engine-icon',
+      contentType: 'image/png',
+      body: png,
+    });
     this.cache.set(record.sha256, Buffer.from(png));
     const info = this.engines.setIcon(id, { fileId: record.id, sha256: record.sha256 });
     this.changed();

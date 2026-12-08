@@ -1,78 +1,92 @@
-// Interpretação dos transcripts JSONL do Claude Code (sessão principal e subagentes).
-// Cada linha atualiza um TranscriptState (títulos, tarefas, estatísticas...) e pode gerar
-// atividades (o que o personagem está fazendo) e sinais (ciclo de vida de subagentes).
-// Tipos de linha desconhecidos são ignorados; uma linha inválida nunca derruba a leitura.
+// Parsing of Claude Code JSONL transcripts (main session and subagents).
+// Each line updates a TranscriptState (titles, tasks, stats...) and may produce
+// activities (what the character is doing) and signals (subagent lifecycle).
+// Unknown line types are ignored; an invalid line never breaks reading.
 import { createReadStream } from 'node:fs';
 import type { Activity, AgentStats, PendingReply, TaskItem, TaskStatus } from '../../shared/types.type';
-import { APP_PLAN_TOOL, APP_WRAP_UP_TOOL, describePrompt, describeShellJob, describeTool, maskSecrets, maskedCut, SPECIAL, truncate, wrapUpReply, type ActivityDescription } from '../../shared/activity.module';
+import {
+  APP_PLAN_TOOL,
+  APP_WRAP_UP_TOOL,
+  describePrompt,
+  describeShellJob,
+  describeTool,
+  maskSecrets,
+  maskedCut,
+  SPECIAL,
+  truncate,
+  wrapUpReply,
+  type ActivityDescription,
+} from '../../shared/activity.module';
 import type { GitHubEvent } from '../../shared/github.module';
 import { detectGitHubNotification, detectGitHubResult, githubCallOf, type GitHubCall } from './github.util';
 import type { ShellStart } from './shells.module';
 import { LineBuffer, warnOversizedLine } from './tail.module';
 
-// ------------------------------------------------------------------ tarefas
+// ------------------------------------------------------------------ tasks
 
+/** Operation that changes a transcript's task list. */
 export type TaskOp =
   | { op: 'replace'; tasks: TaskItem[] }
   | { op: 'create'; id: string; title: string; activeForm?: string }
   | { op: 'update'; id: string; status?: TaskStatus | 'deleted'; title?: string; activeForm?: string }
   | { op: 'rename'; from: string; to: string }
-  /** Conclui o passo em andamento e começa o próximo pendente (`advance` do app do Claude Code). */
+  /** Completes the step in progress and starts the next pending one (the Claude Code app's `advance`). */
   | { op: 'advance' }
-  /** Conclui e começa passos por POSIÇÃO, a partir de 1 (`done`/`start` do app do Claude Code). */
+  /** Completes and starts steps by POSITION, from 1 (the Claude Code app's `done`/`start`). */
   | { op: 'mark'; done?: number[]; start?: number }
-  /** Fecha o passo em andamento (o turno acabou e o app fecha a lista junto com a caixa de fim de turno). */
+  /** Closes the step in progress (the turn is over and the app closes the list together with the end-of-turn box). */
   | { op: 'finish' };
 
 const TASK_STATUSES = new Set<string>(['pending', 'in_progress', 'completed']);
 
-export function applyTaskOp(tasks: TaskItem[], op: TaskOp): TaskItem[] {
-  switch (op.op) {
+/** Applies a task operation to a task list and returns the new list. */
+export function applyTaskOp(tasks: TaskItem[], operation: TaskOp): TaskItem[] {
+  switch (operation.op) {
     case 'replace':
-      return op.tasks.map((t) => ({ ...t }));
+      return operation.tasks.map((task) => ({ ...task }));
     case 'create': {
-      const t: TaskItem = { id: op.id, title: op.title, status: 'pending' };
-      if (op.activeForm) t.activeForm = op.activeForm;
-      return [...tasks.filter((x) => x.id !== op.id), t];
+      const task: TaskItem = { id: operation.id, title: operation.title, status: 'pending' };
+      if (operation.activeForm) task.activeForm = operation.activeForm;
+      return [...tasks.filter((x) => x.id !== operation.id), task];
     }
     case 'update': {
-      const status = op.status;
-      if (status === 'deleted') return tasks.filter((t) => t.id !== op.id);
-      if (!tasks.some((t) => t.id === op.id)) return tasks;
-      return tasks.map((t) => {
-        if (t.id !== op.id) return t;
-        const next: TaskItem = { ...t };
+      const status = operation.status;
+      if (status === 'deleted') return tasks.filter((task) => task.id !== operation.id);
+      if (!tasks.some((task) => task.id === operation.id)) return tasks;
+      return tasks.map((task) => {
+        if (task.id !== operation.id) return task;
+        const next: TaskItem = { ...task };
         if (status) next.status = status;
-        if (op.title) next.title = op.title;
-        if (op.activeForm) next.activeForm = op.activeForm;
+        if (operation.title) next.title = operation.title;
+        if (operation.activeForm) next.activeForm = operation.activeForm;
         return next;
       });
     }
     case 'rename':
-      return tasks.map((t) => (t.id === op.from ? { ...t, id: op.to } : t));
+      return tasks.map((task) => (task.id === operation.from ? { ...task, id: operation.to } : task));
     case 'advance': {
-      const next = tasks.map((t) => ({ ...t }));
-      for (const t of next) if (t.status === 'in_progress') t.status = 'completed';
-      const pending = next.find((t) => t.status === 'pending');
+      const next = tasks.map((task) => ({ ...task }));
+      for (const task of next) if (task.status === 'in_progress') task.status = 'completed';
+      const pending = next.find((task) => task.status === 'pending');
       if (pending) pending.status = 'in_progress';
       return next;
     }
     case 'mark': {
-      // Aplica só o que a chamada pediu: quem começa vinha de `done` na mesma chamada (o app mantém um em andamento).
-      const next = tasks.map((t) => ({ ...t }));
-      for (const i of op.done ?? []) {
-        const t = next[i - 1];
-        if (t) t.status = 'completed';
+      // Applies only what the call asked for: the one that starts came from `done` in the same call (the app keeps one in progress).
+      const next = tasks.map((task) => ({ ...task }));
+      for (const i of operation.done ?? []) {
+        const task = next[i - 1];
+        if (task) task.status = 'completed';
       }
-      if (op.start !== undefined) {
-        const t = next[op.start - 1];
-        if (t) t.status = 'in_progress';
+      if (operation.start !== undefined) {
+        const task = next[operation.start - 1];
+        if (task) task.status = 'in_progress';
       }
       return next;
     }
     case 'finish':
-      // Só o que estava em andamento: passo que nem começou continua pendente.
-      return tasks.map((t) => (t.status === 'in_progress' ? { ...t, status: 'completed' as TaskStatus } : t));
+      // Only what was in progress: a step that has not started yet stays pending.
+      return tasks.map((task) => (task.status === 'in_progress' ? { ...task, status: 'completed' as TaskStatus } : task));
   }
 }
 
@@ -81,37 +95,38 @@ function todosToTasks(raw: unknown): TaskItem[] {
   const out: TaskItem[] = [];
   raw.forEach((item, i) => {
     if (!item || typeof item !== 'object') return;
-    const t = item as Record<string, unknown>;
-    const title = str(t.content) ?? str(t.subject) ?? str(t.title);
+    const entry = item as Record<string, unknown>;
+    const title = str(entry.content) ?? str(entry.subject) ?? str(entry.title);
     if (!title) return;
-    const status = typeof t.status === 'string' && TASK_STATUSES.has(t.status) ? (t.status as TaskStatus) : 'pending';
-    const task: TaskItem = { id: str(t.id) ?? String(i + 1), title: maskedCut(title, 120), status };
-    const af = str(t.activeForm);
-    if (af) task.activeForm = maskedCut(af, 120);
+    const status = typeof entry.status === 'string' && TASK_STATUSES.has(entry.status) ? (entry.status as TaskStatus) : 'pending';
+    const task: TaskItem = { id: str(entry.id) ?? String(i + 1), title: maskedCut(title, 120), status };
+    const activeForm = str(entry.activeForm);
+    if (activeForm) task.activeForm = maskedCut(activeForm, 120);
     out.push(task);
   });
   return out;
 }
 
-/** Posição de um passo nas chamadas do app (a partir de 1); qualquer outra coisa é ignorada. */
-function position(v: unknown): number | undefined {
-  return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_TASKS ? v : undefined;
+/** Position of a step in the app's calls (from 1); anything else is ignored. */
+function position(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_TASKS ? value : undefined;
 }
 
 function positions(raw: unknown): number[] {
   if (!Array.isArray(raw)) return [];
   const out = new Set<number>();
-  for (const v of raw.slice(0, MAX_TASKS)) {
-    const n = position(v);
-    if (n !== undefined) out.add(n);
+  for (const value of raw.slice(0, MAX_TASKS)) {
+    const parsed = position(value);
+    if (parsed !== undefined) out.add(parsed);
   }
   return [...out];
 }
 
 const MAX_TASKS = 64;
 
-// ------------------------------------------------------------------ estado
+// ------------------------------------------------------------------ state
 
+/** Describes a subagent or workflow launch found in a transcript. */
 export interface SpawnInfo {
   toolUseId: string;
   /** 'Agent' | 'Task' | 'Workflow'. */
@@ -124,8 +139,8 @@ export interface SpawnInfo {
 }
 
 /**
- * Sinais para o ciclo de vida dos subagentes (extraídos do transcript de quem os disparou) e dos
- * shells que o agente espera (Bash/Monitor; ver shells.ts).
+ * Signals for the lifecycle of subagents (extracted from the transcript of whoever spawned them) and of the
+ * shells the agent waits on (Bash/Monitor; see shells.ts).
  */
 export type TranscriptSignal =
   | { type: 'spawn'; spawn: SpawnInfo }
@@ -133,43 +148,45 @@ export type TranscriptSignal =
   | { type: 'finished'; toolUseId: string; agentId?: string; runId?: string; error: boolean }
   | { type: 'notification'; toolUseId?: string; taskId?: string; status?: string; summary?: string }
   | { type: 'stopped'; taskId: string }
-  /** Bash (primeiro ou segundo plano) ou Monitor chamado. */
+  /** Bash (foreground or background) or Monitor called. */
   | { type: 'shellStart'; shell: ShellStart }
-  /** tool_result de um Bash/Monitor: `taskId` = id da tarefa em segundo plano, quando houver. */
+  /** tool_result of a Bash/Monitor: `taskId` = id of the background task, when there is one. */
   | { type: 'shellResult'; toolUseId: string; taskId?: string; error: boolean }
-  /** Fim de turno ou interrupção: nenhum comando em primeiro plano segue rodando. */
+  /** End of turn or interruption: no foreground command keeps running. */
   | { type: 'turnEnd' }
-  /** Evento do GitHub (PR, merge, push, CI, release) no resultado de uma ferramenta; ver github.ts. */
+  /** GitHub event (PR, merge, push, CI, release) in a tool result; see github.ts. */
   | { type: 'github'; event: GitHubEvent; toolUseId: string };
 
-/** Sinais que interessam ao rastreador de shells (inclusive no começo do arquivo, lido em segundo plano). */
+/** Signals of interest to the shell tracker (including those at the start of the file, read in the background). */
 const SHELL_SIGNALS = new Set<TranscriptSignal['type']>(['shellStart', 'shellResult', 'notification', 'stopped', 'turnEnd']);
 
+/** An activity parsed from a transcript line, with flags telling how to record it. */
 export interface ParsedActivity {
   activity: Activity;
-  /** Torna-se a atividade atual do agente (erros de ferramentas antigas só vão para o histórico). */
+  /** Becomes the agent's current activity (errors from old tools only go to the history). */
   current: boolean;
-  /** Chamada de ferramenta que originou a atividade, quando houver. */
+  /** Tool call that originated the activity, when there is one. */
   toolUseId?: string;
   /**
-   * Substitui a atividade de mesmo id que já esteja no escritório (sem isso, fica a primeira). Só o Codex usa: o
-   * comando em andamento (function_call ou hook) chega antes e o item concluído o descreve melhor (parsed_cmd).
+   * Replaces the activity with the same id already in the office (without this, the first one stays). Only Codex uses it: the
+   * command in progress (function_call or hook) arrives first and the completed item describes it better (parsed_cmd).
    */
   replace?: boolean;
 }
 
+/** Mutable state accumulated while reading one transcript (titles, tasks, stats, pending tools). */
 export interface TranscriptState {
   customTitle?: string;
   agentName?: string;
   aiTitle?: string;
   lastPrompt?: string;
   tasks: TaskItem[];
-  /** TaskCreate aguardando o id real (tool_use id -> id provisório). */
+  /** TaskCreate waiting for the real id (tool_use id -> provisional id). */
   pendingTaskCreates: Map<string, string>;
-  /** Operações de tarefas feitas desde o início da janela lida (até o prefixo do arquivo ser mesclado). */
+  /** Task operations done since the start of the read window (until the file prefix is merged). */
   taskOpsLog: TaskOp[] | null;
   sawTaskReplace: boolean;
-  /** Pergunta de fim de turno esperando resposta (APP_WRAP_UP_TOOL); some no próximo prompt. */
+  /** End-of-turn question awaiting an answer (APP_WRAP_UP_TOOL); disappears on the next prompt. */
   reply?: PendingReply;
   stats: AgentStats;
   costSeen: boolean;
@@ -178,54 +195,55 @@ export interface TranscriptState {
   permissionMode?: string;
   firstAt?: number;
   lastAt?: number;
-  /** stop_reason da última linha de assistant. */
+  /** stop_reason of the last assistant line. */
   lastStopReason?: string | null;
-  /** O turno terminou (fim de turno, end_turn ou interrupção) e nada novo começou. */
+  /** The turn ended (end of turn, end_turn or interruption) and nothing new started. */
   ended: boolean;
-  /** Ferramentas chamadas que ainda não tiveram resultado. */
+  /** Tools called that have not had a result yet. */
   pendingTools: Map<string, string>;
-  /** Nomes das ferramentas por tool_use id (para erros e resultados de subagentes). */
+  /** Tool names by tool_use id (for errors and subagent results). */
   toolNames: Map<string, string>;
-  /** TaskStop/KillShell: tool_use id -> id da tarefa parada. */
+  /** TaskStop/KillShell: tool_use id -> id of the stopped task. */
   stopRequests: Map<string, string>;
-  /** Chamadas que podem virar evento do GitHub (gh/git push, MCP do GitHub), até o resultado. */
+  /** Calls that may become a GitHub event (gh/git push, GitHub MCP), until the result. */
   github: Map<string, GitHubCall>;
-  /** Uso de tokens já contado por mensagem (as linhas de uma mensagem trazem o uso parcial). */
+  /** Token usage already counted per message (a message's lines carry partial usage). */
   usageByMsg: Map<string, { tin: number; tout: number }>;
-  /** Ids das primeiras mensagens da janela lida (para não contar duas vezes ao mesclar o prefixo). */
+  /** Ids of the first messages of the read window (so they are not counted twice when merging the prefix). */
   firstMsgIds: Set<string> | null;
-  /** Mensagens cujo uso não deve ser contado (pertencem à janela já lida). */
+  /** Messages whose usage must not be counted (they belong to the window already read). */
   skipUsage?: ReadonlySet<string>;
   current?: { id: string; toolUseId?: string; kind: Activity['kind']; at: number; msgId?: string };
   seq: number;
   /**
-   * Transcript de um fork (subagente que herda o contexto do pai). Ele começa com uma linha
-   * 'fork-context-ref' e a CÓPIA da chamada Agent do pai seguida do resultado dela ("Fork started…")
-   * junto com a instrução do fork. 'expect-spawn' = a próxima linha de assistant é essa cópia.
+   * Transcript of a fork (a subagent that inherits the parent's context). It starts with a
+   * 'fork-context-ref' line and a COPY of the parent's Agent call followed by its result ("Fork started…")
+   * together with the fork's instruction. 'expect-spawn' = the next assistant line is that copy.
    */
   fork?: 'expect-spawn' | 'expect-result';
-  /** tool_use id da chamada herdada (o mesmo do meta.json do fork): não é uma ferramenta do fork. */
+  /** tool_use id of the inherited call (the same as in the fork's meta.json): it is not a tool of the fork. */
   inheritedSpawn?: string;
-  /** Membro de equipe aprovou o próprio shutdown (SendMessage com shutdown_response, approve true): encerrou. */
+  /** Team member approved its own shutdown (SendMessage with shutdown_response, approve true): it has ended. */
   shutdown?: boolean;
 }
 
-/** Mensagem do protocolo de equipe que aprova o shutdown (objeto ou JSON em texto): o membro encerra. */
+/** Team protocol message that approves the shutdown (object or JSON in text): the member ends. */
 function approvesShutdown(message: unknown): boolean {
-  let m = message;
-  if (typeof m === 'string') {
-    if (!m.includes('shutdown_response')) return false;
+  let payload = message;
+  if (typeof payload === 'string') {
+    if (!payload.includes('shutdown_response')) return false;
     try {
-      m = JSON.parse(m) as unknown;
+      payload = JSON.parse(payload) as unknown;
     } catch {
       return false;
     }
   }
-  if (!m || typeof m !== 'object') return false;
-  const o = m as Record<string, unknown>;
-  return o.type === 'shutdown_response' && o.approve === true;
+  if (!payload || typeof payload !== 'object') return false;
+  const record = payload as Record<string, unknown>;
+  return record.type === 'shutdown_response' && record.approve === true;
 }
 
+/** Creates an empty transcript state, optionally tracking the prefix data needed for merging. */
 export function createTranscriptState(opts: { trackPrefix?: boolean } = {}): TranscriptState {
   return {
     tasks: [],
@@ -245,34 +263,36 @@ export function createTranscriptState(opts: { trackPrefix?: boolean } = {}): Tra
   };
 }
 
+/** Context passed when parsing a transcript line (id prefix, current time, activity switch). */
 export interface ParseContext {
-  /** Prefixo dos ids de atividade (o id do agente), para que sejam únicos no escritório. */
+  /** Prefix of activity ids (the agent id), so they are unique in the office. */
   idPrefix: string;
   now: number;
-  /** false = só atualiza o estado (leitura do prefixo em segundo plano). */
+  /** false = only updates the state (background prefix read). */
   activities?: boolean;
 }
 
+/** What parsing one transcript line produced: activities, signals and whether the state changed. */
 export interface LineResult {
   activities: ParsedActivity[];
   signals: TranscriptSignal[];
-  /** Título, tarefas, estatísticas ou metadados mudaram. */
+  /** Title, tasks, stats or metadata changed. */
   changed: boolean;
-  /** Epoch ms da linha (o `timestamp` dela ou, sem ele, o `now` do contexto). */
+  /** Epoch ms of the line (its `timestamp` or, without it, the context's `now`). */
   at: number;
 }
 
-// ------------------------------------------------------------------ utilidades
+// ------------------------------------------------------------------ utilities
 
 const MAX_TRACKED = 512;
 const FIRST_MSG_IDS = 48;
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v.trim() ? v : undefined;
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
-function truthy(v: unknown): boolean {
-  return v === true || (typeof v === 'string' && /^(true|1|yes)$/i.test(v.trim()));
+function truthy(value: unknown): boolean {
+  return value === true || (typeof value === 'string' && /^(true|1|yes)$/i.test(value.trim()));
 }
 
 function remember<K, V>(map: Map<K, V>, key: K, value: V, max = MAX_TRACKED): void {
@@ -281,66 +301,101 @@ function remember<K, V>(map: Map<K, V>, key: K, value: V, max = MAX_TRACKED): vo
   if (map.size > max) map.delete(map.keys().next().value as K);
 }
 
-function toMs(v: unknown): number | undefined {
-  if (typeof v !== 'string') return undefined;
-  const t = Date.parse(v);
-  return Number.isNaN(t) ? undefined : t;
+function toMs(value: unknown): number | undefined {
+  if (typeof value !== 'string') return undefined;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? undefined : time;
 }
 
 function textOf(content: unknown): string {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
     return content
-      .map((b) => (b && typeof b === 'object' && typeof (b as { text?: unknown }).text === 'string' ? (b as { text: string }).text : ''))
+      .map((block) =>
+        block && typeof block === 'object' && typeof (block as { text?: unknown }).text === 'string'
+          ? (block as { text: string }).text
+          : '',
+      )
       .join('\n');
   }
   return '';
 }
 
-function firstLine(s: string, max = 140): string | undefined {
-  const line = s.split('\n').find((l) => l.trim());
+function firstLine(text: string, max = 140): string | undefined {
+  const line = text.split('\n').find((candidate) => candidate.trim());
   return line ? maskedCut(line.replace(/<\/?[a-z_-]+>/gi, ''), max) : undefined;
 }
 
-/** Extrai os campos de um `<task-notification>` (resultado de tarefa em segundo plano). */
+/** Extracts the fields of a `<task-notification>` (result of a background task). */
 export function parseTaskNotification(text: string): { taskId?: string; toolUseId?: string; status?: string; summary?: string } {
   const tag = (name: string) => new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text)?.[1]?.trim() || undefined;
   return { taskId: tag('task-id'), toolUseId: tag('tool-use-id'), status: tag('status'), summary: tag('summary') };
 }
 
 /**
- * Id da tarefa em segundo plano no tool_result de um Bash/Monitor: `toolUseResult.backgroundTaskId`
- * ("Command running in background with ID: bo0ov3q3l..." no texto) ou campos equivalentes.
+ * Id of the background task in the tool_result of a Bash/Monitor: `toolUseResult.backgroundTaskId`
+ * ("Command running in background with ID: bo0ov3q3l..." in the text) or equivalent fields.
  */
 export function backgroundIdOf(tur: Record<string, unknown>, content: unknown, tool?: string): string | undefined {
   for (const k of ['backgroundTaskId', 'backgroundId', 'shellId', 'bash_id', 'monitorId']) {
-    const v = str(tur[k]);
-    if (v) return v.trim();
+    const value = str(tur[k]);
+    if (value) return value.trim();
   }
   if (tool === 'Monitor') {
-    const v = str(tur.taskId) ?? str(tur.task_id);
-    if (v) return v.trim();
+    const value = str(tur.taskId) ?? str(tur.task_id);
+    if (value) return value.trim();
   }
   if (tool !== 'Bash' && tool !== 'Monitor') return undefined;
-  // Só o começo do texto, na forma do próprio Claude Code ("Command running in background with ID: x"):
-  // a saída de um comando em primeiro plano pode conter qualquer coisa (inclusive essa frase).
+  // Only the start of the text, in Claude Code's own form ("Command running in background with ID: x"):
+  // the output of a foreground command may contain anything (including this phrase).
   const head = textOf(content).trimStart().split('\n', 1)[0].slice(0, 300);
-  const re =
+  const pattern =
     tool === 'Monitor'
       ? /^(?:Monitor|Started|Watching|Task)\b[^"]{0,80}?\b(?:task|monitor)?\s*id\b[':\s]*([A-Za-z0-9_-]{4,})/i
       : /^Command\b[^"]{0,60}?\bbackground\w*\b[^"]{0,60}?\bID:\s*([A-Za-z0-9_-]{4,})/i;
-  return re.exec(head)?.[1];
+  return pattern.exec(head)?.[1];
 }
 
 const INTERRUPTED = /^\[Request interrupted by user/;
 const REJECTED = /doesn't want to proceed|tool use was rejected|user rejected/i;
-// Mensagens "de sistema" gravadas como user (comandos locais, lembretes, saída de bash...).
-const SYSTEM_TAG = /^<(local-command-[\w-]+|command-stdout|command-stderr|system-reminder|bash-[\w-]+|user-memory-input|user-prompt-submit-hook|persisted-output)\b/;
-// Comandos de barra que não são instruções de trabalho.
+// "System" messages recorded as user (local commands, reminders, bash output...).
+const SYSTEM_TAG =
+  /^<(local-command-[\w-]+|command-stdout|command-stderr|system-reminder|bash-[\w-]+|user-memory-input|user-prompt-submit-hook|persisted-output)\b/;
+// Slash commands that are not work instructions.
 const LOCAL_COMMANDS = new Set([
-  '/clear', '/compact', '/model', '/cost', '/usage', '/status', '/config', '/login', '/logout', '/exit', '/quit', '/resume',
-  '/context', '/mcp', '/help', '/permissions', '/memory', '/doctor', '/theme', '/vim', '/terminal-setup', '/rename', '/agents',
-  '/hooks', '/ide', '/statusline', '/output-style', '/add-dir', '/plugin', '/rewind', '/export', '/release-notes', '/upgrade',
+  '/clear',
+  '/compact',
+  '/model',
+  '/cost',
+  '/usage',
+  '/status',
+  '/config',
+  '/login',
+  '/logout',
+  '/exit',
+  '/quit',
+  '/resume',
+  '/context',
+  '/mcp',
+  '/help',
+  '/permissions',
+  '/memory',
+  '/doctor',
+  '/theme',
+  '/vim',
+  '/terminal-setup',
+  '/rename',
+  '/agents',
+  '/hooks',
+  '/ide',
+  '/statusline',
+  '/output-style',
+  '/add-dir',
+  '/plugin',
+  '/rewind',
+  '/export',
+  '/release-notes',
+  '/upgrade',
 ]);
 
 // ------------------------------------------------------------------ parser
@@ -350,46 +405,49 @@ class LineParser {
   private readonly withActivities: boolean;
 
   constructor(
-    private readonly s: TranscriptState,
+    private readonly state: TranscriptState,
     private readonly ctx: ParseContext,
     private readonly j: Record<string, unknown>,
-    private readonly at: number,
+    private readonly lineTime: number,
   ) {
     this.withActivities = ctx.activities !== false;
-    this.out = { activities: [], signals: [], changed: false, at };
+    this.out = { activities: [], signals: [], changed: false, at: lineTime };
   }
 
   private nextId(suffix: string): string {
     const uuid = str(this.j.uuid);
-    return `${this.ctx.idPrefix}#${uuid ?? `x${++this.s.seq}`}${suffix}`;
+    return `${this.ctx.idPrefix}#${uuid ?? `x${++this.state.seq}`}${suffix}`;
   }
 
-  private push(desc: ActivityDescription, opts: { suffix?: string; tool?: string; toolUseId?: string; current?: boolean; durationMs?: number; msgId?: string } = {}): void {
+  private push(
+    desc: ActivityDescription,
+    opts: { suffix?: string; tool?: string; toolUseId?: string; current?: boolean; durationMs?: number; msgId?: string } = {},
+  ): void {
     if (!this.withActivities) return;
-    const activity: Activity = { id: this.nextId(opts.suffix ?? ''), at: this.at, ...desc };
+    const activity: Activity = { id: this.nextId(opts.suffix ?? ''), at: this.lineTime, ...desc };
     if (opts.tool) activity.tool = opts.tool;
     if (opts.durationMs !== undefined) activity.durationMs = opts.durationMs;
     if (desc.kind === 'error') activity.error = true;
     const current = opts.current ?? true;
     this.out.activities.push(opts.toolUseId ? { activity, current, toolUseId: opts.toolUseId } : { activity, current });
-    if (current) this.s.current = { id: activity.id, toolUseId: opts.toolUseId, kind: desc.kind, at: this.at, msgId: opts.msgId };
+    if (current) this.state.current = { id: activity.id, toolUseId: opts.toolUseId, kind: desc.kind, at: this.lineTime, msgId: opts.msgId };
   }
 
   private changed(): void {
     this.out.changed = true;
   }
 
-  private taskOp(op: TaskOp): void {
-    const s = this.s;
-    if (op.op === 'replace') s.sawTaskReplace = true;
-    s.tasks = applyTaskOp(s.tasks, op);
-    s.taskOpsLog?.push(op);
+  private taskOp(operation: TaskOp): void {
+    const state = this.state;
+    if (operation.op === 'replace') state.sawTaskReplace = true;
+    state.tasks = applyTaskOp(state.tasks, operation);
+    state.taskOpsLog?.push(operation);
     this.changed();
   }
 
   /**
-   * Lista de tarefas do app do Claude Code (APP_PLAN_TOOL): `items` é a lista inteira, `advance` conclui o passo em
-   * andamento e começa o próximo, e `done`/`start` mexem em passos por posição. Chamada sem nada disso não muda nada.
+   * Claude Code app's task list (APP_PLAN_TOOL): `items` is the whole list, `advance` completes the step in
+   * progress and starts the next, and `done`/`start` touch steps by position. A call with none of these changes nothing.
    */
   private planUpdate(input: Record<string, unknown>): void {
     if (Array.isArray(input.items)) return this.taskOp({ op: 'replace', tasks: todosToTasks(input.items) });
@@ -403,8 +461,8 @@ class LineParser {
   run(): void {
     const j = this.j;
     const branch = str(j.gitBranch);
-    if (branch && branch !== 'HEAD' && branch !== this.s.gitBranch) {
-      this.s.gitBranch = branch;
+    if (branch && branch !== 'HEAD' && branch !== this.state.gitBranch) {
+      this.state.gitBranch = branch;
       this.changed();
     }
     switch (j.type) {
@@ -421,14 +479,14 @@ class LineParser {
       case 'ai-title':
         return this.meta('aiTitle', j.aiTitle);
       case 'last-prompt': {
-        const p = str(j.lastPrompt);
-        if (p && !p.trimStart().startsWith('<')) this.meta('lastPrompt', maskedCut(p, 200));
+        const promptText = str(j.lastPrompt);
+        if (promptText && !promptText.trimStart().startsWith('<')) this.meta('lastPrompt', maskedCut(promptText, 200));
         return;
       }
       case 'permission-mode':
         return this.meta('permissionMode', j.permissionMode);
       case 'fork-context-ref':
-        this.s.fork = 'expect-spawn';
+        this.state.fork = 'expect-spawn';
         return;
       case 'cost-state':
         return this.cost();
@@ -448,111 +506,113 @@ class LineParser {
     }
   }
 
-  private meta(key: 'customTitle' | 'agentName' | 'aiTitle' | 'lastPrompt' | 'permissionMode', v: unknown): void {
-    const value = str(v)?.trim();
-    if (!value || this.s[key] === value) return;
-    this.s[key] = value;
+  private meta(key: 'customTitle' | 'agentName' | 'aiTitle' | 'lastPrompt' | 'permissionMode', rawValue: unknown): void {
+    const value = str(rawValue)?.trim();
+    if (!value || this.state[key] === value) return;
+    this.state[key] = value;
     this.changed();
   }
 
   private cost(): void {
     const j = this.j;
-    const stats = this.s.stats;
+    const stats = this.state.stats;
     if (typeof j.totalCostUSD === 'number') stats.costUSD = Math.round(j.totalCostUSD * 10_000) / 10_000;
     if (typeof j.totalLinesAdded === 'number') stats.linesAdded = j.totalLinesAdded;
     if (typeof j.totalLinesRemoved === 'number') stats.linesRemoved = j.totalLinesRemoved;
-    this.s.costSeen = true;
+    this.state.costSeen = true;
     this.changed();
   }
 
-  private usage(msgId: string, u: unknown): void {
-    if (!u || typeof u !== 'object') return;
-    const r = u as Record<string, unknown>;
-    const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-    const tin = n(r.input_tokens) + n(r.cache_read_input_tokens) + n(r.cache_creation_input_tokens);
-    const tout = n(r.output_tokens);
-    const s = this.s;
-    if (s.skipUsage?.has(msgId)) return;
-    if (s.firstMsgIds && s.firstMsgIds.size < FIRST_MSG_IDS && !s.usageByMsg.has(msgId)) s.firstMsgIds.add(msgId);
-    // Linhas da mesma mensagem repetem o uso (às vezes parcial): conta só o acréscimo.
-    const prev = s.usageByMsg.get(msgId) ?? { tin: 0, tout: 0 };
+  private usage(msgId: string, usageData: unknown): void {
+    if (!usageData || typeof usageData !== 'object') return;
+    const record = usageData as Record<string, unknown>;
+    const toNumber = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+    const tin = toNumber(record.input_tokens) + toNumber(record.cache_read_input_tokens) + toNumber(record.cache_creation_input_tokens);
+    const tout = toNumber(record.output_tokens);
+    const state = this.state;
+    if (state.skipUsage?.has(msgId)) return;
+    if (state.firstMsgIds && state.firstMsgIds.size < FIRST_MSG_IDS && !state.usageByMsg.has(msgId)) state.firstMsgIds.add(msgId);
+    // Lines of the same message repeat the usage (sometimes partial): count only the increment.
+    const prev = state.usageByMsg.get(msgId) ?? { tin: 0, tout: 0 };
     const dIn = Math.max(0, tin - prev.tin);
     const dOut = Math.max(0, tout - prev.tout);
-    remember(s.usageByMsg, msgId, { tin: Math.max(tin, prev.tin), tout: Math.max(tout, prev.tout) }, 256);
+    remember(state.usageByMsg, msgId, { tin: Math.max(tin, prev.tin), tout: Math.max(tout, prev.tout) }, 256);
     if (dIn || dOut) {
-      s.stats.tokensIn += dIn;
-      s.stats.tokensOut += dOut;
+      state.stats.tokensIn += dIn;
+      state.stats.tokensOut += dOut;
       this.changed();
     }
   }
 
   private assistant(): void {
     const j = this.j;
-    const m = j.message as Record<string, unknown> | undefined;
-    if (!m || typeof m !== 'object') return;
-    const s = this.s;
-    if (s.fork === 'expect-spawn') {
-      // Cópia da chamada que criou o fork (vem do transcript do pai): não conta como atividade,
-      // ferramenta, uso de tokens nem disparo de subagente do próprio fork.
-      const spawn = Array.isArray(m.content)
-        ? (m.content as Array<Record<string, unknown>>).find((b) => b?.type === 'tool_use' && (b.name === 'Agent' || b.name === 'Task'))
+    const message = j.message as Record<string, unknown> | undefined;
+    if (!message || typeof message !== 'object') return;
+    const state = this.state;
+    if (state.fork === 'expect-spawn') {
+      // Copy of the call that created the fork (comes from the parent's transcript): it counts neither as activity,
+      // tool, token usage nor subagent spawn of the fork itself.
+      const spawn = Array.isArray(message.content)
+        ? (message.content as Array<Record<string, unknown>>).find(
+            (block) => block?.type === 'tool_use' && (block.name === 'Agent' || block.name === 'Task'),
+          )
         : undefined;
       const id = spawn ? str(spawn.id) : undefined;
       if (id) {
-        s.fork = 'expect-result';
-        s.inheritedSpawn = id;
+        state.fork = 'expect-result';
+        state.inheritedSpawn = id;
         return;
       }
-      s.fork = undefined;
+      state.fork = undefined;
     }
-    const model = str(m.model);
-    if (model && model !== '<synthetic>' && model !== s.model) {
-      s.model = model;
+    const model = str(message.model);
+    if (model && model !== '<synthetic>' && model !== state.model) {
+      state.model = model;
       this.changed();
     }
-    const msgId = str(m.id) ?? str(j.requestId) ?? str(j.uuid) ?? `x${++s.seq}`;
-    this.usage(msgId, m.usage);
-    s.lastStopReason = typeof m.stop_reason === 'string' ? m.stop_reason : null;
-    s.ended = m.stop_reason === 'end_turn' && s.pendingTools.size === 0;
+    const msgId = str(message.id) ?? str(j.requestId) ?? str(j.uuid) ?? `x${++state.seq}`;
+    this.usage(msgId, message.usage);
+    state.lastStopReason = typeof message.stop_reason === 'string' ? message.stop_reason : null;
+    state.ended = message.stop_reason === 'end_turn' && state.pendingTools.size === 0;
 
-    const blocks = Array.isArray(m.content) ? (m.content as Array<Record<string, unknown>>) : [];
-    blocks.forEach((b, i) => {
-      if (!b || typeof b !== 'object') return;
+    const blocks = Array.isArray(message.content) ? (message.content as Array<Record<string, unknown>>) : [];
+    blocks.forEach((block, i) => {
+      if (!block || typeof block !== 'object') return;
       const suffix = `:${i}`;
-      if (b.type === 'thinking' || b.type === 'redacted_thinking') {
-        // Um único "Pensando…" por mensagem.
-        const cur = s.current;
-        if (cur?.kind === 'think' && (cur.msgId === msgId || this.at - cur.at < 30_000)) return;
+      if (block.type === 'thinking' || block.type === 'redacted_thinking') {
+        // A single "Thinking…" per message.
+        const cur = state.current;
+        if (cur?.kind === 'think' && (cur.msgId === msgId || this.lineTime - cur.at < 30_000)) return;
         this.push(SPECIAL.think(), { suffix, msgId });
-      } else if (b.type === 'text') {
-        const text = str(b.text);
+      } else if (block.type === 'text') {
+        const text = str(block.text);
         if (text) this.push(SPECIAL.respond(text), { suffix, msgId });
-      } else if (b.type === 'tool_use') {
-        this.toolUse(b, suffix, msgId);
+      } else if (block.type === 'tool_use') {
+        this.toolUse(block, suffix, msgId);
       }
     });
   }
 
-  private toolUse(b: Record<string, unknown>, suffix: string, msgId: string): void {
-    const s = this.s;
-    const name = str(b.name) ?? 'ferramenta';
-    const id = str(b.id) ?? `${msgId}${suffix}`;
-    const input = (b.input && typeof b.input === 'object' ? b.input : {}) as Record<string, unknown>;
-    s.stats.toolCalls++;
-    s.ended = false;
-    remember(s.toolNames, id, name);
-    remember(s.pendingTools, id, name, 128);
+  private toolUse(block: Record<string, unknown>, suffix: string, msgId: string): void {
+    const state = this.state;
+    const name = str(block.name) ?? 'ferramenta';
+    const id = str(block.id) ?? `${msgId}${suffix}`;
+    const input = (block.input && typeof block.input === 'object' ? block.input : {}) as Record<string, unknown>;
+    state.stats.toolCalls++;
+    state.ended = false;
+    remember(state.toolNames, id, name);
+    remember(state.pendingTools, id, name, 128);
     this.changed();
     this.push(describeTool(name, input), { suffix, tool: name, toolUseId: id, msgId });
-    const gh = githubCallOf(name, input);
-    if (gh) remember(s.github, id, gh, 64);
+    const githubCall = githubCallOf(name, input);
+    if (githubCall) remember(state.github, id, githubCall, 64);
 
     switch (name) {
       case 'Agent':
       case 'Task':
       case 'Workflow': {
-        if (name !== 'Workflow') s.stats.subagents++;
-        const spawn: SpawnInfo = { toolUseId: id, tool: name, background: truthy(input.run_in_background), at: this.at };
+        if (name !== 'Workflow') state.stats.subagents++;
+        const spawn: SpawnInfo = { toolUseId: id, tool: name, background: truthy(input.run_in_background), at: this.lineTime };
         const description = str(input.description);
         const subagentType = str(input.subagent_type);
         const agentName = str(input.name);
@@ -563,7 +623,7 @@ class LineParser {
         break;
       }
       case 'SendMessage':
-        if (approvesShutdown(input.message)) s.shutdown = true;
+        if (approvesShutdown(input.message)) state.shutdown = true;
         break;
       case 'TodoWrite':
         this.taskOp({ op: 'replace', tasks: todosToTasks(input.todos) });
@@ -572,15 +632,15 @@ class LineParser {
         this.planUpdate(input);
         break;
       case APP_WRAP_UP_TOOL: {
-        // A caixa de fim de turno do app: guarda a pergunta (com os botões) para responder pelo escritório.
-        const reply = wrapUpReply(id, input, this.at);
-        if (reply || this.s.reply) {
-          if (reply) this.s.reply = reply;
-          else delete this.s.reply;
+        // The app's end-of-turn box: stores the question (with the buttons) to answer through the office.
+        const reply = wrapUpReply(id, input, this.lineTime);
+        if (reply || this.state.reply) {
+          if (reply) this.state.reply = reply;
+          else delete this.state.reply;
           this.changed();
         }
-        // O app fecha a lista de tarefas junto com esta caixa (por isso o agente não manda um update_plan no fim):
-        // o passo em andamento terminou com o turno. Com `blocked` ele parou para esperar você, e o passo continua.
+        // The app closes the task list together with this box (so the agent does not send an update_plan at the end):
+        // the step in progress ended with the turn. With `blocked` it stopped to wait for you, and the step continues.
         if (input.blocked !== true) this.taskOp({ op: 'finish' });
         break;
       }
@@ -588,29 +648,36 @@ class LineParser {
         const title = str(input.subject) ?? str(input.description);
         if (!title) break;
         const tid = `pending:${id}`;
-        remember(s.pendingTaskCreates, id, tid, 64);
-        const af = str(input.activeForm);
-        this.taskOp(af ? { op: 'create', id: tid, title: maskedCut(title, 120), activeForm: maskedCut(af, 120) } : { op: 'create', id: tid, title: maskedCut(title, 120) });
+        remember(state.pendingTaskCreates, id, tid, 64);
+        const activeForm = str(input.activeForm);
+        this.taskOp(
+          activeForm
+            ? { op: 'create', id: tid, title: maskedCut(title, 120), activeForm: maskedCut(activeForm, 120) }
+            : { op: 'create', id: tid, title: maskedCut(title, 120) },
+        );
         break;
       }
       case 'TaskUpdate': {
         const tid = str(input.taskId) ?? (typeof input.taskId === 'number' ? String(input.taskId) : undefined);
         if (!tid) break;
-        const status = typeof input.status === 'string' && (TASK_STATUSES.has(input.status) || input.status === 'deleted') ? (input.status as TaskStatus | 'deleted') : undefined;
-        const op: TaskOp = { op: 'update', id: tid };
-        if (status) op.status = status;
+        const status =
+          typeof input.status === 'string' && (TASK_STATUSES.has(input.status) || input.status === 'deleted')
+            ? (input.status as TaskStatus | 'deleted')
+            : undefined;
+        const operation: TaskOp = { op: 'update', id: tid };
+        if (status) operation.status = status;
         const title = str(input.subject);
-        if (title) op.title = maskedCut(title, 120);
-        const af = str(input.activeForm);
-        if (af) op.activeForm = maskedCut(af, 120);
-        this.taskOp(op);
+        if (title) operation.title = maskedCut(title, 120);
+        const activeForm = str(input.activeForm);
+        if (activeForm) operation.activeForm = maskedCut(activeForm, 120);
+        this.taskOp(operation);
         break;
       }
       case 'TaskStop':
       case 'KillShell':
       case 'KillBash': {
         const tid = str(input.task_id) ?? str(input.taskId) ?? str(input.shell_id) ?? str(input.bash_id) ?? str(input.id);
-        if (tid) remember(s.stopRequests, id, tid, 64);
+        if (tid) remember(state.stopRequests, id, tid, 64);
         break;
       }
       case 'Bash':
@@ -621,10 +688,11 @@ class LineParser {
           label: job.label,
           background: name === 'Monitor' || truthy(input.run_in_background),
           kind: job.kind,
-          at: this.at,
+          at: this.lineTime,
         };
         if (job.command) shell.command = job.command;
-        if (name === 'Monitor' && typeof input.timeout_ms === 'number' && Number.isFinite(input.timeout_ms)) shell.timeoutMs = input.timeout_ms;
+        if (name === 'Monitor' && typeof input.timeout_ms === 'number' && Number.isFinite(input.timeout_ms))
+          shell.timeoutMs = input.timeout_ms;
         this.out.signals.push({ type: 'shellStart', shell });
         break;
       }
@@ -636,34 +704,34 @@ class LineParser {
   private user(): void {
     const j = this.j;
     if (j.isMeta === true) return;
-    const m = j.message as Record<string, unknown> | undefined;
-    const content = m?.content;
+    const message = j.message as Record<string, unknown> | undefined;
+    const content = message?.content;
     if (typeof content === 'string') return this.userText(content);
     if (!Array.isArray(content)) return;
     const texts: string[] = [];
     const results: Array<Record<string, unknown>> = [];
-    for (const b of content as Array<Record<string, unknown>>) {
-      if (!b || typeof b !== 'object') continue;
-      if (b.type === 'tool_result') results.push(b);
-      else if (b.type === 'text' && typeof b.text === 'string') texts.push(b.text);
+    for (const block of content as Array<Record<string, unknown>>) {
+      if (!block || typeof block !== 'object') continue;
+      if (block.type === 'tool_result') results.push(block);
+      else if (block.type === 'text' && typeof block.text === 'string') texts.push(block.text);
     }
-    if (this.s.fork === 'expect-result' && results.some((r) => str(r.tool_use_id) === this.s.inheritedSpawn)) {
-      // Resultado da chamada herdada ("Fork started…"): não é o fim de nada. A instrução do fork vem
-      // no texto, depois do bloco <fork-boilerplate>: é o "prompt" dele.
-      this.s.fork = undefined;
+    if (this.state.fork === 'expect-result' && results.some((result) => str(result.tool_use_id) === this.state.inheritedSpawn)) {
+      // Result of the inherited call ("Fork started…"): it is not the end of anything. The fork's instruction comes
+      // in the text, after the <fork-boilerplate> block: it is its "prompt".
+      this.state.fork = undefined;
       const directive = forkDirective(texts.join('\n'));
       if (directive) this.userText(directive);
       return;
     }
-    const interrupted = texts.some((t) => INTERRUPTED.test(t.trimStart()));
-    for (const r of results) this.toolResult(r, interrupted);
+    const interrupted = texts.some((text) => INTERRUPTED.test(text.trimStart()));
+    for (const result of results) this.toolResult(result, interrupted);
     if (interrupted) this.interrupted();
     else if (!results.length && texts.length) this.userText(texts.join('\n'));
   }
 
   private interrupted(): void {
-    this.s.ended = true;
-    this.s.pendingTools.clear();
+    this.state.ended = true;
+    this.state.pendingTools.clear();
     this.out.signals.push({ type: 'turnEnd' });
     this.push(SPECIAL.interrupted(), { suffix: ':int' });
   }
@@ -676,68 +744,70 @@ class LineParser {
     if (SYSTEM_TAG.test(text) || text.startsWith('Caveat:')) return;
     let prompt = text;
     if (/^<command-(name|message|args)>/.test(text)) {
-      const cmd = /<command-name>([\s\S]*?)<\/command-name>/.exec(text)?.[1]?.trim();
-      const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(text)?.[1]?.trim() ?? '';
+      const cmd = /<command-name>([\state\S]*?)<\/command-name>/.exec(text)?.[1]?.trim();
+      const args = /<command-args>([\state\S]*?)<\/command-args>/.exec(text)?.[1]?.trim() ?? '';
       if (!cmd || LOCAL_COMMANDS.has(cmd)) return;
       prompt = `${cmd} ${args}`.trim();
     }
-    this.s.ended = false;
-    // Prompt novo: a pergunta de fim de turno anterior já foi respondida (aqui ou no Claude Code).
-    if (this.s.reply) {
-      delete this.s.reply;
+    this.state.ended = false;
+    // New prompt: the previous end-of-turn question has already been answered (here or in Claude Code).
+    if (this.state.reply) {
+      delete this.state.reply;
       this.changed();
     }
-    this.meta('lastPrompt', truncate(maskSecrets(prompt.slice(0, 1_000)), 200));    this.push(describePrompt(prompt));
+    this.meta('lastPrompt', truncate(maskSecrets(prompt.slice(0, 1_000)), 200));
+    this.push(describePrompt(prompt));
   }
 
   private notification(text: string, withActivity: boolean): void {
-    const n = parseTaskNotification(text);
+    const parsed = parseTaskNotification(text);
     const sig: TranscriptSignal = { type: 'notification' };
-    if (n.toolUseId) sig.toolUseId = n.toolUseId;
-    if (n.taskId) sig.taskId = n.taskId;
-    if (n.status) sig.status = n.status;
-    if (n.summary) sig.summary = n.summary;
+    if (parsed.toolUseId) sig.toolUseId = parsed.toolUseId;
+    if (parsed.taskId) sig.taskId = parsed.taskId;
+    if (parsed.status) sig.status = parsed.status;
+    if (parsed.summary) sig.summary = parsed.summary;
     this.out.signals.push(sig);
-    if (withActivity) this.push(SPECIAL.backgroundResult(n.summary));
-    // CI lançado em segundo plano: o desfecho é o código de saída da notificação
-    const gh = n.toolUseId ? this.s.github.get(n.toolUseId) : undefined;
-    if (gh?.background && n.toolUseId) {
-      this.s.github.delete(n.toolUseId);
-      const event = detectGitHubNotification(gh, n.status, n.summary, this.s.gitBranch);
-      if (event) this.out.signals.push({ type: 'github', event, toolUseId: n.toolUseId });
+    if (withActivity) this.push(SPECIAL.backgroundResult(parsed.summary));
+    // CI launched in the background: the outcome is the notification's exit code
+    const githubCall = parsed.toolUseId ? this.state.github.get(parsed.toolUseId) : undefined;
+    if (githubCall?.background && parsed.toolUseId) {
+      this.state.github.delete(parsed.toolUseId);
+      const event = detectGitHubNotification(githubCall, parsed.status, parsed.summary, this.state.gitBranch);
+      if (event) this.out.signals.push({ type: 'github', event, toolUseId: parsed.toolUseId });
     }
   }
 
-  private toolResult(b: Record<string, unknown>, interrupted: boolean): void {
-    const s = this.s;
-    const id = str(b.tool_use_id);
+  private toolResult(block: Record<string, unknown>, interrupted: boolean): void {
+    const state = this.state;
+    const id = str(block.tool_use_id);
     if (!id) return;
-    const name = s.toolNames.get(id);
-    s.pendingTools.delete(id);
-    const isError = b.is_error === true;
+    const name = state.toolNames.get(id);
+    state.pendingTools.delete(id);
+    const isError = block.is_error === true;
     const tur = (this.j.toolUseResult && typeof this.j.toolUseResult === 'object' ? this.j.toolUseResult : {}) as Record<string, unknown>;
 
     if (isError && !interrupted) {
-      const content = textOf(b.content);
+      const content = textOf(block.content);
       if (REJECTED.test(content)) {
         this.push(SPECIAL.rejected(name), { suffix: `:r:${id}` });
       } else {
-        // Só vira a atividade atual se for o erro da ferramenta em andamento.
-        const current = !s.current || s.current.toolUseId === id;
+        // Only becomes the current activity if it is the error of the tool in progress.
+        const current = !state.current || state.current.toolUseId === id;
         this.push(SPECIAL.error(name, firstLine(content)), { suffix: `:e:${id}`, tool: name, current });
       }
     }
 
-    const isSpawn = name === 'Agent' || name === 'Task' || name === 'Workflow' || typeof tur.agentId === 'string' || typeof tur.runId === 'string';
+    const isSpawn =
+      name === 'Agent' || name === 'Task' || name === 'Workflow' || typeof tur.agentId === 'string' || typeof tur.runId === 'string';
     if (isSpawn) {
       const agentId = str(tur.agentId);
       const runId = str(tur.runId);
-      // Membro de equipe (`teammate_spawned`) vive além do turno: é lançamento, não término.
+      // Team member (`teammate_spawned`) lives beyond the turn: it is a launch, not a finish.
       if (tur.status === 'async_launched' || tur.status === 'teammate_spawned' || tur.isAsync === true) {
         const sig: TranscriptSignal = { type: 'launched', toolUseId: id };
         if (agentId) sig.agentId = agentId;
         if (runId) sig.runId = runId;
-        // Membro de equipe é parado pelo nome (TaskStop {task_id: "redator"}): o nome faz as vezes do id da tarefa.
+        // A team member is stopped by name (TaskStop {task_id: "redator"}): the name stands in for the task id.
         const taskId = str(tur.taskId) ?? (tur.status === 'teammate_spawned' ? str(tur.name) : undefined);
         if (taskId) sig.taskId = taskId;
         this.out.signals.push(sig);
@@ -749,39 +819,39 @@ class LineParser {
       }
     }
 
-    const provisional = s.pendingTaskCreates.get(id);
+    const provisional = state.pendingTaskCreates.get(id);
     if (provisional !== undefined) {
-      s.pendingTaskCreates.delete(id);
+      state.pendingTaskCreates.delete(id);
       const task = tur.task && typeof tur.task === 'object' ? (tur.task as Record<string, unknown>) : undefined;
       const rawId = task?.id ?? tur.taskId ?? tur.id;
       const real =
-        (typeof rawId === 'string' || typeof rawId === 'number' ? String(rawId) : undefined) ?? /#(\w+)/.exec(textOf(b.content))?.[1];
+        (typeof rawId === 'string' || typeof rawId === 'number' ? String(rawId) : undefined) ?? /#(\w+)/.exec(textOf(block.content))?.[1];
       if (real && real !== provisional) this.taskOp({ op: 'rename', from: provisional, to: real });
     }
 
-    const stopped = s.stopRequests.get(id);
+    const stopped = state.stopRequests.get(id);
     if (stopped !== undefined) {
-      s.stopRequests.delete(id);
-      // Membro de equipe também pode vir como teammate_id ("redator@session-x"): vale o nome (o que vem antes do "@").
+      state.stopRequests.delete(id);
+      // A team member may also come as teammate_id ("redator@session-x"): the name counts (what comes before the "@").
       const taskId = tur.task_type === 'in_process_teammate' ? stopped.replace(/@.*$/, '') : stopped;
       if (!isError) this.out.signals.push({ type: 'stopped', taskId });
     }
 
-    // Bash/Monitor: em segundo plano o resultado traz o id da tarefa; em primeiro plano, é o fim do comando.
-    const bgId = backgroundIdOf(tur, b.content, name);
+    // Bash/Monitor: in the background the result carries the task id; in the foreground, it is the end of the command.
+    const bgId = backgroundIdOf(tur, block.content, name);
     if (name === 'Bash' || name === 'Monitor' || (name === undefined && bgId)) {
       const sig: TranscriptSignal = { type: 'shellResult', toolUseId: id, error: isError };
       if (bgId && !isError) sig.taskId = bgId;
       this.out.signals.push(sig);
     }
 
-    // Eventos do GitHub: em segundo plano, o desfecho chega na notificação de término.
-    const gh = s.github.get(id);
-    if (gh) {
-      s.github.delete(id);
-      if (bgId && !isError) remember(s.github, id, { ...gh, background: true }, 64);
+    // GitHub events: in the background, the outcome arrives in the completion notification.
+    const githubCall = state.github.get(id);
+    if (githubCall) {
+      state.github.delete(id);
+      if (bgId && !isError) remember(state.github, id, { ...githubCall, background: true }, 64);
       else {
-        const event = detectGitHubResult(gh, { content: b.content, tur, isError, branch: s.gitBranch });
+        const event = detectGitHubResult(githubCall, { content: block.content, tur, isError, branch: state.gitBranch });
         if (event) this.out.signals.push({ type: 'github', event, toolUseId: id });
       }
     }
@@ -791,20 +861,20 @@ class LineParser {
     const j = this.j;
     switch (j.subtype) {
       case 'turn_duration': {
-        const ms = typeof j.durationMs === 'number' ? j.durationMs : undefined;
-        this.s.ended = true;
+        const millis = typeof j.durationMs === 'number' ? j.durationMs : undefined;
+        this.state.ended = true;
         this.out.signals.push({ type: 'turnEnd' });
-        this.push(SPECIAL.turnDone(ms), ms !== undefined ? { durationMs: ms } : {});
+        this.push(SPECIAL.turnDone(millis), millis !== undefined ? { durationMs: millis } : {});
         return;
       }
       case 'compact_boundary':
-        // Fora do push: ele sai cedo sem activities, e o prefixo dos subagentes também conta.
-        this.s.stats.compactions = (this.s.stats.compactions ?? 0) + 1;
+        // Outside push: it exits early without activities, and the subagents' prefix also counts.
+        this.state.stats.compactions = (this.state.stats.compactions ?? 0) + 1;
         this.changed();
         this.push(SPECIAL.compact());
         return;
       case 'api_error':
-        if (this.s.current?.kind === 'wait' && this.at - this.s.current.at < 60_000) return;
+        if (this.state.current?.kind === 'wait' && this.lineTime - this.state.current.at < 60_000) return;
         this.push(SPECIAL.apiRetry());
         return;
       default:
@@ -813,14 +883,17 @@ class LineParser {
   }
 }
 
-/** Instrução de um fork: o texto depois do bloco <fork-boilerplate>, sem o rótulo "Your directive:". */
+/** Instruction of a fork: the text after the <fork-boilerplate> block, without the "Your directive:" label. */
 export function forkDirective(text: string): string {
   const end = text.lastIndexOf('</fork-boilerplate>');
   const rest = end >= 0 ? text.slice(end + '</fork-boilerplate>'.length) : text;
-  return rest.trim().replace(/^your directive:\s*/i, '').trim();
+  return rest
+    .trim()
+    .replace(/^your directive:\s*/i, '')
+    .trim();
 }
 
-/** Interpreta uma linha JSONL. Linhas inválidas ou desconhecidas não geram nada. */
+/** Interprets a JSONL line. Invalid or unknown lines generate nothing. */
 export function parseLine(state: TranscriptState, raw: string, ctx: ParseContext): LineResult {
   let j: unknown;
   try {
@@ -830,25 +903,25 @@ export function parseLine(state: TranscriptState, raw: string, ctx: ParseContext
   }
   if (!j || typeof j !== 'object' || Array.isArray(j)) return { activities: [], signals: [], changed: false, at: ctx.now };
   const rec = j as Record<string, unknown>;
-  const at = toMs(rec.timestamp);
-  if (at !== undefined) {
-    if (state.firstAt === undefined || at < state.firstAt) state.firstAt = at;
-    if (state.lastAt === undefined || at > state.lastAt) state.lastAt = at;
+  const timestamp = toMs(rec.timestamp);
+  if (timestamp !== undefined) {
+    if (state.firstAt === undefined || timestamp < state.firstAt) state.firstAt = timestamp;
+    if (state.lastAt === undefined || timestamp > state.lastAt) state.lastAt = timestamp;
   }
-  const p = new LineParser(state, ctx, rec, at ?? ctx.now);
-  p.run();
-  return p.out;
+  const parser = new LineParser(state, ctx, rec, timestamp ?? ctx.now);
+  parser.run();
+  return parser.out;
 }
 
-/** Título exibido: custom-title > agent-name > ai-title > último prompt (truncado). */
+/** Displayed title: custom-title > agent-name > ai-title > last prompt (truncated). */
 export function titleOf(state: TranscriptState): string | undefined {
-  const t = state.customTitle ?? state.agentName ?? state.aiTitle ?? state.lastPrompt;
-  return t ? maskedCut(t, 90) : undefined;
+  const title = state.customTitle ?? state.agentName ?? state.aiTitle ?? state.lastPrompt;
+  return title ? maskedCut(title, 90) : undefined;
 }
 
-// ------------------------------------------------------------------ prefixo do arquivo
+// ------------------------------------------------------------------ file prefix
 
-// Linhas que importam para títulos/tarefas/estatísticas anteriores à janela lida no boot.
+// Lines that matter for titles/tasks/stats prior to the window read at boot.
 const PREFIX_MARKERS = [
   '"type":"assistant"',
   '"type":"custom-title"',
@@ -857,19 +930,19 @@ const PREFIX_MARKERS = [
   '"type":"last-prompt"',
   '"type":"cost-state"',
   '"type":"permission-mode"',
-  // Início de um fork: a cópia da chamada Agent do pai que vem logo depois não é dele.
+  // Start of a fork: the copy of the parent's Agent call right after it is not its own.
   '"type":"fork-context-ref"',
-  // Lançamentos em segundo plano (para casar a notificação de término com o subagente/workflow).
+  // Background launches (to match the completion notification with the subagent/workflow).
   '"async_launched"',
-  // Shells em segundo plano: lançamento e término (para saber quais ainda rodam).
+  // Background shells: launch and completion (to know which are still running).
   '"backgroundTaskId"',
   '<task-notification>',
-  // Fronteira de compactação: conta no número da gaveta, mesmo na leitura sem atividades.
+  // Compaction boundary: counts in the drawer number, even when reading without activities.
   '"subtype":"compact_boundary"',
 ];
 
 function prefixRelevant(state: TranscriptState, line: string): boolean {
-  if (PREFIX_MARKERS.some((m) => line.includes(m))) return true;
+  if (PREFIX_MARKERS.some((marker) => line.includes(marker))) return true;
   if ((state.pendingTaskCreates.size || state.stopRequests.size) && line.includes('"tool_result"')) {
     for (const id of state.pendingTaskCreates.keys()) if (line.includes(id)) return true;
     for (const id of state.stopRequests.keys()) if (line.includes(id)) return true;
@@ -877,19 +950,19 @@ function prefixRelevant(state: TranscriptState, line: string): boolean {
   return false;
 }
 
-/** Sinal de shell com o horário da linha que o gerou. */
+/** Shell signal with the timestamp of the line that generated it. */
 export interface ShellEvent {
   signal: TranscriptSignal;
   at: number;
 }
 
 /**
- * Lê em stream (sem bloquear o event loop) os bytes [0, end) de um transcript, só para
- * recuperar títulos, tarefas e estatísticas anteriores à janela lida no boot — e os
- * lançamentos em segundo plano ('launched'), que casam notificações futuras com subagentes,
- * e os sinais de shells (`shellEvents`), para achar shells em segundo plano ainda abertos.
- * Com `keepActivities`, também devolve as últimas N atividades desse trecho (ids com `idPrefix`),
- * para a linha do tempo longa não começar só no fim do arquivo.
+ * Streams (without blocking the event loop) bytes [0, end) of a transcript, only to
+ * recover titles, tasks and stats prior to the window read at boot — and the
+ * background launches ('launched'), which match future notifications with subagents,
+ * and shell signals (`shellEvents`), to find background shells still open.
+ * With `keepActivities`, it also returns the last N activities of that stretch (ids with `idPrefix`),
+ * so the long timeline does not start only at the end of the file.
  */
 export async function scanPrefix(
   path: string,
@@ -907,13 +980,13 @@ export async function scanPrefix(
   const ctx: ParseContext = { idPrefix: opts.idPrefix ?? '', now: Date.now(), activities: keep > 0 };
   const take = (line: string) => {
     if (!keep && !prefixRelevant(state, line)) return;
-    const r = parseLine(state, line, ctx);
-    for (const sig of r.signals) {
+    const parsed = parseLine(state, line, ctx);
+    for (const sig of parsed.signals) {
       if (sig.type === 'launched') signals.push(sig);
-      if (SHELL_SIGNALS.has(sig.type)) shellEvents.push({ signal: sig, at: r.at });
+      if (SHELL_SIGNALS.has(sig.type)) shellEvents.push({ signal: sig, at: parsed.at });
     }
-    if (keep && r.activities.length) {
-      for (const a of r.activities) activities.push(a.activity);
+    if (keep && parsed.activities.length) {
+      for (const entry of parsed.activities) activities.push(entry.activity);
       if (activities.length > keep * 2) activities = activities.slice(-keep);
     }
   };
@@ -938,7 +1011,7 @@ export async function scanPrefix(
   return { state, signals, activities: activities.slice(-keep), shellEvents };
 }
 
-/** Mescla o que veio do prefixo do arquivo no estado montado a partir da janela final. */
+/** Merges what came from the file prefix into the state built from the final window. */
 export function mergePrefix(state: TranscriptState, prefix: TranscriptState): void {
   state.customTitle ??= prefix.customTitle;
   state.agentName ??= prefix.agentName;

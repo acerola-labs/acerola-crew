@@ -1,38 +1,38 @@
-// Leitura incremental de arquivos append-only (JSONL): devolve só as linhas completas novas,
-// guarda a linha parcial para o próximo ciclo (até MAX_LINE_BYTES) e detecta truncamento/rotação.
+// Incremental reading of append-only files (JSONL): returns only the new complete lines, keeps the partial line for the
+// next cycle (up to MAX_LINE_BYTES) and detects truncation/rotation.
 import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
 import { log } from '../log.module';
 import { tr } from '../../shared/i18n.module';
 
+/** Result of one incremental read of a file. */
 export interface TailRead {
   lines: string[];
-  /** O arquivo foi truncado ou substituído: a leitura recomeçou do início. */
+  /** The file was truncated or replaced: the read started again from the beginning. */
   reset: boolean;
-  /** O arquivo não existe (ainda ou mais). */
+  /** The file does not exist (yet, or anymore). */
   missing: boolean;
-  /** Ainda há bytes não lidos (o limite por leitura foi atingido). */
+  /** There are still unread bytes (the per-read limit was reached). */
   more: boolean;
 }
 
-const NL = 0x0a;
-/** Quanto do começo do arquivo guardar para confirmar uma troca que só o birthtime aponta (ver `replaced`). */
+const NEWLINE = 0x0a;
+/** How much of the start of the file to keep to confirm a swap that only the birthtime points to (see `replaced`). */
 const HEAD_BYTES = 256;
 /**
- * Teto de uma linha JSONL. Em conversas reais do Claude Code e do Codex a maior linha ficou
- * em 5,8 MiB (tool_result grande, que precisa ser lido inteiro para virar atividade). 8 MiB
- * cobre isso com folga; acima, a linha é descartada até o `\n`.
+ * Ceiling of one JSONL line. In real Claude Code and Codex conversations the largest line was 5.8 MiB (a large tool_result,
+ * which must be read whole to become activity). 8 MiB covers that comfortably; above it, the line is discarded up to the `\n`.
  */
 export const MAX_LINE_BYTES = 8 * 1024 * 1024;
 
-/** Avisa uma vez por arquivo que uma linha passou do teto e foi ignorada. Sem o conteúdo da linha. */
+/** Warns once per file that a line went over the ceiling and was ignored. Without the line's content. */
 export function warnOversizedLine(path: string): void {
-  const mb = MAX_LINE_BYTES / (1024 * 1024);
-  log.warnOnce(`oversize-line:${path}`, tr('Linha com mais de {0} MiB em {1} foi ignorada até a próxima quebra.', [mb, path]));
+  const megabytes = MAX_LINE_BYTES / (1024 * 1024);
+  log.warnOnce(`oversize-line:${path}`, tr('Linha com mais de {0} MiB em {1} foi ignorada até a próxima quebra.', [megabytes, path]));
 }
 
 /**
- * Linha incompleta em pedaços: só junta quando acha `\n`. Cada leitura copia só o pedaço novo;
- * acima de `max`, solta o acumulado e descarta até a próxima quebra.
+ * Incomplete line in pieces: only joins when it finds `\n`. Each read copies only the new piece; above `max`, drops what
+ * accumulated and discards up to the next line break.
  */
 export class LineBuffer {
   private pieces: Buffer[] = [];
@@ -47,21 +47,21 @@ export class LineBuffer {
     this.skipping = false;
   }
 
-  /** Consome `chunk` e devolve as linhas fechadas, sem o `\n`. */
+  /** Consumes `chunk` and returns the closed lines, without the `\n`. */
   push(chunk: Buffer): { lines: Buffer[]; discarded: number } {
     const lines: Buffer[] = [];
     let discarded = 0;
     let i = 0;
     while (i < chunk.length) {
       if (this.skipping) {
-        const nl = chunk.indexOf(NL, i);
-        if (nl === -1) return { lines, discarded };
+        const skipNewline = chunk.indexOf(NEWLINE, i);
+        if (skipNewline === -1) return { lines, discarded };
         this.skipping = false;
-        i = nl + 1;
+        i = skipNewline + 1;
         continue;
       }
-      const nl = chunk.indexOf(NL, i);
-      if (nl === -1) {
+      const newline = chunk.indexOf(NEWLINE, i);
+      if (newline === -1) {
         const rest = chunk.length - i;
         if (rest > 0 && this.bytes + rest > this.max) {
           this.pieces = [];
@@ -74,17 +74,17 @@ export class LineBuffer {
         }
         return { lines, discarded };
       }
-      const total = this.bytes + (nl - i);
+      const total = this.bytes + (newline - i);
       if (total > this.max) discarded++;
-      else if (total > 0) lines.push(this.take(chunk.subarray(i, nl)));
+      else if (total > 0) lines.push(this.take(chunk.subarray(i, newline)));
       this.pieces = [];
       this.bytes = 0;
-      i = nl + 1;
+      i = newline + 1;
     }
     return { lines, discarded };
   }
 
-  /** Resto sem `\n` no fim do arquivo; null se estiver vazio ou se a linha estourou o teto. */
+  /** Rest without `\n` at the end of the file; null if it is empty or if the line overflowed the ceiling. */
   flush(): Buffer | null {
     if (this.skipping || this.bytes === 0) return null;
     const out = this.pieces.length === 1 ? this.pieces[0] : Buffer.concat(this.pieces);
@@ -100,23 +100,24 @@ export class LineBuffer {
   }
 }
 
-/** Os primeiros `max` bytes do arquivo, numa leitura posicional (não mexe no offset da leitura incremental). */
-function readHead(fd: number, max: number): Buffer {
+/** The first `max` bytes of the file, in a positional read (does not touch the incremental read's offset). */
+function readHead(descriptor: number, max: number): Buffer {
   const buf = Buffer.alloc(max);
-  return max > 0 ? buf.subarray(0, readSync(fd, buf, 0, max, 0)) : buf;
+  return max > 0 ? buf.subarray(0, readSync(descriptor, buf, 0, max, 0)) : buf;
 }
 
+/** Reads a file incrementally, returning only the complete lines appended since the last read. */
 export class FileTail {
-  /** Próximo byte a ler. */
+  /** Next byte to read. */
   offset = 0;
   size = 0;
   mtimeMs = 0;
-  /** Linha ainda sem `\n`. Acima de MAX_LINE_BYTES, o resto é descartado até a quebra. */
+  /** Line still without `\n`. Above MAX_LINE_BYTES, the rest is discarded up to the break. */
   private pending = new LineBuffer();
   private ino: number | undefined;
-  /** Momento de criação do arquivo (0 quando o sistema de arquivos não informa). */
+  /** Creation moment of the file (0 when the file system does not report it). */
   private birthtimeMs = 0;
-  /** Começo do arquivo (até HEAD_BYTES); null = ainda não lido. */
+  /** Start of the file (up to HEAD_BYTES); null = not read yet. */
   private head: Buffer | null = null;
   private readonly maxChunk: number;
 
@@ -132,123 +133,122 @@ export class FileTail {
   }
 
   /**
-   * O arquivo mudou de pasta (o Claude Code move o transcript quando a sessão entra numa worktree): continua do mesmo
-   * ponto no caminho novo. Se lá estiver outro arquivo (inode diferente), a próxima leitura avisa com `reset`.
+   * The file moved to another folder (Claude Code moves the transcript when the session enters a worktree): continues from the
+   * same point on the new path. If another file is there (different inode), the next read reports it with `reset`.
    */
   relocate(path: string): void {
     this._path = path;
   }
 
   /**
-   * Posiciona a leitura nos últimos `maxBytes` do arquivo, alinhada no início da linha seguinte
-   * (a linha cortada é descartada). Devolve o offset escolhido (0 = arquivo inteiro).
+   * Positions the read on the last `maxBytes` of the file, aligned at the start of the next line (the cut line is discarded).
+   * Returns the chosen offset (0 = whole file).
    */
   seekTail(maxBytes: number): number {
     this.pending.reset();
-    let fd: number;
+    let descriptor: number;
     try {
-      fd = openSync(this.path, 'r');
+      descriptor = openSync(this.path, 'r');
     } catch {
       this.offset = 0;
       return 0;
     }
     try {
-      const st = fstatSync(fd);
-      this.ino = st.ino;
-      this.birthtimeMs = st.birthtimeMs;
-      this.size = st.size;
-      this.mtimeMs = st.mtimeMs;
-      this.head = readHead(fd, Math.min(st.size, HEAD_BYTES));
-      if (st.size <= maxBytes) {
+      const stat = fstatSync(descriptor);
+      this.ino = stat.ino;
+      this.birthtimeMs = stat.birthtimeMs;
+      this.size = stat.size;
+      this.mtimeMs = stat.mtimeMs;
+      this.head = readHead(descriptor, Math.min(stat.size, HEAD_BYTES));
+      if (stat.size <= maxBytes) {
         this.offset = 0;
         return 0;
       }
-      // Procura a primeira quebra de linha a partir de (início da janela - 1).
-      let pos = st.size - maxBytes - 1;
+      // Looks for the first line break from (start of the window - 1).
+      let pos = stat.size - maxBytes - 1;
       const buf = Buffer.allocUnsafe(64 * 1024);
-      while (pos < st.size) {
-        const n = readSync(fd, buf, 0, buf.length, pos);
-        if (n <= 0) break;
-        const i = buf.subarray(0, n).indexOf(NL);
+      while (pos < stat.size) {
+        const bytesRead = readSync(descriptor, buf, 0, buf.length, pos);
+        if (bytesRead <= 0) break;
+        const i = buf.subarray(0, bytesRead).indexOf(NEWLINE);
         if (i !== -1) {
           this.offset = pos + i + 1;
           return this.offset;
         }
-        pos += n;
+        pos += bytesRead;
       }
-      this.offset = st.size;
+      this.offset = stat.size;
       return this.offset;
     } finally {
-      closeSync(fd);
+      closeSync(descriptor);
     }
   }
 
-  /** Posiciona no fim do arquivo (só o que for escrito daqui em diante será lido). */
+  /** Positions at the end of the file (only what is written from now on will be read). */
   seekEnd(): void {
     this.pending.reset();
     this.head = null;
     try {
-      const st = statSync(this.path);
-      this.ino = st.ino;
-      this.birthtimeMs = st.birthtimeMs;
-      this.size = st.size;
-      this.mtimeMs = st.mtimeMs;
-      this.offset = st.size;
+      const stat = statSync(this.path);
+      this.ino = stat.ino;
+      this.birthtimeMs = stat.birthtimeMs;
+      this.size = stat.size;
+      this.mtimeMs = stat.mtimeMs;
+      this.offset = stat.size;
     } catch {
       this.offset = 0;
     }
   }
 
   /**
-   * O arquivo foi trocado por outro? O inode diferente basta, mas o sistema de arquivos pode reaproveitar o
-   * número de um arquivo apagado (ext4): por isso, quando os dois lados informam o momento de criação, ele também
-   * conta. Só que no Linux sem statx (WSL1, seccomp antigo) o Node devolve o ctime no lugar dele, e o ctime muda a
-   * cada escrita: a mudança do birthtime só vale se o começo do arquivo também mudou. Um arquivo novo que comece com
-   * os mesmos bytes passa como o mesmo, como antes de o birthtime contar.
-   * O mesmo vale para o mtime: reescrever o arquivo no mesmo inode (`writeFileSync` sobre ele) não muda o inode nem o
-   * birthtime, e com o mesmo tamanho (ou maior) o `size < offset` também não pega. Acrescentar linhas muda o mtime
-   * sem mexer no começo, então só uma mudança no começo conta como troca.
+   * Was the file swapped for another? A different inode is enough, but the file system may reuse the number of a deleted file
+   * (ext4): so, when both sides report the creation moment, it also counts. But on Linux without statx (WSL1, old seccomp) Node
+   * returns the ctime in its place, and the ctime changes on every write: the birthtime change only counts if the start of the
+   * file also changed. A new file that starts with the same bytes passes as the same, as before the birthtime counted.
+   * The same goes for the mtime: rewriting the file in the same inode (`writeFileSync` over it) does not change the inode or the
+   * birthtime, and with the same (or larger) size the `size < offset` does not catch it either. Appending lines changes the
+   * mtime without touching the start, so only a change at the start counts as a swap.
    */
-  private replaced(fd: number, st: { ino: number; birthtimeMs: number; mtimeMs: number }): boolean {
+  private replaced(descriptor: number, stat: { ino: number; birthtimeMs: number; mtimeMs: number }): boolean {
     if (this.ino === undefined) return false;
-    if (st.ino !== this.ino) return true;
-    const born = this.birthtimeMs > 0 && st.birthtimeMs > 0 && st.birthtimeMs !== this.birthtimeMs;
-    const written = st.mtimeMs !== this.mtimeMs;
+    if (stat.ino !== this.ino) return true;
+    const born = this.birthtimeMs > 0 && stat.birthtimeMs > 0 && stat.birthtimeMs !== this.birthtimeMs;
+    const written = stat.mtimeMs !== this.mtimeMs;
     if (!born && !written) return false;
-    return !!this.head && !readHead(fd, this.head.length).equals(this.head);
+    return !!this.head && !readHead(descriptor, this.head.length).equals(this.head);
   }
 
   read(): TailRead {
-    let fd: number;
+    let descriptor: number;
     try {
-      fd = openSync(this.path, 'r');
+      descriptor = openSync(this.path, 'r');
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { lines: [], reset: false, missing: true, more: false };
       throw err;
     }
     try {
-      const st = fstatSync(fd);
+      const stat = fstatSync(descriptor);
       let reset = false;
-      if (this.replaced(fd, st) || st.size < this.offset) {
+      if (this.replaced(descriptor, stat) || stat.size < this.offset) {
         this.offset = 0;
         this.pending.reset();
         this.head = null;
         reset = true;
       }
-      this.ino = st.ino;
-      this.birthtimeMs = st.birthtimeMs;
-      this.size = st.size;
-      this.mtimeMs = st.mtimeMs;
-      // O começo só é relido enquanto o arquivo ainda não chegou a HEAD_BYTES.
-      const headLen = Math.min(st.size, HEAD_BYTES);
-      if (!this.head || this.head.length < headLen) this.head = readHead(fd, headLen);
-      const avail = st.size - this.offset;
+      this.ino = stat.ino;
+      this.birthtimeMs = stat.birthtimeMs;
+      this.size = stat.size;
+      this.mtimeMs = stat.mtimeMs;
+      // The start is only reread while the file has not yet reached HEAD_BYTES.
+      const headLen = Math.min(stat.size, HEAD_BYTES);
+      if (!this.head || this.head.length < headLen) this.head = readHead(descriptor, headLen);
+      const avail = stat.size - this.offset;
       if (avail <= 0) return { lines: [], reset, missing: false, more: false };
       const len = Math.min(avail, this.maxChunk);
       const chunk = Buffer.allocUnsafe(len);
-      const n = readSync(fd, chunk, 0, len, this.offset);
-      this.offset += n;
-      const fed = this.pending.push(chunk.subarray(0, n));
+      const bytesRead = readSync(descriptor, chunk, 0, len, this.offset);
+      this.offset += bytesRead;
+      const fed = this.pending.push(chunk.subarray(0, bytesRead));
       if (fed.discarded) warnOversizedLine(this.path);
       const lines: string[] = [];
       for (const buf of fed.lines) {
@@ -257,7 +257,7 @@ export class FileTail {
       }
       return { lines, reset, missing: false, more: avail > len };
     } finally {
-      closeSync(fd);
+      closeSync(descriptor);
     }
   }
 }

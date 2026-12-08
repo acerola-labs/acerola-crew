@@ -13,6 +13,7 @@ import { tempDir } from './fixtures.module';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
+/** Options of startApi: the handler dependencies and the office and account settings. */
 export interface ApiOptions {
   /** Handler dependencies; a function gets the office and the accounts the harness built (routes that act on them). */
   api?: Partial<ApiDeps> | ((built: { office: Office; accounts: AccountsService }) => Partial<ApiDeps>);
@@ -20,15 +21,22 @@ export interface ApiOptions {
   accounts?: Partial<AccountsServiceOptions>;
 }
 
+/** Starts the API on a real loopback server, with the office and accounts built by the harness; returns the address and helpers. */
 export async function startApi(opts: ApiOptions = {}) {
   const tmp = tempDir();
   const late: { office?: Office } = {};
-  const accounts = new AccountsService({ dirs: [`${tmp.dir}/.claude-conta`], home: tmp.dir, env: {}, onChange: () => late.office?.markDirty(), ...opts.accounts });
+  const accounts = new AccountsService({
+    dirs: [`${tmp.dir}/.claude-conta`],
+    home: tmp.dir,
+    env: {},
+    onChange: () => late.office?.markDirty(),
+    ...opts.accounts,
+  });
   const office = new Office({
     names: new NameStore(null),
     version: 't',
     startedAt: Date.now(),
-    accounts: (s) => accounts.list(s),
+    accounts: (scope) => accounts.list(scope),
     sources: () => [],
     accountName: (id) => accounts.displayName(id),
     ...opts.office,
@@ -36,18 +44,27 @@ export async function startApi(opts: ApiOptions = {}) {
   late.office = office;
   const hub = new Hub(office, { throttleMs: 10 });
   hub.start();
-  const api = createApiHandler({ office, hub, accounts, sources: () => [], version: 't', inDocker: false, terminal: true, ...(typeof opts.api === 'function' ? opts.api({ office, accounts }) : opts.api) });
+  const api = createApiHandler({
+    office,
+    hub,
+    accounts,
+    sources: () => [],
+    version: 't',
+    inDocker: false,
+    terminal: true,
+    ...(typeof opts.api === 'function' ? opts.api({ office, accounts }) : opts.api),
+  });
   const server = http.createServer((req, res) => {
     if (!api(req, res, new URL(req.url ?? '/', 'http://x'))) res.writeHead(404).end();
   });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   cleanups.push(
     () =>
-      new Promise<void>((ok) => {
+      new Promise<void>((resolve) => {
         hub.stop();
         server.closeAllConnections();
-        server.close(() => ok());
+        server.close(() => resolve());
       }),
     tmp.cleanup,
   );
@@ -56,7 +73,12 @@ export async function startApi(opts: ApiOptions = {}) {
     office,
     accounts,
     /** A JSON request; the Content-Type is always sent, as the real page does (the server guard needs it for writes). */
-    send: (method: string, path: string, body?: unknown) => fetch(base + path, { method, headers: { 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }),
+    send: (method: string, path: string, body?: unknown) =>
+      fetch(base + path, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
     snapshot: async () => (await (await fetch(`${base}/api/snapshot`)).json()) as OfficeSnapshot,
     accountId: '.claude-conta',
   };
@@ -64,5 +86,5 @@ export async function startApi(opts: ApiOptions = {}) {
 
 /** Stops every server the test started and deletes its temp folders. */
 export async function closeAll(): Promise<void> {
-  for (const c of cleanups.splice(0).reverse()) await c();
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 }

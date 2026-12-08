@@ -1,10 +1,10 @@
-// Servidor de teste para "responder pelo escritório": Office + Hub + rotas de verdade (guard, app e
-// /api/permissions) numa porta livre do 127.0.0.1, com um agente principal na sessão "sess-1".
-// Usado pelos testes das rotas e do hook (mod/crew-permissoes/hooks/permission-hook.mjs rodado como processo).
-// Com `codex`, também um agente principal do Codex (conta ".codex", thread CODEX_THREAD) e a fonte do Codex ao vivo
-// (`codexLive`, um falso) para o hook do Codex (mod/crew-codex/hook.mjs); `codexHookKey` é a chave local do hook
-// (server/codex/key.ts) e `inDocker` liga a regra do container. O cabeçalho `x-test-remote` troca o endereço de quem
-// conecta (o servidor escuta no 127.0.0.1), para simular o gateway do Docker.
+// Test server for "answer through the office": Office + Hub + the real routes (guard, app and
+// /api/permissions) on a free port of 127.0.0.1, with a main agent in session "sess-1".
+// Used by the route and hook tests (mod/crew-permissoes/hooks/permission-hook.mjs run as a process).
+// With `codex`, also a main Codex agent (account ".codex", thread CODEX_THREAD) and the Codex live source
+// (`codexLive`, a fake) for the Codex hook (mod/crew-codex/hook.mjs); `codexHookKey` is the hook's local key
+// (server/codex/key.ts) and `inDocker` turns on the container rule. The `x-test-remote` header replaces the address of
+// whoever connects (the server listens on 127.0.0.1), to simulate the Docker gateway.
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { AccountsService } from '../accounts/service.module';
@@ -18,22 +18,27 @@ import { PermissionRegistry, type RegistryOptions } from '../permissions/registr
 import type { CodexLive } from '../sources/codex/live.type';
 import { tempDir } from './fixtures.module';
 
+/** Id of the main Claude Code agent of the test server. */
 export const MAIN = 'acc:1';
+/** Session id of the main Claude Code agent of the test server. */
 export const SESSION = 'sess-1';
-/** Thread (sintético) do agente do Codex do servidor de teste. */
+/** Thread (synthetic) of the Codex agent of the test server. */
 export const CODEX_THREAD = '0199b0c0-1234-7abc-8def-0123456789ab';
+/** Id of the main Codex agent of the test server (account ".codex", thread CODEX_THREAD). */
 export const CODEX_MAIN = `.codex:${CODEX_THREAD}`;
 
+/** A running test server: its address, the office, the registry and the controls the tests use. */
 export interface PermissionServer {
   base: string;
   port: number;
   office: Office;
   registry?: PermissionRegistry;
-  /** Páginas locais "abertas" (o que Hub.localSize diria). */
+  /** Local pages "open" (what Hub.localSize would report). */
   setViewers(n: number): void;
   close(): Promise<void>;
 }
 
+/** Starts the test server with the given options and returns its address, its parts and a close function. */
 export async function servePermissions(
   opts: {
     enabled?: boolean;
@@ -65,7 +70,7 @@ export async function servePermissions(
     ? new PermissionRegistry({
         office,
         viewers: () => viewers,
-        demoDecide: (id, d) => office.decideDemoPermission(id, d),
+        demoDecide: (id, decision) => office.decideDemoPermission(id, decision),
         demoDetail: (id) => office.demoPermission(id),
         tickMs: 50,
         ...opts.registry,
@@ -88,17 +93,34 @@ export async function servePermissions(
   });
   const guard = createRequestGuard({ allowedHosts: new Set(['crew.lan']) });
   const server = http.createServer((req, res) => {
-    // A cada requisição (o keep-alive reaproveita o socket): o endereço do cabeçalho de teste, senão o loopback.
+    // On every request (keep-alive reuses the socket): the address from the test header, otherwise the loopback.
     const remote = req.headers['x-test-remote'];
     Object.defineProperty(req.socket, 'remoteAddress', { value: typeof remote === 'string' ? remote : '127.0.0.1', configurable: true });
     if (guard(req, res)) return;
     if (!api(req, res, new URL(req.url ?? '/', 'http://x'))) res.writeHead(404).end();
   });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
-  office.addMain({ id: MAIN, account: 'acc', sessionId: SESSION, cwd: '/p/loja', role: 'Agente principal', startedAt: Date.now(), status: 'working' });
+  office.addMain({
+    id: MAIN,
+    account: 'acc',
+    sessionId: SESSION,
+    cwd: '/p/loja',
+    role: 'Agente principal',
+    startedAt: Date.now(),
+    status: 'working',
+  });
   if (opts.codex) {
-    office.addMain({ id: CODEX_MAIN, provider: 'codex', account: '.codex', sessionId: CODEX_THREAD, cwd: '/p/loja', role: 'Agente principal', startedAt: Date.now(), status: 'working' });
+    office.addMain({
+      id: CODEX_MAIN,
+      provider: 'codex',
+      account: '.codex',
+      sessionId: CODEX_THREAD,
+      cwd: '/p/loja',
+      role: 'Agente principal',
+      startedAt: Date.now(),
+      status: 'working',
+    });
   }
   if (opts.demo) office.setDemo(true);
   return {
@@ -106,34 +128,34 @@ export async function servePermissions(
     port,
     office,
     registry,
-    setViewers: (n) => (viewers = n),
+    setViewers: (count) => (viewers = count),
     close: () =>
-      new Promise((ok) => {
+      new Promise((resolve) => {
         registry?.stop();
         hub.stop();
         server.closeAllConnections();
         server.close(() => {
           tmp.cleanup();
-          ok();
+          resolve();
         });
       }),
   };
 }
 
-/** Requisição crua (dá para trocar Host, Origin e Content-Type). */
+/** Raw request (lets you change Host, Origin and Content-Type). */
 export function request(
   base: string,
   path: string,
   opts: { method?: string; headers?: Record<string, string>; body?: unknown } = {},
 ): Promise<{ status: number; json: unknown; text: string }> {
-  const u = new URL(base);
+  const url = new URL(base);
   const data = opts.body === undefined ? undefined : typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
   const headers: Record<string, string> = { ...(data !== undefined ? { 'Content-Type': 'application/json' } : {}), ...opts.headers };
-  return new Promise((ok, fail) => {
-    const req = http.request({ host: u.hostname, port: u.port, path, method: opts.method ?? 'GET', headers }, (res) => {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: url.hostname, port: url.port, path, method: opts.method ?? 'GET', headers }, (res) => {
       let text = '';
       res.setEncoding('utf8');
-      res.on('data', (c: string) => (text += c));
+      res.on('data', (chunk: string) => (text += chunk));
       res.on('end', () => {
         let json: unknown;
         try {
@@ -141,16 +163,16 @@ export function request(
         } catch {
           json = undefined;
         }
-        ok({ status: res.statusCode ?? 0, json, text });
+        resolve({ status: res.statusCode ?? 0, json, text });
       });
     });
-    req.on('error', fail);
+    req.on('error', reject);
     if (data !== undefined) req.write(data);
     req.end();
   });
 }
 
-/** JSON do hook PermissionRequest (sintético) para a sessão de teste. */
+/** JSON of the PermissionRequest hook (synthetic) for the test session. */
 export function hookJson(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     session_id: SESSION,
@@ -160,7 +182,9 @@ export function hookJson(over: Record<string, unknown> = {}): Record<string, unk
     hook_event_name: 'PermissionRequest',
     tool_name: 'Bash',
     tool_input: { command: 'npm test', description: 'Rodar os testes' },
-    permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'npm test:*' }], behavior: 'allow', destination: 'localSettings' }],
+    permission_suggestions: [
+      { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'npm test:*' }], behavior: 'allow', destination: 'localSettings' },
+    ],
     ...over,
   };
 }

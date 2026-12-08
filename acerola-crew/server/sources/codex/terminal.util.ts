@@ -1,17 +1,30 @@
-// Terminal do Codex: converte as linhas do rollout em TerminalEntry (prompts, respostas, raciocínio resumido,
-// comandos com a saída, mudanças de arquivo, chamadas MCP), com segredos mascarados e textos truncados pelas mesmas
-// regras do terminal do Claude Code (sources/terminal.ts).
+// Codex terminal: converts the rollout lines into TerminalEntry (prompts, replies, the raw reasoning summary, commands with
+// their output, file changes, MCP calls), with secrets masked and texts truncated by the same rules as the Claude Code
+// terminal (sources/terminal.ts).
 //
-// No formato paginated a conversa sai dos `item_completed`; dos `response_item` só entram as chamadas de ferramenta e
-// as saídas (as mensagens e o raciocínio são o contexto mandado ao modelo, com mensagens injetadas, e têm gêmeo em
-// item_completed). A chamada vira a entrada na hora (comando em andamento; shell_command de rollouts migrados, que não
-// têm CommandExecution); a saída e o item_completed de mesmo id (call_id) completam a MESMA entrada: a ferramenta tem
-// o id da chamada, o resultado `<id>:r`, e o primeiro que chega vence (o resto cai no `seen`). No legacy (threads
-// antigos), o básico: user_message, agent_message, agent_reasoning e os pares function_call/function_call_output.
-// Só o 1º session_meta vale, e a história herdada por um subagente com fork (ordinal < historyStart) fica de fora.
+// In the paginated format the conversation comes out of the `item_completed` lines; of the `response_item` lines only the
+// tool calls and their outputs come in (the messages and the reasoning are the context sent to the model, with injected
+// messages, and have a twin in item_completed). The call becomes the entry right away (command in progress; shell_command of
+// migrated rollouts, which have no CommandExecution); the output and the item_completed with the same id (call_id) complete
+// the SAME entry: the tool has the call's id, the result is `<id>:r`, and the first one to arrive wins (the rest falls into
+// `seen`). In legacy (old threads), only the basics: user_message, agent_message, agent_reasoning and the function_call /
+// function_call_output pairs. Only the 1st session_meta counts, and the inherited history of a subagent with fork
+// (ordinal < historyStart) is left out.
 import type { TerminalEntry, TerminalInputKind } from '../../../shared/types.type';
 import { formatDuration, maskSecrets } from '../../../shared/activity.module';
-import { marked, oneLine, prepare, RESULT_MAX, RESULT_MAX_LINES, TEXT_MAX, THINKING_MAX, TITLE_ARG_MAX, toolView, INPUT_MAX, type TerminalParser } from '../terminal.module';
+import {
+  marked,
+  oneLine,
+  prepare,
+  RESULT_MAX,
+  RESULT_MAX_LINES,
+  TEXT_MAX,
+  THINKING_MAX,
+  TITLE_ARG_MAX,
+  toolView,
+  INPUT_MAX,
+  type TerminalParser,
+} from '../terminal.module';
 import { unwrapCommand } from './command.util';
 import {
   contentText,
@@ -38,129 +51,135 @@ type View = ReturnType<typeof toolView>;
 
 const SEEN_MAX = 20_000;
 const SHELL_TOOLS = /^(shell|shell_command|local_shell|exec_command|container\.exec)$/;
-/** Saída do exec_command que ainda não acabou: o resultado de verdade vem no CommandExecution de mesmo id. */
+/** Output of an exec_command that has not finished yet: the real result comes in the CommandExecution with the same id. */
 const RUNNING = /^Process running with session ID\b/m;
-/** Código de saída no texto da saída (shell_command: "Exit code: N"; exec_command: "Process exited with code N"). */
+/** Exit code in the output text (shell_command: "Exit code: N"; exec_command: "Process exited with code N"). */
 const EXIT_CODE = /^(?:Exit code:|Process exited with code)\s*(-?\d+)/m;
-/** Falha sem código de saída: o comando nem começou ou o patch não confere. */
+/** Failure without an exit code: the command never started, or the patch does not match. */
 const FAILED = /^(?:exec_command failed|apply_patch verification failed)/;
 const PLAN_MARK: Record<string, string> = { completed: '☒', in_progress: '◐', pending: '☐' };
 
-function rec(v: unknown): Rec | undefined {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : undefined;
+function rec(value: unknown): Rec | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : undefined;
 }
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v.trim() ? v : undefined;
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
-function num(v: unknown): number | undefined {
-  return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+function num(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
-function toMs(v: unknown): number | undefined {
-  if (typeof v !== 'string') return undefined;
-  const t = Date.parse(v);
-  return Number.isNaN(t) ? undefined : t;
+function toMs(value: unknown): number | undefined {
+  if (typeof value !== 'string') return undefined;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? undefined : time;
 }
 
-/** Texto de um resultado MCP ({content: [{type: 'text', text}...]}) ou de uma saída de função. */
+/** Text of an MCP result ({content: [{type: 'text', text}...]}) or of a function output. */
 function resultText(raw: unknown): string {
   if (typeof raw === 'string') {
     try {
       const j = rec(JSON.parse(raw));
       if (j && typeof j.output === 'string') return j.output;
     } catch {
-      // texto puro
+      // plain text
     }
     return raw;
   }
-  const o = rec(raw);
-  if (o) {
-    if (Array.isArray(o.content)) return contentText(o.content).text || (o.structuredContent ? JSON.stringify(o.structuredContent) : '');
-    if (typeof o.output === 'string') return o.output;
-    if (typeof o.Ok === 'object' || typeof o.Err === 'string') return resultText(o.Ok ?? o.Err);
+  const obj = rec(raw);
+  if (obj) {
+    if (Array.isArray(obj.content))
+      return contentText(obj.content).text || (obj.structuredContent ? JSON.stringify(obj.structuredContent) : '');
+    if (typeof obj.output === 'string') return obj.output;
+    if (typeof obj.Ok === 'object' || typeof obj.Err === 'string') return resultText(obj.Ok ?? obj.Err);
   }
   if (Array.isArray(raw)) return contentText(raw).text;
   return '';
 }
 
-/** "Nome(argumento)" com o argumento numa linha, mascarado e cortado (como o do terminal do Claude, que não o exporta). */
+/** "Name(argument)" with the argument on one line, masked and cut (like the Claude terminal's, which does not export it). */
 function titled(label: string, arg: string | undefined): string {
   const shown = arg ? oneLine(arg, TITLE_ARG_MAX, false) : '';
   return shown ? `${label}(${shown})` : label;
 }
 
-/** Mensagem do multiagente: a cifrada (0.160.1) vira um aviso; o texto cifrado nunca aparece. */
-function readable<T>(v: T): T | string {
-  return typeof v === 'string' && isEncryptedText(v) ? tr('(mensagem cifrada)') : v;
+/** Multi-agent message: the encrypted one (0.160.1) becomes a notice; the encrypted text never shows. */
+function readable<T>(value: T): T | string {
+  return typeof value === 'string' && isEncryptedText(value) ? tr('(mensagem cifrada)') : value;
 }
 
-/** Texto livre como entrada da ferramenta, mascarado antes do corte. */
+/** Free text as the tool input, masked before the cut. */
 function textInput(raw: string | undefined): Pick<View, 'input' | 'inputKind'> {
   if (!raw?.trim()) return {};
   const input = marked(prepare(raw, INPUT_MAX, Infinity, false));
   return input ? { input, inputKind: 'text' } : {};
 }
 
-/** Nome da chamada no formato do item_completed: `mcp__<servidor>__<ferramenta>` pelo nome (também com `::`) ou pelo namespace. */
+/** Name of the call in the item_completed format: `mcp__<server>__<tool>` from the name (also with `::`) or from the namespace. */
 function callName(name: string, namespace: string | undefined): string {
   if (name.startsWith('mcp__')) return name.replace('::', '__');
   if (namespace?.startsWith('mcp__')) return `${namespace.replace(/_+$/, '')}__${name}`;
   return name;
 }
 
-/** Comando de shell sem o invólucro (`pwsh -Command`, `cmd /c`, `bash -lc`): Bash(git status). */
+/** Shell command without the wrapper (`pwsh -Command`, `cmd /c`, `bash -lc`): Bash(git status). */
 function bashView(cmd: unknown, cwd: string | undefined): View {
   return toolView('Bash', { command: unwrapCommand(cmd).text }, cwd);
 }
 
-/** update_plan ({explanation?, plan: [{step, status}]}): "update_plan(1/3 concluídas)" e a lista ☒/◐/☐. */
+/** update_plan ({explanation?, plan: [{step, status}]}): "update_plan(1/3 done)" and the ☒/◐/☐ list. */
 function planView(args: Rec): View {
-  const steps = Array.isArray(args.plan) ? args.plan.map(rec).filter((s): s is Rec => !!s) : [];
-  const list = steps.map((s) => `${PLAN_MARK[String(s.status)] ?? '☐'} ${str(s.step) ?? tr('(sem título)')}`).join('\n');
-  const done = steps.filter((s) => s.status === 'completed').length;
+  const steps = Array.isArray(args.plan) ? args.plan.map(rec).filter((step): step is Rec => !!step) : [];
+  const list = steps.map((step) => `${PLAN_MARK[String(step.status)] ?? '☐'} ${str(step.step) ?? tr('(sem título)')}`).join('\n');
+  const done = steps.filter((step) => step.status === 'completed').length;
   const body = [str(args.explanation), list].filter(Boolean).join('\n\n');
   return { title: steps.length ? tr('{0}({1}/{2} concluídas)', ['update_plan', done, steps.length]) : 'update_plan', ...textInput(body) };
 }
 
-function optionLine(o: unknown): string {
-  if (typeof o === 'string') return o.trim() ? `  - ${o}` : '';
-  const r = rec(o);
-  const label = r ? str(r.label) : undefined;
-  if (!r || !label) return '';
-  const desc = str(r.description);
+function optionLine(option: unknown): string {
+  if (typeof option === 'string') return option.trim() ? `  - ${option}` : '';
+  const record = rec(option);
+  const label = record ? str(record.label) : undefined;
+  if (!record || !label) return '';
+  const desc = str(record.description);
   return `  - ${label}${desc ? `: ${desc}` : ''}`;
 }
 
-/** request_user_input ({questions: [{question, options: [{label, description}]}]}) e o _async ({title, options: [texto]}). */
+/** request_user_input ({questions: [{question, options: [{label, description}]}]}) and the _async one ({title, options: [text]}). */
 function questionsView(name: string, args: Rec): View {
-  const qs = Array.isArray(args.questions) ? args.questions.map(rec).filter((q): q is Rec => !!q) : [];
-  const question = (q: Rec) => str(q.question) ?? str(q.title) ?? str(q.header);
-  const text = qs.map((q) => [question(q) ?? '', ...(Array.isArray(q.options) ? q.options.map(optionLine).filter(Boolean) : [])].join('\n')).join('\n\n');
-  return { title: titled(name, qs.length ? question(qs[0]) : undefined), ...textInput(text) };
+  const questions = Array.isArray(args.questions) ? args.questions.map(rec).filter((item): item is Rec => !!item) : [];
+  const question = (item: Rec) => str(item.question) ?? str(item.title) ?? str(item.header);
+  const text = questions
+    .map((item) => [question(item) ?? '', ...(Array.isArray(item.options) ? item.options.map(optionLine).filter(Boolean) : [])].join('\n'))
+    .join('\n\n');
+  return { title: titled(name, questions.length ? question(questions[0]) : undefined), ...textInput(text) };
 }
 
-/** write_stdin: a sessão e quantos caracteres foram mandados, nunca o texto (pode ser uma senha digitada num prompt). */
+/** write_stdin: the session and how many characters were sent, never the text (it may be a password typed at a prompt). */
 function stdinView(args: Rec): View {
   const session = typeof args.session_id === 'number' || typeof args.session_id === 'string' ? String(args.session_id) : '';
-  const n = typeof args.chars === 'string' ? args.chars.length : 0;
-  const parts = [session && tr('sessão {0}', [session]), n ? (n === 1 ? tr('1 caractere') : tr('{0} caracteres', [n])) : ''].filter(Boolean);
+  const count = typeof args.chars === 'string' ? args.chars.length : 0;
+  const parts = [
+    session && tr('sessão {0}', [session]),
+    count ? (count === 1 ? tr('1 caractere') : tr('{0} caracteres', [count])) : '',
+  ].filter(Boolean);
   return { title: titled('write_stdin', parts.join(', ')) };
 }
 
 class CodexTerminalParser implements TerminalParser {
   private out: TerminalEntry[] = [];
   private readonly seen = new Set<string>();
-  /** O 1º session_meta (ou o lido à parte): os seguintes são do pai (fork) ou repetidos (resume). */
+  /** The 1st session_meta (or the one read separately): the following ones belong to the parent (fork) or are repeats (resume). */
   private meta?: RolloutMeta;
   private mode?: HistoryMode;
   private cwd?: string;
   private lastAt?: number;
   private seq = 0;
-  /** Turno aberto (task_started) ou fechado (task_complete/turn_aborted); undefined = ainda não se sabe. */
+  /** Turn open (task_started) or closed (task_complete / turn_aborted); undefined = not known yet. */
   private turnOpen?: boolean;
-  /** Chamadas vistas (call_id → nome): só a saída de uma chamada conhecida vira resultado. */
+  /** Calls seen (call_id -> name): only the output of a known call becomes a result. */
   private readonly calls = new Map<string, string>();
 
   constructor(opts: { meta?: RolloutMeta }) {
@@ -172,16 +191,16 @@ class CodexTerminalParser implements TerminalParser {
     try {
       this.line(line);
     } catch {
-      // Linha estranha demais: fica o que já tiver saído dela; a leitura segue.
+      // A line that is too strange: whatever already came out of it stays; the read goes on.
     }
     return this.out;
   }
 
-  private emit(e: TerminalEntry): void {
-    if (this.seen.has(e.id)) return;
-    this.seen.add(e.id);
+  private emit(entry: TerminalEntry): void {
+    if (this.seen.has(entry.id)) return;
+    this.seen.add(entry.id);
     if (this.seen.size > SEEN_MAX) this.seen.delete(this.seen.values().next().value as string);
-    this.out.push(e);
+    this.out.push(entry);
   }
 
   private useMeta(meta: RolloutMeta): void {
@@ -190,7 +209,7 @@ class CodexTerminalParser implements TerminalParser {
     this.cwd = meta.cwd;
   }
 
-  /** Linha que não é deste thread: session_meta depois do 1º ou história herdada do pai (ordinal < historyStart). */
+  /** A line that does not belong to this thread: a session_meta after the 1st, or history inherited from the parent (ordinal < historyStart). */
   private notOwn(j: Rec): boolean {
     if (!this.meta) return false;
     if (j.type === 'session_meta') return true;
@@ -207,85 +226,91 @@ class CodexTerminalParser implements TerminalParser {
       return;
     }
     const j = rec(parsed);
-    const p = rec(j?.payload);
-    if (!j || !p || this.notOwn(j)) return;
-    const ts = toMs(j.timestamp);
-    if (ts !== undefined) this.lastAt = ts;
-    const at = ts ?? this.lastAt ?? Date.now();
+    const payload = rec(j?.payload);
+    if (!j || !payload || this.notOwn(j)) return;
+    const stamp = toMs(j.timestamp);
+    if (stamp !== undefined) this.lastAt = stamp;
+    const timestamp = stamp ?? this.lastAt ?? Date.now();
     const key = typeof j.ordinal === 'number' ? `o${j.ordinal}` : `l${++this.seq}`;
     switch (j.type) {
       case 'session_meta':
-        return this.useMeta(parseSessionMeta(p));
+        return this.useMeta(parseSessionMeta(payload));
       case 'turn_context':
-        this.cwd ??= str(p.cwd);
+        this.cwd ??= str(payload.cwd);
         return;
       case 'event_msg':
-        return this.event(p, at, key);
+        return this.event(payload, timestamp, key);
       case 'response_item': {
-        // Resposta entregue no code mode do app: vale em qualquer formato (o id é o da chamada que a mandou).
+        // Reply delivered in the app's code mode: it counts in any format (the id is the one of the call that sent it).
         const delivered = deliveredMessage(j);
-        if (delivered) return this.assistant(delivered.id ?? key, at, delivered.text);
-        return this.responseItem(p, at, key);
+        if (delivered) return this.assistant(delivered.id ?? key, timestamp, delivered.text);
+        return this.responseItem(payload, timestamp, key);
       }
       case 'compacted':
-        if (this.mode === 'legacy') this.sys(key, at, tr('Conversa compactada'));
+        if (this.mode === 'legacy') this.sys(key, timestamp, tr('Conversa compactada'));
         return;
       default:
         return;
     }
   }
 
-  // ---------------------------------------------------------------- entradas
+  // ---------------------------------------------------------------- entries
 
-  private user(id: string, at: number, raw: string, images = 0): void {
+  private user(id: string, timestamp: number, raw: string, images = 0): void {
     const clean = promptText(raw);
     const pics = images ? Array.from({ length: Math.min(images, 10) }, () => tr('[imagem]')).join(' ') : '';
     const text = marked(prepare([clean, pics].filter(Boolean).join('\n'), TEXT_MAX));
-    if (text) this.emit({ kind: 'user', id: `${id}:u`, at, text });
+    if (text) this.emit({ kind: 'user', id: `${id}:u`, at: timestamp, text });
   }
 
-  private assistant(id: string, at: number, raw: string): void {
+  private assistant(id: string, timestamp: number, raw: string): void {
     const text = marked(prepare(raw, TEXT_MAX));
-    if (text) this.emit({ kind: 'assistant', id, at, text });
+    if (text) this.emit({ kind: 'assistant', id, at: timestamp, text });
   }
 
-  private thinking(id: string, at: number, raw: string): void {
+  private thinking(id: string, timestamp: number, raw: string): void {
     const text = raw.trim() ? marked(prepare(raw, THINKING_MAX)) : '';
-    this.emit(text ? { kind: 'thinking', id, at, text } : { kind: 'thinking', id, at });
+    this.emit(text ? { kind: 'thinking', id, at: timestamp, text } : { kind: 'thinking', id, at: timestamp });
   }
 
-  private sys(id: string, at: number, text: string, o: { level?: SystemEntry['level']; detail?: string } = {}): void {
-    const e: SystemEntry = { kind: 'system', id: `${id}:s`, at, text: maskSecrets(text), level: o.level ?? 'info' };
-    if (o.detail?.trim()) {
-      const detail = marked(prepare(o.detail, 4_000));
-      if (detail) e.detail = detail;
+  private sys(id: string, timestamp: number, text: string, options: { level?: SystemEntry['level']; detail?: string } = {}): void {
+    const entry: SystemEntry = { kind: 'system', id: `${id}:s`, at: timestamp, text: maskSecrets(text), level: options.level ?? 'info' };
+    if (options.detail?.trim()) {
+      const detail = marked(prepare(options.detail, 4_000));
+      if (detail) entry.detail = detail;
     }
-    this.emit(e);
+    this.emit(entry);
   }
 
-  private tool(id: string, at: number, tool: string, view: { title: string; input?: string; inputKind?: TerminalInputKind }): void {
-    const e: ToolEntry = { kind: 'tool', id, at, tool, title: maskSecrets(view.title) };
+  private tool(id: string, timestamp: number, tool: string, view: { title: string; input?: string; inputKind?: TerminalInputKind }): void {
+    const entry: ToolEntry = { kind: 'tool', id, at: timestamp, tool, title: maskSecrets(view.title) };
     if (view.input) {
-      e.input = view.input;
-      e.inputKind = view.inputKind;
+      entry.input = view.input;
+      entry.inputKind = view.inputKind;
     }
-    this.emit(e);
+    this.emit(entry);
   }
 
-  private result(toolId: string, at: number, raw: string, error: boolean): void {
-    const p = prepare(raw, RESULT_MAX, RESULT_MAX_LINES);
-    const e: ResultEntry = { kind: 'result', id: `${toolId}:r`, at, toolUseId: toolId, text: p.text || tr('(sem saída)') };
-    if (error) e.error = true;
-    if (p.truncated) e.truncated = true;
-    this.emit(e);
+  private result(toolId: string, timestamp: number, raw: string, error: boolean): void {
+    const prepared = prepare(raw, RESULT_MAX, RESULT_MAX_LINES);
+    const entry: ResultEntry = {
+      kind: 'result',
+      id: `${toolId}:r`,
+      at: timestamp,
+      toolUseId: toolId,
+      text: prepared.text || tr('(sem saída)'),
+    };
+    if (error) entry.error = true;
+    if (prepared.truncated) entry.truncated = true;
+    this.emit(entry);
   }
 
   // ---------------------------------------------------------------- event_msg
 
-  private event(p: Rec, at: number, key: string): void {
-    switch (p.type) {
+  private event(payload: Rec, timestamp: number, key: string): void {
+    switch (payload.type) {
       case 'item_completed':
-        return this.item(rec(p.item), at, key);
+        return this.item(rec(payload.item), timestamp, key);
       case 'task_started':
       case 'turn_started':
         this.turnOpen = true;
@@ -293,156 +318,191 @@ class CodexTerminalParser implements TerminalParser {
       case 'task_complete':
       case 'turn_complete': {
         this.turnOpen = false;
-        const ms = num(p.duration_ms);
-        const err = rec(p.error);
-        if (err) this.sys(`${str(p.turn_id) ?? key}:err`, at, tr('Erro: {0}', [oneLine(str(err.message) ?? tr('desconhecido'), 160)]), { level: 'error' });
-        if (ms !== undefined && ms >= 0) this.sys(`${str(p.turn_id) ?? key}:done`, at, tr('Turno concluído em {0}', [formatDuration(ms)]));
+        const millis = num(payload.duration_ms);
+        const err = rec(payload.error);
+        if (err)
+          this.sys(
+            `${str(payload.turn_id) ?? key}:err`,
+            timestamp,
+            tr('Erro: {0}', [oneLine(str(err.message) ?? tr('desconhecido'), 160)]),
+            { level: 'error' },
+          );
+        if (millis !== undefined && millis >= 0)
+          this.sys(`${str(payload.turn_id) ?? key}:done`, timestamp, tr('Turno concluído em {0}', [formatDuration(millis)]));
         return;
       }
       case 'turn_aborted':
         this.turnOpen = false;
-        if (p.reason === 'interrupted' || p.reason === undefined) this.sys(`${str(p.turn_id) ?? key}:int`, at, tr('Interrompido pelo usuário'), { level: 'warn' });
+        if (payload.reason === 'interrupted' || payload.reason === undefined)
+          this.sys(`${str(payload.turn_id) ?? key}:int`, timestamp, tr('Interrompido pelo usuário'), { level: 'warn' });
         return;
       // ---- legacy
       case 'user_message':
         if (this.mode === 'paginated') return;
         this.mode ??= 'legacy';
-        return this.user(key, at, str(p.message) ?? '', Array.isArray(p.images) ? p.images.length : 0);
+        return this.user(key, timestamp, str(payload.message) ?? '', Array.isArray(payload.images) ? payload.images.length : 0);
       case 'agent_message':
         if (this.mode === 'paginated') return;
         this.mode ??= 'legacy';
-        return this.assistant(key, at, str(p.message) ?? '');
+        return this.assistant(key, timestamp, str(payload.message) ?? '');
       case 'agent_reasoning':
         if (this.mode === 'paginated') return;
-        return this.thinking(key, at, str(p.text) ?? '');
+        return this.thinking(key, timestamp, str(payload.text) ?? '');
       case 'exec_command_end':
         if (this.mode === 'paginated') return;
-        return this.command(str(p.call_id) ?? key, at, p.command, str(p.aggregated_output) ?? str(p.formatted_output) ?? str(p.stdout) ?? '', num(p.exit_code), str(p.status));
+        return this.command(
+          str(payload.call_id) ?? key,
+          timestamp,
+          payload.command,
+          str(payload.aggregated_output) ?? str(payload.formatted_output) ?? str(payload.stdout) ?? '',
+          num(payload.exit_code),
+          str(payload.status),
+        );
       case 'context_compacted':
         if (this.mode === 'paginated') return;
-        return this.sys(key, at, tr('Conversa compactada'));
+        return this.sys(key, timestamp, tr('Conversa compactada'));
       default:
         return;
     }
   }
 
-  /** item_completed. Com o id de uma chamada já vista, a ferramenta cai no `seen` e o item só completa o resultado. */
-  private item(item: Rec | undefined, at: number, key: string): void {
+  /** item_completed. With the id of an already seen call, the tool falls into `seen` and the item only completes the result. */
+  private item(item: Rec | undefined, timestamp: number, key: string): void {
     if (!item) return;
     const id = str(item.id) ?? key;
     switch (item.type) {
       case 'UserMessage': {
         this.mode ??= 'paginated';
         const { text, images } = contentText(item.content);
-        return this.user(id, at, text, images);
+        return this.user(id, timestamp, text, images);
       }
       case 'AgentMessage':
         this.mode ??= 'paginated';
-        return this.assistant(id, at, contentText(item.content).text);
+        return this.assistant(id, timestamp, contentText(item.content).text);
       case 'Reasoning': {
         this.mode ??= 'paginated';
-        const summary = Array.isArray(item.summary_text) ? item.summary_text.filter((s): s is string => typeof s === 'string').join('\n\n') : '';
-        return this.thinking(id, at, summary);
+        const summary = Array.isArray(item.summary_text)
+          ? item.summary_text.filter((part): part is string => typeof part === 'string').join('\n\n')
+          : '';
+        return this.thinking(id, timestamp, summary);
       }
       case 'CommandExecution':
         this.mode ??= 'paginated';
-        return this.command(id, at, item.command, str(item.aggregated_output) ?? '', num(item.exit_code), str(item.status));
+        return this.command(id, timestamp, item.command, str(item.aggregated_output) ?? '', num(item.exit_code), str(item.status));
       case 'FileChange':
         this.mode ??= 'paginated';
-        return this.fileChange(id, at, item.changes, str(item.status));
+        return this.fileChange(id, timestamp, item.changes, str(item.status));
       case 'McpToolCall': {
         this.mode ??= 'paginated';
-        // Code mode: a mensagem para você é a resposta (mesmo id da entrega gravada como response_item).
+        // Code mode: the message for you is the reply (same id as the delivery recorded as response_item).
         const said = userMessagingText(item.server, item.tool, item.arguments);
-        if (said) return this.assistant(id, at, said);
+        if (said) return this.assistant(id, timestamp, said);
         const name = mcpName(item.server, item.tool);
-        this.tool(id, at, name, toolView(name, rec(item.arguments) ?? parseArguments(item.arguments), this.cwd));
+        this.tool(id, timestamp, name, toolView(name, rec(item.arguments) ?? parseArguments(item.arguments), this.cwd));
         const error = str(rec(item.error)?.message);
-        if (error || item.result !== undefined) this.result(id, at, error ?? resultText(item.result), !!error || item.status === 'failed');
+        if (error || item.result !== undefined)
+          this.result(id, timestamp, error ?? resultText(item.result), !!error || item.status === 'failed');
         return;
       }
       case 'WebSearch':
-        return this.tool(id, at, 'WebSearch', toolView('WebSearch', { query: str(item.query) ?? '' }, this.cwd));
+        return this.tool(id, timestamp, 'WebSearch', toolView('WebSearch', { query: str(item.query) ?? '' }, this.cwd));
       case 'ImageView':
-        return this.tool(id, at, 'view_image', toolView('Read', { file_path: pathFromUri(item.path) ?? '' }, this.cwd));
+        return this.tool(id, timestamp, 'view_image', toolView('Read', { file_path: pathFromUri(item.path) ?? '' }, this.cwd));
       case 'ContextCompaction':
-        return this.sys(id, at, tr('Conversa compactada'));
+        return this.sys(id, timestamp, tr('Conversa compactada'));
       case 'CollabAgentToolCall': {
         const tool = str(item.tool) ?? 'spawn_agent';
-        // Prompt cifrado (0.160.1): o título leva o aviso, sem os parênteses dobrados do toolView; o texto cifrado nunca aparece.
-        if (isEncryptedText(str(item.prompt) ?? '')) return this.tool(id, at, tool, { title: titled(tool, tr('mensagem cifrada')) });
-        return this.tool(id, at, tool, toolView(tool, str(item.prompt) ? { prompt: item.prompt } : {}, this.cwd));
+        // Encrypted prompt (0.160.1): the title carries the notice, without the doubled parentheses of toolView; the encrypted text never shows.
+        if (isEncryptedText(str(item.prompt) ?? '')) return this.tool(id, timestamp, tool, { title: titled(tool, tr('mensagem cifrada')) });
+        return this.tool(id, timestamp, tool, toolView(tool, str(item.prompt) ? { prompt: item.prompt } : {}, this.cwd));
       }
       case 'Plan':
-        return this.assistant(id, at, str(item.text) ?? '');
+        return this.assistant(id, timestamp, str(item.text) ?? '');
       default:
         return;
     }
   }
 
-  private command(id: string, at: number, cmd: unknown, output: string, exitCode: number | undefined, status: string | undefined): void {
-    // Encerrado pelo próprio Codex no fim do turno (0.160.1: código -1 depois do task_complete, com ou sem saída), como
-    // no rollout.ts: não é um comando do agente nem um erro; fica de fora.
+  private command(
+    id: string,
+    timestamp: number,
+    cmd: unknown,
+    output: string,
+    exitCode: number | undefined,
+    status: string | undefined,
+  ): void {
+    // Ended by Codex itself at the end of the turn (0.160.1: exit code -1 after task_complete, with or without output), as in
+    // rollout.ts: it is not a command of the agent, nor an error; it is left out.
     if (this.turnOpen === false && exitCode === -1) return;
-    this.tool(id, at, 'Bash', bashView(cmd, this.cwd));
-    if (status === 'declined') return this.result(id, at, tr('Recusado pelo usuário'), true);
+    this.tool(id, timestamp, 'Bash', bashView(cmd, this.cwd));
+    if (status === 'declined') return this.result(id, timestamp, tr('Recusado pelo usuário'), true);
     const failed = status === 'failed' || (exitCode !== undefined && exitCode !== 0);
     const text = failed && exitCode !== undefined && exitCode !== 0 ? tr('Código de saída {0}\n{1}', [exitCode, output]) : output;
-    this.result(id, at, text, failed);
+    this.result(id, timestamp, text, failed);
   }
 
-  /** Caminho relativo ao cwd (como o Read do terminal do Claude o mostra). */
-  private rel(p: string): string {
-    return toolView('Read', { file_path: p }, this.cwd).title.replace(/^Read\(|\)$/g, '');
+  /** Path relative to the cwd (as the Claude terminal's Read shows it). */
+  private rel(path: string): string {
+    return toolView('Read', { file_path: path }, this.cwd).title.replace(/^Read\(|\)$/g, '');
   }
 
-  /** "Edit(a.ts)", "Edit(a.ts, b.ts)" ou "Edit(a.ts e mais 2)": a mesma regra no apply_patch e no FileChange (gêmeos pelo id). */
+  /** "Edit(a.ts)", "Edit(a.ts, b.ts)" or "Edit(a.ts and 2 more)": the same rule in apply_patch and FileChange (twins by id). */
   private filesTitle(tool: string, paths: string[]): string {
-    const names = paths.map((p) => this.rel(p));
+    const names = paths.map((path) => this.rel(path));
     const arg = names.length > 2 ? tr('{0} e mais {1}', [names[0], names.length - 1]) : names.join(', ');
     return arg ? `${tool}(${arg})` : tool;
   }
 
-  private fileChange(id: string, at: number, raw: unknown, status: string | undefined): void {
+  private fileChange(id: string, timestamp: number, raw: unknown, status: string | undefined): void {
     const changes = fileChanges(raw);
-    const tool = changes.length && changes.every((c) => c.kind === 'add') ? 'Write' : 'Edit';
+    const tool = changes.length && changes.every((change) => change.kind === 'add') ? 'Write' : 'Edit';
     const diff = changes
       .slice(0, 12)
-      .map((c) => {
-        const head = `*** ${c.kind === 'add' ? tr('Novo') : c.kind === 'delete' ? tr('Apagado') : tr('Alterado')}: ${this.rel(c.path)}${c.movePath ? ` → ${this.rel(c.movePath)}` : ''}`;
-        const body = c.kind === 'update' ? c.text : c.text.replace(/\n$/, '').split('\n').map((l) => `${c.kind === 'add' ? '+' : '-'} ${l}`).join('\n');
+      .map((change) => {
+        const head = `*** ${change.kind === 'add' ? tr('Novo') : change.kind === 'delete' ? tr('Apagado') : tr('Alterado')}: ${this.rel(change.path)}${change.movePath ? ` → ${this.rel(change.movePath)}` : ''}`;
+        const body =
+          change.kind === 'update'
+            ? change.text
+            : change.text
+                .replace(/\n$/, '')
+                .split('\n')
+                .map((line) => `${change.kind === 'add' ? '+' : '-'} ${line}`)
+                .join('\n');
         return `${head}\n${body}`;
       })
       .join('\n');
     const input = diff.trim() ? marked(prepare(diff, INPUT_MAX, Infinity, false)) : '';
-    const title = this.filesTitle(tool, changes.map((c) => c.movePath ?? c.path));
-    this.tool(id, at, tool, input ? { title, input, inputKind: 'diff' } : { title });
-    if (status === 'declined') this.result(id, at, tr('Recusado pelo usuário'), true);
-    else if (status === 'failed') this.result(id, at, tr('A mudança não foi aplicada'), true);
+    const title = this.filesTitle(
+      tool,
+      changes.map((change) => change.movePath ?? change.path),
+    );
+    this.tool(id, timestamp, tool, input ? { title, input, inputKind: 'diff' } : { title });
+    if (status === 'declined') this.result(id, timestamp, tr('Recusado pelo usuário'), true);
+    else if (status === 'failed') this.result(id, timestamp, tr('A mudança não foi aplicada'), true);
   }
 
-  // ---------------------------------------------------------------- response_item (chamadas e saídas)
+  // ---------------------------------------------------------------- response_item (calls and outputs)
 
-  private responseItem(p: Rec, at: number, key: string): void {
-    switch (p.type) {
+  private responseItem(payload: Rec, timestamp: number, key: string): void {
+    switch (payload.type) {
       case 'function_call':
       case 'custom_tool_call':
-        return this.call(p, at, key);
+        return this.call(payload, timestamp, key);
       case 'local_shell_call': {
-        const id = str(p.call_id) ?? key;
+        const id = str(payload.call_id) ?? key;
         this.remember(id, 'local_shell');
-        return this.tool(id, at, 'Bash', bashView(rec(p.action)?.command, this.cwd));
+        return this.tool(id, timestamp, 'Bash', bashView(rec(payload.action)?.command, this.cwd));
       }
       case 'function_call_output':
       case 'custom_tool_call_output': {
-        const id = str(p.call_id);
+        const id = str(payload.call_id);
         const name = id ? this.calls.get(id) : undefined;
         if (!id || !name) return;
-        const text = resultText(p.output);
+        const text = resultText(payload.output);
         const head = text.slice(0, 500);
         if (name === 'exec_command' && this.mode !== 'legacy' && RUNNING.test(head)) return;
         const exit = EXIT_CODE.exec(head)?.[1];
-        return this.result(id, at, text, exit !== undefined ? exit !== '0' : FAILED.test(head));
+        return this.result(id, timestamp, text, exit !== undefined ? exit !== '0' : FAILED.test(head));
       }
       default:
         return;
@@ -454,32 +514,35 @@ class CodexTerminalParser implements TerminalParser {
     if (this.calls.size > 512) this.calls.delete(this.calls.keys().next().value as string);
   }
 
-  /** function_call / custom_tool_call: a entrada nasce na hora; a saída e o item_completed de mesmo id a completam. */
-  private call(p: Rec, at: number, key: string): void {
-    const id = str(p.call_id) ?? key;
-    const name = callName(str(p.name) ?? 'ferramenta', str(p.namespace));
-    const custom = p.type === 'custom_tool_call';
-    // Code mode: o `exec` é um script em JavaScript; o que ele faz aparece nos itens de dentro (ids exec-…).
+  /** function_call / custom_tool_call: the entry is born right away; the output and the item_completed with the same id complete it. */
+  private call(payload: Rec, timestamp: number, key: string): void {
+    const id = str(payload.call_id) ?? key;
+    const name = callName(str(payload.name) ?? 'ferramenta', str(payload.namespace));
+    const custom = payload.type === 'custom_tool_call';
+    // Code mode: `exec` is a JavaScript script; what it does shows up in the items inside it (ids exec-…).
     if (custom && name === 'exec' && this.mode !== 'legacy') return;
-    const args = custom ? { input: p.input } : parseArguments(p.arguments);
-    // A mensagem para você (user_messaging) é a resposta, com o mesmo id da entrega: nunca uma ferramenta.
+    const args = custom ? { input: payload.input } : parseArguments(payload.arguments);
+    // The message for you (user_messaging) is the reply, with the same id as the delivery: never a tool.
     const said = userMessagingText('', name, args);
-    if (said) return this.assistant(id, at, said);
+    if (said) return this.assistant(id, timestamp, said);
     this.remember(id, name);
-    if (name === 'apply_patch') return this.patch(id, at, str(args.input) ?? str(args.patch) ?? '');
+    if (name === 'apply_patch') return this.patch(id, timestamp, str(args.input) ?? str(args.patch) ?? '');
     const view = this.callView(name, args);
-    this.tool(id, at, view.tool, view);
+    this.tool(id, timestamp, view.tool, view);
   }
 
-  private patch(id: string, at: number, patch: string): void {
+  private patch(id: string, timestamp: number, patch: string): void {
     const files = patchFiles(patch);
-    const tool = files.length && files.every((f) => f.kind === 'add') ? 'Write' : 'Edit';
-    const title = this.filesTitle(tool, files.map((f) => f.path));
+    const tool = files.length && files.every((file) => file.kind === 'add') ? 'Write' : 'Edit';
+    const title = this.filesTitle(
+      tool,
+      files.map((file) => file.path),
+    );
     const input = patch.trim() ? marked(prepare(patch, INPUT_MAX, Infinity, false)) : '';
-    this.tool(id, at, tool, input ? { title, input, inputKind: 'diff' } : { title });
+    this.tool(id, timestamp, tool, input ? { title, input, inputKind: 'diff' } : { title });
   }
 
-  /** Título e entrada pelo nome da chamada; `tool` = o nome que vai na entrada (Bash, Agent, mcp__…, o próprio). */
+  /** Title and input by the call's name; `tool` = the name that goes in the entry (Bash, Agent, mcp__…, or the name itself). */
   private callView(name: string, args: Rec): View & { tool: string } {
     if (SHELL_TOOLS.test(name)) return { tool: 'Bash', ...bashView(args.cmd ?? args.command, this.cwd) };
     switch (name) {
@@ -489,7 +552,14 @@ class CodexTerminalParser implements TerminalParser {
       case 'request_user_input_async':
         return { tool: name, ...questionsView(name, args) };
       case 'spawn_agent':
-        return { tool: 'Agent', ...toolView('Agent', { subagent_type: args.agent_type, description: args.task_name, prompt: readable(args.message ?? args.prompt) }, this.cwd) };
+        return {
+          tool: 'Agent',
+          ...toolView(
+            'Agent',
+            { subagent_type: args.agent_type, description: args.task_name, prompt: readable(args.message ?? args.prompt) },
+            this.cwd,
+          ),
+        };
       case 'send_message':
       case 'send_input':
       case 'followup_task':
@@ -505,9 +575,9 @@ class CodexTerminalParser implements TerminalParser {
 }
 
 /**
- * Parser com estado do terminal do Codex: uma instância por leitura de arquivo, alimentada na ordem do arquivo.
- * `meta` = o session_meta lido à parte, para quando a janela do fim não tem o cabeçalho (formato, cwd e onde começa a
- * história própria de um subagente com fork).
+ * Stateful parser of the Codex terminal: one instance per file read, fed in file order.
+ * `meta` = the session_meta read separately, for when the end window has no header (format, cwd and where the own history of a
+ * subagent with fork starts).
  */
 export function createCodexTerminalParser(opts: { meta?: RolloutMeta } = {}): TerminalParser {
   return new CodexTerminalParser(opts);

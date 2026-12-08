@@ -8,51 +8,64 @@ import type { Db } from '../client.util';
 import { agentNames, characters, rooms } from '../schema/all-tables.module';
 import { PARTS_VERSION, readParts } from './parts.module';
 
-const asLook = (v: string): 'f' | 'm' => (v === 'm' ? 'm' : 'f');
-const hasParts = (p: object): boolean => Object.keys(p).length > 0;
+const asLook = (value: string): 'f' | 'm' => (value === 'm' ? 'm' : 'f');
+const hasParts = (parts: object): boolean => Object.keys(parts).length > 0;
 
+/** Postgres storage for the agent names and the characters of the rooms. */
 export class PgNamesStorage implements NamesStorage {
-  constructor(private readonly db: Db) {}
+  private readonly db: Db;
+
+  constructor(database: Db) {
+    this.db = database;
+  }
 
   async load(): Promise<NamesSnapshot> {
     const out: NamesSnapshot = { names: new Map(), rooms: new Map() };
-    for (const r of await this.db.select().from(agentNames)) {
-      const s: StoredName = { name: r.name, look: asLook(r.look), at: r.lastUsedAt.getTime() };
-      if (r.seed !== null) {
-        s.seed = r.seed;
-        const parts = readParts(r.parts, r.partsVersion);
-        if (hasParts(parts)) s.parts = parts;
+    for (const row of await this.db.select().from(agentNames)) {
+      const stored: StoredName = { name: row.name, look: asLook(row.look), at: row.lastUsedAt.getTime() };
+      if (row.seed !== null) {
+        stored.seed = row.seed;
+        const parts = readParts(row.parts, row.partsVersion);
+        if (hasParts(parts)) stored.parts = parts;
       }
-      out.names.set(r.sessionKey, s);
+      out.names.set(row.sessionKey, stored);
     }
-    const chars = await this.db.select({ c: characters, path: rooms.path }).from(characters).innerJoin(rooms, eq(rooms.id, characters.roomId));
-    for (const { c, path } of chars) {
-      const v: StoredCharacter = { name: c.name, look: asLook(c.look), seed: c.seed, at: c.lastUsedAt.getTime() };
-      const parts = readParts(c.parts, c.partsVersion);
-      if (hasParts(parts)) v.parts = parts;
-      if (c.ownerSession) v.owner = c.ownerSession;
-      out.rooms.set(path, v);
+    const chars = await this.db
+      .select({ c: characters, path: rooms.path })
+      .from(characters)
+      .innerJoin(rooms, eq(rooms.id, characters.roomId));
+    for (const { c: character, path } of chars) {
+      const stored: StoredCharacter = {
+        name: character.name,
+        look: asLook(character.look),
+        seed: character.seed,
+        at: character.lastUsedAt.getTime(),
+      };
+      const parts = readParts(character.parts, character.partsVersion);
+      if (hasParts(parts)) stored.parts = parts;
+      if (character.ownerSession) stored.owner = character.ownerSession;
+      out.rooms.set(path, stored);
     }
     return out;
   }
 
   async save(change: NamesChange): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      const gone = [...change.names].filter(([, v]) => v === null).map(([k]) => k);
-      if (gone.length) await tx.delete(agentNames).where(inArray(agentNames.sessionKey, gone));
-      const names = [...change.names].filter((e): e is [string, StoredName] => e[1] !== null);
+    await this.db.transaction(async (transaction) => {
+      const gone = [...change.names].filter(([, value]) => value === null).map(([key]) => key);
+      if (gone.length) await transaction.delete(agentNames).where(inArray(agentNames.sessionKey, gone));
+      const names = [...change.names].filter((entry): entry is [string, StoredName] => entry[1] !== null);
       if (names.length) {
-        await tx
+        await transaction
           .insert(agentNames)
           .values(
-            names.map(([sessionKey, v]) => ({
+            names.map(([sessionKey, value]) => ({
               sessionKey,
-              name: v.name,
-              look: v.look,
-              seed: v.seed ?? null,
-              parts: v.parts ?? {},
+              name: value.name,
+              look: value.look,
+              seed: value.seed ?? null,
+              parts: value.parts ?? {},
               partsVersion: PARTS_VERSION,
-              lastUsedAt: new Date(v.at),
+              lastUsedAt: new Date(value.at),
             })),
           )
           .onConflictDoUpdate({
@@ -67,37 +80,53 @@ export class PgNamesStorage implements NamesStorage {
             },
           });
       }
-      for (const [roomId, v] of change.rooms) {
-        if (v === null) {
-          await tx.delete(characters).where(inArray(characters.roomId, tx.select({ id: rooms.id }).from(rooms).where(eq(rooms.pathKey, pathKey(roomId)))));
+      for (const [roomId, value] of change.rooms) {
+        if (value === null) {
+          await transaction.delete(characters).where(
+            inArray(
+              characters.roomId,
+              transaction
+                .select({ id: rooms.id })
+                .from(rooms)
+                .where(eq(rooms.pathKey, pathKey(roomId))),
+            ),
+          );
           continue;
         }
-        const [room] = await tx
+        const [room] = await transaction
           .insert(rooms)
           .values({ pathKey: pathKey(roomId), path: roomId })
           .onConflictDoUpdate({ target: rooms.pathKey, set: { path: roomId, updatedAt: sql`now()` } })
           .returning({ id: rooms.id });
         const row = {
-          name: v.name,
-          look: v.look,
-          seed: v.seed,
-          parts: v.parts ?? {},
+          name: value.name,
+          look: value.look,
+          seed: value.seed,
+          parts: value.parts ?? {},
           partsVersion: PARTS_VERSION,
-          ownerSession: v.owner ?? null,
-          lastUsedAt: new Date(v.at),
+          ownerSession: value.owner ?? null,
+          lastUsedAt: new Date(value.at),
         };
-        await tx.insert(characters).values({ roomId: room.id, ...row }).onConflictDoUpdate({ target: characters.roomId, set: row });
+        await transaction
+          .insert(characters)
+          .values({ roomId: room.id, ...row })
+          .onConflictDoUpdate({ target: characters.roomId, set: row });
       }
     });
   }
 }
 
+/** Postgres storage for the room names (and the room rows they belong to). */
 export class PgRoomAliasStorage implements RoomAliasStorage {
-  constructor(private readonly db: Db) {}
+  private readonly db: Db;
+
+  constructor(database: Db) {
+    this.db = database;
+  }
 
   async load(): Promise<Map<string, string>> {
     const out = new Map<string, string>();
-    for (const r of await this.db.select({ key: rooms.pathKey, name: rooms.name }).from(rooms)) if (r.name) out.set(r.key, r.name);
+    for (const row of await this.db.select({ key: rooms.pathKey, name: rooms.name }).from(rooms)) if (row.name) out.set(row.key, row.name);
     return out;
   }
 
@@ -111,8 +140,15 @@ export class PgRoomAliasStorage implements RoomAliasStorage {
         .onConflictDoUpdate({ target: rooms.pathKey, set: { name, updatedAt: sql`now()` } });
       return;
     }
-    await this.db.update(rooms).set({ name: null, updatedAt: sql`now()` }).where(eq(rooms.pathKey, key));
+    await this.db
+      .update(rooms)
+      .set({ name: null, updatedAt: sql`now()` })
+      .where(eq(rooms.pathKey, key));
     // A room with neither a name nor a character says nothing: drop it.
-    await this.db.delete(rooms).where(sql`${rooms.pathKey} = ${key} and ${isNull(rooms.name)} and not exists (select 1 from ${characters} where ${characters.roomId} = ${rooms.id})`);
+    await this.db
+      .delete(rooms)
+      .where(
+        sql`${rooms.pathKey} = ${key} and ${isNull(rooms.name)} and not exists (select 1 from ${characters} where ${characters.roomId} = ${rooms.id})`,
+      );
   }
 }
