@@ -1,5 +1,5 @@
-// Liga a decisão pura (quota-alert.ts) à interface: guardas, armazenamento e envio dos avisos.
-// Sem DOM: o armazenamento e o `push` são injetados (testável em node).
+// Connects the pure decision (quota-alert.module.ts) to the interface: guards, storage and delivery of the notices.
+// No DOM: the storage and `push` are injected (testable in node).
 import type { Notice } from '../../../shared/types';
 import type { UiComponent, UiContext } from './context.type';
 import { safeLocalStorage } from './prefs.module';
@@ -7,54 +7,63 @@ import { evaluateQuota, QUOTA_KEY, sanitizeQuotaState, type QuotaLast, type Quot
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** Avisa quando uma janela de uso de uma conta cruza 80% e 95%, uma vez por ciclo (neste navegador). */
+/** Warns when a usage window of an account crosses 80% and 95%, once per cycle (in this browser). */
 export class QuotaToaster implements UiComponent {
-  /** Último percentual válido visto por esta página, por conta e janela. */
+  /** Last valid percentage seen by this page, per account and window. */
   private last: QuotaLast = {};
-  /** Estado dos ciclos quando não há `localStorage` utilizável. */
+  /** State of the cycles when there is no usable `localStorage`. */
   private memory: QuotaState = {};
 
   constructor(
     private ctx: Pick<UiContext, 'store' | 'prefs' | 'now'>,
-    private push: (n: Notice) => void,
+    private push: (notice: Notice) => void,
     private storage: StorageLike | null = safeLocalStorage(),
   ) {}
 
+  /** Evaluates the accounts of the current snapshot and pushes the notices that are due. */
   render(): void {
     const { store, prefs } = this.ctx;
-    // Opção desligada: nada de estado, e religar começa uma linha de base nova (QUOTA-19).
+    // Option off: no state, and turning it back on starts a fresh baseline (QUOTA-19).
     if (!prefs.quotaAlerts) {
       this.last = {};
       return;
     }
-    // Sem servidor real (inclui o ?mock=1) ou no timelapse, os números não valem como atuais (QUOTA-14, QUOTA-15).
+    // Without a real server (including ?mock=1) or in the timelapse, the numbers do not count as current (QUOTA-14, QUOTA-15).
     if (store.connection !== 'open' || store.replaying) return;
     const snap = store.snapshot;
     if (!snap) return;
-    const r = evaluateQuota({ accounts: snap.accounts, now: this.ctx.now(), hidden: prefs.hiddenAccounts, state: this.read(), last: this.last });
-    this.last = r.last;
-    // Grava antes de empurrar: a outra aba que ler agora já enxerga o aviso como dado.
-    if (r.changed) this.write(r.state);
-    for (const n of r.notices) this.push(n);
+    const result = evaluateQuota({
+      accounts: snap.accounts,
+      now: this.ctx.now(),
+      hidden: prefs.hiddenAccounts,
+      state: this.read(),
+      last: this.last,
+    });
+    this.last = result.last;
+    // Write before pushing: another tab that reads right now already sees the notice as data.
+    if (result.changed) this.write(result.state);
+    for (const notice of result.notices) this.push(notice);
   }
 
+  /** The stored state of the cycles, or what this page remembers when the storage is blocked or corrupted. */
   private read(): QuotaState {
     if (!this.storage) return this.memory;
     try {
       const raw = this.storage.getItem(QUOTA_KEY);
       return raw ? sanitizeQuotaState(JSON.parse(raw)) : {};
     } catch {
-      // Armazenamento bloqueado ou JSON corrompido: segue com o que esta página lembra.
+      // Storage blocked or corrupted JSON: carry on with what this page remembers.
       return this.memory;
     }
   }
 
+  /** Remembers the state in memory and tries to store it. */
   private write(state: QuotaState): void {
     this.memory = state;
     try {
       this.storage?.setItem(QUOTA_KEY, JSON.stringify(state));
     } catch {
-      // Cheio ou bloqueado: vale só nesta página.
+      // Full or blocked: it only holds for this page.
     }
   }
 }

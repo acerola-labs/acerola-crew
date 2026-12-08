@@ -1,82 +1,18 @@
-// Sessões favoritas: modelo puro (retratos, junção com a lista do servidor, liga/desliga) e o armazenamento no
-// navegador, compartilhado pelo popover do Histórico e pela gaveta (estrela do agente e da sala). Quem desenha assina
-// as mudanças com favorites.subscribe; outra aba avisa pelo evento `storage`.
-import type { AgentInfo, RecentSession, RoomInfo } from '../../../shared/types';
-import { parseRecentSessions } from './recent-sessions.util';
+// Favorite sessions: browser storage, shared by the History popover and the drawer (agent and room star). The pure model
+// lives in favorites-model.module.ts. Whoever draws subscribes to changes with favorites.subscribe; another tab
+// announces through the `storage` event.
+import type { RecentSession } from '../../../shared/types';
+import { parseFavorites, sessionKey, toggleFavorite } from './favorites-model.module';
 
+export { agentSession, MAX_FAVORITES, parseFavorites, sessionKey, splitFavorites, toggleFavorite } from './favorites-model.module';
+
+/** localStorage key of the saved favorite snapshots. */
 export const FAVORITES_KEY = 'crew.history.favorites';
-export const MAX_FAVORITES = 100;
 
-export function sessionKey(s: Pick<RecentSession, 'account' | 'sessionId'>): string {
-  return `${s.account}:${s.sessionId}`;
-}
-
-/** Retratos válidos do JSON salvo (reusa parseRecentSessions({ sessions: raw })), sem duplicados. */
-export function parseFavorites(raw: unknown): RecentSession[] {
-  const seen = new Set<string>();
-  return parseRecentSessions({ sessions: raw }).filter((s) => {
-    const k = sessionKey(s);
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-}
-
-/** Retrato de uma favorita que o servidor já não lista: encerrada e sem agente. */
-function snapshotOf(s: RecentSession): RecentSession {
-  const { agentId: _agentId, ...rest } = s;
-  return { ...rest, open: false };
-}
-
-function capFavorites(list: RecentSession[]): RecentSession[] {
-  return list.length > MAX_FAVORITES ? [...list].sort((a, b) => b.lastAt - a.lastAt).slice(0, MAX_FAVORITES) : list;
-}
-
-/**
- * Junta favoritas com a lista do servidor. favorites: versão do servidor quando existe, senão o retrato com open=false
- * e sem agentId; lastAt decrescente. rest: sessões do servidor que não são favoritas. updated: retratos para salvar.
- */
-export function splitFavorites(saved: readonly RecentSession[], sessions: readonly RecentSession[]): { favorites: RecentSession[]; rest: RecentSession[]; updated: RecentSession[] } {
-  const server = new Map(sessions.map((s) => [sessionKey(s), s]));
-  const favKeys = new Set(saved.map(sessionKey));
-  const favorites = saved.map((f) => server.get(sessionKey(f)) ?? snapshotOf(f)).sort((a, b) => b.lastAt - a.lastAt);
-  const rest = sessions.filter((s) => !favKeys.has(sessionKey(s)));
-  const updated = capFavorites(saved.map((f) => { const live = server.get(sessionKey(f)); return live ? snapshotOf(live) : f; }));
-  return { favorites, rest, updated };
-}
-
-/** Liga/desliga: devolve a nova lista salva (adiciona o retrato encerrado; corta em MAX_FAVORITES pelos lastAt mais antigos). */
-export function toggleFavorite(saved: readonly RecentSession[], s: RecentSession): RecentSession[] {
-  const k = sessionKey(s);
-  if (saved.some((f) => sessionKey(f) === k)) return saved.filter((f) => sessionKey(f) !== k);
-  return capFavorites([...saved, snapshotOf(s)]);
-}
-
-/**
- * Retrato da sessão de um agente para a estrela da gaveta; null quando não há sessão própria no histórico (subagente)
- * ou o agente é fictício (demo). Conta e sessionId são os mesmos que /api/sessions/recent devolve: o servidor casa
- * o agente aberto com a sessão por (account, sessionId) (openMainAgent), nos três provedores.
- */
-export function agentSession(agent: AgentInfo, room: Pick<RoomInfo, 'path'> | undefined, demo: boolean): RecentSession | null {
-  if (demo || agent.kind !== 'main' || !agent.account || !agent.sessionId) return null;
-  const s: RecentSession = {
-    account: agent.account,
-    sessionId: agent.sessionId,
-    // Cwd do projeto codificado como o servidor faz (todo caractere não alfanumérico vira "-").
-    projectDir: room?.path ? room.path.replace(/[^a-zA-Z0-9]/g, '-') : '',
-    lastAt: agent.lastEventAt || agent.startedAt,
-    firstAt: agent.startedAt,
-    size: 0,
-    open: false,
-  };
-  if (agent.provider === 'codex') s.provider = 'codex';
-  if (room?.path) s.project = room.path;
-  if (agent.title) s.title = agent.title;
-  return s;
-}
-
+/** The part of Storage the favorites need. */
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
+/** Favorite snapshots persisted in a storage, with change subscriptions. */
 export class FavoritesStore {
   private list: RecentSession[] | undefined;
   private listeners = new Set<() => void>();
@@ -84,44 +20,45 @@ export class FavoritesStore {
 
   constructor(private storage: () => StorageLike | undefined) {}
 
-  /** Retratos salvos (carrega do armazenamento na primeira leitura). */
+  /** Saved snapshots (loaded from storage on first read). */
   all(): readonly RecentSession[] {
     return (this.list ??= this.load());
   }
 
+  /** Whether the session with this key is a favorite. */
   has(key: string): boolean {
-    return this.all().some((f) => sessionKey(f) === key);
+    return this.all().some((favorite) => sessionKey(favorite) === key);
   }
 
-  /** Liga/desliga a sessão e avisa os assinantes. */
-  toggle(s: RecentSession): void {
-    this.list = toggleFavorite(this.all(), s);
+  /** Toggles the session and notifies the subscribers. */
+  toggle(session: RecentSession): void {
+    this.list = toggleFavorite(this.all(), session);
     this.save();
     this.notify();
   }
 
-  /** Grava a lista atualizada pela junção com o servidor (retratos novos); não avisa: quem chama já está desenhando. */
+  /** Saves the list updated by the server merge (new snapshots); does not notify: the caller is already drawing. */
   replace(list: RecentSession[]): void {
     this.list = list;
     this.save();
   }
 
-  /** Assina as mudanças (toggle aqui ou em outra aba); devolve o cancelamento. */
-  subscribe(fn: () => void): () => void {
-    this.listeners.add(fn);
+  /** Subscribes to changes (a toggle here or in another tab); returns the unsubscribe. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
     this.watch();
-    return () => this.listeners.delete(fn);
+    return () => this.listeners.delete(listener);
   }
 
   private notify(): void {
-    for (const fn of [...this.listeners]) fn();
+    for (const listener of [...this.listeners]) listener();
   }
 
   private watch(): void {
     if (this.watching || typeof window === 'undefined') return;
     this.watching = true;
-    window.addEventListener('storage', (e) => {
-      if (e.key !== FAVORITES_KEY && e.key !== null) return;
+    window.addEventListener('storage', (event) => {
+      if (event.key !== FAVORITES_KEY && event.key !== null) return;
       this.list = this.load();
       this.notify();
     });
@@ -139,10 +76,10 @@ export class FavoritesStore {
     try {
       this.storage()?.setItem(FAVORITES_KEY, JSON.stringify(this.list ?? []));
     } catch {
-      // sem armazenamento: as favoritas valem só até recarregar
+      // No storage: favorites last only until the page reloads.
     }
   }
 }
 
-/** As favoritas do navegador. */
+/** The browser's favorites. */
 export const favorites = new FavoritesStore(() => (typeof localStorage === 'undefined' ? undefined : localStorage));

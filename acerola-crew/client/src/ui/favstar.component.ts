@@ -1,4 +1,4 @@
-// Estrela de favoritar sessão (gaveta e terminal): liga/desliga na mesma lista "Favoritas" do Histórico (favorites.ts).
+// Star to favorite a session (drawer and terminal): toggles the same "Favorites" list as the History (favorites.component.ts).
 import type { AgentInfo, RecentSession } from '../../../shared/types';
 import type { UiContext } from './context.type';
 import { iconButton, setAttr, setHidden, setTitle } from './dom.component';
@@ -6,41 +6,47 @@ import { agentSession, favorites, sessionKey } from './favorites.component';
 import { ICONS } from './icons.module';
 import { tr } from '../../../shared/i18n';
 
-/** Retrato da sessão do agente para a estrela (null: subagente ou demo, sem estrela). */
-export function favoriteSessionOf(ctx: UiContext, a: AgentInfo): RecentSession | null {
+/** Snapshot of the agent's session for the star (null: subagent or demo, no star). */
+export function favoriteSessionOf(ctx: UiContext, agent: AgentInfo): RecentSession | null {
   const snap = ctx.store.snapshot;
-  return agentSession(a, ctx.store.room(a.roomId), ctx.store.mock || !!snap?.meta.demo);
+  return agentSession(agent, ctx.store.room(agent.roomId), ctx.store.mock || !!snap?.meta.demo);
 }
 
-/** A sessão que a estrela liga/desliga agora (a estrela vive em linhas reaproveitadas). */
+/** The session the star toggles right now (the star lives in reused rows). */
 const starTarget = new WeakMap<HTMLElement, RecentSession>();
 
-/** Estrela de favoritar a sessão: a mesma lista "Favoritas" do Histórico. Não seleciona a linha em que está. */
+/** Star that favorites the session: the same "Favorites" list as the History. Does not select the row it sits in. */
 export function createFavStar(extraClass = ''): HTMLButtonElement {
-  const b = iconButton(ICONS.star, tr('Favoritar sessão'), (ev) => {
-    ev.stopPropagation();
-    const s = starTarget.get(b);
-    if (s) favorites.toggle(s);
-  }, `ui-fav-star ${extraClass}`.trim());
-  setHidden(b, true);
-  return b;
+  const star = iconButton(
+    ICONS.star,
+    tr('Favoritar sessão'),
+    (event) => {
+      event.stopPropagation();
+      const session = starTarget.get(star);
+      if (session) favorites.toggle(session);
+    },
+    `ui-fav-star ${extraClass}`.trim(),
+  );
+  setHidden(star, true);
+  return star;
 }
 
-export function updateFavStar(b: HTMLButtonElement, s: RecentSession | null): void {
-  setHidden(b, !s);
-  if (!s) {
-    starTarget.delete(b);
+/** Points the star at a session (or hides it when null) and syncs its on/off look and labels. */
+export function updateFavStar(star: HTMLButtonElement, session: RecentSession | null): void {
+  setHidden(star, !session);
+  if (!session) {
+    starTarget.delete(star);
     return;
   }
-  starTarget.set(b, s);
-  const on = favorites.has(sessionKey(s));
-  const label = on ? tr('Tirar dos favoritos') : tr('Favoritar sessão');
-  if (b.dataset.on !== String(on)) {
-    b.dataset.on = String(on);
-    b.innerHTML = on ? ICONS.starFilled : ICONS.star;
+  starTarget.set(star, session);
+  const starred = favorites.has(sessionKey(session));
+  const label = starred ? tr('Tirar dos favoritos') : tr('Favoritar sessão');
+  if (star.dataset.on !== String(starred)) {
+    star.dataset.on = String(starred);
+    star.innerHTML = starred ? ICONS.starFilled : ICONS.star;
   }
-  b.classList.toggle('is-on', on);
-  setAttr(b, 'aria-pressed', String(on));
-  setAttr(b, 'aria-label', label);
-  setTitle(b, label);
+  star.classList.toggle('is-on', starred);
+  setAttr(star, 'aria-pressed', String(starred));
+  setAttr(star, 'aria-label', label);
+  setTitle(star, label);
 }

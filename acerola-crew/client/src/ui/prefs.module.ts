@@ -1,43 +1,51 @@
-// Preferências da interface, persistidas em localStorage ('crew:prefs').
-// Puro: o armazenamento é injetado (testável em node).
+// UI preferences, persisted in localStorage ('crew:prefs').
+// Pure: the storage is injected (testable in node).
 import { DEFAULT_SOUND_SETTINGS, sanitizeSoundSettings, type SoundSettings } from '../audio/scheduler.module';
 import type { Dismissal } from './dismiss.util';
 import type { CoreLayout, DaylightMode, WorldOptions } from '../world/api.module';
 import { DEFAULT_WORLD_OPTIONS } from '../world/api.module';
 
+/** localStorage key under which the preferences are saved. */
 export const PREFS_KEY = 'crew:prefs';
 
+/** Most hidden accounts kept. */
+const MAX_HIDDEN_ACCOUNTS = 20;
+/** Most dismissals kept (the most recent ones). */
+const MAX_DISMISSALS = 50;
+
+/** Everything the user can set in the interface; this is the shape saved under `PREFS_KEY`. */
 export interface UiPrefs {
   showNames: boolean;
   bubbles: WorldOptions['bubbles'];
   liveliness: WorldOptions['liveliness'];
-  /** Ciclo dia/noite: automático (hora local), sempre dia ou sempre noite. */
+  /** Day/night cycle: automatic (local time), always day or always night. */
   daylight: DaylightMode;
   theme: NonNullable<WorldOptions['theme']>;
-  /** Salas comuns: completas ou compactas (vale ao recarregar a página). */
+  /** Common rooms: full or compact (applies when the page reloads). */
   coreLayout: CoreLayout;
-  /** Economia de energia: escritório desenhado em densidade 1 (desligada por padrão). */
+  /** Power saving: office drawn at density 1 (off by default). */
   powerSave: boolean;
-  /** Sons sintetizados (interruptor geral; desligado por padrão). */
+  /** Synthesized sounds (master switch; off by default). */
   sound: boolean;
-  /** Volume mestre e categorias dos sons. */
+  /** Master volume and sound categories. */
   sounds: SoundSettings;
-  /** Notification do navegador para alertas com a aba oculta. */
+  /** Browser Notification for alerts while the tab is hidden. */
   browserNotifications: boolean;
-  /** Toast quando uma janela de uso (5 h ou semana) de uma conta chega a 80% e a 95%. */
+  /** Toast when a usage window (5 h or week) of an account reaches 80% and 95%. */
   quotaAlerts: boolean;
   sidebarOpen: boolean;
   feedOpen: boolean;
-  /** Lista de tarefas aberta no rodapé do terminal (recolhida, fica só a contagem e o passo atual). */
+  /** Task list open at the foot of the terminal (collapsed, only the count and the current step show). */
   termTasksOpen: boolean;
-  /** Contas ocultas na barra lateral (AccountInfo.id). */
+  /** Accounts hidden in the sidebar (AccountInfo.id). */
   hiddenAccounts: string[];
-  /** Agentes dispensados: saem do escritório desta página até a sessão fazer algo novo (ver ui/dismiss.ts). */
+  /** Dismissed agents: they leave the office of this page until the session does something new (see ui/dismiss.util.ts). */
   dismissedAgents: Dismissal[];
-  /** Crew World: aviso quando o primeiro visitante entra no seu prédio (a cada conexão). Ligado por padrão. */
+  /** Crew World: notice when the first visitor enters your building (on every connection). On by default. */
   worldVisitNotify: boolean;
 }
 
+/** The preferences of a user who never changed anything. */
 export const DEFAULT_PREFS: UiPrefs = {
   showNames: DEFAULT_WORLD_OPTIONS.showNames,
   bubbles: DEFAULT_WORLD_OPTIONS.bubbles,
@@ -58,51 +66,95 @@ export const DEFAULT_PREFS: UiPrefs = {
   worldVisitNotify: true,
 };
 
+/** The part of `Storage` the preferences use. */
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
-const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T =>
-  typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
-const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+/** A raw saved object read as a loose record. */
+type RawRecord = Record<string, unknown>;
 
-/** Valida campo a campo: valores desconhecidos ou corrompidos caem no padrão. */
-export function sanitizePrefs(raw: unknown): UiPrefs {
-  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const d = DEFAULT_PREFS;
+const BUBBLES_VALUES = ['all', 'important', 'none'] as const;
+const LIVELINESS_VALUES = ['calm', 'normal', 'lively'] as const;
+const DAYLIGHT_VALUES = ['auto', 'day', 'night'] as const;
+const THEME_VALUES = ['auto', 'none', 'christmas', 'halloween'] as const;
+const CORE_LAYOUT_VALUES = ['full', 'compact'] as const;
+
+const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+const bool = (value: unknown, fallback: boolean): boolean => (typeof value === 'boolean' ? value : fallback);
+
+/** Looks and world behavior preferences. */
+function sanitizeWorldPrefs(
+  raw: RawRecord,
+): Pick<UiPrefs, 'showNames' | 'bubbles' | 'liveliness' | 'daylight' | 'theme' | 'coreLayout' | 'powerSave'> {
+  const defaults = DEFAULT_PREFS;
+  // old preferences: the "day and night" switch turned off becomes "always day"
+  const legacyDaylight = raw.dayNight === false ? 'day' : defaults.daylight;
   return {
-    showNames: bool(o.showNames, d.showNames),
-    bubbles: oneOf(o.bubbles, ['all', 'important', 'none'] as const, d.bubbles),
-    liveliness: oneOf(o.liveliness, ['calm', 'normal', 'lively'] as const, d.liveliness),
-    // preferências antigas: o interruptor "dia e noite" desligado vira "sempre dia"
-    daylight: oneOf(o.daylight, ['auto', 'day', 'night'] as const, o.dayNight === false ? 'day' : d.daylight),
-    theme: oneOf(o.theme, ['auto', 'none', 'christmas', 'halloween'] as const, d.theme),
-    coreLayout: oneOf(o.coreLayout, ['full', 'compact'] as const, d.coreLayout),
-    powerSave: bool(o.powerSave, d.powerSave),
-    sound: bool(o.sound, d.sound),
-    sounds: sanitizeSoundSettings(o.sounds),
-    browserNotifications: bool(o.browserNotifications, d.browserNotifications),
-    quotaAlerts: bool(o.quotaAlerts, d.quotaAlerts),
-    sidebarOpen: bool(o.sidebarOpen, d.sidebarOpen),
-    feedOpen: bool(o.feedOpen, d.feedOpen),
-    termTasksOpen: bool(o.termTasksOpen, d.termTasksOpen),
-    hiddenAccounts: Array.isArray(o.hiddenAccounts) ? o.hiddenAccounts.filter((x): x is string => typeof x === 'string').slice(0, 20) : [],
-    dismissedAgents: dismissals(o.dismissedAgents),
-    worldVisitNotify: bool(o.worldVisitNotify, d.worldVisitNotify),
+    showNames: bool(raw.showNames, defaults.showNames),
+    bubbles: oneOf(raw.bubbles, BUBBLES_VALUES, defaults.bubbles),
+    liveliness: oneOf(raw.liveliness, LIVELINESS_VALUES, defaults.liveliness),
+    daylight: oneOf(raw.daylight, DAYLIGHT_VALUES, legacyDaylight),
+    theme: oneOf(raw.theme, THEME_VALUES, defaults.theme),
+    coreLayout: oneOf(raw.coreLayout, CORE_LAYOUT_VALUES, defaults.coreLayout),
+    powerSave: bool(raw.powerSave, defaults.powerSave),
   };
 }
 
-/** Dispensas guardadas: só as entradas com id e hora válidos (máx. 50, as mais recentes). */
+/** Sound and alert preferences. */
+function sanitizeAlertPrefs(raw: RawRecord): Pick<UiPrefs, 'sound' | 'sounds' | 'browserNotifications' | 'quotaAlerts'> {
+  const defaults = DEFAULT_PREFS;
+  return {
+    sound: bool(raw.sound, defaults.sound),
+    sounds: sanitizeSoundSettings(raw.sounds),
+    browserNotifications: bool(raw.browserNotifications, defaults.browserNotifications),
+    quotaAlerts: bool(raw.quotaAlerts, defaults.quotaAlerts),
+  };
+}
+
+/** Which panels are open. */
+function sanitizePanelPrefs(raw: RawRecord): Pick<UiPrefs, 'sidebarOpen' | 'feedOpen' | 'termTasksOpen'> {
+  const defaults = DEFAULT_PREFS;
+  return {
+    sidebarOpen: bool(raw.sidebarOpen, defaults.sidebarOpen),
+    feedOpen: bool(raw.feedOpen, defaults.feedOpen),
+    termTasksOpen: bool(raw.termTasksOpen, defaults.termTasksOpen),
+  };
+}
+
+/** Hidden accounts, dismissed agents and the Crew World notice. */
+function sanitizeListPrefs(raw: RawRecord): Pick<UiPrefs, 'hiddenAccounts' | 'dismissedAgents' | 'worldVisitNotify'> {
+  return {
+    hiddenAccounts: hiddenAccountsOf(raw.hiddenAccounts),
+    dismissedAgents: dismissals(raw.dismissedAgents),
+    worldVisitNotify: bool(raw.worldVisitNotify, DEFAULT_PREFS.worldVisitNotify),
+  };
+}
+
+/** Hidden accounts saved: only the strings (at most 20). */
+function hiddenAccountsOf(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string').slice(0, MAX_HIDDEN_ACCOUNTS) : [];
+}
+
+/** Validates field by field: unknown or corrupted values fall back to the default. */
+export function sanitizePrefs(raw: unknown): UiPrefs {
+  const record = raw && typeof raw === 'object' ? (raw as RawRecord) : {};
+  return { ...sanitizeWorldPrefs(record), ...sanitizeAlertPrefs(record), ...sanitizePanelPrefs(record), ...sanitizeListPrefs(record) };
+}
+
+/** Saved dismissals: only the entries with a valid id and time (at most 50, the most recent). */
 function dismissals(raw: unknown): Dismissal[] {
   if (!Array.isArray(raw)) return [];
   const out: Dismissal[] = [];
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
-    const d = item as Record<string, unknown>;
-    if (typeof d.id !== 'string' || !d.id || typeof d.at !== 'number' || !Number.isFinite(d.at)) continue;
-    out.push({ id: d.id, at: d.at });
+    const entry = item as RawRecord;
+    if (typeof entry.id !== 'string' || !entry.id || typeof entry.at !== 'number' || !Number.isFinite(entry.at)) continue;
+    out.push({ id: entry.id, at: entry.at });
   }
-  return out.slice(-50);
+  return out.slice(-MAX_DISMISSALS);
 }
 
+/** Reads the saved preferences; with no storage, nothing saved or a damaged value, the defaults. */
 export function loadPrefs(storage: StorageLike | null): UiPrefs {
   if (!storage) return { ...DEFAULT_PREFS };
   try {
@@ -113,21 +165,30 @@ export function loadPrefs(storage: StorageLike | null): UiPrefs {
   }
 }
 
+/** Saves the preferences; a full or blocked storage is ignored. */
 export function savePrefs(storage: StorageLike | null, prefs: UiPrefs): void {
   if (!storage) return;
   try {
     storage.setItem(PREFS_KEY, JSON.stringify(prefs));
   } catch {
-    // Armazenamento cheio ou bloqueado (aba anônima): as preferências valem só nesta sessão.
+    // Storage full or blocked (private tab): the preferences only last for this session.
   }
 }
 
-/** Parte das preferências que o mundo (canvas) consome. */
-export function worldOptionsFrom(p: UiPrefs): Partial<WorldOptions> {
-  return { showNames: p.showNames, bubbles: p.bubbles, liveliness: p.liveliness, dayNight: p.daylight !== 'day', daylight: p.daylight, theme: p.theme, powerSave: p.powerSave };
+/** The part of the preferences the world (canvas) consumes. */
+export function worldOptionsFrom(prefs: UiPrefs): Partial<WorldOptions> {
+  return {
+    showNames: prefs.showNames,
+    bubbles: prefs.bubbles,
+    liveliness: prefs.liveliness,
+    dayNight: prefs.daylight !== 'day',
+    daylight: prefs.daylight,
+    theme: prefs.theme,
+    powerSave: prefs.powerSave,
+  };
 }
 
-/** localStorage com proteção contra navegadores que lançam exceção ao acessá-lo. */
+/** localStorage, guarded against browsers that throw when it is accessed. */
 export function safeLocalStorage(): Storage | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage;

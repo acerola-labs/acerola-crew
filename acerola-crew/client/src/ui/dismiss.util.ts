@@ -1,50 +1,59 @@
-// Dispensar um personagem: a sessão continua aberta no Claude Code, mas o agente sai do escritório e dos painéis
-// desta página até fazer algo novo. É só o que VOCÊ vê — o servidor continua contando a sessão, e o que sobe para o
-// Crew World não muda (ver shared/world/README.md).
-// A dispensa fica em prefs.dismissedAgents (localStorage) com a hora do clique e caduca sozinha quando a sessão
-// registra qualquer coisa nova (AgentInfo.lastEventAt passa da hora da dispensa) ou quando ela sai do escritório.
+// Dismissing a character: the session stays open in Claude Code, but the agent leaves the office and the panels of this
+// page until it does something new. This is only what YOU see: the server keeps counting the session, and what goes up to
+// Crew World does not change (see shared/world/README.md).
+// The dismissal is kept in prefs.dismissedAgents (localStorage) with the time of the click and expires by itself when the
+// session records anything new (AgentInfo.lastEventAt gets past the dismissal time) or when it leaves the office.
 import type { AgentInfo } from '../../../shared/types';
 
+/** One dismissed main agent and when the user dismissed it. */
 export interface Dismissal {
-  /** AgentInfo.id do agente principal dispensado. */
+  /** AgentInfo.id of the dismissed main agent. */
   id: string;
-  /** Epoch ms (relógio do servidor) do clique. */
+  /** Epoch ms (server clock) of the click. */
   at: number;
 }
 
+/** Number of levels of subagents followed when expanding a dismissal (a sub of a sub of a sub of a main). */
+const MAX_SUBAGENT_DEPTH = 4;
+
 /**
- * As dispensas que ainda valem. Cai fora a de quem não está mais no snapshot (sessão encerrada: não há o que
- * esconder) e a de quem registrou algo depois do clique — você voltou a trabalhar naquela sessão, então o
- * personagem volta ao escritório sozinho.
+ * The dismissals that still hold. A dismissal drops when its agent is no longer in the snapshot (session ended: nothing to
+ * hide) or when it recorded something after the click: you went back to work on that session, so the character comes back to
+ * the office by itself.
  */
 export function activeDismissals(list: readonly Dismissal[], agents: readonly AgentInfo[]): Dismissal[] {
   if (!list.length) return [];
-  const byId = new Map(agents.map((a) => [a.id, a]));
-  return list.filter((d) => {
-    const a = byId.get(d.id);
-    return !!a && a.status !== 'offline' && a.lastEventAt <= d.at;
+  const byId = new Map(agents.map((agent) => [agent.id, agent]));
+  return list.filter((dismissal) => {
+    const agent = byId.get(dismissal.id);
+    return !!agent && agent.status !== 'offline' && agent.lastEventAt <= dismissal.at;
   });
 }
 
-/** O principal dispensado leva junto os subagentes dele (e os subagentes deles). */
-export function expandDismissed(list: readonly Dismissal[], agents: readonly AgentInfo[]): Set<string> {
-  const out = new Set(list.map((d) => d.id));
-  if (!out.size) return out;
-  // Uma volta por nível de subagente; sem nada novo numa volta, acabou.
-  for (let i = 0; i < 4; i++) {
-    let grew = false;
-    for (const a of agents) {
-      if (a.parentId && out.has(a.parentId) && !out.has(a.id)) {
-        out.add(a.id);
-        grew = true;
-      }
+/** Adds to `hidden` the agents whose parent is already in it; true when anything was added. */
+function addChildrenOfHidden(hidden: Set<string>, agents: readonly AgentInfo[]): boolean {
+  let grew = false;
+  for (const agent of agents) {
+    if (agent.parentId && hidden.has(agent.parentId) && !hidden.has(agent.id)) {
+      hidden.add(agent.id);
+      grew = true;
     }
-    if (!grew) break;
   }
-  return out;
+  return grew;
 }
 
-/** Dá para dispensar este agente: principal, no escritório e ainda não dispensado. */
+/** The dismissed main agent takes its subagents along (and theirs). */
+export function expandDismissed(list: readonly Dismissal[], agents: readonly AgentInfo[]): Set<string> {
+  const hidden = new Set(list.map((dismissal) => dismissal.id));
+  if (!hidden.size) return hidden;
+  // One pass per level of subagents; a pass that adds nothing means it is done.
+  for (let level = 0; level < MAX_SUBAGENT_DEPTH; level++) {
+    if (!addChildrenOfHidden(hidden, agents)) break;
+  }
+  return hidden;
+}
+
+/** Whether this agent can be dismissed: a main agent, in the office and not dismissed yet. */
 export function canDismiss(agent: AgentInfo | undefined, dismissed: ReadonlySet<string>): boolean {
   return !!agent && agent.kind === 'main' && agent.status !== 'offline' && !dismissed.has(agent.id);
 }

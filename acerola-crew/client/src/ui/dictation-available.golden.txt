@@ -1,0 +1,8 @@
+fetch GET /api/dictation 
+first true
+cached true
+fetch GET /api/dictation 
+expired (server error) false
+fetch GET /api/dictation 
+later true
+insecure false

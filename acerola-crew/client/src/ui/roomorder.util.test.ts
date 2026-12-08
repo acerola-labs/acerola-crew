@@ -179,8 +179,14 @@ describe('teto de salas lembradas', () => {
 describe('armazenamento inválido ou indisponível (salas)', () => {
   const quebrado = (quais: { get?: boolean; set?: boolean }) => {
     const st = install();
-    if (quais.get) st.getItem.mockImplementation(() => { throw new Error('bloqueado'); });
-    if (quais.set) st.setItem.mockImplementation(() => { throw new Error('cota cheia'); });
+    if (quais.get)
+      st.getItem.mockImplementation(() => {
+        throw new Error('bloqueado');
+      });
+    if (quais.set)
+      st.setItem.mockImplementation(() => {
+        throw new Error('cota cheia');
+      });
     return st;
   };
 

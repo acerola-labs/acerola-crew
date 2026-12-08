@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentInfo, RecentSession } from '../../../shared/types';
-import { agentSession, FAVORITES_KEY, FavoritesStore, MAX_FAVORITES, parseFavorites, sessionKey, splitFavorites, toggleFavorite, type StorageLike } from './favorites.component';
+import {
+  agentSession,
+  FAVORITES_KEY,
+  FavoritesStore,
+  MAX_FAVORITES,
+  parseFavorites,
+  sessionKey,
+  splitFavorites,
+  toggleFavorite,
+  type StorageLike,
+} from './favorites.component';
 
 function session(p: Partial<RecentSession> & Pick<RecentSession, 'sessionId' | 'lastAt'>): RecentSession {
   return { account: '.claude', projectDir: '-p', size: 1_000, open: false, ...p };
@@ -49,7 +59,16 @@ describe('favoritas', () => {
 
 describe('agentSession (estrela da gaveta)', () => {
   const agent = (p: Partial<AgentInfo> = {}) =>
-    ({ id: '.claude:1', kind: 'main', account: '.claude', sessionId: 's1', title: 'Meu título', startedAt: 100, lastEventAt: 500, ...p }) as AgentInfo;
+    ({
+      id: '.claude:1',
+      kind: 'main',
+      account: '.claude',
+      sessionId: 's1',
+      title: 'Meu título',
+      startedAt: 100,
+      lastEventAt: 500,
+      ...p,
+    }) as AgentInfo;
   const room = { path: '/home/u/meu projeto' };
 
   it('monta o retrato como o histórico do servidor', () => {

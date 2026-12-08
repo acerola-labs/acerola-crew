@@ -37,7 +37,17 @@ function agent(id: string, permission?: Partial<PermissionRequestInfo>, status: 
     stats: { toolCalls: 0, tokensIn: 0, tokensOut: 0, subagents: 0 },
     seed: 1,
   };
-  if (permission) a.permission = { id: `p-${id}`, tool: 'Bash', title: 'Bash(ls)', text: 'Listando', icon: '💻', createdAt: 0, expiresAt: 1, ...permission };
+  if (permission)
+    a.permission = {
+      id: `p-${id}`,
+      tool: 'Bash',
+      title: 'Bash(ls)',
+      text: 'Listando',
+      icon: '💻',
+      createdAt: 0,
+      expiresAt: 1,
+      ...permission,
+    };
   return a;
 }
 
@@ -66,7 +76,13 @@ describe('responder pelo escritório (peças puras)', () => {
     });
     expect(CODEX_PERMISSION_NOTE).toBe('No Codex, a aprovação só aparece no terminal depois que você responder aqui ou o prazo acabar.');
     // Claude Code: como antes.
-    expect(permissionOptions({ suggestions }, { kind: 'main' })).toEqual({ always: true, interrupt: true, reasonRequired: false, seconds: false, note: '' });
+    expect(permissionOptions({ suggestions }, { kind: 'main' })).toEqual({
+      always: true,
+      interrupt: true,
+      reasonRequired: false,
+      seconds: false,
+      note: '',
+    });
     expect(permissionOptions({}, { kind: 'main' }).always).toBe(false);
     expect(permissionOptions({}, { kind: 'sub', background: true }).note).toMatch(/^Este subagente roda em segundo plano/);
   });
@@ -103,13 +119,20 @@ describe('responder pelo escritório (peças puras)', () => {
   });
 
   it('isLocalHostname: a mesma regra do servidor para aceitar respostas', () => {
-    for (const h of ['localhost', 'crew.localhost', '127.0.0.1', '127.1.2.3', '[::1]', '::1', 'LOCALHOST']) expect(isLocalHostname(h), h).toBe(true);
-    for (const h of ['192.168.0.10', 'meu-mac.local', 'crew.lan', '128.0.0.1', '127.0.0.1.nip.io']) expect(isLocalHostname(h), h).toBe(false);
+    for (const h of ['localhost', 'crew.localhost', '127.0.0.1', '127.1.2.3', '[::1]', '::1', 'LOCALHOST'])
+      expect(isLocalHostname(h), h).toBe(true);
+    for (const h of ['192.168.0.10', 'meu-mac.local', 'crew.lan', '128.0.0.1', '127.0.0.1.nip.io'])
+      expect(isLocalHostname(h), h).toBe(false);
   });
 });
 
 describe('explicação em linguagem de leigo no cartão (plainView)', () => {
-  const plain = { risk: 'alto' as const, what: ' O agente quer apagar a pasta dist e tudo que há dentro, na pasta do projeto loja. ', why: 'Risco alto: apagar não dá para desfazer (fora do git).', context: 'Logo antes, o agente estava: rodando testes.' };
+  const plain = {
+    risk: 'alto' as const,
+    what: ' O agente quer apagar a pasta dist e tudo que há dentro, na pasta do projeto loja. ',
+    why: 'Risco alto: apagar não dá para desfazer (fora do git).',
+    context: 'Logo antes, o agente estava: rodando testes.',
+  };
 
   it('com plain: selo de risco colorido, o que, por quê e contexto, para o cartão mostrar em destaque', () => {
     expect(plainView({ tool: 'Bash', plain })).toEqual({
@@ -121,8 +144,20 @@ describe('explicação em linguagem de leigo no cartão (plainView)', () => {
       context: 'Logo antes, o agente estava: rodando testes.',
       refined: false,
     });
-    expect(plainView({ tool: 'Write', plain: { risk: 'baixo', what: 'O agente quer gravar o arquivo estado.json no caderno interno do Claude Code (~/.claude).', refined: true } })).toMatchObject({ riskClass: 'is-baixo', riskText: 'Risco baixo', why: '', context: '', refined: true });
-    expect(plainView({ tool: 'Edit', plain: { risk: 'medio', what: 'x' } })).toMatchObject({ riskClass: 'is-medio', riskText: 'Risco médio' });
+    expect(
+      plainView({
+        tool: 'Write',
+        plain: {
+          risk: 'baixo',
+          what: 'O agente quer gravar o arquivo estado.json no caderno interno do Claude Code (~/.claude).',
+          refined: true,
+        },
+      }),
+    ).toMatchObject({ riskClass: 'is-baixo', riskText: 'Risco baixo', why: '', context: '', refined: true });
+    expect(plainView({ tool: 'Edit', plain: { risk: 'medio', what: 'x' } })).toMatchObject({
+      riskClass: 'is-medio',
+      riskText: 'Risco médio',
+    });
   });
 
   it('sem plain, pergunta ou plain inválido: null (o cartão fica como antes, com os detalhes abertos)', () => {
@@ -137,8 +172,18 @@ describe('explicação em linguagem de leigo no cartão (plainView)', () => {
 
 describe('cartão parallel (canal do app-server do Codex)', () => {
   it('parallelOptions: botões conforme as decisões do canal e a dica de quem responde primeiro', () => {
-    expect(parallelOptions({ mode: 'parallel', decisions: ['accept', 'acceptForSession', 'decline', 'cancel'] })).toEqual({ approve: true, session: true, deny: true, note: PARALLEL_NOTE });
-    expect(parallelOptions({ mode: 'parallel', decisions: ['accept', 'decline'] })).toEqual({ approve: true, session: false, deny: true, note: PARALLEL_NOTE });
+    expect(parallelOptions({ mode: 'parallel', decisions: ['accept', 'acceptForSession', 'decline', 'cancel'] })).toEqual({
+      approve: true,
+      session: true,
+      deny: true,
+      note: PARALLEL_NOTE,
+    });
+    expect(parallelOptions({ mode: 'parallel', decisions: ['accept', 'decline'] })).toEqual({
+      approve: true,
+      session: false,
+      deny: true,
+      note: PARALLEL_NOTE,
+    });
     // Sem a lista: nada a oferecer (o servidor recusaria qualquer decisão).
     expect(parallelOptions({ mode: 'parallel' })).toEqual({ approve: false, session: false, deny: false, note: PARALLEL_NOTE });
     expect(PARALLEL_NOTE).toBe('Vale quem responder primeiro: aqui ou no terminal');
@@ -152,8 +197,24 @@ describe('cartão parallel (canal do app-server do Codex)', () => {
 
 describe('cartão de pergunta (AskUserQuestion)', () => {
   // Posições do original: a opção 1 da primeira pergunta e a pergunta 1 foram puladas.
-  const single: AskQuestion = { index: 0, header: 'Banco', question: 'Qual banco usar?', options: [{ index: 0, label: 'Postgres' }, { index: 2, label: 'SQLite' }] };
-  const multi: AskQuestion = { index: 2, question: 'Quais testes rodar?', multiSelect: true, options: [{ index: 0, label: 'Unidade' }, { index: 1, label: 'E2E' }] };
+  const single: AskQuestion = {
+    index: 0,
+    header: 'Banco',
+    question: 'Qual banco usar?',
+    options: [
+      { index: 0, label: 'Postgres' },
+      { index: 2, label: 'SQLite' },
+    ],
+  };
+  const multi: AskQuestion = {
+    index: 2,
+    question: 'Quais testes rodar?',
+    multiSelect: true,
+    options: [
+      { index: 0, label: 'Unidade' },
+      { index: 1, label: 'E2E' },
+    ],
+  };
   const choice = (options: number[], otherOn = false, otherText = ''): AskChoice => ({ options, otherOn, otherText });
 
   it('isQuestionRequest: só AskUserQuestion com perguntas', () => {
@@ -182,7 +243,15 @@ describe('cartão de pergunta (AskUserQuestion)', () => {
   it('buildAnswers: o corpo só sai com todas as perguntas respondidas (normalizado como o servidor confere)', () => {
     const qs = [single, multi];
     expect(buildAnswers(qs, new Map([[0, choice([0])]]))).toBeUndefined();
-    expect(buildAnswers(qs, new Map([[0, choice([0])], [2, choice([])]]))).toBeUndefined();
+    expect(
+      buildAnswers(
+        qs,
+        new Map([
+          [0, choice([0])],
+          [2, choice([])],
+        ]),
+      ),
+    ).toBeUndefined();
     const ready = new Map([
       [2, choice([1, 0], true, ' lint ')],
       [0, choice([2])],

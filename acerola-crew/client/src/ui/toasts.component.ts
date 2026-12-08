@@ -1,4 +1,4 @@
-// Avisos rápidos (toasts) no canto inferior direito da área livre (acima do feed, à esquerda da gaveta).
+// Quick notices (toasts) at the bottom right of the free area (above the feed, left of the drawer).
 import type { Notice, NoticeLevel } from '../../../shared/types';
 import { createAvatar } from './avatar.component';
 import type { UiComponent, UiContext } from './context.type';
@@ -8,16 +8,23 @@ import { focusPermission } from './permission.component';
 import { tr } from '../../../shared/i18n';
 
 const MAX_VISIBLE = 4;
-/** Avisos iguais dentro desta janela viram um só (com contador). */
+/** Equal notices inside this window become one (with a counter). */
 const DEDUPE_MS = 20_000;
+/** How long each kind of notice stays; alerts stay until the agent stops waiting. */
 const LIFETIME: Record<NoticeLevel, number> = { info: 5_000, success: 6_000, warn: 9_000, alert: Infinity };
+/** A hovered toast never has less than this left when the mouse leaves. */
+const MIN_REMAINING_MS = 1_500;
+/** Duration of the slide-out animation. */
+const LEAVE_MS = 280;
+/** How far a leaving toast slides to the right. */
+const LEAVE_SLIDE_PX = 24;
 
 interface Toast {
   key: string;
   notice: Notice;
   el: HTMLElement;
   count: HTMLElement;
-  /** "Responder" (alertas de quem tem pedido de permissão para responder pelo escritório). */
+  /** "Responder" (alerts of whoever has a permission request that can be answered through the office). */
   answer?: HTMLButtonElement;
   repeats: number;
   timer: ReturnType<typeof setTimeout> | null;
@@ -25,120 +32,144 @@ interface Toast {
   startedAt: number;
 }
 
+/** Stack of toasts: merges repeats, caps how many show at once and removes alerts when the agent stops waiting. */
 export class Toasts implements UiComponent {
   readonly el: HTMLElement;
   private toasts: Toast[] = [];
 
   constructor(private ctx: UiContext) {
     this.el = h('div', { class: 'ui-toasts', attrs: { 'aria-live': 'polite', 'aria-relevant': 'additions', 'aria-label': tr('Avisos') } });
-    ctx.store.on('notice', (n) => this.push(n));
+    ctx.store.on('notice', (notice) => this.push(notice));
   }
 
-  push(n: Notice): void {
-    // Contas ocultas no filtro da barra lateral não geram avisos, exceto "precisa de você" (exige ação).
-    if (n.level !== 'alert' && n.agentId) {
-      const acc = this.ctx.agent(n.agentId)?.account;
-      if (acc && this.ctx.prefs.hiddenAccounts.includes(acc)) return;
-      // Dispensado: você já disse que não quer saber dessa sessão agora.
-      if (n.agentId && this.ctx.dismissed.has(n.agentId)) return;
-    }
-    const key = `${n.level}|${n.agentId ?? ''}|${n.text}`;
-    const dup = this.toasts.find((t) => t.key === key && n.at - t.notice.at < DEDUPE_MS);
-    if (dup) {
-      dup.repeats++;
-      dup.notice = n;
-      setText(dup.count, `×${dup.repeats}`);
-      setHidden(dup.count, false);
-      dup.el.classList.remove('is-bump');
-      void dup.el.offsetWidth;
-      dup.el.classList.add('is-bump');
-      this.arm(dup, LIFETIME[n.level]);
+  /** Shows a notice (or bumps the counter of the identical one that is still on screen). */
+  push(notice: Notice): void {
+    if (this.isSilenced(notice)) return;
+    const key = `${notice.level}|${notice.agentId ?? ''}|${notice.text}`;
+    const duplicate = this.toasts.find((toast) => toast.key === key && notice.at - toast.notice.at < DEDUPE_MS);
+    if (duplicate) {
+      this.bump(duplicate, notice);
       return;
     }
-    // Um novo alerta do mesmo agente substitui o anterior.
-    if (n.level === 'alert' && n.agentId) this.toasts.filter((t) => t.notice.level === 'alert' && t.notice.agentId === n.agentId).forEach((t) => this.dismiss(t));
+    // A new alert of the same agent replaces the previous one.
+    if (notice.level === 'alert' && notice.agentId) {
+      this.toasts
+        .filter((toast) => toast.notice.level === 'alert' && toast.notice.agentId === notice.agentId)
+        .forEach((toast) => this.dismiss(toast));
+    }
 
-    const toast = this.create(n, key);
+    const toast = this.create(notice, key);
     this.toasts.push(toast);
     this.el.prepend(toast.el);
-    this.arm(toast, LIFETIME[n.level]);
-    while (this.toasts.length > MAX_VISIBLE) {
-      const victim = this.toasts.find((t) => t.notice.level !== 'alert') ?? this.toasts[0];
-      this.dismiss(victim);
-    }
+    this.arm(toast, LIFETIME[notice.level]);
+    while (this.toasts.length > MAX_VISIBLE)
+      this.dismiss(this.toasts.find((candidate) => candidate.notice.level !== 'alert') ?? this.toasts[0]);
   }
 
-  /** Alertas somem quando o agente deixa de esperar (ou sai do escritório). */
+  /** Alerts go away when the agent stops waiting (or leaves the office). */
   render(): void {
-    for (const t of [...this.toasts]) {
-      if (t.notice.level !== 'alert' || !t.notice.agentId) continue;
-      const a = this.ctx.agent(t.notice.agentId);
-      if (!a || a.status !== 'waiting') this.dismiss(t);
-      // O pedido pode chegar (pelo hook) depois do aviso: o atalho aparece quando ele existe.
-      else if (t.answer) setHidden(t.answer, !a.permission);
+    for (const toast of [...this.toasts]) {
+      if (toast.notice.level !== 'alert' || !toast.notice.agentId) continue;
+      const agent = this.ctx.agent(toast.notice.agentId);
+      if (!agent || agent.status !== 'waiting') this.dismiss(toast);
+      // The request can arrive (through the hook) after the notice: the shortcut shows up when it exists.
+      else if (toast.answer) setHidden(toast.answer, !agent.permission);
     }
   }
 
-  private create(n: Notice, key: string): Toast {
-    const agent = n.agentId ? this.ctx.agent(n.agentId) : undefined;
+  /** Accounts hidden in the sidebar filter and dismissed agents raise no notices, except "needs you" (it demands action). */
+  private isSilenced(notice: Notice): boolean {
+    if (notice.level === 'alert' || !notice.agentId) return false;
+    const account = this.ctx.agent(notice.agentId)?.account;
+    if (account && this.ctx.prefs.hiddenAccounts.includes(account)) return true;
+    // Dismissed: you already said you do not want to hear about that session now.
+    return this.ctx.dismissed.has(notice.agentId);
+  }
+
+  private bump(toast: Toast, notice: Notice): void {
+    toast.repeats++;
+    toast.notice = notice;
+    setText(toast.count, `×${toast.repeats}`);
+    setHidden(toast.count, false);
+    toast.el.classList.remove('is-bump');
+    void toast.el.offsetWidth;
+    toast.el.classList.add('is-bump');
+    this.arm(toast, LIFETIME[notice.level]);
+  }
+
+  private create(notice: Notice, key: string): Toast {
+    const agent = notice.agentId ? this.ctx.agent(notice.agentId) : undefined;
     const count = h('span', { class: 'ui-toast__count', hidden: true });
     const body = h(
       'button',
-      { class: 'ui-toast__body', type: 'button', title: n.agentId || n.roomId ? tr('Mostrar no escritório') : '' },
+      { class: 'ui-toast__body', type: 'button', title: notice.agentId || notice.roomId ? tr('Mostrar no escritório') : '' },
       agent ? createAvatar(agent, 'xs') : null,
-      h('span', { class: 'ui-toast__text', text: n.text }),
+      h('span', { class: 'ui-toast__text', text: notice.text }),
       count,
     );
-    body.addEventListener('click', () => {
-      if (n.agentId && this.ctx.agent(n.agentId)) this.ctx.select({ type: 'agent', id: n.agentId }, { focus: true });
-      else if (n.roomId && this.ctx.store.room(n.roomId)) this.ctx.select({ type: 'room', id: n.roomId }, { focus: true });
-    });
-    const el = h('div', { class: `ui-toast ui-toast--${n.level}`, role: n.level === 'alert' ? 'alert' : 'status' }, body);
-    const toast: Toast = { key, notice: n, el, count, repeats: 1, timer: null, remaining: 0, startedAt: 0 };
-    if (n.level === 'alert' && n.agentId) {
-      const id = n.agentId;
-      toast.answer = h('button', { class: 'ui-toast__answer', type: 'button', text: tr('Responder'), title: tr('Responder pelo escritório (aprovar, recusar ou responder a pergunta)'), hidden: !agent?.permission, on: { click: () => focusPermission(this.ctx, id) } });
-      el.append(toast.answer);
+    body.addEventListener('click', () => this.showInOffice(notice));
+    const element = h('div', { class: `ui-toast ui-toast--${notice.level}`, role: notice.level === 'alert' ? 'alert' : 'status' }, body);
+    const toast: Toast = { key, notice, el: element, count, repeats: 1, timer: null, remaining: 0, startedAt: 0 };
+    if (notice.level === 'alert' && notice.agentId) {
+      toast.answer = this.createAnswerButton(notice.agentId, !agent?.permission);
+      element.append(toast.answer);
     }
-    el.append(iconButton(ICONS.close, tr('Fechar aviso'), () => this.dismiss(toast), 'ui-icon-btn--sm ui-toast__close'));
-    // Pausa o tempo de vida com o mouse em cima.
-    el.addEventListener('mouseenter', () => this.pause(toast));
-    el.addEventListener('mouseleave', () => this.arm(toast, toast.remaining));
+    element.append(iconButton(ICONS.close, tr('Fechar aviso'), () => this.dismiss(toast), 'ui-icon-btn--sm ui-toast__close'));
+    // Pauses the lifetime while the mouse is over the toast.
+    element.addEventListener('mouseenter', () => this.pause(toast));
+    element.addEventListener('mouseleave', () => this.arm(toast, toast.remaining));
     return toast;
   }
 
-  private arm(t: Toast, ms: number): void {
-    if (t.timer) clearTimeout(t.timer);
-    t.timer = null;
-    t.remaining = ms;
-    if (!Number.isFinite(ms)) return;
-    t.startedAt = Date.now();
-    t.timer = setTimeout(() => this.dismiss(t), ms);
+  private createAnswerButton(agentId: string, hidden: boolean): HTMLButtonElement {
+    return h('button', {
+      class: 'ui-toast__answer',
+      type: 'button',
+      text: tr('Responder'),
+      title: tr('Responder pelo escritório (aprovar, recusar ou responder a pergunta)'),
+      hidden,
+      on: { click: () => focusPermission(this.ctx, agentId) },
+    });
   }
 
-  private pause(t: Toast): void {
-    if (!t.timer) return;
-    clearTimeout(t.timer);
-    t.timer = null;
-    t.remaining = Math.max(1_500, t.remaining - (Date.now() - t.startedAt));
+  private showInOffice(notice: Notice): void {
+    if (notice.agentId && this.ctx.agent(notice.agentId)) this.ctx.select({ type: 'agent', id: notice.agentId }, { focus: true });
+    else if (notice.roomId && this.ctx.store.room(notice.roomId)) this.ctx.select({ type: 'room', id: notice.roomId }, { focus: true });
   }
 
-  private dismiss(t: Toast): void {
-    const i = this.toasts.indexOf(t);
-    if (i < 0) return;
-    this.toasts.splice(i, 1);
-    if (t.timer) clearTimeout(t.timer);
-    t.el.classList.add('is-leaving');
-    const done = () => t.el.remove();
-    if (typeof t.el.animate !== 'function' || prefersReducedMotion()) return done();
-    const anim = t.el.animate(
+  private arm(toast: Toast, delayMs: number): void {
+    if (toast.timer) clearTimeout(toast.timer);
+    toast.timer = null;
+    toast.remaining = delayMs;
+    if (!Number.isFinite(delayMs)) return;
+    toast.startedAt = Date.now();
+    toast.timer = setTimeout(() => this.dismiss(toast), delayMs);
+  }
+
+  private pause(toast: Toast): void {
+    if (!toast.timer) return;
+    clearTimeout(toast.timer);
+    toast.timer = null;
+    toast.remaining = Math.max(MIN_REMAINING_MS, toast.remaining - (Date.now() - toast.startedAt));
+  }
+
+  private dismiss(toast: Toast): void {
+    const index = this.toasts.indexOf(toast);
+    if (index < 0) return;
+    this.toasts.splice(index, 1);
+    if (toast.timer) clearTimeout(toast.timer);
+    toast.el.classList.add('is-leaving');
+    const remove = () => toast.el.remove();
+    if (typeof toast.el.animate !== 'function' || prefersReducedMotion()) return remove();
+    const height = `${toast.el.offsetHeight}px`;
+    const animation = toast.el.animate(
       [
-        { opacity: 1, transform: 'translateX(0)', height: `${t.el.offsetHeight}px` },
-        { opacity: 0, transform: 'translateX(24px)', height: `${t.el.offsetHeight}px`, offset: 0.6 },
-        { opacity: 0, transform: 'translateX(24px)', height: '0px', marginBottom: '0px' },
+        { opacity: 1, transform: 'translateX(0)', height },
+        { opacity: 0, transform: `translateX(${LEAVE_SLIDE_PX}px)`, height, offset: 0.6 },
+        { opacity: 0, transform: `translateX(${LEAVE_SLIDE_PX}px)`, height: '0px', marginBottom: '0px' },
       ],
-      { duration: 280, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' },
+      { duration: LEAVE_MS, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' },
     );
-    anim.onfinish = done;
+    animation.onfinish = remove;
   }
 }

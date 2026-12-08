@@ -1,0 +1,174 @@
+=== compact false
+initial: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label">Ditar</span></button> busy=false
+say ERROR Este navegador não deixa gravar áudio aqui (precisa de HTTPS).
+say ERROR Sem permissão para o microfone: libere nas configurações do navegador e tente de novo.
+say ERROR Não deu para abrir o microfone.
+recorder {"mimeType":"audio/webm;codecs=opus"}
+recorder start
+onStart
+say Gravando… fale em português ou inglês e toque em Parar.
+recording: <button aria-label="Parar o ditado" aria-pressed="true" class="is-recording ui-btn ui-dictate" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="16" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 1h6v1h-6zM1 2h6v1h-6zM1 3h6v1h-6zM1 4h6v1h-6zM1 5h6v1h-6zM1 6h6v1h-6z"/></svg></span><span class="ui-dictate__label">Parar 0:05</span></button> busy=true
+recording 65s: <button aria-label="Parar o ditado" aria-pressed="true" class="is-recording ui-btn ui-dictate" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="16" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 1h6v1h-6zM1 2h6v1h-6zM1 3h6v1h-6zM1 4h6v1h-6zM1 5h6v1h-6zM1 6h6v1h-6z"/></svg></span><span class="ui-dictate__label">Parar 1:10</span></button> busy=true
+recorder stop
+track stop
+say Transcrevendo no computador…
+stopping: <button aria-label="Transcrevendo" aria-pressed="false" class="is-working ui-btn ui-dictate" disabled="" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label">Transcrevendo…</span></button> busy=true
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+fetch GET /api/dictation/job%201 
+fetch GET /api/dictation/job%201 
+onText {"text":" hello world ","lang":"pt"}
+say Ditado em português: confira o texto.
+done: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label">Ditar</span></button> busy=false
+recorder {"mimeType":"audio/webm;codecs=opus"}
+recorder start
+onStart
+say Gravando… fale em português ou inglês e toque em Parar.
+recorder stop
+track stop
+cancelled: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label">Ditar</span></button> busy=false
+recorder {"mimeType":"audio/webm;codecs=opus"}
+recorder start
+onStart
+say Gravando… fale em português ou inglês e toque em Parar.
+recorder stop
+track stop
+say ERROR Não ouvi nada: tente de novo, mais perto do microfone.
+silent: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label">Ditar</span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… fale em português ou inglês e toque em Parar.
+recorder stop
+track stop
+say Transcrevendo no computador…
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+say ERROR Não entendi nada na gravação: tente de novo.
+server {"status":200,"body":{"id":"a","status":"done","text":"   ","lang":"en"}}: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label">Ditar</span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… fale em português ou inglês e toque em Parar.
+recorder stop
+track stop
+say Transcrevendo no computador…
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+say ERROR Ditado falhou: no model
+server {"status":200,"body":{"id":"a","status":"failed","error":"no model"}}: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label">Ditar</span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… fale em português ou inglês e toque em Parar.
+recorder stop
+track stop
+say Transcrevendo no computador…
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+say ERROR Ditado falhou: server down
+server {"status":500,"body":{"error":"server down"}}: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label">Ditar</span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… fale em português ou inglês e toque em Parar.
+recorder stop
+track stop
+say Transcrevendo no computador…
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+say ERROR Ditado falhou: erro 502
+server {"status":502,"body":{}}: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label">Ditar</span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… fale em português ou inglês e toque em Parar.
+recorder stop
+track stop
+say Transcrevendo no computador…
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+onText {"text":"hi","lang":"es"}
+say Ditado em espanhol: confira o texto.
+server {"status":200,"body":{"id":"a","status":"done","text":"hi","lang":"es"}}: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label">Ditar</span></button> busy=false
+=== compact true
+initial: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate ui-dictate--compact" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label"></span></button> busy=false
+say ERROR Este navegador não deixa gravar áudio aqui (precisa de HTTPS).
+say ERROR Sem permissão para o microfone: libere nas configurações do navegador e tente de novo.
+say ERROR Não deu para abrir o microfone.
+recorder null
+recorder start
+onStart
+say Gravando… toque no microfone de novo para parar.
+recording: <button aria-label="Parar o ditado" aria-pressed="true" class="is-recording ui-btn ui-dictate ui-dictate--compact" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="16" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 1h6v1h-6zM1 2h6v1h-6zM1 3h6v1h-6zM1 4h6v1h-6zM1 5h6v1h-6zM1 6h6v1h-6z"/></svg></span><span class="ui-dictate__label">0:05</span></button> busy=true
+recording 65s: <button aria-label="Parar o ditado" aria-pressed="true" class="is-recording ui-btn ui-dictate ui-dictate--compact" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="16" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 1h6v1h-6zM1 2h6v1h-6zM1 3h6v1h-6zM1 4h6v1h-6zM1 5h6v1h-6zM1 6h6v1h-6z"/></svg></span><span class="ui-dictate__label">1:10</span></button> busy=true
+recorder stop
+track stop
+say Transcrevendo no computador…
+stopping: <button aria-label="Transcrevendo" aria-pressed="false" class="is-working ui-btn ui-dictate ui-dictate--compact" disabled="" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label">…</span></button> busy=true
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+fetch GET /api/dictation/job%201 
+fetch GET /api/dictation/job%201 
+onText {"text":" hello world ","lang":"pt"}
+say Ditado em português: confira o texto.
+done: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate ui-dictate--compact" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label"></span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… toque no microfone de novo para parar.
+recorder stop
+track stop
+cancelled: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate ui-dictate--compact" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label"></span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… toque no microfone de novo para parar.
+recorder stop
+track stop
+say ERROR Não ouvi nada: tente de novo, mais perto do microfone.
+silent: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate ui-dictate--compact" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label"></span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… toque no microfone de novo para parar.
+recorder stop
+track stop
+say Transcrevendo no computador…
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+say ERROR Não entendi nada na gravação: tente de novo.
+server {"status":200,"body":{"id":"a","status":"done","text":"   ","lang":"en"}}: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate ui-dictate--compact" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label"></span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… toque no microfone de novo para parar.
+recorder stop
+track stop
+say Transcrevendo no computador…
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+say ERROR Ditado falhou: no model
+server {"status":200,"body":{"id":"a","status":"failed","error":"no model"}}: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate ui-dictate--compact" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label"></span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… toque no microfone de novo para parar.
+recorder stop
+track stop
+say Transcrevendo no computador…
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+say ERROR Ditado falhou: server down
+server {"status":500,"body":{"error":"server down"}}: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate ui-dictate--compact" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label"></span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… toque no microfone de novo para parar.
+recorder stop
+track stop
+say Transcrevendo no computador…
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+say ERROR Ditado falhou: erro 502
+server {"status":502,"body":{}}: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate ui-dictate--compact" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label"></span></button> busy=false
+recorder null
+recorder start
+onStart
+say Gravando… toque no microfone de novo para parar.
+recorder stop
+track stop
+say Transcrevendo no computador…
+fetch POST /api/dictation {"type":"audio/webm","data":"BYTES2048"}
+onText {"text":"hi","lang":"es"}
+say Ditado em espanhol: confira o texto.
+server {"status":200,"body":{"id":"a","status":"done","text":"hi","lang":"es"}}: <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate ui-dictate--compact" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button"><span aria-hidden="true" class="ui-dictate__icon"><svg class="ui-px-icon" width="16" height="20" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z"/></svg></span><span class="ui-dictate__label"></span></button> busy=false

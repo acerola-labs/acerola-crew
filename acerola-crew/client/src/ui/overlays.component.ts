@@ -1,4 +1,4 @@
-// Camadas de estado: splash de carregamento, escritório vazio e aviso de conexão perdida.
+// State layers: loading splash, empty office and lost-connection banner.
 import type { UiComponent, UiContext } from './context.type';
 import { h, prefersReducedMotion, setHidden, setText } from './dom.component';
 import { FALLBACK_MARK } from './icons.module';
@@ -6,8 +6,17 @@ import { emptyOfficeHint } from './provider.module';
 import { wordmark } from './widgets.component';
 import { tr } from '../../../shared/i18n';
 
-/** Depois de quanto tempo sem conexão o aviso aparece. */
+/** How long without a connection before the notice shows. */
 const DISCONNECTED_BANNER_MS = 8_000;
+/** The splash text and the banner countdown are re-evaluated at this interval, even without new events. */
+const REEVALUATE_MS = 1_000;
+/** The splash fades out for this long before it leaves the DOM. */
+const SPLASH_FADE_MS = 600;
+/** Slack added to the banner timer so it fires just after the deadline. */
+const BANNER_TIMER_SLACK_MS = 50;
+/** A custom logo larger than this (wider than the pixel-art 4x brand mark) is drawn smooth, without jagged edges. */
+const SMOOTH_LOGO_MIN_WIDTH = 128;
+const SPLASH_LOGO_SIZE = 64;
 
 function brandMark(size: number): HTMLElement {
   const mark = h('span', { class: 'ui-brand__mark' });
@@ -15,12 +24,21 @@ function brandMark(size: number): HTMLElement {
   img.addEventListener('error', () => {
     mark.innerHTML = FALLBACK_MARK;
   });
-  // Logo customizada (maior que o 4x da marca em pixels): desenho liso, sem serrilhar.
-  img.addEventListener('load', () => img.classList.toggle('is-smooth', img.naturalWidth > 128));
+  // Custom logo (larger than the pixel-art 4x brand mark): smooth drawing, without jagged edges.
+  img.addEventListener('load', () => img.classList.toggle('is-smooth', img.naturalWidth > SMOOTH_LOGO_MIN_WIDTH));
   mark.append(img);
   return mark;
 }
 
+/** What the splash says while the first snapshot has not arrived. */
+function splashText(waitedMs: number, connection: string): string {
+  if (waitedMs > DISCONNECTED_BANNER_MS)
+    return tr('O servidor do Crew não responde. Confira se ele está rodando (npm run dev ou npm start); seguimos tentando.');
+  if (connection === 'closed') return tr('Não foi possível conectar ao servidor do Crew. Tentando de novo…');
+  return tr('Conectando ao escritório…');
+}
+
+/** Full-screen loading layer, shown until the first snapshot arrives. */
 export class Splash implements UiComponent {
   readonly el: HTMLElement;
   private text: HTMLElement;
@@ -33,7 +51,14 @@ export class Splash implements UiComponent {
     this.el = h(
       'div',
       { class: 'ui-splash', role: 'status', attrs: { 'aria-live': 'polite' } },
-      h('div', { class: 'ui-splash__inner' }, brandMark(64), wordmark('ui-splash__name'), this.text, h('span', { class: 'ui-splash__bar' })),
+      h(
+        'div',
+        { class: 'ui-splash__inner' },
+        brandMark(SPLASH_LOGO_SIZE),
+        wordmark('ui-splash__name'),
+        this.text,
+        h('span', { class: 'ui-splash__bar' }),
+      ),
     );
   }
 
@@ -45,35 +70,32 @@ export class Splash implements UiComponent {
       this.el.classList.add('is-hidden');
       const remove = () => this.el.remove();
       if (prefersReducedMotion()) remove();
-      else setTimeout(remove, 600);
+      else setTimeout(remove, SPLASH_FADE_MS);
       return;
     }
-    const waited = performance.now() - this.startedAt;
-    let text = tr('Conectando ao escritório…');
-    if (waited > DISCONNECTED_BANNER_MS) text = tr('O servidor do Crew não responde. Confira se ele está rodando (npm run dev ou npm start); seguimos tentando.');
-    else if (store.connection === 'closed') text = tr('Não foi possível conectar ao servidor do Crew. Tentando de novo…');
-    setText(this.text, text);
-    // Reavalia o texto mesmo sem eventos novos.
+    setText(this.text, splashText(performance.now() - this.startedAt, store.connection));
+    // Re-evaluates the text even without new events.
     this.tick ??= setTimeout(() => {
       this.tick = null;
       this.ctx.invalidate();
-    }, 1_000);
+    }, REEVALUATE_MS);
   }
 }
 
-/** Conectado e sem nenhuma sessão: o cartão "escritório vazio" aparece (e os painéis não repetem o aviso). */
+/** Connected and without any session: the "empty office" card shows (and the panels do not repeat the notice). */
 export function officeIsEmpty(ctx: UiContext): boolean {
   const { store } = ctx;
-  const snap = store.snapshot;
+  const snapshot = store.snapshot;
   const connected = store.connection === 'open' || store.connection === 'mock';
-  // No timelapse, um momento sem ninguém não é "abra o Claude Code (ou o Codex)".
-  return connected && !store.replaying && !!snap && snap.agents.length === 0 && snap.rooms.length === 0;
+  // In the timelapse, a moment with nobody is not "open Claude Code (or Codex)".
+  return connected && !store.replaying && !!snapshot && snapshot.agents.length === 0 && snapshot.rooms.length === 0;
 }
 
+/** Center card of the empty office, with an offer to start the demo. */
 export class EmptyState implements UiComponent {
   readonly el: HTMLElement;
   private hint: HTMLElement;
-  private demoBtn: HTMLButtonElement;
+  private demoButton: HTMLButtonElement;
   private busy = false;
 
   constructor(private ctx: UiContext) {
@@ -82,7 +104,7 @@ export class EmptyState implements UiComponent {
     img.addEventListener('error', () => {
       img.remove();
       art.classList.add('is-css');
-      // Ilustração em CSS: mesa vazia, monitor apagado, planta e luminária.
+      // CSS illustration: empty desk, switched-off monitor, plant and lamp.
       art.append(
         h('span', { class: 'ui-empty__lamp' }),
         h('span', { class: 'ui-empty__monitor' }),
@@ -93,34 +115,39 @@ export class EmptyState implements UiComponent {
     });
     art.append(img);
     this.hint = h('p', { class: 'ui-empty__text' });
-    this.demoBtn = h('button', { class: 'ui-btn ui-btn--primary', type: 'button', text: tr('Ver demonstração'), on: { click: () => void this.startDemo() } });
+    this.demoButton = h('button', {
+      class: 'ui-btn ui-btn--primary',
+      type: 'button',
+      text: tr('Ver demonstração'),
+      on: { click: () => void this.startDemo() },
+    });
     this.el = h(
       'section',
       { class: 'ui-empty', hidden: true, attrs: { 'aria-labelledby': 'ui-empty-title' } },
       art,
       h('h2', { class: 'ui-empty__title', text: tr('O escritório está vazio'), attrs: { id: 'ui-empty-title' } }),
       this.hint,
-      this.demoBtn,
+      this.demoButton,
     );
   }
 
   render(): void {
     const { store } = this.ctx;
-    const snap = store.snapshot;
+    const snapshot = store.snapshot;
     const show = officeIsEmpty(this.ctx);
     setHidden(this.el, !show);
-    if (!show || !snap) return;
-    setText(this.hint, emptyOfficeHint(snap.accounts));
-    this.demoBtn.disabled = this.busy;
-    setHidden(this.demoBtn, store.mock);
+    if (!show || !snapshot) return;
+    setText(this.hint, emptyOfficeHint(snapshot.accounts));
+    this.demoButton.disabled = this.busy;
+    setHidden(this.demoButton, store.mock);
   }
 
   private async startDemo(): Promise<void> {
     this.busy = true;
     this.ctx.invalidate();
     try {
-      const ok = await this.ctx.store.setDemo(true);
-      if (!ok) this.ctx.announce(tr('Não foi possível ligar a demonstração.'));
+      const started = await this.ctx.store.setDemo(true);
+      if (!started) this.ctx.announce(tr('Não foi possível ligar a demonstração.'));
     } catch {
       this.ctx.announce(tr('Não foi possível falar com o servidor.'));
     } finally {
@@ -130,6 +157,7 @@ export class EmptyState implements UiComponent {
   }
 }
 
+/** Notice shown when the server has been unreachable for a while, with the countdown to the next attempt. */
 export class ConnectionBanner implements UiComponent {
   readonly el: HTMLElement;
   private since: number | null = null;
@@ -140,21 +168,25 @@ export class ConnectionBanner implements UiComponent {
   constructor(private ctx: UiContext) {
     this.text = h('span');
     this.retry = h('span', { class: 'ui-banner__retry' });
-    // A reconexão automática (com espera crescente) mora no store; o botão só antecipa a próxima tentativa.
-    const retryBtn = h('button', { class: 'ui-btn ui-btn--sm', type: 'button', text: tr('Tentar agora'), on: { click: () => ctx.store.reconnectNow() } });
+    // The automatic reconnection (with growing waits) lives in the store; the button only brings the next attempt forward.
+    const retryButton = h('button', {
+      class: 'ui-btn ui-btn--sm',
+      type: 'button',
+      text: tr('Tentar agora'),
+      on: { click: () => ctx.store.reconnectNow() },
+    });
     this.el = h(
       'div',
       { class: 'ui-banner', role: 'alert', hidden: true },
       h('span', { class: 'ui-banner__dot', attrs: { 'aria-hidden': 'true' } }),
       h('span', { class: 'ui-banner__text' }, this.text, this.retry),
-      retryBtn,
+      retryButton,
     );
   }
 
   render(): void {
     const { store } = this.ctx;
-    const conn = store.connection;
-    const down = conn === 'connecting' || conn === 'closed';
+    const down = store.connection === 'connecting' || store.connection === 'closed';
     if (!down) {
       this.since = null;
       if (this.timer) clearTimeout(this.timer);
@@ -165,26 +197,33 @@ export class ConnectionBanner implements UiComponent {
     this.since ??= Date.now();
     const elapsed = Date.now() - this.since;
     if (elapsed < DISCONNECTED_BANNER_MS) {
-      this.timer ??= setTimeout(() => {
-        this.timer = null;
-        this.ctx.invalidate();
-      }, DISCONNECTED_BANNER_MS - elapsed + 50);
+      this.renderAgainIn(DISCONNECTED_BANNER_MS - elapsed + BANNER_TIMER_SLACK_MS);
       return;
     }
+    this.showNotice();
+    // Updates the countdown every second while the notice is open.
+    this.renderAgainIn(REEVALUATE_MS);
+  }
+
+  private showNotice(): void {
+    const { store } = this.ctx;
     setText(
       this.text,
       store.snapshot
         ? tr('Sem conexão com o servidor do Crew há algum tempo. O escritório mostra o último estado conhecido.')
         : tr('O servidor do Crew não responde. Confira se ele está rodando (npm run dev ou npm start).'),
     );
-    const next = store.nextRetryAt;
-    const secs = next === null ? 0 : Math.max(1, Math.ceil((next - Date.now()) / 1000));
-    setText(this.retry, next === null ? tr(' Tentando reconectar…') : tr(' Nova tentativa em {0} s.', [secs]));
+    const nextRetryAt = store.nextRetryAt;
+    const seconds = nextRetryAt === null ? 0 : Math.max(1, Math.ceil((nextRetryAt - Date.now()) / 1000));
+    setText(this.retry, nextRetryAt === null ? tr(' Tentando reconectar…') : tr(' Nova tentativa em {0} s.', [seconds]));
     setHidden(this.el, false);
-    // Atualiza a contagem regressiva a cada segundo enquanto o aviso estiver aberto.
+  }
+
+  /** Asks for a new render after `delayMs`, unless one is already scheduled. */
+  private renderAgainIn(delayMs: number): void {
     this.timer ??= setTimeout(() => {
       this.timer = null;
       this.ctx.invalidate();
-    }, 1_000);
+    }, delayMs);
   }
 }

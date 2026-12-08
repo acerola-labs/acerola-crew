@@ -1,85 +1,89 @@
-// Contexto compartilhado entre os componentes da interface.
+// Context shared among the interface components.
 import type { AccountInfo, AgentInfo } from '../../../shared/types';
 import type { OfficeStore } from '../net/store.component';
 import type { Selection, WorldApi } from '../world/api.module';
 import type { UiPrefs } from './prefs.module';
 
+/** A piece of the interface that redraws itself. */
 export interface UiComponent {
-  /** Chamado no máximo uma vez por quadro, quando algo mudou (snapshot, seleção, relógio...). */
+  /** Called at most once per frame, when something changed (snapshot, selection, clock...). */
   render(): void;
 }
 
+/** The side panels that can be opened and closed. */
 export type PanelName = 'sidebar' | 'feed';
 
 /**
- * Uma janela de terminal só, por agente: o interativo quando a sessão roda dentro do Crew (pty); senão o
- * de leitura (com "Assumir daqui" para passar a ser interativo). Montado em ui/create-ui.module.ts.
+ * A single terminal window per agent: the interactive one when the session runs inside Crew (pty); otherwise the
+ * read-only one (with "Assumir daqui" to become interactive). Assembled in ui/create-ui.module.ts.
  */
 export interface TerminalRouter {
-  /** Agente com o terminal aberto (qualquer um dos dois), ou null. */
+  /** Agent with the terminal open (either kind), or null. */
   readonly openAgentId: string | null;
   open(agentId: string, opener?: HTMLElement | null): void;
   toggle(agentId: string, opener?: HTMLElement | null): void;
-  /** O terminal deste agente seria o interativo. */
+  /** This agent's terminal would be the interactive one. */
   interactive(agentId: string): boolean;
-  /** Dá para abrir algum terminal agora (acesso local, fora do timelapse). */
+  /** Some terminal can be opened right now (local access, outside the timelapse). */
   readonly available: boolean;
-  /** Terminal interativo ligado (abrir sessões novas, assumir, encerrar). */
+  /** Interactive terminal enabled (open new sessions, take over, end). */
   readonly interactiveEnabled: boolean;
-  /** Sessão nova do Claude Code na pasta, aberta no terminal interativo. */
+  /** New Claude Code session in the folder, opened in the interactive terminal. */
   newSession(cwd: string, account?: string): Promise<void>;
 }
 
+/** The sections of the help panel the UI can scroll to. */
 export type HelpSection = 'usage' | 'codex';
 
+/** Everything a component may ask of the rest of the interface: the store, the world, the preferences and the commands. */
 export interface UiContext {
   readonly store: OfficeStore;
-  /** Janela de terminal (definida depois que os painéis existem). */
+  /** Terminal window (set after the panels exist). */
   terminals?: TerminalRouter;
   readonly world: WorldApi;
   readonly root: HTMLElement;
   readonly prefs: Readonly<UiPrefs>;
   updatePrefs(patch: Partial<UiPrefs>): void;
-  /** Agentes dispensados agora (o principal dispensado e os subagentes dele); ver ui/dismiss.ts. */
+  /** Agents dismissed right now (the dismissed main agent and its subagents); see ui/dismiss.util.ts. */
   readonly dismissed: ReadonlySet<string>;
-  /** Dispensa um agente principal: ele sai do escritório e dos painéis até a sessão fazer algo novo. */
+  /** Dismisses a main agent: it leaves the office and the panels until the session does something new. */
   dismissAgent(id: string): void;
-  /** Traz de volta todos os dispensados. */
+  /** Brings back every dismissed agent. */
   restoreDismissed(): void;
-  /** Relógio do servidor (corrige a diferença entre o relógio local e o do servidor). */
+  /** Server clock (corrects the difference between the local clock and the server's). */
   now(): number;
   account(id: string): AccountInfo | undefined;
   agent(id: string): AgentInfo | undefined;
   selection(): Selection;
   /**
-   * Seleciona no mundo (a UI se sincroniza pelo onSelect). Com `focus`, a câmera vai até o alvo dentro da
-   * área livre (fora dos painéis) e o foco é refeito quando painéis abrem/fecham, até o usuário mexer na câmera.
+   * Selects in the world (the UI syncs through onSelect). With `focus`, the camera goes to the target inside the free
+   * area (outside the panels) and the focus is redone when panels open/close, until the user moves the camera.
    */
   select(sel: Selection, opts?: { focus?: boolean }): void;
-  /** Leva a câmera de novo até a seleção atual (botão Centralizar). */
+  /** Takes the camera back to the current selection (Centralizar button). */
   focusSelection(): void;
-  /** Comandos de câmera dos botões/atalhos da UI (cancelam o foco mantido). */
+  /** Camera commands of the UI buttons/shortcuts (they cancel the held focus). */
   camera(action: 'overview' | 'zoomIn' | 'zoomOut'): void;
-  /** Agenda uma renderização no próximo quadro. */
+  /** Schedules a render on the next frame. */
   invalidate(): void;
-  /** Abre/fecha um painel (sem argumento: alterna). */
+  /** Opens/closes a panel (without an argument: toggles). */
   togglePanel(name: PanelName, open?: boolean): void;
   isPanelOpen(name: PanelName): boolean;
-  /** Tela estreita: painéis viram gavetas sobrepostas. */
+  /** Narrow screen: panels become overlapping drawers. */
   isNarrow(): boolean;
-  /** Anuncia um texto para leitores de tela. */
+  /** Announces a text to screen readers. */
   announce(text: string): void;
   focusSearch(): void;
-  /** Abre a ajuda; com `section`, rola até ela (ex.: "usage" = Contas e uso). */
+  /** Opens the help; with `section`, scrolls to it (e.g. "usage" = Accounts and usage). */
   openHelp(section?: HelpSection): void;
   toggleSettings(): void;
-  /** Abre o campo de renomear a sala perto do ponto (px da janela); botão direito na sala (ui/rename.ts). */
+  /** Opens the room rename field near the point (window px); right click on the room (ui/rename.component.ts). */
   renameRoom?(roomId: string, at: { x: number; y: number }): void;
-  /** Abre o campo de nome da conta perto do ponto (px da janela); lápis no card de uso (ui/rename.ts). */
+  /** Opens the account name field near the point (window px); pencil on the usage card (ui/rename.component.ts). */
   renameAccount?(accountId: string, at: { x: number; y: number }): void;
-  /** Abre as configurações na seção "Sobre" (versão em uso e versão nova). */
+  /** Opens the settings on the "Sobre" section (version in use and new version). */
   openAbout(): void;
-  /** Abre/fecha o timelapse do dia (ui/timelapse.ts). */
+  /** Opens/closes the day timelapse (ui/timelapse.component.ts). */
   toggleTimelapse(): void;
   isTimelapseOpen(): boolean;
 }

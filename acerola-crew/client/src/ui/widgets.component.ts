@@ -1,5 +1,5 @@
-// Peças visuais reutilizadas pelos painéis: chip de conta (e o selo "Codex"), ponto de status, selo de papel, barra
-// de progresso, item da lista de tarefas e linha de atividade.
+// Visual pieces reused by the panels: account chip (and the "Codex" tag), status dot, role badge, progress bar, task list
+// item and activity line.
 import type { AccountInfo, Activity, AgentInfo, AgentStatus, Provider, TaskItem } from '../../../shared/types';
 import { h, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom.component';
 import { shellDoneKind, shellLine, shellStage, statusLabel, type ShellWait } from './model.module';
@@ -8,40 +8,46 @@ import { engineName } from '../../../shared/engines';
 import { tr } from '../../../shared/i18n';
 
 /**
- * Chip quadrado com a letra curta da conta ("C", "D") na cor da conta. Conta do Codex: o chip fica vazado (fundo
- * escuro, borda e letra na cor da conta, cantos em degrau): `data-provider="codex"`.
+ * Square chip with the account's short letter ("C", "D") in the account color. Codex account: the chip is hollow (dark
+ * background, border and letter in the account color, stepped corners): `data-provider="codex"`.
  */
 export function createAccountChip(size: 'sm' | 'md' | 'lg' = 'sm'): HTMLElement {
   return h('span', { class: `ui-acc-chip ui-acc-chip--${size}` });
 }
 
-/** `provider` = dica para quando a conta não está no snapshot (ex.: a sessão do histórico diz de que ferramenta é). */
+/** Fills an account chip; `provider` is a hint for when the account is not in the snapshot (e.g. a history session says which tool it is from). */
 export function updateAccountChip(chip: HTMLElement, account: AccountInfo | undefined, fallbackId = '', provider?: Provider): void {
-  const p = accountProvider(account, fallbackId, provider);
-  setText(chip, account?.short ?? fallbackShort(fallbackId, p));
+  const resolved = accountProvider(account, fallbackId, provider);
+  setText(chip, account?.short ?? fallbackShort(fallbackId, resolved));
   setStyleVar(chip, '--acc', account?.color ?? 'var(--muted-foreground)');
-  setAttr(chip, 'data-provider', p === 'codex' ? 'codex' : null);
-  const label = accountChipLabel(account, fallbackId, p);
+  setAttr(chip, 'data-provider', resolved === 'codex' ? 'codex' : null);
+  const label = accountChipLabel(account, fallbackId, resolved);
   setTitle(chip, label);
   setAttr(chip, 'aria-label', label);
 }
 
-/** Selo de texto "Codex" ao lado do nome da conta (onde há espaço: gaveta, terminal, cartão de uso, dica). */
+/** Text tag "Codex" next to the account name (where there is room: drawer, terminal, usage card, tip). */
 export function createProviderTag(extra = ''): HTMLElement {
-  return h('span', { class: `ui-prov${extra ? ` ${extra}` : ''}`, text: engineName('codex'), hidden: true, title: tr('Agente do Codex (OpenAI)') });
+  return h('span', {
+    class: `ui-prov${extra ? ` ${extra}` : ''}`,
+    text: engineName('codex'),
+    hidden: true,
+    title: tr('Agente do Codex (OpenAI)'),
+  });
 }
 
-/** Mostra o selo só para o Codex (e não repete quando o nome da conta já diz "Codex"). */
+/** Shows the tag only for Codex (and not when the account name already says "Codex"). */
 export function updateProviderTag(tag: HTMLElement, provider: Provider, accountName = ''): void {
   setText(tag, engineName(provider));
   setHidden(tag, !showsProviderTag(provider, accountName));
 }
 
-/** Quadradinho de status (pixel), com pulso quando precisa de você. */
+/** Little status square (pixel), pulsing when it needs you. */
 export function createStatusDot(): HTMLElement {
   return h('span', { class: 'ui-status-dot', role: 'img' });
 }
 
+/** Sets the status of a status dot (variant class, label and tooltip). */
 export function updateStatusDot(dot: HTMLElement, status: AgentStatus): void {
   setVariant(dot, 'is-', status);
   const label = statusLabel(status);
@@ -49,29 +55,40 @@ export function updateStatusDot(dot: HTMLElement, status: AgentStatus): void {
   setTitle(dot, label);
 }
 
+/** Empty badge that says whether an agent is the main one or a sub-agent. */
 export function createRoleBadge(): HTMLElement {
   return h('span', { class: 'ui-role' });
 }
 
+/** Fills the role badge: "Principal" or the sub-agent type. */
 export function updateRoleBadge(badge: HTMLElement, agent: Pick<AgentInfo, 'kind' | 'role' | 'background'>): void {
-  setText(badge, agent.kind === 'main' ? tr('Principal') : agent.role || tr('Subagente'));
+  const isMain = agent.kind === 'main';
+  setText(badge, isMain ? tr('Principal') : agent.role || tr('Subagente'));
   setVariant(badge, 'ui-role--', agent.kind);
-  setTitle(badge, agent.kind === 'main' ? tr('Agente principal') : tr('Subagente: {0}{1}', [agent.role, agent.background ? tr(' (em segundo plano)') : '']));
+  setTitle(
+    badge,
+    isMain ? tr('Agente principal') : tr('Subagente: {0}{1}', [agent.role, agent.background ? tr(' (em segundo plano)') : '']),
+  );
 }
 
-/** Barra de progresso fina; `value` 0–1. */
+/** Thin progress bar (empty until `updateProgress` fills it). */
 export function createProgress(label: string): HTMLElement {
-  const bar = h('span', { class: 'ui-progress', role: 'progressbar', attrs: { 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100 } });
+  const bar = h('span', {
+    class: 'ui-progress',
+    role: 'progressbar',
+    attrs: { 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100 },
+  });
   bar.append(h('span', { class: 'ui-progress__fill' }));
   return bar;
 }
 
+/** Sets the progress: `done` of `total` finished, plus `partial` in progress (shown as a lighter fill). */
 export function updateProgress(bar: HTMLElement, done: number, total: number, partial = 0): void {
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-  const partialPct = total > 0 ? Math.round(((done + partial) / total) * 100) : 0;
-  setStyleVar(bar, '--p', `${pct}%`);
-  setStyleVar(bar, '--pp', `${partialPct}%`);
-  setAttr(bar, 'aria-valuenow', String(pct));
+  const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+  const partialPercent = total > 0 ? Math.round(((done + partial) / total) * 100) : 0;
+  setStyleVar(bar, '--p', `${percent}%`);
+  setStyleVar(bar, '--pp', `${partialPercent}%`);
+  setAttr(bar, 'aria-valuenow', String(percent));
   setAttr(bar, 'aria-valuetext', `${done} de ${total}`);
   bar.classList.toggle('is-complete', total > 0 && done === total);
 }
@@ -79,76 +96,88 @@ export function updateProgress(bar: HTMLElement, done: number, total: number, pa
 const TASK_MARK: Record<TaskItem['status'], string> = { completed: '✓', in_progress: '◐', pending: '○' };
 const TASK_STATE: Record<TaskItem['status'], string> = { completed: tr('concluída'), in_progress: tr('em andamento'), pending: 'pendente' };
 
-/** Um item da lista de tarefas ("✓ Rodar os testes"); `owner` é o nome de quem a fez (lista da sala). */
+/** Empty task list item ("✓ Rodar os testes"); `updateTaskItem` fills it. */
 export function createTaskItem(): HTMLElement {
-  return h('li', { class: 'ui-task' }, h('span', { class: 'ui-task__mark', attrs: { 'aria-hidden': 'true' } }), h('span', { class: 'ui-task__text' }), h('span', { class: 'ui-task__owner' }));
+  return h(
+    'li',
+    { class: 'ui-task' },
+    h('span', { class: 'ui-task__mark', attrs: { 'aria-hidden': 'true' } }),
+    h('span', { class: 'ui-task__text' }),
+    h('span', { class: 'ui-task__owner' }),
+  );
 }
 
-export function updateTaskItem(li: HTMLElement, t: TaskItem, owner?: string): void {
-  const [mark, text, ownerEl] = li.children as unknown as HTMLElement[];
-  setText(mark, TASK_MARK[t.status]);
-  setText(text, t.status === 'in_progress' && t.activeForm ? t.activeForm : t.title);
-  setText(ownerEl, owner ?? '');
-  setHidden(ownerEl, !owner);
-  setVariant(li, 'is-', t.status);
-  setAttr(li, 'aria-label', `${t.title}: ${TASK_STATE[t.status]}`);
+/** Fills a task item; `owner` is the name of whoever owns it (room task list). */
+export function updateTaskItem(item: HTMLElement, task: TaskItem, owner?: string): void {
+  const [mark, text, ownerElement] = item.children as unknown as HTMLElement[];
+  setText(mark, TASK_MARK[task.status]);
+  setText(text, task.status === 'in_progress' && task.activeForm ? task.activeForm : task.title);
+  setText(ownerElement, owner ?? '');
+  setHidden(ownerElement, !owner);
+  setVariant(item, 'is-', task.status);
+  setAttr(item, 'aria-label', `${task.title}: ${TASK_STATE[task.status]}`);
 }
 
 /**
- * Linha "ícone + texto" de atividade, com reticências. Tem também um cronômetro e um contador "×N"
- * (ocultos fora da espera por shell), para que o tempo nunca seja cortado pelas reticências do texto.
+ * "Icon + text" activity line, with ellipsis. It also has a timer and an "×N" counter (hidden outside the shell wait), so
+ * that the time is never cut off by the ellipsis of the text.
  */
 export function createActivityLine(): HTMLElement {
-  const el = h('span', { class: 'ui-activity' });
-  el.append(
+  const line = h('span', { class: 'ui-activity' });
+  line.append(
     h('span', { class: 'ui-activity__icon', attrs: { 'aria-hidden': 'true' } }),
     h('span', { class: 'ui-activity__text' }),
     h('span', { class: 'ui-activity__time', hidden: true }),
     h('span', { class: 'ui-activity__count', hidden: true }),
   );
-  return el;
+  return line;
 }
 
-function activityParts(el: HTMLElement): [HTMLElement, HTMLElement, HTMLElement, HTMLElement] {
-  return el.children as unknown as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+type ActivityParts = [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+
+function activityParts(line: HTMLElement): ActivityParts {
+  return line.children as unknown as ActivityParts;
 }
 
-export function updateActivityLine(el: HTMLElement, activity: Activity | undefined, fallback = tr('Sem atividade ainda')): void {
-  const [icon, text, time, count] = activityParts(el);
+/** Fills an activity line with an activity (or the fallback text when there is none). */
+export function updateActivityLine(line: HTMLElement, activity: Activity | undefined, fallback = tr('Sem atividade ainda')): void {
+  const [icon, text, time, count] = activityParts(line);
   setText(icon, activity?.icon ?? '·');
   setText(text, activity?.text ?? fallback);
   setHidden(time, true);
   setHidden(count, true);
-  el.classList.remove('is-shell');
-  el.classList.toggle('is-error', !!activity?.error);
-  // Fim de um shell (✅/❌ do servidor): destaque próprio, para não se perder entre as outras atividades.
+  line.classList.remove('is-shell');
+  line.classList.toggle('is-error', !!activity?.error);
+  // End of a shell (✅/❌ from the server): its own highlight, so it does not get lost among the other activities.
   const done = shellDoneKind(activity);
-  el.classList.toggle('is-shell-ok', done === 'ok');
-  el.classList.toggle('is-shell-fail', done === 'fail');
-  setTitle(el, activity ? (activity.detail ? `${activity.text}\n${activity.detail}` : activity.text) : fallback);
+  line.classList.toggle('is-shell-ok', done === 'ok');
+  line.classList.toggle('is-shell-fail', done === 'fail');
+  setTitle(line, activity ? (activity.detail ? `${activity.text}\n${activity.detail}` : activity.text) : fallback);
 }
 
-/** Mesma linha para quem espera um shell: "⏳ <label> · 12:31 ×2", com o tempo correndo. */
-export function updateShellActivityLine(el: HTMLElement, wait: ShellWait, now: number): void {
-  const [icon, text, time, count] = activityParts(el);
-  const line = shellLine(wait, now);
+/** Same line for whoever waits for a shell: "⏳ <label> · 12:31 ×2", with the time running. */
+export function updateShellActivityLine(line: HTMLElement, wait: ShellWait, now: number): void {
+  const [icon, text, time, count] = activityParts(line);
+  const shell = shellLine(wait, now);
   setText(icon, '⏳');
-  setText(text, line.label);
-  setText(time, line.time);
+  setText(text, shell.label);
+  setText(time, shell.time);
   setHidden(time, false);
-  setText(count, line.count);
-  setHidden(count, !line.count);
-  el.classList.add('is-shell');
-  el.classList.remove('is-error', 'is-shell-ok', 'is-shell-fail');
+  setText(count, shell.count);
+  setHidden(count, !shell.count);
+  line.classList.add('is-shell');
+  line.classList.remove('is-error', 'is-shell-ok', 'is-shell-fail');
   const stage = shellStage(now - wait.since);
   const main = wait.main;
   setTitle(
-    el,
-    [line.text, main?.command && main.command !== main.label ? main.command : '', `${stage.emoji} ${stage.text}`].filter(Boolean).join('\n'),
+    line,
+    [shell.text, main?.command && main.command !== main.label ? main.command : '', `${stage.emoji} ${stage.text}`]
+      .filter(Boolean)
+      .join('\n'),
   );
 }
 
-/** Nome do produto como letreiro (Titan One: é a marca, nunca um controle). */
+/** Product name as a sign (Titan One: it is the brand, never a control). */
 export function wordmark(cls = 'ui-brand__name'): HTMLElement {
   return h('span', { class: `${cls} ui-wordmark`, attrs: { 'aria-label': 'Acerola Crew' } }, 'Acerola ', h('b', {}, 'Crew'));
 }

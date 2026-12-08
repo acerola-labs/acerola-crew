@@ -1,11 +1,12 @@
-// Editor do personagem na gaveta do agente: nome, "Sortear" e as peças (pele, cabelo, roupa...) com prévia de corpo
-// inteiro (appearance-fields.ts, o mesmo do personagem do Crew World). "Salvar" grava o personagem do projeto (a
-// sala) no servidor; as regras puras (quando aparece, rótulos, o que vai em `parts`) estão em character-model.ts.
+// Character editor in the agent drawer: name, "Sortear" and the parts (skin, hair, clothes...) with a full-body preview
+// (appearance-fields.component.ts, the same one as the Crew World character). "Salvar" saves the project's character (the
+// room) on the server; the pure rules (when it shows, labels, what goes in `parts`) are in character-model.module.ts.
 import { NAME_MAX } from '../../../shared/appearance';
 import type { AgentInfo } from '../../../shared/types';
 import { appearanceFromSeed } from '../art/art.module';
 import type { Appearance } from '../art/api.type';
 import { AppearanceFields } from './appearance-fields.component';
+import { createEditorButton, createEditorDialog, createNameInput } from './character-editor-dialog.component';
 import { canEditCharacter, changedParts } from './character-model.module';
 import { applyStyle, CharacterStyles } from './character-styles.component';
 import type { UiContext } from './context.type';
@@ -15,14 +16,16 @@ import { access } from '../net/access.module';
 import type { SavedStyle } from '../net/styles.util';
 import { tr } from '../../../shared/i18n';
 
+/** A random 32-bit seed for the "Sortear" button. */
 function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
+/** The editor: a pencil button next to the agent's name and the modal dialog it opens. */
 export class CharacterEditor {
-  /** Lápis "Editar personagem", ao lado do nome no topo da gaveta. */
+  /** "Editar personagem" pencil, next to the name at the top of the drawer. */
   readonly button: HTMLButtonElement;
-  /** Dialog do editor (modal; fechado enquanto não está editando). */
+  /** Editor dialog (modal; closed while not editing). */
   readonly el: HTMLDialogElement;
   private agentId = '';
   private editId = 0;
@@ -31,7 +34,7 @@ export class CharacterEditor {
   private confirmingReset = false;
   private seed = 0;
   private look: 'f' | 'm' = 'f';
-  /** Aparência sorteada pela seed (sem peças): o que não mudar não vai em `parts`. */
+  /** Appearance rolled by the seed (without parts): what does not change does not go in `parts`. */
   private base: Appearance | null = null;
   private readonly fields = new AppearanceFields();
   private readonly styles: CharacterStyles;
@@ -41,72 +44,48 @@ export class CharacterEditor {
   private readonly resetBtn: HTMLButtonElement;
 
   constructor(private ctx: UiContext) {
-    this.button = iconButton(ICONS.pencil, tr('Editar personagem'), () => (this.editing ? this.cancel() : this.start()), 'ui-icon-btn--sm ui-char-edit');
+    this.button = iconButton(
+      ICONS.pencil,
+      tr('Editar personagem'),
+      () => (this.editing ? this.cancel() : this.start()),
+      'ui-icon-btn--sm ui-char-edit',
+    );
     setAttr(this.button, 'aria-expanded', 'false');
     this.button.hidden = true;
-
-    this.styles = new CharacterStyles(
-      () => {
-        const draft = this.fields.value;
-        return this.editing && this.base && draft ? { look: this.look, seed: this.seed, parts: changedParts(this.base, draft) } : null;
-      },
-      (style) => this.useStyle(style),
-      (text) => ctx.announce(text),
-      // O armário abre à direita das peças: o diálogo fica mais largo enquanto ele está aberto.
-      (open) => this.el.classList.toggle('is-wardrobe', open),
-    );
-    this.nameInput = h('input', { class: 'ui-char__name', type: 'text', attrs: { maxlength: NAME_MAX, autocomplete: 'off', spellcheck: 'false' } });
-    const roll = h('button', { class: 'ui-btn ui-btn--sm', type: 'button', text: tr('Sortear'), title: tr('Sortear outra aparência (desfaz as peças escolhidas)'), on: { click: () => this.roll() } });
+    this.styles = this.createStyles();
+    this.nameInput = createNameInput(NAME_MAX);
     this.error = h('p', { class: 'ui-char__error', role: 'alert', hidden: true });
-    this.saveBtn = h('button', { class: 'ui-btn ui-btn--primary', type: 'button', text: tr('Salvar'), on: { click: () => void this.save() } });
-    const cancel = h('button', { class: 'ui-btn', type: 'button', text: tr('Cancelar'), on: { click: () => this.cancel() } });
-    this.resetBtn = h('button', { class: 'ui-link-btn ui-char__reset', type: 'button', text: tr('Voltar ao sorteio'), on: { click: () => void this.reset() } });
-    const close = iconButton(ICONS.close, tr('Fechar'), () => this.cancel(), 'ui-icon-btn--sm');
-    this.el = h(
-      'dialog',
-      {
-        class: 'ui-dialog ui-char-dialog',
-        attrs: { 'aria-labelledby': 'ui-char-title' },
-        on: {
-          keydown: (ev) => this.onKey(ev),
-          cancel: (ev) => {
-            ev.preventDefault();
-            this.cancel();
-          },
-          click: (ev) => {
-            if (ev.target === this.el) this.cancel();
-          },
-        },
-      },
-      h('div', { class: 'ui-dialog__head' }, h('h2', { text: tr('Editar personagem'), attrs: { id: 'ui-char-title' } }), close),
-      h(
-        'div',
-        { class: 'ui-char' },
-        h(
-          'div',
-          { class: 'ui-char__side' },
-          this.fields.preview,
-          h('label', { class: 'ui-char__label' }, h('span', { text: tr('Nome') }), this.nameInput),
-          roll,
-          h('p', { class: 'ui-muted ui-small', text: tr('Vale para o projeto: a próxima sessão nesta sala chega com este personagem.') }),
-        ),
-        h('div', { class: 'ui-char__main' }, this.styles.el, h('hr', { class: 'ui-char__divider' }), this.fields.groups),
-        this.styles.wardrobe,
+    this.saveBtn = createEditorButton('ui-btn ui-btn--primary', tr('Salvar'), () => void this.save());
+    this.resetBtn = createEditorButton('ui-link-btn ui-char__reset', tr('Voltar ao sorteio'), () => void this.reset());
+    this.el = createEditorDialog({
+      fields: this.fields,
+      styles: this.styles,
+      nameInput: this.nameInput,
+      error: this.error,
+      saveBtn: this.saveBtn,
+      resetBtn: this.resetBtn,
+      rollBtn: createEditorButton(
+        'ui-btn ui-btn--sm',
+        tr('Sortear'),
+        () => this.roll(),
+        tr('Sortear outra aparência (desfaz as peças escolhidas)'),
       ),
-      h('div', { class: 'ui-char__footer' }, this.error, h('div', { class: 'ui-char__actions' }, this.saveBtn, cancel, this.resetBtn)),
-    );
+      cancelBtn: createEditorButton('ui-btn', tr('Cancelar'), () => this.cancel()),
+      onCancel: () => this.cancel(),
+      onKey: (event) => this.onKey(event),
+    });
   }
 
-  /** Outro agente na gaveta: descarta a edição em andamento. */
+  /** Another agent in the drawer: drops the edit in progress. */
   open(id: string): void {
     if (id !== this.agentId) this.close();
     this.agentId = id;
   }
 
-  /** A cada render da gaveta: o lápis só aparece quando dá para editar; o editor fecha se o agente saiu. */
-  render(a: AgentInfo, live: boolean): void {
+  /** On every drawer render: the pencil only shows when editing is possible; the editor closes if the agent left. */
+  render(agent: AgentInfo, live: boolean): void {
     const store = this.ctx.store;
-    const allowed = canEditCharacter(a, {
+    const allowed = canEditCharacter(agent, {
       live,
       terminal: !!store.snapshot?.meta.terminal,
       local: access().local,
@@ -116,34 +95,12 @@ export class CharacterEditor {
     setHidden(this.button, !allowed);
     if (this.editing && !allowed) {
       this.close();
-      if (!live || a.status === 'offline') this.ctx.announce(tr('O agente saiu do escritório.'));
+      if (!live || agent.status === 'offline') this.ctx.announce(tr('O agente saiu do escritório.'));
     }
-    if (this.editing && !this.confirmingReset) setHidden(this.resetBtn, !a.custom);
+    if (this.editing && !this.confirmingReset) setHidden(this.resetBtn, !agent.custom);
   }
 
-  private start(): void {
-    const a = this.ctx.agent(this.agentId);
-    if (!a) return;
-    this.editId++;
-    this.seed = a.seed;
-    this.look = a.look;
-    this.base = appearanceFromSeed(a.seed, { look: a.look });
-    this.nameInput.value = a.name;
-    this.confirmingReset = false;
-    setText(this.resetBtn, tr('Voltar ao sorteio'));
-    setHidden(this.resetBtn, !a.custom);
-    this.showError(null);
-    this.editing = true;
-    if (!this.el.open) this.el.showModal();
-    setAttr(this.button, 'aria-expanded', 'true');
-    this.fields.set({ ...this.base, ...a.parts });
-    this.styles.close();
-    void this.styles.refresh();
-    this.nameInput.focus();
-    this.nameInput.select();
-  }
-
-  /** Fecha o editor e descarta o rascunho (também quando a gaveta fecha ou sai do agente). */
+  /** Closes the editor and discards the draft (also when the drawer closes or leaves the agent). */
   close(): void {
     if (!this.editing) return;
     this.editing = false;
@@ -151,6 +108,42 @@ export class CharacterEditor {
     this.saveBtn.disabled = false;
     if (this.el.open) this.el.close();
     setAttr(this.button, 'aria-expanded', 'false');
+  }
+
+  /** The saved styles section, wired to the draft (what to save, how to apply, how to announce, the dialog width). */
+  private createStyles(): CharacterStyles {
+    return new CharacterStyles(
+      () => {
+        const draft = this.fields.value;
+        return this.editing && this.base && draft ? { look: this.look, seed: this.seed, parts: changedParts(this.base, draft) } : null;
+      },
+      (style) => this.useStyle(style),
+      (text) => this.ctx.announce(text),
+      // The wardrobe opens to the right of the parts: the dialog gets wider while it is open.
+      (open) => this.el.classList.toggle('is-wardrobe', open),
+    );
+  }
+
+  private start(): void {
+    const agent = this.ctx.agent(this.agentId);
+    if (!agent) return;
+    this.editId++;
+    this.seed = agent.seed;
+    this.look = agent.look;
+    this.base = appearanceFromSeed(agent.seed, { look: agent.look });
+    this.nameInput.value = agent.name;
+    this.confirmingReset = false;
+    setText(this.resetBtn, tr('Voltar ao sorteio'));
+    setHidden(this.resetBtn, !agent.custom);
+    this.showError(null);
+    this.editing = true;
+    if (!this.el.open) this.el.showModal();
+    setAttr(this.button, 'aria-expanded', 'true');
+    this.fields.set({ ...this.base, ...agent.parts });
+    this.styles.close();
+    void this.styles.refresh();
+    this.nameInput.focus();
+    this.nameInput.select();
   }
 
   private cancel(): void {
@@ -164,7 +157,7 @@ export class CharacterEditor {
     this.fields.set({ ...this.base });
   }
 
-  /** Aplica um estilo salvo ao rascunho: as peças e cores dele; o nome e o corpo do agente ficam. */
+  /** Applies a saved style to the draft: its parts and colors; the agent's name and body stay. */
   private useStyle(style: SavedStyle): void {
     const applied = applyStyle(style, this.look);
     this.seed = applied.seed;
@@ -173,20 +166,25 @@ export class CharacterEditor {
     this.ctx.announce(tr('Estilo aplicado: {0}.', [style.name]));
   }
 
+  /** Whether the editor was closed or moved to another agent/edit while a request was in flight. */
+  private isStale(agentId: string, editId: number): boolean {
+    return !this.editing || this.agentId !== agentId || this.editId !== editId;
+  }
+
   private async save(): Promise<void> {
     const draft = this.fields.value;
     if (this.busy || !this.base || !draft) return;
     const name = this.nameInput.value.trim();
     if (!name) return this.showError(tr('Dê um nome ao personagem.'));
-    const id = this.agentId;
+    const agentId = this.agentId;
     const editId = this.editId;
     this.busy = true;
     this.saveBtn.disabled = true;
-    const err = await this.ctx.store.saveCharacter(id, { name, seed: this.seed, parts: changedParts(this.base, draft) });
-    if (!this.editing || this.agentId !== id || this.editId !== editId) return;
+    const error = await this.ctx.store.saveCharacter(agentId, { name, seed: this.seed, parts: changedParts(this.base, draft) });
+    if (this.isStale(agentId, editId)) return;
     this.busy = false;
     this.saveBtn.disabled = false;
-    if (err) return this.showError(err);
+    if (error) return this.showError(error);
     this.close();
     this.button.focus();
     this.ctx.announce(tr('Personagem salvo: {0}.', [name]));
@@ -199,13 +197,13 @@ export class CharacterEditor {
       setText(this.resetBtn, tr('Confirmar: voltar ao sorteio'));
       return;
     }
-    const id = this.agentId;
+    const agentId = this.agentId;
     const editId = this.editId;
     this.busy = true;
-    const err = await this.ctx.store.resetCharacter(id);
-    if (!this.editing || this.agentId !== id || this.editId !== editId) return;
+    const error = await this.ctx.store.resetCharacter(agentId);
+    if (this.isStale(agentId, editId)) return;
     this.busy = false;
-    if (err) return this.showError(err);
+    if (error) return this.showError(error);
     this.close();
     this.button.focus();
     this.ctx.announce(tr('O personagem voltou ao sorteio.'));
@@ -217,12 +215,12 @@ export class CharacterEditor {
     if (message) this.nameInput.focus();
   }
 
-  private onKey(ev: KeyboardEvent): void {
-    if (ev.key === 'Escape') {
-      ev.stopPropagation();
+  private onKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
       this.cancel();
-    } else if (ev.key === 'Enter' && ev.target === this.nameInput) {
-      ev.preventDefault();
+    } else if (event.key === 'Enter' && event.target === this.nameInput) {
+      event.preventDefault();
       void this.save();
     }
   }

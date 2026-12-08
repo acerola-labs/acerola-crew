@@ -1,17 +1,25 @@
-// Chamadas à API do terminal interativo (server/http/pty.ts). Erros viram Error com a mensagem do servidor.
+// Calls to the interactive terminal API (server/http/pty.ts). Errors become an Error with the server's message.
 import { isDemoId } from '../../../shared/timeline';
 import type { AgentInfo, PtyInfo } from '../../../shared/types';
 import { providerOf } from './provider.module';
 import { tr } from '../../../shared/i18n';
 
+/** Size of a new pty, in character cells. */
+const PTY_SIZE = { cols: 120, rows: 32 };
+
+/** First half of a UTF-16 surrogate pair (an emoji is two of these code units). */
+const HIGH_SURROGATE_FIRST = 0xd800;
+const HIGH_SURROGATE_LAST = 0xdbff;
+
 /**
- * Dá para encerrar ou assumir este agente pelo escritório? Só o agente principal de uma sessão do Claude Code: o
- * Codex não tem registro de sessões nem `--resume` aqui, e os agentes do demo não existem de verdade.
+ * Can this agent be ended or taken over from the office? Only the main agent of a Claude Code session: Codex has no
+ * session registry nor `--resume` here, and the demo agents do not really exist.
  */
-export function ptyControllable(a: Pick<AgentInfo, 'id' | 'kind' | 'provider'> | null | undefined): boolean {
-  return !!a && a.kind === 'main' && providerOf(a) === 'claude' && !isDemoId(a.id);
+export function ptyControllable(agent: Pick<AgentInfo, 'id' | 'kind' | 'provider'> | null | undefined): boolean {
+  return !!agent && agent.kind === 'main' && providerOf(agent) === 'claude' && !isDemoId(agent.id);
 }
 
+/** POSTs a JSON body to the terminal API; returns the JSON answer (undefined for 204) or throws the server's error. */
 export async function postPty<T = unknown>(url: string, body: unknown): Promise<T | undefined> {
   let res: Response;
   try {
@@ -20,42 +28,41 @@ export async function postPty<T = unknown>(url: string, body: unknown): Promise<
     throw new Error(tr('o Crew não respondeu'));
   }
   if (res.status === 204) return undefined;
-  const j = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(j.error ?? tr('erro {0}', [res.status]));
-  return j as T;
+  const answer = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(answer.error ?? tr('erro {0}', [res.status]));
+  return answer as T;
 }
 
-const SIZE = { cols: 120, rows: 32 };
-
-/** Sessão nova do Claude Code na pasta (e conta) indicada. */
+/** A new Claude Code session in the given folder (and account). */
 export function createPty(cwd: string, account?: string): Promise<PtyInfo | undefined> {
-  return postPty<PtyInfo>('/api/pty', { cwd, account, ...SIZE });
+  return postPty<PtyInfo>('/api/pty', { cwd, account, ...PTY_SIZE });
 }
 
-/** Encerra a sessão noutro terminal e continua a mesma conversa aqui. */
+/** Ends the session in another terminal and continues the same conversation here. */
 export function takeoverAgent(agentId: string): Promise<PtyInfo | undefined> {
-  return postPty<PtyInfo>(`/api/agents/${encodeURIComponent(agentId)}/takeover`, SIZE);
+  return postPty<PtyInfo>(`/api/agents/${encodeURIComponent(agentId)}/takeover`, PTY_SIZE);
 }
 
-/** Encerra o agente (aqui ou noutro terminal). */
+/** Ends the agent (here or in another terminal). */
 export async function stopAgent(agentId: string): Promise<void> {
   await postPty(`/api/agents/${encodeURIComponent(agentId)}/stop`, {});
 }
 
+/** Closes the pty of a session that runs inside the Crew. */
 export async function closePty(id: string): Promise<void> {
   await postPty(`/api/pty/${encodeURIComponent(id)}/close`, {});
 }
 
-/** Tamanho de cada envio de entrada: o servidor recusa mais de 64 K caracteres por POST (server/pty/manager.ts, input). */
+/** Size of each input send: the server refuses more than 64 K characters per POST (server/pty/manager.ts, input). */
 export const INPUT_CHUNK = 16 * 1024;
 
-/** Corta a entrada em pedaços de até `max` caracteres sem separar um par substituto (emoji). */
+/** Cuts the input into pieces of up to `max` characters without splitting a surrogate pair (emoji). */
 export function splitInput(data: string, max = INPUT_CHUNK): string[] {
   const out: string[] = [];
-  for (let i = 0; i < data.length; ) {
+  for (let i = 0; i < data.length;) {
     let end = Math.min(i + max, data.length);
-    const c = data.charCodeAt(end - 1);
-    if (end < data.length && c >= 0xd800 && c <= 0xdbff) end--;
+    const code = data.charCodeAt(end - 1);
+    if (end < data.length && code >= HIGH_SURROGATE_FIRST && code <= HIGH_SURROGATE_LAST) end--;
     out.push(data.slice(i, end));
     i = end;
   }
@@ -64,37 +71,49 @@ export function splitInput(data: string, max = INPUT_CHUNK): string[] {
 
 type SendInput = (id: string, data: string) => Promise<unknown>;
 
+interface InputQueue {
+  pending: string;
+  sending: Promise<void>;
+}
+
 const postInput: SendInput = (id, data) => postPty(`/api/pty/${encodeURIComponent(id)}/input`, { data });
 
 /**
- * Filas de entrada, uma por pty: as teclas de um pty saem na ordem, juntas enquanto o envio anterior não volta, e
- * uma colagem grande vai em pedaços. Um pty lento (ou que sumiu) não segura as teclas de outro.
+ * Input queues, one per pty: the keys of a pty go out in order, together while the previous send has not returned, and
+ * a big paste goes in pieces. A slow (or gone) pty does not hold back the keys of another.
  */
 export class InputQueues {
-  private queues = new Map<string, { pending: string; sending: Promise<void> }>();
+  private queues = new Map<string, InputQueue>();
 
   constructor(
     private onError: (id: string, err: Error) => void,
     private post: SendInput = postInput,
   ) {}
 
+  /** Queues `data` for the pty `id`; resolves when everything queued so far was sent. */
   send(id: string, data: string): Promise<void> {
-    let q = this.queues.get(id);
-    if (!q) this.queues.set(id, (q = { pending: '', sending: Promise.resolve() }));
-    const queue = q;
-    queue.pending += data;
-    queue.sending = queue.sending.then(async () => {
-      if (!queue.pending) return;
-      const all = queue.pending;
-      queue.pending = '';
-      try {
-        for (const chunk of splitInput(all)) await this.post(id, chunk);
-      } catch (err) {
-        this.onError(id, err instanceof Error ? err : new Error(String(err)));
-      } finally {
-        if (!queue.pending && this.queues.get(id) === queue) this.queues.delete(id);
-      }
-    });
-    return queue.sending;
+    let queue = this.queues.get(id);
+    if (!queue) {
+      queue = { pending: '', sending: Promise.resolve() };
+      this.queues.set(id, queue);
+    }
+    const target = queue;
+    target.pending += data;
+    target.sending = target.sending.then(() => this.drain(id, target));
+    return target.sending;
+  }
+
+  /** Sends what accumulated in the queue, piece by piece. */
+  private async drain(id: string, queue: InputQueue): Promise<void> {
+    if (!queue.pending) return;
+    const all = queue.pending;
+    queue.pending = '';
+    try {
+      for (const chunk of splitInput(all)) await this.post(id, chunk);
+    } catch (err) {
+      this.onError(id, err instanceof Error ? err : new Error(String(err)));
+    } finally {
+      if (!queue.pending && this.queues.get(id) === queue) this.queues.delete(id);
+    }
   }
 }

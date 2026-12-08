@@ -25,7 +25,8 @@ describe('ferramenta (Claude Code ou Codex)', () => {
   });
 
   it('id com cara de pasta do Codex (só quando a conta já não está no snapshot)', () => {
-    for (const id of ['.codex', 'demo:.codex', '.codex-trabalho', '.codex~2', '/Users/ana/.codex', 'codex']) expect(looksLikeCodexId(id), id).toBe(true);
+    for (const id of ['.codex', 'demo:.codex', '.codex-trabalho', '.codex~2', '/Users/ana/.codex', 'codex'])
+      expect(looksLikeCodexId(id), id).toBe(true);
     for (const id of ['.claude', '.claude-conta2', 'demo:.claude', 'meucodex', '.codexy', '']) expect(looksLikeCodexId(id), id).toBe(false);
     // Com a conta à mão, vale o provider dela; sem ela, a dica de quem chamou e, por fim, o id.
     expect(accountProvider({ provider: 'codex' }, '.claude')).toBe('codex');
@@ -87,7 +88,9 @@ describe('ferramenta (Claude Code ou Codex)', () => {
     expect(hasCodexPermission(snap([agent({ ...p, provider: 'codex', mode: 'blocking' })]))).toBe(true);
     expect(hasCodexPermission(snap([agent(p)]))).toBe(false);
     expect(hasCodexPermission(snap([agent({ ...p, provider: 'codex' }, 'offline')]))).toBe(false);
-    expect(hasCodexPermission(snap([agent({ ...p, provider: 'codex', mode: 'parallel', expiresAt: Number.MAX_SAFE_INTEGER })]))).toBe(false);
+    expect(hasCodexPermission(snap([agent({ ...p, provider: 'codex', mode: 'parallel', expiresAt: Number.MAX_SAFE_INTEGER })]))).toBe(
+      false,
+    );
     expect(hasCodexPermission(snap([agent({ ...p, provider: 'codex', mode: 'parallel' }), agent({ ...p, provider: 'codex' })]))).toBe(true);
     expect(hasCodexPermission(null)).toBe(false);
   });

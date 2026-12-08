@@ -1,0 +1,339 @@
+<header class="ui-topbar" role="banner">
+  <div class="ui-topbar__left">
+    <button aria-label="Painel lateral ( [ )" class="ui-icon-btn ui-btn-sidebar" title="Painel lateral ( [ )" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M0 0h10v1h-10zM0 1h1v1h-1zM3 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM3 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1zM9 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM9 6h1v1h-1zM0 7h1v1h-1zM3 7h1v1h-1zM9 7h1v1h-1zM0 8h1v1h-1zM3 8h1v1h-1zM9 8h1v1h-1zM0 9h10v1h-10z\"/></svg>" on:click>
+    <div class="ui-brand">
+      <span class="ui-brand__mark">
+        <img alt="" draggable="false" height="32" src="/assets/brand/logo-mark.png" srcset="/assets/brand/logo-mark@4x.png 4x" width="32" on:error,load>
+      <div class="ui-brand__text">
+        <span aria-label="Acerola Crew" class="ui-brand__name ui-wordmark">
+          "Acerola "
+          <b>
+            "Crew"
+        <div class="ui-topbar__status">
+          <span aria-live="polite" class="ui-pill" role="status">
+            <span class="ui-pill__dot">
+            <span class="ui-pill__text">
+          <button class="ui-version" hidden="" type="button" on:click>
+            <span class="ui-version__text">
+          <span class="ui-demo-badge" hidden="" title="Agentes de demonstração ligados (desligue em Configurações)">
+            "Demonstração"
+  <div aria-label="Resumo do escritório" class="ui-counters" role="group">
+    <div class="ui-counter ui-counter--rooms" title="Salas abertas (uma por projeto)">
+      <span class="ui-counter__value">
+        "0"
+      <span class="ui-counter__label">
+        "salas"
+    <div class="ui-counter ui-counter--agents" title="Agentes no escritório (principais e subagentes)">
+      <span class="ui-counter__value">
+        "0"
+      <span class="ui-counter__label">
+        "agentes"
+    <div class="ui-counter ui-counter--working" title="Agentes processando um pedido agora">
+      <span class="ui-counter__value">
+        "0"
+      <span class="ui-counter__label">
+        "trabalhando"
+    <div class="ui-counter ui-counter--subagents" title="Subagentes em atividade">
+      <span class="ui-counter__value">
+        "0"
+      <span class="ui-counter__label">
+        "subagentes"
+    <button class="ui-counter ui-counter--shells" hidden="" type="button" on:click>
+      <span aria-hidden="true" class="ui-counter__icon ui-hourglass" html="<svg class=\"ui-px-icon\" width=\"18\" height=\"20\" viewBox=\"0 0 9 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M0 0h9v1h-9zM1 1h1v1h-1zM7 1h1v1h-1zM1 2h1v1h-1zM7 2h1v1h-1zM2 3h1v1h-1zM6 3h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM1 7h1v1h-1zM7 7h1v1h-1zM1 8h1v1h-1zM7 8h1v1h-1zM0 9h9v1h-9z\"/><path fill=\"#f7c76b\" d=\"M2 1h5v1h-5zM2 2h5v1h-5zM3 3h3v1h-3zM4 4h1v1h-1zM4 5h1v1h-1zM4 6h1v1h-1zM4 7h1v1h-1zM3 8h3v1h-3z\"/></svg>">
+      <span class="ui-counter__stack">
+        <span class="ui-counter__value">
+          "0"
+        <span class="ui-counter__label">
+          "shells"
+    <button class="ui-counter ui-counter--waiting" title="Agentes esperando sua resposta no terminal. Clique para ir até o primeiro." type="button" on:click>
+      <span aria-hidden="true" class="ui-counter__icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M3 0h1v1h-1zM5 0h1v1h-1zM2 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM8 3h1v1h-1zM2 4h7v1h-7zM0 5h1v1h-1zM2 5h7v1h-7zM0 6h2v1h-2zM3 6h6v1h-6zM1 7h8v1h-8zM2 8h6v1h-6zM3 9h4v1h-4z\"/></svg>">
+      <span class="ui-counter__value">
+        "0"
+      <span class="ui-counter__label">
+        "precisam de você"
+  <div aria-label="Uso por conta" class="ui-usage" role="group">
+  <div class="ui-topbar__right">
+    <div aria-label="Câmera" class="ui-btn-group" role="group">
+      <button aria-label="Visão geral (O)" class="ui-icon-btn" title="Visão geral (O)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M0 0h3v1h-3zM7 0h3v1h-3zM0 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM9 2h1v1h-1zM3 3h4v1h-4zM3 4h1v1h-1zM6 4h1v1h-1zM3 5h1v1h-1zM6 5h1v1h-1zM3 6h4v1h-4zM0 7h1v1h-1zM9 7h1v1h-1zM0 8h1v1h-1zM9 8h1v1h-1zM0 9h3v1h-3zM7 9h3v1h-3z\"/></svg>" on:click>
+      <button aria-label="Afastar (−)" class="ui-icon-btn" title="Afastar (−)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 4h8v1h-8zM1 5h8v1h-8z\"/></svg>" on:click>
+      <button aria-label="Aproximar (+)" class="ui-icon-btn" title="Aproximar (+)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 1h2v1h-2zM4 2h2v1h-2zM4 3h2v1h-2zM1 4h8v1h-8zM1 5h8v1h-8zM4 6h2v1h-2zM4 7h2v1h-2zM4 8h2v1h-2z\"/></svg>" on:click>
+    <div aria-label="Painéis" class="ui-btn-group" role="group">
+      <button aria-haspopup="dialog" aria-label="Novo agente: começa uma sessão do Claude Code no computador" class="ui-icon-btn ui-btn-spawn" hidden="" title="Novo agente: começa uma sessão do Claude Code no computador" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"16\" viewBox=\"0 0 10 8\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h2v1h-2zM1 1h4v1h-4zM1 2h4v1h-4zM8 2h1v1h-1zM2 3h2v1h-2zM7 3h3v1h-3zM8 4h1v1h-1zM1 5h4v1h-4zM0 6h6v1h-6zM0 7h6v1h-6z\"/></svg>" on:click>
+      <button aria-label="Timelapse: reproduzir o dia (L)" class="ui-icon-btn ui-btn-timelapse" title="Timelapse: reproduzir o dia (L)" type="button" html="<svg class=\"ui-px-icon\" width=\"22\" height=\"18\" viewBox=\"0 0 11 9\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 0h5v1h-5zM2 1h2v1h-2zM9 1h1v1h-1zM0 2h2v1h-2zM3 2h1v1h-1zM10 2h1v1h-1zM1 3h3v1h-3zM6 3h1v1h-1zM10 3h1v1h-1zM2 4h2v1h-2zM6 4h1v1h-1zM10 4h1v1h-1zM6 5h3v1h-3zM10 5h1v1h-1zM0 6h1v1h-1zM10 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1zM2 8h7v1h-7z\"/></svg>" on:click>
+      <button aria-label="Feed de atividade ( ] )" class="ui-icon-btn ui-btn-feed" title="Feed de atividade ( ] )" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M0 0h10v1h-10zM0 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM9 3h1v1h-1zM0 4h10v1h-10zM0 5h1v1h-1zM2 5h2v1h-2zM5 5h3v1h-3zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM0 7h1v1h-1zM2 7h2v1h-2zM5 7h2v1h-2zM9 7h1v1h-1zM0 8h1v1h-1zM9 8h1v1h-1zM0 9h10v1h-10z\"/></svg>" on:click>
+      <button aria-haspopup="dialog" aria-label="Configurações" class="ui-icon-btn" title="Configurações" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 0h2v1h-2zM1 1h1v1h-1zM3 1h4v1h-4zM8 1h1v1h-1zM2 2h6v1h-6zM1 3h3v1h-3zM6 3h3v1h-3zM0 4h4v1h-4zM6 4h4v1h-4zM0 5h4v1h-4zM6 5h4v1h-4zM1 6h3v1h-3zM6 6h3v1h-3zM2 7h6v1h-6zM1 8h1v1h-1zM3 8h4v1h-4zM8 8h1v1h-1zM4 9h2v1h-2z\"/></svg>" on:click>
+      <button aria-label="Ajuda (?)" class="ui-icon-btn" title="Ajuda (?)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h2v1h-2zM7 1h2v1h-2zM1 2h2v1h-2zM7 2h2v1h-2zM6 3h2v1h-2zM5 4h2v1h-2zM4 5h2v1h-2zM4 6h2v1h-2zM4 8h2v1h-2zM4 9h2v1h-2z\"/></svg>" on:click>
+=====
+<header class="ui-topbar" role="banner">
+  <div class="ui-topbar__left">
+    <button aria-label="Painel lateral ( [ )" aria-pressed="true" class="ui-icon-btn ui-btn-sidebar" title="Painel lateral ( [ )" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M0 0h10v1h-10zM0 1h1v1h-1zM3 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM3 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1zM9 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM9 6h1v1h-1zM0 7h1v1h-1zM3 7h1v1h-1zM9 7h1v1h-1zM0 8h1v1h-1zM3 8h1v1h-1zM9 8h1v1h-1zM0 9h10v1h-10z\"/></svg>" on:click>
+    <div class="ui-brand">
+      <span class="ui-brand__mark">
+        <img alt="" draggable="false" height="32" src="/assets/brand/logo-mark.png" srcset="/assets/brand/logo-mark@4x.png 4x" width="32" on:error,load>
+      <div class="ui-brand__text">
+        <span aria-label="Acerola Crew" class="ui-brand__name ui-wordmark">
+          "Acerola "
+          <b>
+            "Crew"
+        <div class="ui-topbar__status">
+          <span aria-live="polite" class="ui-pill is-open" role="status" title="Recebendo eventos do servidor em tempo real">
+            <span class="ui-pill__dot">
+            <span class="ui-pill__text">
+              "Conectado"
+          <button aria-label="Crew v1.2.3. Clique para ver detalhes." class="ui-version" title="Crew v1.2.3. Clique para ver detalhes." type="button" on:click>
+            <span class="ui-version__text">
+              "v1.2.3"
+          <span class="ui-demo-badge" hidden="" title="Agentes de demonstração ligados (desligue em Configurações)">
+            "Demonstração"
+  <div aria-label="Resumo do escritório" class="ui-counters" role="group">
+    <div aria-label="1 sala" class="ui-counter ui-counter--rooms" title="Salas abertas (uma por projeto)">
+      <span class="ui-counter__value">
+        "1"
+      <span class="ui-counter__label">
+        "sala"
+    <div aria-label="2 agentes" class="ui-counter ui-counter--agents" title="Agentes no escritório (principais e subagentes)">
+      <span class="ui-counter__value">
+        "2"
+      <span class="ui-counter__label">
+        "agentes"
+    <div aria-label="1 trabalhando" class="ui-counter ui-counter--working" title="Agentes processando um pedido agora">
+      <span class="ui-counter__value">
+        "1"
+      <span class="ui-counter__label">
+        "trabalhando"
+    <div aria-label="0 subagentes" class="ui-counter ui-counter--subagents" title="Subagentes em atividade">
+      <span class="ui-counter__value">
+        "0"
+      <span class="ui-counter__label">
+        "subagentes"
+    <button class="ui-counter ui-counter--shells" hidden="" type="button" on:click>
+      <span aria-hidden="true" class="ui-counter__icon ui-hourglass" html="<svg class=\"ui-px-icon\" width=\"18\" height=\"20\" viewBox=\"0 0 9 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M0 0h9v1h-9zM1 1h1v1h-1zM7 1h1v1h-1zM1 2h1v1h-1zM7 2h1v1h-1zM2 3h1v1h-1zM6 3h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM1 7h1v1h-1zM7 7h1v1h-1zM1 8h1v1h-1zM7 8h1v1h-1zM0 9h9v1h-9z\"/><path fill=\"#f7c76b\" d=\"M2 1h5v1h-5zM2 2h5v1h-5zM3 3h3v1h-3zM4 4h1v1h-1zM4 5h1v1h-1zM4 6h1v1h-1zM4 7h1v1h-1zM3 8h3v1h-3z\"/></svg>">
+      <span class="ui-counter__stack">
+        <span class="ui-counter__value">
+          "0"
+        <span class="ui-counter__label">
+          "shells"
+    <button aria-label="1 precisa de você" class="ui-counter ui-counter--waiting is-active" title="Agentes esperando sua resposta no terminal. Clique para ir até o primeiro." type="button" on:click>
+      <span aria-hidden="true" class="ui-counter__icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M3 0h1v1h-1zM5 0h1v1h-1zM2 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM8 3h1v1h-1zM2 4h7v1h-7zM0 5h1v1h-1zM2 5h7v1h-7zM0 6h2v1h-2zM3 6h6v1h-6zM1 7h8v1h-8zM2 8h6v1h-6zM3 9h4v1h-4z\"/></svg>">
+      <span class="ui-counter__value">
+        "1"
+      <span class="ui-counter__label">
+        "precisa de você"
+  <div aria-label="Uso por conta" class="ui-usage" role="group" var(--count)="2">
+    <div aria-describedby="ui-usage-tip-1" aria-label="Conta C: uso do plano" class="ui-usage-card is-empty" tabindex="0" data.key=".claude" var(--acc)="var(--primary)">
+      <span aria-label="Conta C" class="ui-acc-chip ui-acc-chip--lg" title="Conta C" var(--acc)="var(--primary)">
+        "C"
+      <span aria-hidden="true" class="ui-usage-card__flag" hidden="" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+      <div class="ui-usage-card__body">
+        <div class="ui-usage-card__head">
+          <span class="ui-usage-card__name">
+            "Conta C"
+          <button aria-label="Nome da conta" class="ui-icon-btn ui-icon-btn--sm ui-usage-card__rename" hidden="" title="Nome da conta" type="button" data.account=".claude" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM3 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM1 8h2v1h-2z\"/></svg>" on:click>
+          <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+            "Claude Code"
+          <span class="ui-usage-card__email">
+          <span class="ui-usage-card__state" hidden="">
+            <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+            <span>
+        <div class="ui-usage-card__meters is-dim" hidden="">
+          <div aria-label="Sessão de 5 horas" class="ui-meter" role="img">
+            <span class="ui-meter__label">
+              <span class="ui-meter__label-long">
+                "5h"
+              <span aria-hidden="true" class="ui-meter__label-short">
+                "5h"
+            <span class="ui-meter__bar">
+              <span class="ui-meter__fill">
+            <span class="ui-meter__pct">
+            <span class="ui-meter__reset">
+              <span class="ui-meter__reset-long">
+              <span class="ui-meter__reset-short">
+          <div aria-label="Limite semanal" class="ui-meter" role="img">
+            <span class="ui-meter__label">
+              <span class="ui-meter__label-long">
+                "Semana"
+              <span aria-hidden="true" class="ui-meter__label-short">
+                "Sem."
+            <span class="ui-meter__bar">
+              <span class="ui-meter__fill">
+            <span class="ui-meter__pct">
+            <span class="ui-meter__reset">
+              <span class="ui-meter__reset-long">
+              <span class="ui-meter__reset-short">
+        <div class="ui-usage-card__msg">
+          <span class="ui-usage-card__msg-text">
+            <span class="ui-usage-card__msg-long">
+              "sem dados de uso"
+            <span aria-hidden="true" class="ui-usage-card__msg-short">
+              "sem dados"
+          <button class="ui-usage-card__how" title="Como mostrar o uso desta conta (abre a ajuda em “Contas e uso”)" type="button" data.help="usage" on:click>
+            <span class="ui-usage-card__how-long">
+              "Como ativar"
+            <span aria-hidden="true" class="ui-usage-card__how-short">
+              "Ativar"
+      <div class="ui-usage-tip" id="ui-usage-tip-1" role="tooltip">
+        <div class="ui-usage-tip__title">
+          "Conta C"
+        <dl class="ui-kv">
+          <dt>
+            "Pasta"
+          <dd>
+          <dt>
+            "Sessões abertas"
+          <dd>
+            "2"
+        <p class="ui-usage-tip__note">
+          "Ainda não há números de uso para esta conta."
+        <div class="ui-usage-tip__setup">
+          <p class="ui-usage-tip__setup-title">
+            "Como ter o uso ao vivo"
+          <ol class="ui-usage-setup">
+            <li>
+              <code class="ui-usage-setup__cmd">
+                "npm run mod:install"
+              <span>
+                "Recomendado: instala o mod do Crew no Claude Code (2.1.287 ou mais novo), que passa o uso de 5 h e da semana ao vivo. Rode na pasta do Crew, no computador onde o Claude Code roda; nas sessões já abertas, "
+                <code class="ui-usage-setup__inline">
+                  "/reload-plugins"
+                "."
+            <li>
+              <code class="ui-usage-setup__cmd">
+                "/usage"
+              <span>
+                "Sem instalar nada: rode "
+                <code class="ui-usage-setup__inline">
+                  "/usage"
+                " no Claude Code desta conta para atualizar o cache (os números envelhecem até a próxima vez)."
+    <div aria-describedby="ui-usage-tip-2" aria-label="Codex (Codex): uso do plano" class="ui-usage-card is-empty" tabindex="0" data.key=".codex" var(--acc)="var(--chart-2)">
+      <span aria-label="Codex" class="ui-acc-chip ui-acc-chip--lg" data-provider="codex" title="Codex" var(--acc)="var(--chart-2)">
+        "X"
+      <span aria-hidden="true" class="ui-usage-card__flag" hidden="" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+      <div class="ui-usage-card__body">
+        <div class="ui-usage-card__head">
+          <span class="ui-usage-card__name">
+            "Codex"
+          <button aria-label="Nome da conta" class="ui-icon-btn ui-icon-btn--sm ui-usage-card__rename" hidden="" title="Nome da conta" type="button" data.account=".codex" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM3 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM1 8h2v1h-2z\"/></svg>" on:click>
+          <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+            "Codex"
+          <span class="ui-usage-card__email">
+            "Codex"
+          <span class="ui-usage-card__state" hidden="">
+            <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+            <span>
+        <div class="ui-usage-card__meters is-dim" hidden="">
+          <div aria-label="Sessão de 5 horas" class="ui-meter" role="img">
+            <span class="ui-meter__label">
+              <span class="ui-meter__label-long">
+                "5h"
+              <span aria-hidden="true" class="ui-meter__label-short">
+                "5h"
+            <span class="ui-meter__bar">
+              <span class="ui-meter__fill">
+            <span class="ui-meter__pct">
+            <span class="ui-meter__reset">
+              <span class="ui-meter__reset-long">
+              <span class="ui-meter__reset-short">
+          <div aria-label="Limite semanal" class="ui-meter" role="img">
+            <span class="ui-meter__label">
+              <span class="ui-meter__label-long">
+                "Semana"
+              <span aria-hidden="true" class="ui-meter__label-short">
+                "Sem."
+            <span class="ui-meter__bar">
+              <span class="ui-meter__fill">
+            <span class="ui-meter__pct">
+            <span class="ui-meter__reset">
+              <span class="ui-meter__reset-long">
+              <span class="ui-meter__reset-short">
+        <div class="ui-usage-card__msg">
+          <span class="ui-usage-card__msg-text">
+            <span class="ui-usage-card__msg-long">
+              "sem dados ainda"
+            <span aria-hidden="true" class="ui-usage-card__msg-short">
+              "sem dados"
+          <button class="ui-usage-card__how" title="Como o uso do Codex chega ao Crew (abre a ajuda em “Codex”)" type="button" data.help="codex" on:click>
+            <span class="ui-usage-card__how-long">
+              "Como funciona"
+            <span aria-hidden="true" class="ui-usage-card__how-short">
+              "Saber"
+      <div class="ui-usage-tip" id="ui-usage-tip-2" role="tooltip">
+        <div class="ui-usage-tip__title">
+          "Codex"
+        <dl class="ui-kv">
+          <dt>
+            "Ferramenta"
+          <dd>
+            "Codex"
+          <dt>
+            "Pasta"
+          <dd>
+          <dt>
+            "Sessões abertas"
+          <dd>
+            "1"
+        <p class="ui-usage-tip__note">
+          "Não precisa instalar nada: os números chegam com a próxima sessão do Codex."
+        <div class="ui-usage-tip__setup" hidden="">
+          <p class="ui-usage-tip__setup-title">
+            "Como ter o uso ao vivo"
+          <ol class="ui-usage-setup">
+            <li>
+              <code class="ui-usage-setup__cmd">
+                "npm run mod:install"
+              <span>
+                "Recomendado: instala o mod do Crew no Claude Code (2.1.287 ou mais novo), que passa o uso de 5 h e da semana ao vivo. Rode na pasta do Crew, no computador onde o Claude Code roda; nas sessões já abertas, "
+                <code class="ui-usage-setup__inline">
+                  "/reload-plugins"
+                "."
+            <li>
+              <code class="ui-usage-setup__cmd">
+                "/usage"
+              <span>
+                "Sem instalar nada: rode "
+                <code class="ui-usage-setup__inline">
+                  "/usage"
+                " no Claude Code desta conta para atualizar o cache (os números envelhecem até a próxima vez)."
+  <div class="ui-topbar__right">
+    <div aria-label="Câmera" class="ui-btn-group" role="group">
+      <button aria-label="Visão geral (O)" class="ui-icon-btn" title="Visão geral (O)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M0 0h3v1h-3zM7 0h3v1h-3zM0 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM9 2h1v1h-1zM3 3h4v1h-4zM3 4h1v1h-1zM6 4h1v1h-1zM3 5h1v1h-1zM6 5h1v1h-1zM3 6h4v1h-4zM0 7h1v1h-1zM9 7h1v1h-1zM0 8h1v1h-1zM9 8h1v1h-1zM0 9h3v1h-3zM7 9h3v1h-3z\"/></svg>" on:click>
+      <button aria-label="Afastar (−)" class="ui-icon-btn" title="Afastar (−)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 4h8v1h-8zM1 5h8v1h-8z\"/></svg>" on:click>
+      <button aria-label="Aproximar (+)" class="ui-icon-btn" title="Aproximar (+)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 1h2v1h-2zM4 2h2v1h-2zM4 3h2v1h-2zM1 4h8v1h-8zM1 5h8v1h-8zM4 6h2v1h-2zM4 7h2v1h-2zM4 8h2v1h-2z\"/></svg>" on:click>
+    <div aria-label="Painéis" class="ui-btn-group" role="group">
+      <button aria-haspopup="dialog" aria-label="Novo agente: começa uma sessão do Claude Code no computador" class="ui-icon-btn ui-btn-spawn" hidden="" title="Novo agente: começa uma sessão do Claude Code no computador" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"16\" viewBox=\"0 0 10 8\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h2v1h-2zM1 1h4v1h-4zM1 2h4v1h-4zM8 2h1v1h-1zM2 3h2v1h-2zM7 3h3v1h-3zM8 4h1v1h-1zM1 5h4v1h-4zM0 6h6v1h-6zM0 7h6v1h-6z\"/></svg>" on:click>
+      <button aria-label="Timelapse: reproduzir o dia (L)" aria-pressed="false" class="ui-icon-btn ui-btn-timelapse" title="Timelapse: reproduzir o dia (L)" type="button" html="<svg class=\"ui-px-icon\" width=\"22\" height=\"18\" viewBox=\"0 0 11 9\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 0h5v1h-5zM2 1h2v1h-2zM9 1h1v1h-1zM0 2h2v1h-2zM3 2h1v1h-1zM10 2h1v1h-1zM1 3h3v1h-3zM6 3h1v1h-1zM10 3h1v1h-1zM2 4h2v1h-2zM6 4h1v1h-1zM10 4h1v1h-1zM6 5h3v1h-3zM10 5h1v1h-1zM0 6h1v1h-1zM10 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1zM2 8h7v1h-7z\"/></svg>" on:click>
+      <button aria-label="Feed de atividade ( ] )" aria-pressed="true" class="ui-icon-btn ui-btn-feed" title="Feed de atividade ( ] )" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M0 0h10v1h-10zM0 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM9 3h1v1h-1zM0 4h10v1h-10zM0 5h1v1h-1zM2 5h2v1h-2zM5 5h3v1h-3zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM0 7h1v1h-1zM2 7h2v1h-2zM5 7h2v1h-2zM9 7h1v1h-1zM0 8h1v1h-1zM9 8h1v1h-1zM0 9h10v1h-10z\"/></svg>" on:click>
+      <button aria-haspopup="dialog" aria-label="Configurações" class="ui-icon-btn" title="Configurações" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 0h2v1h-2zM1 1h1v1h-1zM3 1h4v1h-4zM8 1h1v1h-1zM2 2h6v1h-6zM1 3h3v1h-3zM6 3h3v1h-3zM0 4h4v1h-4zM6 4h4v1h-4zM0 5h4v1h-4zM6 5h4v1h-4zM1 6h3v1h-3zM6 6h3v1h-3zM2 7h6v1h-6zM1 8h1v1h-1zM3 8h4v1h-4zM8 8h1v1h-1zM4 9h2v1h-2z\"/></svg>" on:click>
+      <button aria-label="Ajuda (?)" class="ui-icon-btn" title="Ajuda (?)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h2v1h-2zM7 1h2v1h-2zM1 2h2v1h-2zM7 2h2v1h-2zM6 3h2v1h-2zM5 4h2v1h-2zM4 5h2v1h-2zM4 6h2v1h-2zM4 8h2v1h-2zM4 9h2v1h-2z\"/></svg>" on:click>
+=====
+<div class="">
+  <div aria-label="Novo agente" class="ui-popover ui-spawn" id="ui-spawn" popover="auto" role="dialog" tabindex="-1" on:toggle>
+    <div class="ui-popover__head">
+      <h2>
+        "Novo agente"
+      <button aria-label="Fechar" class="ui-icon-btn ui-icon-btn--sm" title="Fechar" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+    <div class="ui-set-group ui-spawn__body">
+      <p class="ui-spawn__label" id="ui-spawn-folders-label">
+        "Projeto"
+      <div aria-label="Projetos recentes" class="ui-spawn__folders" role="radiogroup">
+      <button class="ui-spawn__other" type="button" on:click>
+        "+ Outra pasta"
+      <input aria-label="Caminho da pasta" autocapitalize="none" autocomplete="off" class="ui-rename__input ui-spawn__path" hidden="" id="ui-spawn-folder" placeholder="/Users/voce/projeto" spellcheck="false" type="text" on:input,keydown,keyup>
+      <label class="ui-spawn__label" for="ui-spawn-prompt">
+        "Pedido"
+      <textarea class="ui-rename__input ui-spawn__prompt" id="ui-spawn-prompt" maxlength="8000" placeholder="O que o agente deve fazer (opcional)" rows="5" on:keydown,keyup>
+      <div class="ui-spawn__tools">
+        <button aria-label="Ditar" aria-pressed="false" class="ui-btn ui-dictate" hidden="" title="Ditar (português ou inglês, o idioma é detectado sozinho)" type="button" on:click>
+          <span aria-hidden="true" class="ui-dictate__icon" html="<svg class=\"ui-px-icon\" width=\"16\" height=\"20\" viewBox=\"0 0 8 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M3 0h2v1h-2zM2 1h4v1h-4zM2 2h4v1h-4zM2 3h4v1h-4zM0 4h1v1h-1zM2 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM7 5h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4zM3 8h2v1h-2zM2 9h4v1h-4z\"/></svg>">
+          <span class="ui-dictate__label">
+            "Ditar"
+        <button class="ui-btn ui-spawn__attach" title="Anexar imagens ou arquivos ao pedido" type="button" on:click>
+          <span aria-hidden="true" html="<svg class=\"ui-px-icon\" width=\"16\" height=\"16\" viewBox=\"0 0 8 8\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M3 0h3v1h-3zM2 1h1v1h-1zM6 1h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM3 7h3v1h-3z\"/></svg>">
+          <span>
+            "Anexar"
+        <input aria-hidden="true" hidden="" multiple="" tabindex="-1" type="file" on:change>
+      <ul aria-label="Anexos" class="ui-spawn__files">
+      <p class="ui-rename__hint">
+        "Começa na hora uma sessão do Claude Code em segundo plano no computador, na pasta escolhida; as permissões chegam aqui. Pasta que o Claude Code ainda não conhece abre no app do Claude e espera o Enter lá. Anexos vão para ~/.crew/attachments e o pedido leva os caminhos."
+      <button class="ui-btn ui-perm__btn ui-perm__btn--allow ui-spawn__go" type="button" on:click>
+        "Começar"
+      <p aria-live="polite" class="ui-rename__hint ui-spawn__status" role="status">

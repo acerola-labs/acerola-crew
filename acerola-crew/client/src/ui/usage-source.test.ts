@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountInfo } from '../../../shared/types';
-import { cardState, codexUsageNote, showsUsageAge, sourceLabel, usageCardAccounts, usageMessage, usageMeters, usageSubtitle, windowLabel } from './usage.component';
+import {
+  cardState,
+  codexUsageNote,
+  showsUsageAge,
+  sourceLabel,
+  usageCardAccounts,
+  usageMessage,
+  usageMeters,
+  usageSubtitle,
+  windowLabel,
+} from './usage.component';
 
 const MIN = 60_000;
 type Acc = Pick<AccountInfo, 'usage' | 'usageStatus' | 'provider' | 'email' | 'plan' | 'configDir'>;
@@ -35,7 +45,9 @@ describe('cartão de uso de uma conta do Codex', () => {
     expect(showsUsageAge(codex())).toBe(false);
     expect(showsUsageAge({ usage: { ...fresh, source: 'statusline' }, usageStatus: 'ok' })).toBe(false);
     expect(showsUsageAge({ usage: { ...fresh, source: 'cache' }, usageStatus: 'stale' })).toBe(true);
-    expect(codexUsageNote(codex({ usage: fresh }), 12 * MIN)).toBe('O Codex só grava o uso enquanto alguma sessão roda: estes números são da última leitura (há 12 min).');
+    expect(codexUsageNote(codex({ usage: fresh }), 12 * MIN)).toBe(
+      'O Codex só grava o uso enquanto alguma sessão roda: estes números são da última leitura (há 12 min).',
+    );
   });
 
   it('sem números: não há o que instalar; embaixo do nome, o plano (sem e-mail)', () => {
@@ -79,7 +91,14 @@ describe('medidores do cartão: só as janelas que o plano tem', () => {
 
   it('Codex só semanal: um medidor só (some o "5h —" fixo)', () => {
     const week = { utilization: 23, resetsAt: NOW + 3 * DAY };
-    const a = codex({ usage: { source: 'codex', fetchedAt: NOW, sevenDay: week, windows: [{ windowMinutes: 10080, usedPercent: 23, resetsAt: week.resetsAt }] } });
+    const a = codex({
+      usage: {
+        source: 'codex',
+        fetchedAt: NOW,
+        sevenDay: week,
+        windows: [{ windowMinutes: 10080, usedPercent: 23, resetsAt: week.resetsAt }],
+      },
+    });
     expect(labels(a)).toEqual([['Semana', 'Sem.', 'Semana', 'Semana']]);
     expect(usageMeters(a, NOW)[0].view).toMatchObject({ pct: 23, renewed: false });
   });
@@ -90,7 +109,10 @@ describe('medidores do cartão: só as janelas que o plano tem', () => {
       { windowMinutes: 300, usedPercent: 5, resetsAt: NOW + 60 * MIN },
     ];
     expect(labels(codex({ usage: { source: 'codex', fetchedAt: NOW, windows } })).map((l) => l[0])).toEqual(['Semana', '5h']);
-    const meters = usageMeters(codex({ usage: { source: 'codex', fetchedAt: NOW, windows: [{ windowMinutes: 4320, usedPercent: 61, resetsAt: NOW + DAY }] } }), NOW);
+    const meters = usageMeters(
+      codex({ usage: { source: 'codex', fetchedAt: NOW, windows: [{ windowMinutes: 4320, usedPercent: 61, resetsAt: NOW + DAY }] } }),
+      NOW,
+    );
     expect(meters.map((m) => [m.long, m.view?.pct])).toEqual([['3d', 61]]);
     // Sem horário de reinício: a duração da própria janela diz quando os números deixam de valer.
     const old = codex({ usage: { source: 'codex', fetchedAt: NOW - 2 * 60 * MIN, windows: [{ windowMinutes: 60, usedPercent: 10 }] } });
@@ -99,17 +121,23 @@ describe('medidores do cartão: só as janelas que o plano tem', () => {
 
   it('janela do plano que já reiniciou: o cartão fica com "—" (renovada), não "sem dados"', () => {
     // O rollover do servidor apaga sevenDay quando o reinício passa; windows continua dizendo o que o plano tem.
-    const a = codex({ usage: { source: 'codex', fetchedAt: NOW - 10 * MIN, windows: [{ windowMinutes: 10080, usedPercent: 92, resetsAt: NOW - MIN }] } });
+    const a = codex({
+      usage: { source: 'codex', fetchedAt: NOW - 10 * MIN, windows: [{ windowMinutes: 10080, usedPercent: 92, resetsAt: NOW - MIN }] },
+    });
     expect(cardState(a)).toBe('ok');
     expect(cardState({ ...a, usageStatus: 'stale' })).toBe('stale');
-    expect(usageMeters(a, NOW)).toEqual([expect.objectContaining({ long: 'Semana', view: expect.objectContaining({ pct: null, renewed: true }) })]);
+    expect(usageMeters(a, NOW)).toEqual([
+      expect.objectContaining({ long: 'Semana', view: expect.objectContaining({ pct: null, renewed: true }) }),
+    ]);
     expect(showsUsageAge(a)).toBe(true);
     // Sem cota continua igual (vem antes das janelas).
     expect(cardState(codex({ usage: { source: 'codex', fetchedAt: NOW, noQuota: true } }))).toBe('noquota');
   });
 
   it('sem windows (Claude Code e leituras antigas do Codex): 5 h e semana, como sempre', () => {
-    const claude: Pick<AccountInfo, 'usage'> = { usage: { source: 'statusline', fetchedAt: NOW, fiveHour: { utilization: 42, resetsAt: NOW + 60 * MIN } } };
+    const claude: Pick<AccountInfo, 'usage'> = {
+      usage: { source: 'statusline', fetchedAt: NOW, fiveHour: { utilization: 42, resetsAt: NOW + 60 * MIN } },
+    };
     expect(labels(claude)).toEqual([
       ['5h', '5h', 'Sessão de 5 horas', 'Sessão de 5 h'],
       ['Semana', 'Sem.', 'Semana', 'Semana'],
@@ -117,7 +145,9 @@ describe('medidores do cartão: só as janelas que o plano tem', () => {
     const [five, week] = usageMeters(claude, NOW);
     expect(five.view).toMatchObject({ pct: 42 });
     expect(week.view).toBeNull();
-    expect(labels(codex({ usage: { source: 'codex', fetchedAt: NOW, sevenDay: { utilization: 3 }, windows: [] } })).map((l) => l[0])).toEqual(['5h', 'Semana']);
+    expect(
+      labels(codex({ usage: { source: 'codex', fetchedAt: NOW, sevenDay: { utilization: 3 }, windows: [] } })).map((l) => l[0]),
+    ).toEqual(['5h', 'Semana']);
     expect(usageMeters({}, NOW)).toEqual([]);
   });
 });

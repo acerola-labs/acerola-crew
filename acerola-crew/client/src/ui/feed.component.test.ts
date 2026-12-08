@@ -23,23 +23,53 @@ class Element {
   private handlers = new Map<string, (() => void)[]>();
   classList = {
     contains: (name: string) => this.className.split(' ').includes(name),
-    add: (name: string) => { if (!this.classList.contains(name)) this.className += ` ${name}`; },
-    remove: (name: string) => { this.className = this.className.split(' ').filter((c) => c !== name).join(' '); },
-    toggle: (name: string, on: boolean) => { if (on) this.classList.add(name); else this.classList.remove(name); },
+    add: (name: string) => {
+      if (!this.classList.contains(name)) this.className += ` ${name}`;
+    },
+    remove: (name: string) => {
+      this.className = this.className
+        .split(' ')
+        .filter((c) => c !== name)
+        .join(' ');
+    },
+    toggle: (name: string, on: boolean) => {
+      if (on) this.classList.add(name);
+      else this.classList.remove(name);
+    },
   };
   style = { getPropertyValue: () => '', setProperty: () => {} };
 
   constructor(readonly tag: string) {}
-  get firstChild(): Element | null { return this.children[0] ?? null; }
-  get firstElementChild(): Element | null { return this.firstChild; }
-  get nextSibling(): Element | null { return this.parentElement?.children[this.parentElement.children.indexOf(this) + 1] ?? null; }
-  setAttribute(name: string, value: string): void { this.attrs.set(name, value); }
-  getAttribute(name: string): string | null { return this.attrs.get(name) ?? null; }
-  hasAttribute(name: string): boolean { return this.attrs.has(name); }
-  removeAttribute(name: string): void { this.attrs.delete(name); }
-  addEventListener(name: string, cb: () => void): void { this.handlers.set(name, [...(this.handlers.get(name) ?? []), cb]); }
-  fire(name: string): void { this.handlers.get(name)?.forEach((cb) => cb()); }
-  append(...children: Element[]): void { for (const child of children) this.insertBefore(child, null); }
+  get firstChild(): Element | null {
+    return this.children[0] ?? null;
+  }
+  get firstElementChild(): Element | null {
+    return this.firstChild;
+  }
+  get nextSibling(): Element | null {
+    return this.parentElement?.children[this.parentElement.children.indexOf(this) + 1] ?? null;
+  }
+  setAttribute(name: string, value: string): void {
+    this.attrs.set(name, value);
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null;
+  }
+  hasAttribute(name: string): boolean {
+    return this.attrs.has(name);
+  }
+  removeAttribute(name: string): void {
+    this.attrs.delete(name);
+  }
+  addEventListener(name: string, cb: () => void): void {
+    this.handlers.set(name, [...(this.handlers.get(name) ?? []), cb]);
+  }
+  fire(name: string): void {
+    this.handlers.get(name)?.forEach((cb) => cb());
+  }
+  append(...children: Element[]): void {
+    for (const child of children) this.insertBefore(child, null);
+  }
   insertBefore(child: Element, cursor: Element | null): void {
     child.remove();
     this.children.splice(cursor ? this.children.indexOf(cursor) : this.children.length, 0, child);
@@ -49,21 +79,48 @@ class Element {
     if (this.parentElement) this.parentElement.children.splice(this.parentElement.children.indexOf(this), 1);
     this.parentElement = null;
   }
-  querySelector(tag: string): Element | null { return this.children.find((c) => c.tag === tag) ?? null; }
-  getContext(): null { return null; }
-  toDataURL(): string { return 'data:image/png;base64,'; }
+  querySelector(tag: string): Element | null {
+    return this.children.find((c) => c.tag === tag) ?? null;
+  }
+  getContext(): null {
+    return null;
+  }
+  toDataURL(): string {
+    return 'data:image/png;base64,';
+  }
 }
 
 function agent(id: string, account = '.claude'): AgentInfo {
   return {
-    id, account, kind: 'main', roomId: 'r', name: id, look: 'f', role: 'Agente principal', sessionId: id,
-    status: 'working', recent: [], tasks: [], startedAt: 0, lastEventAt: 0, statusSince: 0, seed: 1,
+    id,
+    account,
+    kind: 'main',
+    roomId: 'r',
+    name: id,
+    look: 'f',
+    role: 'Agente principal',
+    sessionId: id,
+    status: 'working',
+    recent: [],
+    tasks: [],
+    startedAt: 0,
+    lastEventAt: 0,
+    statusSince: 0,
+    seed: 1,
     stats: { toolCalls: 0, tokensIn: 0, tokensOut: 0, subagents: 0 },
   };
 }
 
 function item(id: string, a: AgentInfo): FeedItem {
-  return { id, agentId: a.id, agentName: a.name, account: a.account, roomId: a.roomId, roomName: 'Sala', activity: { id, kind: 'other', icon: '💬', text: id, at: 0 } };
+  return {
+    id,
+    agentId: a.id,
+    agentName: a.name,
+    account: a.account,
+    roomId: a.roomId,
+    roomName: 'Sala',
+    activity: { id, kind: 'other', icon: '💬', text: id, at: 0 },
+  };
 }
 
 let elements: Element[];
@@ -74,23 +131,57 @@ function panel(feed: FeedItem[] = [], agents: AgentInfo[] = []) {
   const prefs = { hiddenAccounts: [] as string[] };
   let open = true;
   const ctx = {
-    store: { feed, snapshot, on: (event: string, cb: typeof receive) => { if (event === 'feed') receive = cb; } },
-    world: { onSocialEvent: (cb: typeof social) => { social = cb; } },
-    prefs, agent: (id: string) => snapshot.agents.find((a) => a.id === id), account: () => undefined,
-    invalidate: () => {}, togglePanel: () => {}, isPanelOpen: () => open,
+    store: {
+      feed,
+      snapshot,
+      on: (event: string, cb: typeof receive) => {
+        if (event === 'feed') receive = cb;
+      },
+    },
+    world: {
+      onSocialEvent: (cb: typeof social) => {
+        social = cb;
+      },
+    },
+    prefs,
+    agent: (id: string) => snapshot.agents.find((a) => a.id === id),
+    account: () => undefined,
+    invalidate: () => {},
+    togglePanel: () => {},
+    isPanelOpen: () => open,
   } as unknown as UiContext;
   const view = new FeedPanel(ctx);
   view.render();
   const el = (name: string) => elements.find((e) => e.className === name)!;
-  return { view, receive: (fresh: FeedItem[]) => receive(fresh), social: (e: SocialEvent) => social(e), snapshot, prefs, close: () => { open = false; },
-    scroller: el('ui-feed__scroll'), list: el('ui-feed__list'), pill: el('ui-feed__new') };
+  return {
+    view,
+    receive: (fresh: FeedItem[]) => receive(fresh),
+    social: (e: SocialEvent) => social(e),
+    snapshot,
+    prefs,
+    close: () => {
+      open = false;
+    },
+    scroller: el('ui-feed__scroll'),
+    list: el('ui-feed__list'),
+    pill: el('ui-feed__new'),
+  };
 }
 
 beforeEach(() => {
   elements = [];
-  vi.stubGlobal('document', { createElement: (tag: string) => { const el = new Element(tag); elements.push(el); return el; } });
+  vi.stubGlobal('document', {
+    createElement: (tag: string) => {
+      const el = new Element(tag);
+      elements.push(el);
+      return el;
+    },
+  });
   vi.stubGlobal('HTMLElement', Element);
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { cb(0); return 1; });
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    cb(0);
+    return 1;
+  });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -107,7 +198,9 @@ describe('FeedPanel pausado', () => {
     p.scroller.fire('scroll');
     const fresh = Array.from({ length: 120 }, (_, i) => item(`novo-${i}`, i < 70 ? shown : hidden));
     if (source === 'SSE') p.receive(fresh);
-    else for (const f of fresh) p.social({ id: f.id, agentId: f.agentId, at: f.activity.at, icon: f.activity.icon, text: f.activity.text, place: f.roomName });
+    else
+      for (const f of fresh)
+        p.social({ id: f.id, agentId: f.agentId, at: f.activity.at, icon: f.activity.icon, text: f.activity.text, place: f.roomName });
     // A retenção é observada só para comprovar o teto de memória, além da saída do painel.
     const retained = (p.view as unknown as { pending: FeedItem[] }).pending;
     expect(retained).toHaveLength(50);

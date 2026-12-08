@@ -106,10 +106,14 @@ describe('caixa de mensagem (peças puras)', () => {
     expect(sendStatusText({ phase: 'sending', at: 0 }, 0)).toBe('Enviando…');
     expect(sendStatusText({ phase: 'queued', at: 0 }, 0)).toMatch(/^Na fila/);
     expect(sendStatusText({ phase: 'sent', at: 0 }, 0)).toMatch(/^Entregando/);
-    expect(sendStatusText({ phase: 'delivered', at: 0 }, 1_000)).toMatch(/^Entregue ✓ \(se o agente estiver ocupado, entra quando ele terminar\)$/);
+    expect(sendStatusText({ phase: 'delivered', at: 0 }, 1_000)).toMatch(
+      /^Entregue ✓ \(se o agente estiver ocupado, entra quando ele terminar\)$/,
+    );
     expect(sendStatusText({ phase: 'delivered', at: 0 }, DELIVERED_SHOW_MS)).toBe('');
     expect(sendStatusText({ phase: 'rejected', error: 'já há 5 mensagens', at: 0 }, 0)).toBe('Não foi possível mandar: já há 5 mensagens');
-    expect(sendStatusText({ phase: 'failed', error: 'a sessão não confirmou a entrega', at: 0 }, 99_999)).toBe('Não foi entregue: a sessão não confirmou a entrega');
+    expect(sendStatusText({ phase: 'failed', error: 'a sessão não confirmou a entrega', at: 0 }, 99_999)).toBe(
+      'Não foi entregue: a sessão não confirmou a entrega',
+    );
     expect(['delivered', 'failed', 'rejected'].every((p) => isSettled(p as never))).toBe(true);
     expect(['sending', 'queued', 'sent'].some((p) => isSettled(p as never))).toBe(false);
   });
@@ -118,14 +122,18 @@ describe('caixa de mensagem (peças puras)', () => {
     const codex = (over: Partial<AgentInfo> = {}) => agent({ provider: 'codex', ...over });
     expect(composerMode(codex(), ON)).toEqual({ kind: 'ready' });
     expect(composerMode(codex({ canMessage: undefined }), ON)).toEqual({ kind: 'hint', text: CODEX_BRIDGE_HINT });
-    expect(CODEX_BRIDGE_HINT).toBe('Para mandar mensagens ao Codex: com o Crew no Docker, deixe npm run codex:bridge rodando; no modo Node funciona sozinho');
+    expect(CODEX_BRIDGE_HINT).toBe(
+      'Para mandar mensagens ao Codex: com o Crew no Docker, deixe npm run codex:bridge rodando; no modo Node funciona sozinho',
+    );
     expect(composerMode(codex(), { ...ON, enabled: false })).toEqual({ kind: 'off', text: 'Para responder, use o Codex' });
     expect(composerMode(codex({ kind: 'sub', parentId: 'acc:1' }), ON).kind).toBe('off');
     expect(composerMode(codex({ status: 'offline' }), ON)).toEqual({ kind: 'off', text: 'Sessão encerrada' });
   });
 
   it('Codex: "Entregue" é a fila da sessão; dica e prazo falam do Codex', () => {
-    expect(sendStatusText({ phase: 'delivered', at: 0 }, 1_000, 'codex')).toBe('Entregue ✓ na fila da sessão: entra quando o Codex terminar o que está fazendo (até ~10 s)');
+    expect(sendStatusText({ phase: 'delivered', at: 0 }, 1_000, 'codex')).toBe(
+      'Entregue ✓ na fila da sessão: entra quando o Codex terminar o que está fazendo (até ~10 s)',
+    );
     expect(sendStatusText({ phase: 'delivered', at: 0 }, DELIVERED_SHOW_MS, 'codex')).toBe('');
     expect(sendStatusText({ phase: 'queued', at: 0 }, 0, 'codex')).toBe('Na fila: entregando ao Codex…');
     // O Claude Code continua como antes.
@@ -152,7 +160,15 @@ describe('menu de comandos de barra', () => {
     { name: 'recompilar', description: 'Compila tudo de novo', source: 'user' },
   ];
   const names = (q: string) => commandOptions(LIST, q).map((c) => c.name);
-  const key = (k: string, over: Partial<KeyboardEvent> = {}) => ({ key: k, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, isComposing: false, ...over });
+  const key = (k: string, over: Partial<KeyboardEvent> = {}) => ({
+    key: k,
+    shiftKey: false,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    isComposing: false,
+    ...over,
+  });
 
   it('abre com a barra no começo e o cursor ainda no nome do comando', () => {
     expect(commandQuery('/', 1)).toBe('');
@@ -269,7 +285,10 @@ describe('anexos colados ou arrastados', () => {
     const big = acceptFiles([f('video.mov', MESSAGE_FILE_MAX_BYTES + 1), f('b.png')], 0);
     expect(big.accepted).toEqual([f('b.png')]);
     expect(big.problem).toMatch(/video\.mov passa de 15 MB/);
-    const many = acceptFiles(Array.from({ length: 4 }, (_, i) => f(`n${i}.png`)), MESSAGE_FILES_MAX - 2);
+    const many = acceptFiles(
+      Array.from({ length: 4 }, (_, i) => f(`n${i}.png`)),
+      MESSAGE_FILES_MAX - 2,
+    );
     expect(many.accepted.map((x) => x.name)).toEqual(['n0.png', 'n1.png']);
     expect(many.problem).toMatch(/No máximo 5 anexos/);
     expect(acceptFiles([f('x.png')], MESSAGE_FILES_MAX)).toMatchObject({ accepted: [] });

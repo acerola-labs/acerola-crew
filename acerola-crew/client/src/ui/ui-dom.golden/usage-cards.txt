@@ -1,0 +1,912 @@
+<div aria-label="Uso por conta" class="ui-usage" role="group" var(--count)="6">
+  <div aria-describedby="ui-usage-tip-1" aria-label="Conta C: uso do plano" class="ui-usage-card is-ok" tabindex="0" data.key=".claude" var(--acc)="var(--primary)">
+    <span aria-label="Conta C (ana@x.com)" class="ui-acc-chip ui-acc-chip--lg" title="Conta C (ana@x.com)" var(--acc)="var(--primary)">
+      "C"
+    <span aria-hidden="true" class="ui-usage-card__flag" hidden="" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+    <div class="ui-usage-card__body">
+      <div class="ui-usage-card__head">
+        <span class="ui-usage-card__name">
+          "Conta C"
+        <button aria-label="Nome da conta" class="ui-icon-btn ui-icon-btn--sm ui-usage-card__rename" title="Nome da conta" type="button" data.account=".claude" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM3 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM1 8h2v1h-2z\"/></svg>" on:click>
+        <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+          "Claude Code"
+        <span class="ui-usage-card__email">
+          "ana@x.com"
+        <span class="ui-usage-card__state" hidden="">
+          <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+          <span>
+      <div class="ui-usage-card__meters">
+        <div aria-label="Sessão de 5 horas: 30% usado · reinicia às 14:00 (em 2 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 30% usado · reinicia às 14:00 (em 2 h)">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "5h"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "5h"
+          <span class="ui-meter__bar" var(--pct)="30">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "30%"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+              "↻ em 2 h"
+            <span class="ui-meter__reset-short">
+              "↻2h"
+        <div aria-label="Semana: 85% usado · reinicia dom., 12:00 (em 3 d)" class="ui-meter is-crit" role="img" title="Semana: 85% usado · reinicia dom., 12:00 (em 3 d)">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "Semana"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "Sem."
+          <span class="ui-meter__bar" var(--pct)="85">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "85%"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+              "↻ dom., 12:00"
+            <span class="ui-meter__reset-short">
+              "↻3d"
+      <div class="ui-usage-card__msg" hidden="">
+        <span class="ui-usage-card__msg-text">
+          <span class="ui-usage-card__msg-long">
+            "sem dados de uso"
+          <span aria-hidden="true" class="ui-usage-card__msg-short">
+            "sem dados"
+        <button class="ui-usage-card__how" title="Como mostrar o uso desta conta (abre a ajuda em “Contas e uso”)" type="button" data.help="usage" on:click>
+          <span class="ui-usage-card__how-long">
+            "Como ativar"
+          <span aria-hidden="true" class="ui-usage-card__how-short">
+            "Ativar"
+    <div class="ui-usage-tip" id="ui-usage-tip-1" role="tooltip">
+      <div class="ui-usage-tip__title">
+        "Conta C · plano Max"
+      <dl class="ui-kv">
+        <dt>
+          "E-mail"
+        <dd>
+          "ana@x.com"
+        <dt>
+          "Organização"
+        <dd>
+          "Acme"
+        <dt>
+          "Plano"
+        <dd>
+          "Max"
+        <dt>
+          "Pasta"
+        <dd>
+          "~/.claude"
+        <dt>
+          "Sessões abertas"
+        <dd>
+          "1"
+        <dt>
+          "Sessão de 5 h"
+        <dd>
+          "30% usado · reinicia às 14:00 (em 2 h)"
+        <dt>
+          "Semana"
+        <dd>
+          "85% usado · reinicia dom., 12:00 (em 3 d)"
+        <dt>
+          "Opus (semana)"
+        <dd>
+          "10% usado · reinicia dom., 12:00 (em 3 d)"
+        <dt>
+          "Sonnet (semana)"
+        <dd>
+          "60% usado · reinicia dom., 12:00 (em 3 d)"
+        <dt>
+          "Origem"
+        <dd>
+          "ao vivo (mod do Crew)"
+        <dt>
+          "Atualizado"
+        <dd>
+          "há 1 min"
+      <p class="ui-usage-tip__note" hidden="">
+      <div class="ui-usage-tip__setup" hidden="">
+        <p class="ui-usage-tip__setup-title">
+          "Como ter o uso ao vivo"
+        <ol class="ui-usage-setup">
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "npm run mod:install"
+            <span>
+              "Recomendado: instala o mod do Crew no Claude Code (2.1.287 ou mais novo), que passa o uso de 5 h e da semana ao vivo. Rode na pasta do Crew, no computador onde o Claude Code roda; nas sessões já abertas, "
+              <code class="ui-usage-setup__inline">
+                "/reload-plugins"
+              "."
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "/usage"
+            <span>
+              "Sem instalar nada: rode "
+              <code class="ui-usage-setup__inline">
+                "/usage"
+              " no Claude Code desta conta para atualizar o cache (os números envelhecem até a próxima vez)."
+  <div aria-describedby="ui-usage-tip-2" aria-label="Conta D: uso do plano" class="ui-usage-card is-stale" tabindex="0" data.key=".claude-2" var(--acc)="var(--primary)">
+    <span aria-label="Conta D" class="ui-acc-chip ui-acc-chip--lg" title="Conta D" var(--acc)="var(--primary)">
+      "D"
+    <span aria-hidden="true" class="ui-usage-card__flag" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+    <div class="ui-usage-card__body">
+      <div class="ui-usage-card__head">
+        <span class="ui-usage-card__name">
+          "Conta D"
+        <button aria-label="Nome da conta" class="ui-icon-btn ui-icon-btn--sm ui-usage-card__rename" title="Nome da conta" type="button" data.account=".claude-2" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM3 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM1 8h2v1h-2z\"/></svg>" on:click>
+        <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+          "Claude Code"
+        <span class="ui-usage-card__email">
+          "~/.claude"
+        <span class="ui-usage-card__state" title="Números de há 6 d: podem não refletir o uso atual.">
+          <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+          <span>
+            "há 6 d"
+      <div class="ui-usage-card__meters is-dim">
+        <div aria-label="Sessão de 5 horas: renovada depois da última leitura (uso atual desconhecido)" class="ui-meter is-none is-renewed" role="img" title="Sessão de 5 horas: a janela já renovou depois da última leitura; o uso atual é desconhecido.">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "5h"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "5h"
+          <span class="ui-meter__bar" var(--pct)="0">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "—"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+              "↻ renovada"
+            <span class="ui-meter__reset-short">
+        <div aria-label="Semana: 55% usado" class="ui-meter is-warn" role="img" title="Semana: 55% usado">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "Semana"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "Sem."
+          <span class="ui-meter__bar" var(--pct)="55">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "55%"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+            <span class="ui-meter__reset-short">
+      <div class="ui-usage-card__msg" hidden="">
+        <span class="ui-usage-card__msg-text">
+          <span class="ui-usage-card__msg-long">
+            "sem dados de uso"
+          <span aria-hidden="true" class="ui-usage-card__msg-short">
+            "sem dados"
+        <button class="ui-usage-card__how" title="Como mostrar o uso desta conta (abre a ajuda em “Contas e uso”)" type="button" data.help="usage" on:click>
+          <span class="ui-usage-card__how-long">
+            "Como ativar"
+          <span aria-hidden="true" class="ui-usage-card__how-short">
+            "Ativar"
+    <div class="ui-usage-tip" id="ui-usage-tip-2" role="tooltip">
+      <div class="ui-usage-tip__title">
+        "Conta D"
+      <dl class="ui-kv">
+        <dt>
+          "Pasta"
+        <dd>
+          "~/.claude"
+        <dt>
+          "Sessões abertas"
+        <dd>
+          "1"
+        <dt>
+          "Sessão de 5 h"
+        <dd>
+          "renovada depois da última leitura (uso atual desconhecido)"
+        <dt>
+          "Semana"
+        <dd>
+          "55% usado"
+        <dt>
+          "Origem"
+        <dd>
+          "cache do /usage do Claude Code"
+        <dt>
+          "Atualizado"
+        <dd>
+          "há 6 d"
+      <p class="ui-usage-tip__note">
+        "Números antigos: refletem a última leitura, não o uso de agora."
+      <div class="ui-usage-tip__setup">
+        <p class="ui-usage-tip__setup-title">
+          "Como ter o uso ao vivo"
+        <ol class="ui-usage-setup">
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "npm run mod:install"
+            <span>
+              "Recomendado: instala o mod do Crew no Claude Code (2.1.287 ou mais novo), que passa o uso de 5 h e da semana ao vivo. Rode na pasta do Crew, no computador onde o Claude Code roda; nas sessões já abertas, "
+              <code class="ui-usage-setup__inline">
+                "/reload-plugins"
+              "."
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "/usage"
+            <span>
+              "Sem instalar nada: rode "
+              <code class="ui-usage-setup__inline">
+                "/usage"
+              " no Claude Code desta conta para atualizar o cache (os números envelhecem até a próxima vez)."
+  <div aria-describedby="ui-usage-tip-3" aria-label="Conta E: uso do plano" class="ui-usage-card is-empty" tabindex="0" data.key=".claude-3" var(--acc)="var(--primary)">
+    <span aria-label="Conta E" class="ui-acc-chip ui-acc-chip--lg" title="Conta E" var(--acc)="var(--primary)">
+      "E"
+    <span aria-hidden="true" class="ui-usage-card__flag" hidden="" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+    <div class="ui-usage-card__body">
+      <div class="ui-usage-card__head">
+        <span class="ui-usage-card__name">
+          "Conta E"
+        <button aria-label="Nome da conta" class="ui-icon-btn ui-icon-btn--sm ui-usage-card__rename" title="Nome da conta" type="button" data.account=".claude-3" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM3 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM1 8h2v1h-2z\"/></svg>" on:click>
+        <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+          "Claude Code"
+        <span class="ui-usage-card__email">
+          "~/.claude"
+        <span class="ui-usage-card__state" hidden="">
+          <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+          <span>
+      <div class="ui-usage-card__meters is-dim" hidden="">
+        <div aria-label="Sessão de 5 horas" class="ui-meter" role="img">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "5h"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "5h"
+          <span class="ui-meter__bar">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+            <span class="ui-meter__reset-short">
+        <div aria-label="Limite semanal" class="ui-meter" role="img">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "Semana"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "Sem."
+          <span class="ui-meter__bar">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+            <span class="ui-meter__reset-short">
+      <div class="ui-usage-card__msg">
+        <span class="ui-usage-card__msg-text">
+          <span class="ui-usage-card__msg-long">
+            "sem dados de uso"
+          <span aria-hidden="true" class="ui-usage-card__msg-short">
+            "sem dados"
+        <button class="ui-usage-card__how" title="Como mostrar o uso desta conta (abre a ajuda em “Contas e uso”)" type="button" data.help="usage" on:click>
+          <span class="ui-usage-card__how-long">
+            "Como ativar"
+          <span aria-hidden="true" class="ui-usage-card__how-short">
+            "Ativar"
+    <div class="ui-usage-tip" id="ui-usage-tip-3" role="tooltip">
+      <div class="ui-usage-tip__title">
+        "Conta E"
+      <dl class="ui-kv">
+        <dt>
+          "Pasta"
+        <dd>
+          "~/.claude"
+        <dt>
+          "Sessões abertas"
+        <dd>
+          "1"
+      <p class="ui-usage-tip__note">
+        "Ainda não há números de uso para esta conta."
+      <div class="ui-usage-tip__setup">
+        <p class="ui-usage-tip__setup-title">
+          "Como ter o uso ao vivo"
+        <ol class="ui-usage-setup">
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "npm run mod:install"
+            <span>
+              "Recomendado: instala o mod do Crew no Claude Code (2.1.287 ou mais novo), que passa o uso de 5 h e da semana ao vivo. Rode na pasta do Crew, no computador onde o Claude Code roda; nas sessões já abertas, "
+              <code class="ui-usage-setup__inline">
+                "/reload-plugins"
+              "."
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "/usage"
+            <span>
+              "Sem instalar nada: rode "
+              <code class="ui-usage-setup__inline">
+                "/usage"
+              " no Claude Code desta conta para atualizar o cache (os números envelhecem até a próxima vez)."
+  <div aria-describedby="ui-usage-tip-4" aria-label="Codex (Codex): uso do plano" class="ui-usage-card is-ok" tabindex="0" data.key=".codex" var(--acc)="var(--primary)">
+    <span aria-label="Codex · plano Team" class="ui-acc-chip ui-acc-chip--lg" data-provider="codex" title="Codex · plano Team" var(--acc)="var(--primary)">
+      "X"
+    <span aria-hidden="true" class="ui-usage-card__flag" hidden="" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+    <div class="ui-usage-card__body">
+      <div class="ui-usage-card__head">
+        <span class="ui-usage-card__name">
+          "Codex"
+        <button aria-label="Nome da conta" class="ui-icon-btn ui-icon-btn--sm ui-usage-card__rename" title="Nome da conta" type="button" data.account=".codex" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM3 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM1 8h2v1h-2z\"/></svg>" on:click>
+        <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+          "Codex"
+        <span class="ui-usage-card__email">
+          "plano Team"
+        <span class="ui-usage-card__state is-fresh" title="Atualizado há 12 min: o Codex só grava o uso enquanto alguma sessão roda.">
+          <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+          <span>
+            "há 12 min"
+      <div class="ui-usage-card__meters">
+        <div aria-label="Sessão de 5 horas: 40% usado · reinicia às 13:00 (em 1 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 40% usado · reinicia às 13:00 (em 1 h)">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "5h"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "5h"
+          <span class="ui-meter__bar" var(--pct)="40">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "40%"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+              "↻ em 1 h"
+            <span class="ui-meter__reset-short">
+              "↻1h"
+        <div aria-label="Semana: 90% usado · reinicia sáb., 12:00 (em 2 d)" class="ui-meter is-crit" role="img" title="Semana: 90% usado · reinicia sáb., 12:00 (em 2 d)">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "Semana"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "Sem."
+          <span class="ui-meter__bar" var(--pct)="90">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "90%"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+              "↻ sáb., 12:00"
+            <span class="ui-meter__reset-short">
+              "↻2d"
+        <div aria-label="Janela de 2 h: 0% usado" class="ui-meter is-ok is-zero" role="img" title="Janela de 2 h: 0% usado">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "2h"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "2h"
+          <span class="ui-meter__bar" var(--pct)="0">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "0%"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+            <span class="ui-meter__reset-short">
+      <div class="ui-usage-card__msg" hidden="">
+        <span class="ui-usage-card__msg-text">
+          <span class="ui-usage-card__msg-long">
+            "sem dados ainda"
+          <span aria-hidden="true" class="ui-usage-card__msg-short">
+            "sem dados"
+        <button class="ui-usage-card__how" title="Como o uso do Codex chega ao Crew (abre a ajuda em “Codex”)" type="button" data.help="codex" on:click>
+          <span class="ui-usage-card__how-long">
+            "Como funciona"
+          <span aria-hidden="true" class="ui-usage-card__how-short">
+            "Saber"
+    <div class="ui-usage-tip" id="ui-usage-tip-4" role="tooltip">
+      <div class="ui-usage-tip__title">
+        "Codex · plano Team"
+      <dl class="ui-kv">
+        <dt>
+          "Ferramenta"
+        <dd>
+          "Codex"
+        <dt>
+          "Plano"
+        <dd>
+          "Team"
+        <dt>
+          "Pasta"
+        <dd>
+          "~/.claude"
+        <dt>
+          "Sessões abertas"
+        <dd>
+          "1"
+        <dt>
+          "Sessão de 5 h"
+        <dd>
+          "40% usado · reinicia às 13:00 (em 1 h)"
+        <dt>
+          "Semana"
+        <dd>
+          "90% usado · reinicia sáb., 12:00 (em 2 d)"
+        <dt>
+          "Janela de 2 h"
+        <dd>
+          "0% usado"
+        <dt>
+          "Origem"
+        <dd>
+          "arquivos do Codex"
+        <dt>
+          "Atualizado"
+        <dd>
+          "há 12 min"
+      <p class="ui-usage-tip__note">
+        "O Codex só grava o uso enquanto alguma sessão roda: estes números são da última leitura (há 12 min)."
+      <div class="ui-usage-tip__setup" hidden="">
+        <p class="ui-usage-tip__setup-title">
+          "Como ter o uso ao vivo"
+        <ol class="ui-usage-setup">
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "npm run mod:install"
+            <span>
+              "Recomendado: instala o mod do Crew no Claude Code (2.1.287 ou mais novo), que passa o uso de 5 h e da semana ao vivo. Rode na pasta do Crew, no computador onde o Claude Code roda; nas sessões já abertas, "
+              <code class="ui-usage-setup__inline">
+                "/reload-plugins"
+              "."
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "/usage"
+            <span>
+              "Sem instalar nada: rode "
+              <code class="ui-usage-setup__inline">
+                "/usage"
+              " no Claude Code desta conta para atualizar o cache (os números envelhecem até a próxima vez)."
+  <div aria-describedby="ui-usage-tip-5" aria-label="Codex B (Codex): uso do plano" class="ui-usage-card is-noquota" tabindex="0" data.key=".codex-b" var(--acc)="var(--primary)">
+    <span aria-label="Codex B" class="ui-acc-chip ui-acc-chip--lg" data-provider="codex" title="Codex B" var(--acc)="var(--primary)">
+      "B"
+    <span aria-hidden="true" class="ui-usage-card__flag" hidden="" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+    <div class="ui-usage-card__body">
+      <div class="ui-usage-card__head">
+        <span class="ui-usage-card__name">
+          "Codex B"
+        <button aria-label="Nome da conta" class="ui-icon-btn ui-icon-btn--sm ui-usage-card__rename" title="Nome da conta" type="button" data.account=".codex-b" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM3 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM1 8h2v1h-2z\"/></svg>" on:click>
+        <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+          "Codex"
+        <span class="ui-usage-card__email">
+          "Codex"
+        <span class="ui-usage-card__state is-fresh" title="Atualizado há 3 min: o Codex só grava o uso enquanto alguma sessão roda.">
+          <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+          <span>
+            "há 3 min"
+      <div class="ui-usage-card__meters is-dim" hidden="">
+        <div aria-label="Sessão de 5 horas" class="ui-meter" role="img">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "5h"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "5h"
+          <span class="ui-meter__bar">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+            <span class="ui-meter__reset-short">
+        <div aria-label="Limite semanal" class="ui-meter" role="img">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "Semana"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "Sem."
+          <span class="ui-meter__bar">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+            <span class="ui-meter__reset-short">
+      <div class="ui-usage-card__msg is-noquota" title="Na última leitura (há 3 min), a conta estava sem cota nem créditos para usar (ex.: os créditos do workspace acabaram). Não é 0%: o Codex não informou as janelas. Os números voltam com a próxima sessão.">
+        <span class="ui-usage-card__msg-text">
+          <span class="ui-usage-card__msg-long">
+            "sem cota"
+          <span aria-hidden="true" class="ui-usage-card__msg-short">
+            "sem cota"
+        <button class="ui-usage-card__how" hidden="" title="Como o uso do Codex chega ao Crew (abre a ajuda em “Codex”)" type="button" data.help="codex" on:click>
+          <span class="ui-usage-card__how-long">
+            "Como funciona"
+          <span aria-hidden="true" class="ui-usage-card__how-short">
+            "Saber"
+    <div class="ui-usage-tip" id="ui-usage-tip-5" role="tooltip">
+      <div class="ui-usage-tip__title">
+        "Codex B"
+      <dl class="ui-kv">
+        <dt>
+          "Ferramenta"
+        <dd>
+          "Codex"
+        <dt>
+          "Pasta"
+        <dd>
+          "~/.claude"
+        <dt>
+          "Sessões abertas"
+        <dd>
+          "1"
+        <dt>
+          "Cota"
+        <dd>
+          "sem cota nem créditos agora"
+        <dt>
+          "Origem"
+        <dd>
+          "arquivos do Codex"
+        <dt>
+          "Atualizado"
+        <dd>
+          "há 3 min"
+      <p class="ui-usage-tip__note">
+        "Na última leitura (há 3 min), a conta estava sem cota nem créditos para usar (ex.: os créditos do workspace acabaram). Não é 0%: o Codex não informou as janelas. Os números voltam com a próxima sessão."
+      <div class="ui-usage-tip__setup" hidden="">
+        <p class="ui-usage-tip__setup-title">
+          "Como ter o uso ao vivo"
+        <ol class="ui-usage-setup">
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "npm run mod:install"
+            <span>
+              "Recomendado: instala o mod do Crew no Claude Code (2.1.287 ou mais novo), que passa o uso de 5 h e da semana ao vivo. Rode na pasta do Crew, no computador onde o Claude Code roda; nas sessões já abertas, "
+              <code class="ui-usage-setup__inline">
+                "/reload-plugins"
+              "."
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "/usage"
+            <span>
+              "Sem instalar nada: rode "
+              <code class="ui-usage-setup__inline">
+                "/usage"
+              " no Claude Code desta conta para atualizar o cache (os números envelhecem até a próxima vez)."
+  <div aria-describedby="ui-usage-tip-6" aria-label="Codex N (Codex): uso do plano" class="ui-usage-card is-empty" tabindex="0" data.key=".codex-c" var(--acc)="var(--primary)">
+    <span aria-label="Codex N" class="ui-acc-chip ui-acc-chip--lg" data-provider="codex" title="Codex N" var(--acc)="var(--primary)">
+      "N"
+    <span aria-hidden="true" class="ui-usage-card__flag" hidden="" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+    <div class="ui-usage-card__body">
+      <div class="ui-usage-card__head">
+        <span class="ui-usage-card__name">
+          "Codex N"
+        <button aria-label="Nome da conta" class="ui-icon-btn ui-icon-btn--sm ui-usage-card__rename" title="Nome da conta" type="button" data.account=".codex-c" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM3 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM1 8h2v1h-2z\"/></svg>" on:click>
+        <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+          "Codex"
+        <span class="ui-usage-card__email">
+          "Codex"
+        <span class="ui-usage-card__state" hidden="">
+          <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+          <span>
+      <div class="ui-usage-card__meters is-dim" hidden="">
+        <div aria-label="Sessão de 5 horas" class="ui-meter" role="img">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "5h"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "5h"
+          <span class="ui-meter__bar">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+            <span class="ui-meter__reset-short">
+        <div aria-label="Limite semanal" class="ui-meter" role="img">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "Semana"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "Sem."
+          <span class="ui-meter__bar">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+            <span class="ui-meter__reset-short">
+      <div class="ui-usage-card__msg">
+        <span class="ui-usage-card__msg-text">
+          <span class="ui-usage-card__msg-long">
+            "sem dados ainda"
+          <span aria-hidden="true" class="ui-usage-card__msg-short">
+            "sem dados"
+        <button class="ui-usage-card__how" title="Como o uso do Codex chega ao Crew (abre a ajuda em “Codex”)" type="button" data.help="codex" on:click>
+          <span class="ui-usage-card__how-long">
+            "Como funciona"
+          <span aria-hidden="true" class="ui-usage-card__how-short">
+            "Saber"
+    <div class="ui-usage-tip" id="ui-usage-tip-6" role="tooltip">
+      <div class="ui-usage-tip__title">
+        "Codex N"
+      <dl class="ui-kv">
+        <dt>
+          "Ferramenta"
+        <dd>
+          "Codex"
+        <dt>
+          "Pasta"
+        <dd>
+          "~/.claude"
+        <dt>
+          "Sessões abertas"
+        <dd>
+          "1"
+      <p class="ui-usage-tip__note">
+        "Não precisa instalar nada: os números chegam com a próxima sessão do Codex."
+      <div class="ui-usage-tip__setup" hidden="">
+        <p class="ui-usage-tip__setup-title">
+          "Como ter o uso ao vivo"
+        <ol class="ui-usage-setup">
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "npm run mod:install"
+            <span>
+              "Recomendado: instala o mod do Crew no Claude Code (2.1.287 ou mais novo), que passa o uso de 5 h e da semana ao vivo. Rode na pasta do Crew, no computador onde o Claude Code roda; nas sessões já abertas, "
+              <code class="ui-usage-setup__inline">
+                "/reload-plugins"
+              "."
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "/usage"
+            <span>
+              "Sem instalar nada: rode "
+              <code class="ui-usage-setup__inline">
+                "/usage"
+              " no Claude Code desta conta para atualizar o cache (os números envelhecem até a próxima vez)."
+=====
+<div aria-label="Uso por conta" class="ui-usage" role="group" var(--count)="2">
+  <div aria-describedby="ui-usage-tip-4" aria-label="Codex (Codex): uso do plano" class="ui-usage-card is-ok" tabindex="0" data.key=".codex" var(--acc)="var(--primary)">
+    <span aria-label="Codex · plano Team" class="ui-acc-chip ui-acc-chip--lg" data-provider="codex" title="Codex · plano Team" var(--acc)="var(--primary)">
+      "X"
+    <span aria-hidden="true" class="ui-usage-card__flag" hidden="" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+    <div class="ui-usage-card__body">
+      <div class="ui-usage-card__head">
+        <span class="ui-usage-card__name">
+          "Codex"
+        <button aria-label="Nome da conta" class="ui-icon-btn ui-icon-btn--sm ui-usage-card__rename" title="Nome da conta" type="button" data.account=".codex" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM3 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM1 8h2v1h-2z\"/></svg>" on:click>
+        <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+          "Codex"
+        <span class="ui-usage-card__email">
+          "plano Team"
+        <span class="ui-usage-card__state is-fresh" title="Atualizado há 12 min: o Codex só grava o uso enquanto alguma sessão roda.">
+          <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+          <span>
+            "há 12 min"
+      <div class="ui-usage-card__meters">
+        <div aria-label="Sessão de 5 horas: 40% usado · reinicia às 13:00 (em 1 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 40% usado · reinicia às 13:00 (em 1 h)">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "5h"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "5h"
+          <span class="ui-meter__bar" var(--pct)="40">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "40%"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+              "↻ em 1 h"
+            <span class="ui-meter__reset-short">
+              "↻1h"
+        <div aria-label="Semana: 90% usado · reinicia sáb., 12:00 (em 2 d)" class="ui-meter is-crit" role="img" title="Semana: 90% usado · reinicia sáb., 12:00 (em 2 d)">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "Semana"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "Sem."
+          <span class="ui-meter__bar" var(--pct)="90">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "90%"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+              "↻ sáb., 12:00"
+            <span class="ui-meter__reset-short">
+              "↻2d"
+        <div aria-label="Janela de 2 h: 0% usado" class="ui-meter is-ok is-zero" role="img" title="Janela de 2 h: 0% usado">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "2h"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "2h"
+          <span class="ui-meter__bar" var(--pct)="0">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "0%"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+            <span class="ui-meter__reset-short">
+      <div class="ui-usage-card__msg" hidden="">
+        <span class="ui-usage-card__msg-text">
+          <span class="ui-usage-card__msg-long">
+            "sem dados ainda"
+          <span aria-hidden="true" class="ui-usage-card__msg-short">
+            "sem dados"
+        <button class="ui-usage-card__how" title="Como o uso do Codex chega ao Crew (abre a ajuda em “Codex”)" type="button" data.help="codex" on:click>
+          <span class="ui-usage-card__how-long">
+            "Como funciona"
+          <span aria-hidden="true" class="ui-usage-card__how-short">
+            "Saber"
+    <div class="ui-usage-tip" id="ui-usage-tip-4" role="tooltip">
+      <div class="ui-usage-tip__title">
+        "Codex · plano Team"
+      <dl class="ui-kv">
+        <dt>
+          "Ferramenta"
+        <dd>
+          "Codex"
+        <dt>
+          "Plano"
+        <dd>
+          "Team"
+        <dt>
+          "Pasta"
+        <dd>
+          "~/.claude"
+        <dt>
+          "Sessões abertas"
+        <dd>
+          "1"
+        <dt>
+          "Sessão de 5 h"
+        <dd>
+          "40% usado · reinicia às 13:00 (em 1 h)"
+        <dt>
+          "Semana"
+        <dd>
+          "90% usado · reinicia sáb., 12:00 (em 2 d)"
+        <dt>
+          "Janela de 2 h"
+        <dd>
+          "0% usado"
+        <dt>
+          "Origem"
+        <dd>
+          "arquivos do Codex"
+        <dt>
+          "Atualizado"
+        <dd>
+          "há 12 min"
+      <p class="ui-usage-tip__note">
+        "O Codex só grava o uso enquanto alguma sessão roda: estes números são da última leitura (há 12 min)."
+      <div class="ui-usage-tip__setup" hidden="">
+        <p class="ui-usage-tip__setup-title">
+          "Como ter o uso ao vivo"
+        <ol class="ui-usage-setup">
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "npm run mod:install"
+            <span>
+              "Recomendado: instala o mod do Crew no Claude Code (2.1.287 ou mais novo), que passa o uso de 5 h e da semana ao vivo. Rode na pasta do Crew, no computador onde o Claude Code roda; nas sessões já abertas, "
+              <code class="ui-usage-setup__inline">
+                "/reload-plugins"
+              "."
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "/usage"
+            <span>
+              "Sem instalar nada: rode "
+              <code class="ui-usage-setup__inline">
+                "/usage"
+              " no Claude Code desta conta para atualizar o cache (os números envelhecem até a próxima vez)."
+  <div aria-describedby="ui-usage-tip-1" aria-label="Conta C: uso do plano" class="ui-usage-card is-ok" tabindex="0" data.key=".claude" var(--acc)="var(--primary)">
+    <span aria-label="Conta C (ana@x.com)" class="ui-acc-chip ui-acc-chip--lg" title="Conta C (ana@x.com)" var(--acc)="var(--primary)">
+      "C"
+    <span aria-hidden="true" class="ui-usage-card__flag" hidden="" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+    <div class="ui-usage-card__body">
+      <div class="ui-usage-card__head">
+        <span class="ui-usage-card__name">
+          "Conta C"
+        <button aria-label="Nome da conta" class="ui-icon-btn ui-icon-btn--sm ui-usage-card__rename" title="Nome da conta" type="button" data.account=".claude" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM3 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM1 8h2v1h-2z\"/></svg>" on:click>
+        <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+          "Claude Code"
+        <span class="ui-usage-card__email">
+          "ana@x.com"
+        <span class="ui-usage-card__state" hidden="">
+          <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
+          <span>
+      <div class="ui-usage-card__meters">
+        <div aria-label="Sessão de 5 horas: 30% usado · reinicia às 14:00 (em 2 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 30% usado · reinicia às 14:00 (em 2 h)">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "5h"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "5h"
+          <span class="ui-meter__bar" var(--pct)="30">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "30%"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+              "↻ em 2 h"
+            <span class="ui-meter__reset-short">
+              "↻2h"
+        <div aria-label="Semana: 85% usado · reinicia dom., 12:00 (em 3 d)" class="ui-meter is-crit" role="img" title="Semana: 85% usado · reinicia dom., 12:00 (em 3 d)">
+          <span class="ui-meter__label">
+            <span class="ui-meter__label-long">
+              "Semana"
+            <span aria-hidden="true" class="ui-meter__label-short">
+              "Sem."
+          <span class="ui-meter__bar" var(--pct)="85">
+            <span class="ui-meter__fill">
+          <span class="ui-meter__pct">
+            "85%"
+          <span class="ui-meter__reset">
+            <span class="ui-meter__reset-long">
+              "↻ dom., 12:00"
+            <span class="ui-meter__reset-short">
+              "↻3d"
+      <div class="ui-usage-card__msg" hidden="">
+        <span class="ui-usage-card__msg-text">
+          <span class="ui-usage-card__msg-long">
+            "sem dados de uso"
+          <span aria-hidden="true" class="ui-usage-card__msg-short">
+            "sem dados"
+        <button class="ui-usage-card__how" title="Como mostrar o uso desta conta (abre a ajuda em “Contas e uso”)" type="button" data.help="usage" on:click>
+          <span class="ui-usage-card__how-long">
+            "Como ativar"
+          <span aria-hidden="true" class="ui-usage-card__how-short">
+            "Ativar"
+    <div class="ui-usage-tip" id="ui-usage-tip-1" role="tooltip">
+      <div class="ui-usage-tip__title">
+        "Conta C · plano Max"
+      <dl class="ui-kv">
+        <dt>
+          "E-mail"
+        <dd>
+          "ana@x.com"
+        <dt>
+          "Organização"
+        <dd>
+          "Acme"
+        <dt>
+          "Plano"
+        <dd>
+          "Max"
+        <dt>
+          "Pasta"
+        <dd>
+          "~/.claude"
+        <dt>
+          "Sessões abertas"
+        <dd>
+          "1"
+        <dt>
+          "Sessão de 5 h"
+        <dd>
+          "30% usado · reinicia às 14:00 (em 2 h)"
+        <dt>
+          "Semana"
+        <dd>
+          "85% usado · reinicia dom., 12:00 (em 3 d)"
+        <dt>
+          "Opus (semana)"
+        <dd>
+          "10% usado · reinicia dom., 12:00 (em 3 d)"
+        <dt>
+          "Sonnet (semana)"
+        <dd>
+          "60% usado · reinicia dom., 12:00 (em 3 d)"
+        <dt>
+          "Origem"
+        <dd>
+          "ao vivo (mod do Crew)"
+        <dt>
+          "Atualizado"
+        <dd>
+          "há 1 min"
+      <p class="ui-usage-tip__note" hidden="">
+      <div class="ui-usage-tip__setup" hidden="">
+        <p class="ui-usage-tip__setup-title">
+          "Como ter o uso ao vivo"
+        <ol class="ui-usage-setup">
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "npm run mod:install"
+            <span>
+              "Recomendado: instala o mod do Crew no Claude Code (2.1.287 ou mais novo), que passa o uso de 5 h e da semana ao vivo. Rode na pasta do Crew, no computador onde o Claude Code roda; nas sessões já abertas, "
+              <code class="ui-usage-setup__inline">
+                "/reload-plugins"
+              "."
+          <li>
+            <code class="ui-usage-setup__cmd">
+              "/usage"
+            <span>
+              "Sem instalar nada: rode "
+              <code class="ui-usage-setup__inline">
+                "/usage"
+              " no Claude Code desta conta para atualizar o cache (os números envelhecem até a próxima vez)."
+=====
+<div aria-label="Uso por conta" class="ui-usage is-empty" role="group" var(--count)="0">

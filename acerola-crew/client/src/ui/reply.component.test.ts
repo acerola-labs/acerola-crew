@@ -49,7 +49,12 @@ describe('pergunta de fim de turno', () => {
   });
 
   it('a linha da barra lateral mostra a pergunta só com o turno terminado', () => {
-    expect(replyActivity(agent())).toMatchObject({ kind: 'ask', icon: '❓', text: 'Commito essa mudança?', detail: 'Testes passando, nada commitado.' });
+    expect(replyActivity(agent())).toMatchObject({
+      kind: 'ask',
+      icon: '❓',
+      text: 'Commito essa mudança?',
+      detail: 'Testes passando, nada commitado.',
+    });
     // Voltou a trabalhar: a linha mostra o que ele está fazendo agora.
     expect(replyActivity(agent({ status: 'working' }))).toBeUndefined();
     expect(replyActivity(agent({ reply: undefined }))).toBeUndefined();

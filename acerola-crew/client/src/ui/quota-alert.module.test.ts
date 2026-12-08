@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountUsage, UsageWindow } from '../../../shared/types';
 import { formatResetAt } from './format.module';
-import { CYCLE_TOLERANCE_MS, decideQuota, evaluateQuota, QUOTA_KEY, QUOTA_THRESHOLDS, quotaNoticeText, sanitizeQuotaState, type QuotaAccount, type QuotaCycle, type QuotaInput, type QuotaLast, type QuotaState } from './quota-alert.module';
+import {
+  CYCLE_TOLERANCE_MS,
+  decideQuota,
+  evaluateQuota,
+  QUOTA_KEY,
+  QUOTA_THRESHOLDS,
+  quotaNoticeText,
+  sanitizeQuotaState,
+  type QuotaAccount,
+  type QuotaCycle,
+  type QuotaInput,
+  type QuotaLast,
+  type QuotaState,
+} from './quota-alert.module';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -84,7 +97,11 @@ describe('decideQuota', () => {
     const c = cyc([80]);
     expect(decideQuota({ pct: 90, resetsAt: undefined, prevPct: 70, cycle: c })).toEqual({ notify: null, cycle: c, skip: false });
     expect(decideQuota({ pct: 90, resetsAt: Number.NaN, prevPct: 70, cycle: c })).toEqual({ notify: null, cycle: c, skip: false });
-    expect(decideQuota({ pct: 90, resetsAt: undefined, prevPct: 70, cycle: undefined })).toEqual({ notify: null, cycle: undefined, skip: false });
+    expect(decideQuota({ pct: 90, resetsAt: undefined, prevPct: 70, cycle: undefined })).toEqual({
+      notify: null,
+      cycle: undefined,
+      skip: false,
+    });
   });
 
   it('QUOTA-02: 100% avisa o 95 ("perto do limite")', () => {
@@ -119,11 +136,15 @@ describe('quotaNoticeText', () => {
   });
 
   it('QUOTA-06: 95% da sessão de 5 h', () => {
-    expect(quotaNoticeText('Conta C', 'fiveHour', 95, 96, 'às 14:30')).toBe('🚨 Conta C: perto do limite, 96% da sessão de 5 h usados (reinicia às 14:30)');
+    expect(quotaNoticeText('Conta C', 'fiveHour', 95, 96, 'às 14:30')).toBe(
+      '🚨 Conta C: perto do limite, 96% da sessão de 5 h usados (reinicia às 14:30)',
+    );
   });
 
   it('QUOTA-06: 95% da semana', () => {
-    expect(quotaNoticeText('Conta C', 'sevenDay', 95, 95, 'amanhã às 01:30')).toBe('🚨 Conta C: perto do limite, 95% da semana usados (reinicia amanhã às 01:30)');
+    expect(quotaNoticeText('Conta C', 'sevenDay', 95, 95, 'amanhã às 01:30')).toBe(
+      '🚨 Conta C: perto do limite, 95% da semana usados (reinicia amanhã às 01:30)',
+    );
   });
 
   it('QUOTA-06: o texto de 95 mostra o percentual real lido (97), não o limiar', () => {
@@ -140,10 +161,22 @@ describe('evaluateQuota', () => {
   const win = (utilization: number, resetsAt: number | undefined = FIVE): UsageWindow => ({ utilization, resetsAt });
   const acc = (over: Partial<QuotaAccount> & { five?: UsageWindow; week?: UsageWindow } = {}): QuotaAccount => {
     const { five, week, ...rest } = over;
-    const usage: AccountUsage = { source: 'statusline', fetchedAt: NOW - MIN, ...(five ? { fiveHour: five } : {}), ...(week ? { sevenDay: week } : {}) };
+    const usage: AccountUsage = {
+      source: 'statusline',
+      fetchedAt: NOW - MIN,
+      ...(five ? { fiveHour: five } : {}),
+      ...(week ? { sevenDay: week } : {}),
+    };
     return { id: '.claude-c', name: 'Conta C', usage, usageStatus: 'ok', ...rest };
   };
-  const input = (accounts: QuotaAccount[], over: Partial<QuotaInput> = {}): QuotaInput => ({ accounts, now: NOW, hidden: [], state: {}, last: {}, ...over });
+  const input = (accounts: QuotaAccount[], over: Partial<QuotaInput> = {}): QuotaInput => ({
+    accounts,
+    now: NOW,
+    hidden: [],
+    state: {},
+    last: {},
+    ...over,
+  });
   /** Roda os quadros em sequência, passando adiante o estado e as leituras anteriores. */
   const run = (frames: QuotaAccount[][], over: Partial<QuotaInput> = {}) => {
     let state: QuotaState = {};
@@ -206,7 +239,10 @@ describe('evaluateQuota', () => {
     const noQuota = acc({ usage: { source: 'codex', noQuota: true, fetchedAt: NOW }, provider: 'codex', name: 'Codex' });
     const empty = acc({ id: '.claude-d', usage: { source: 'cache', fetchedAt: NOW } });
     const none = acc({ id: '.claude-e', usage: undefined, usageStatus: 'disabled' });
-    const r = run([[noQuota, empty, none], [noQuota, empty, none]]);
+    const r = run([
+      [noQuota, empty, none],
+      [noQuota, empty, none],
+    ]);
     for (const x of r) {
       expect(x.notices).toEqual([]);
       expect(x.last).toEqual({});
@@ -248,7 +284,10 @@ describe('evaluateQuota', () => {
   });
 
   it('QUOTA-01: várias contas cruzando juntas avisam todas, na ordem do snapshot', () => {
-    const f = (u: number) => [acc({ id: '.claude-b', name: 'Conta B', five: win(u) }), acc({ id: '.claude-a', name: 'Conta A', five: win(u) })];
+    const f = (u: number) => [
+      acc({ id: '.claude-b', name: 'Conta B', five: win(u) }),
+      acc({ id: '.claude-a', name: 'Conta A', five: win(u) }),
+    ];
     const r = run([f(70), f(88)])[1].notices;
     expect(r.map((n) => n.id.split(':')[1])).toEqual(['.claude-b', '.claude-a']);
   });
@@ -272,12 +311,15 @@ describe('evaluateQuota', () => {
   });
 
   it('QUOTA-22: não muta as entradas (congeladas em profundidade)', () => {
-    const deepFreeze = <T,>(o: T): T => {
+    const deepFreeze = <T>(o: T): T => {
       if (o && typeof o === 'object') for (const v of Object.values(o)) deepFreeze(v);
       return Object.freeze(o);
     };
     const accounts = deepFreeze([acc({ five: win(85), week: win(90, WEEK) })]);
-    const state = deepFreeze<QuotaState>({ '.claude-c|fiveHour': { resetsAt: FIVE, done: [] }, 'velha|fiveHour': { resetsAt: NOW - HOUR, done: [80] } });
+    const state = deepFreeze<QuotaState>({
+      '.claude-c|fiveHour': { resetsAt: FIVE, done: [] },
+      'velha|fiveHour': { resetsAt: NOW - HOUR, done: [80] },
+    });
     const last = deepFreeze<QuotaLast>({ '.claude-c|fiveHour': 70 });
     const hidden = deepFreeze(['x']);
     const r = evaluateQuota({ accounts, now: NOW, hidden, state, last });
@@ -293,7 +335,12 @@ describe('evaluateQuota', () => {
   });
 
   it('QUOTA-01: 79,5% conta como 80% (o mesmo arredondamento do cartão)', () => {
-    const r = evaluateQuota(input([acc({ five: win(79.5) })], { last: { '.claude-c|fiveHour': 70 }, state: { '.claude-c|fiveHour': { resetsAt: FIVE, done: [] } } }));
+    const r = evaluateQuota(
+      input([acc({ five: win(79.5) })], {
+        last: { '.claude-c|fiveHour': 70 },
+        state: { '.claude-c|fiveHour': { resetsAt: FIVE, done: [] } },
+      }),
+    );
     expect(r.notices).toHaveLength(1);
     expect(r.notices[0].text).toContain('80%');
   });
@@ -301,7 +348,11 @@ describe('evaluateQuota', () => {
 
 describe('sanitizeQuotaState', () => {
   it('QUOTA-21: estado válido passa igual', () => {
-    const ok: QuotaState = { 'a|fiveHour': { resetsAt: 123, done: [80] }, 'b|sevenDay': { resetsAt: 456, done: [80, 95] }, 'c|fiveHour': { resetsAt: 7, done: [] } };
+    const ok: QuotaState = {
+      'a|fiveHour': { resetsAt: 123, done: [80] },
+      'b|sevenDay': { resetsAt: 456, done: [80, 95] },
+      'c|fiveHour': { resetsAt: 7, done: [] },
+    };
     expect(sanitizeQuotaState(JSON.parse(JSON.stringify(ok)))).toEqual(ok);
   });
 
