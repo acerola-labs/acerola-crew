@@ -55,16 +55,63 @@ function room(id: string, slot: number, path = `/Users/dev/projetos/${id}`): Roo
 }
 
 const accounts: AccountInfo[] = [
-  { id: '.claude', short: 'C', name: 'Conta C', email: 'dev@empresa.example', color: '#f08a3c', configDir: '~/.claude', sessions: 1, usageStatus: 'ok' },
-  { id: '.claude-conta2', short: 'D', name: 'Conta D', email: 'eu@pessoal.example', color: '#4aa8e8', configDir: '~/.claude-conta2', sessions: 1, usageStatus: 'disabled' },
+  {
+    id: '.claude',
+    short: 'C',
+    name: 'Conta C',
+    email: 'dev@empresa.example',
+    color: '#f08a3c',
+    configDir: '~/.claude',
+    sessions: 1,
+    usageStatus: 'ok',
+  },
+  {
+    id: '.claude-conta2',
+    short: 'D',
+    name: 'Conta D',
+    email: 'eu@pessoal.example',
+    color: '#4aa8e8',
+    configDir: '~/.claude-conta2',
+    sessions: 1,
+    usageStatus: 'disabled',
+  },
 ];
 
 const rooms = [room('loja', 2), room('api', 0), room('site', 1)];
 const agents: AgentInfo[] = [
   agent({ id: 'marina', name: 'Marina', roomId: 'api', startedAt: 10, status: 'waiting', statusSince: 50 }),
-  agent({ id: 'joao', name: 'João', roomId: 'api', startedAt: 5, account: '.claude-conta2', tasks: [{ id: '1', title: 'a', status: 'completed' }, { id: '2', title: 'b', status: 'in_progress' }] }),
-  agent({ id: 'sub1', name: 'Bruno', kind: 'sub', parentId: 'joao', roomId: 'api', startedAt: 20, role: 'Explore', account: '.claude-conta2' }),
-  agent({ id: 'sub2', name: 'Clara', kind: 'sub', parentId: 'joao', roomId: 'api', startedAt: 15, role: 'Plan', status: 'done', account: '.claude-conta2' }),
+  agent({
+    id: 'joao',
+    name: 'João',
+    roomId: 'api',
+    startedAt: 5,
+    account: '.claude-conta2',
+    tasks: [
+      { id: '1', title: 'a', status: 'completed' },
+      { id: '2', title: 'b', status: 'in_progress' },
+    ],
+  }),
+  agent({
+    id: 'sub1',
+    name: 'Bruno',
+    kind: 'sub',
+    parentId: 'joao',
+    roomId: 'api',
+    startedAt: 20,
+    role: 'Explore',
+    account: '.claude-conta2',
+  }),
+  agent({
+    id: 'sub2',
+    name: 'Clara',
+    kind: 'sub',
+    parentId: 'joao',
+    roomId: 'api',
+    startedAt: 15,
+    role: 'Plan',
+    status: 'done',
+    account: '.claude-conta2',
+  }),
   agent({ id: 'orfao', name: 'Diego', kind: 'sub', parentId: 'sumiu', roomId: 'site', startedAt: 1 }),
   agent({ id: 'saindo', name: 'Elisa', roomId: 'loja', status: 'offline', tasks: [{ id: '1', title: 'x', status: 'pending' }] }),
   agent({ id: 'ana', name: 'Ana', roomId: 'loja', status: 'waiting', statusSince: 20 }),
@@ -127,7 +174,9 @@ describe('groupRooms', () => {
     expect(api.agents.map((a) => a.id)).toEqual(['marina']);
     expect(api.tasks).toEqual({ completed: 0, inProgress: 0, total: 0 });
     // A sala "site" só tem o Diego: dispensá-lo tira a sala da lista.
-    expect(groupRooms(snap, { query: '', hiddenAccounts: new Set(), dismissed: new Set(['orfao']) }).map((r) => r.room.id)).not.toContain('site');
+    expect(groupRooms(snap, { query: '', hiddenAccounts: new Set(), dismissed: new Set(['orfao']) }).map((r) => r.room.id)).not.toContain(
+      'site',
+    );
   });
   it('sem snapshot devolve lista vazia', () => {
     expect(groupRooms(null)).toEqual([]);
@@ -164,17 +213,28 @@ describe('groupRooms', () => {
   });
   it('Codex: recuo da barra, um nível a mais para cada sub de sub; o filho direto fica no 1', () => {
     const [api] = groupRooms(tree('codex'));
-    expect([...subLevels(api.nodes[0].subs)]).toEqual([['filho1', 1], ['neto', 2], ['bisneto', 3], ['filho2', 1]]);
+    expect([...subLevels(api.nodes[0].subs)]).toEqual([
+      ['filho1', 1],
+      ['neto', 2],
+      ['bisneto', 3],
+      ['filho2', 1],
+    ]);
   });
   it('Codex: com a busca, o sub de sub cujo pai não está na lista fica no nível 1; com o pai na lista, ganha o recuo', () => {
     const found = groupRooms(tree('codex'), { query: 'neto', hiddenAccounts: new Set() })[0].nodes[0].subs;
     expect([...subLevels(found)]).toEqual([['neto', 1]]);
     const all = groupRooms(tree('codex'))[0].nodes[0].subs;
-    expect([...subLevels(all.filter((s) => s.id === 'neto' || s.id === 'bisneto'))]).toEqual([['neto', 1], ['bisneto', 2]]);
+    expect([...subLevels(all.filter((s) => s.id === 'neto' || s.id === 'bisneto'))]).toEqual([
+      ['neto', 1],
+      ['bisneto', 2],
+    ]);
   });
   it('Claude: todos os subs da barra ficam no nível 1, e os netos continuam escondidos', () => {
     const [api] = groupRooms(tree());
-    expect([...subLevels(api.nodes[0].subs)]).toEqual([['filho1', 1], ['filho2', 1]]);
+    expect([...subLevels(api.nodes[0].subs)]).toEqual([
+      ['filho1', 1],
+      ['filho2', 1],
+    ]);
     expect(api.nodes[0].subs.map((s) => s.id)).not.toContain('neto');
   });
 });
@@ -187,8 +247,18 @@ describe('subagentsOf (gaveta)', () => {
     expect(subagentsOf(byId('filho1'), codex).map((a) => a.id)).toEqual(['neto']);
     expect(subagentsOf(byId('filho2'), codex)).toEqual([]);
     const claude = tree2();
-    expect(subagentsOf(claude.find((a) => a.id === 'chefe')!, claude).map((a) => a.id)).toEqual(['filho2', 'filho1']);
-    expect(subagentsOf(claude.find((a) => a.id === 'filho1')!, claude)).toEqual([]);
+    expect(
+      subagentsOf(
+        claude.find((a) => a.id === 'chefe')!,
+        claude,
+      ).map((a) => a.id),
+    ).toEqual(['filho2', 'filho1']);
+    expect(
+      subagentsOf(
+        claude.find((a) => a.id === 'filho1')!,
+        claude,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -217,7 +287,11 @@ describe('utilidades', () => {
     expect(aggregateTasks(agents)).toEqual({ completed: 1, inProgress: 1, total: 3 });
   });
   it('accountsOf respeita a ordem das contas', () => {
-    expect(accountsOf([{ account: '.claude-conta2' }, { account: '.claude' }, { account: 'x' }], accounts)).toEqual(['.claude', '.claude-conta2', 'x']);
+    expect(accountsOf([{ account: '.claude-conta2' }, { account: '.claude' }, { account: 'x' }], accounts)).toEqual([
+      '.claude',
+      '.claude-conta2',
+      'x',
+    ]);
   });
   it('sortByUrgency coloca quem precisa de você primeiro', () => {
     expect(sortByUrgency(agents.filter((a) => a.roomId === 'api')).map((a) => a.id)).toEqual(['marina', 'joao', 'sub1', 'sub2']);
@@ -299,7 +373,11 @@ describe('shellWait', () => {
   });
   it('monitor mais antigo não dirige o tempo quando há um shell', () => {
     const w = shellWait(
-      { status: 'shell', statusSince: NOW, shells: [job({ id: 'm', kind: 'monitor', startedAt: NOW - 60 * MIN }), job({ id: 'b', startedAt: NOW - MIN })] },
+      {
+        status: 'shell',
+        statusSince: NOW,
+        shells: [job({ id: 'm', kind: 'monitor', startedAt: NOW - 60 * MIN }), job({ id: 'b', startedAt: NOW - MIN })],
+      },
       NOW,
     )!;
     expect(w.main?.id).toBe('b');
@@ -338,15 +416,40 @@ describe('shellWait', () => {
 describe('contagem e ordem com shells', () => {
   const shellRoom = [room('mega', 0)];
   const list: AgentInfo[] = [
-    agent({ id: 'beatriz', roomId: 'mega', status: 'shell', statusSince: NOW - MIN, shells: [job({ id: 'b1', startedAt: NOW - 8 * MIN }), job({ id: 'b2' })] }),
-    agent({ id: 'caio', roomId: 'mega', status: 'working', startedAt: 2, shells: [job({ id: 'fg', background: false, startedAt: NOW - 30 * S })] }),
-    agent({ id: 'dani', roomId: 'mega', status: 'working', startedAt: 3, shells: [job({ id: 'fg2', background: false, startedAt: NOW - 2 * S })] }),
+    agent({
+      id: 'beatriz',
+      roomId: 'mega',
+      status: 'shell',
+      statusSince: NOW - MIN,
+      shells: [job({ id: 'b1', startedAt: NOW - 8 * MIN }), job({ id: 'b2' })],
+    }),
+    agent({
+      id: 'caio',
+      roomId: 'mega',
+      status: 'working',
+      startedAt: 2,
+      shells: [job({ id: 'fg', background: false, startedAt: NOW - 30 * S })],
+    }),
+    agent({
+      id: 'dani',
+      roomId: 'mega',
+      status: 'working',
+      startedAt: 3,
+      shells: [job({ id: 'fg2', background: false, startedAt: NOW - 2 * S })],
+    }),
     agent({ id: 'eva', roomId: 'mega', status: 'shell', startedAt: 4, statusSince: NOW - 3 * S }),
     agent({ id: 'fora', roomId: 'mega', status: 'offline', shells: [job({ id: 'z' })] }),
     agent({ id: 'gabi', roomId: 'mega', status: 'waiting', startedAt: 5 }),
   ];
   it('computeCounters conta os shells esperados e tira do "trabalhando" quem está parado num comando longo', () => {
-    expect(computeCounters({ rooms: shellRoom, agents: list }, NOW)).toEqual({ rooms: 1, agents: 5, working: 1, subagents: 0, waiting: 1, shells: 4 });
+    expect(computeCounters({ rooms: shellRoom, agents: list }, NOW)).toEqual({
+      rooms: 1,
+      agents: 5,
+      working: 1,
+      subagents: 0,
+      waiting: 1,
+      shells: 4,
+    });
   });
   it('shellWaitingAgents: de quem espera há mais tempo para o mais recente', () => {
     expect(shellWaitingAgents(list, NOW).map((a) => a.id)).toEqual(['beatriz', 'caio', 'eva']);
@@ -361,7 +464,13 @@ describe('contagem e ordem com shells', () => {
     expect(hasRunningShells(null)).toBe(false);
   });
   it('visibleShells esconde comandos em primeiro plano recém-iniciados', () => {
-    const a = { shells: [job({ id: 'novo', background: false, startedAt: NOW - 500 }), job({ id: 'mon', kind: 'monitor', startedAt: NOW - 100 }), job({ id: 'bg', startedAt: NOW - 5 * MIN })] };
+    const a = {
+      shells: [
+        job({ id: 'novo', background: false, startedAt: NOW - 500 }),
+        job({ id: 'mon', kind: 'monitor', startedAt: NOW - 100 }),
+        job({ id: 'bg', startedAt: NOW - 5 * MIN }),
+      ],
+    };
     expect(visibleShells(a, NOW).map((j) => j.id)).toEqual(['bg', 'mon']);
     expect(visibleShells({}, NOW)).toEqual([]);
   });
@@ -375,8 +484,22 @@ describe('contagem e ordem com shells', () => {
 
 describe('shellWaitIn', () => {
   const main = agent({ id: 'm', roomId: 'mega', status: 'shell', statusSince: NOW - 10 * S });
-  const sub = agent({ id: 's', kind: 'sub', parentId: 'm', roomId: 'mega', status: 'done', shells: [job({ id: 'b1', label: 'Build do sub', startedAt: NOW - 4 * MIN })] });
-  const neto = agent({ id: 'n', kind: 'sub', parentId: 's', roomId: 'mega', status: 'working', shells: [job({ id: 'b2', startedAt: NOW - MIN }), job({ id: 'fg', background: false, startedAt: NOW - 2 * S })] });
+  const sub = agent({
+    id: 's',
+    kind: 'sub',
+    parentId: 'm',
+    roomId: 'mega',
+    status: 'done',
+    shells: [job({ id: 'b1', label: 'Build do sub', startedAt: NOW - 4 * MIN })],
+  });
+  const neto = agent({
+    id: 'n',
+    kind: 'sub',
+    parentId: 's',
+    roomId: 'mega',
+    status: 'working',
+    shells: [job({ id: 'b2', startedAt: NOW - MIN }), job({ id: 'fg', background: false, startedAt: NOW - 2 * S })],
+  });
   it('sem shells próprios, usa os de segundo plano dos subagentes (em qualquer nível)', () => {
     const w = shellWaitIn(main, [main, sub, neto], NOW)!;
     expect(w.jobs.map((j) => j.id)).toEqual(['b1', 'b2']);
@@ -397,9 +520,20 @@ describe('shellWaitIn', () => {
 
 describe('textos da espera', () => {
   it('shellLine: "⏳ <label> · <tempo>" e "×N" com vários', () => {
-    const one = shellLine({ jobs: [job({ id: 'a', label: 'Rodar testes' })], main: job({ id: 'a', label: 'Rodar testes' }), since: NOW - 75 * S, foreground: false }, NOW);
+    const one = shellLine(
+      {
+        jobs: [job({ id: 'a', label: 'Rodar testes' })],
+        main: job({ id: 'a', label: 'Rodar testes' }),
+        since: NOW - 75 * S,
+        foreground: false,
+      },
+      NOW,
+    );
     expect(one).toEqual({ label: 'Rodar testes', time: '1:15', count: '', text: '⏳ Rodar testes · 1:15' });
-    const two = shellLine({ jobs: [job({ id: 'a' }), job({ id: 'b' })], main: job({ id: 'a', label: 'Build' }), since: NOW - 62 * MIN, foreground: false }, NOW);
+    const two = shellLine(
+      { jobs: [job({ id: 'a' }), job({ id: 'b' })], main: job({ id: 'a', label: 'Build' }), since: NOW - 62 * MIN, foreground: false },
+      NOW,
+    );
     expect(two.count).toBe('×2');
     expect(two.time).toBe('1:02:00');
     expect(two.text).toBe('⏳ Build · 1:02:00 (2 shells)');

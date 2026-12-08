@@ -1,8 +1,9 @@
-// Dica flutuante do personagem sob o cursor: acompanha o personagem quadro a quadro.
+// Floating tip of the character under the cursor: follows the character frame by frame.
+import type { AgentInfo } from '../../../shared/types';
 import type { UiComponent, UiContext } from './context.type';
 import { h, setHidden, setText, setVariant } from './dom.component';
 import { formatDuration } from './format.module';
-import { shellStage, shellWaitIn, statusLabel } from './model.module';
+import { shellStage, shellWaitIn, statusLabel, type ShellWait } from './model.module';
 import { providerOf } from './provider.module';
 import {
   createAccountChip,
@@ -17,13 +18,45 @@ import {
 } from './widgets.component';
 import { tr } from '../../../shared/i18n';
 
+/** Distance kept from the window edges. */
+const EDGE_MARGIN_PX = 8;
+/** Space the top bar takes: a tip that would go under it opens below the character instead. */
+const TOPBAR_CLEARANCE_PX = 72;
+/** Gap between the tip and the character it describes. */
+const TIP_GAP_PX = 10;
+/** How far below the anchor point the tip sits when it opens downwards. */
+const BELOW_OFFSET_PX = 46;
+/** The "for how long" line only shows from this time in the same status. */
+const SINCE_MIN_MS = 60_000;
+
+/** Status line: what the agent waits for, or its status (plus the sub-agent role). */
+function statusText(agent: AgentInfo, status: string): string {
+  if (agent.status === 'waiting' && agent.waitingFor) return `${statusLabel(agent.status)}: ${agent.waitingFor}`;
+  return `${statusLabel(status as AgentInfo['status'])}${agent.kind === 'sub' ? ` · ${agent.role}` : ''}`;
+}
+
+/** How long the agent has been in the same status (once it is long enough to matter), empty before that. */
+function sinceText(agent: AgentInfo, now: number): string {
+  const inStatus = now - agent.statusSince;
+  return agent.statusSince && inStatus >= SINCE_MIN_MS ? tr('há {0}', [formatDuration(inStatus)]) : '';
+}
+
+/** Top-left corner of the tip for a character at `anchor`, kept inside the window. */
+function tipPosition(anchor: { x: number; y: number }, size: { width: number; height: number }): { x: number; y: number } {
+  const x = Math.round(Math.min(innerWidth - size.width - EDGE_MARGIN_PX, Math.max(EDGE_MARGIN_PX, anchor.x - size.width / 2)));
+  const below = anchor.y - size.height - TIP_GAP_PX < TOPBAR_CLEARANCE_PX;
+  const y = Math.round(below ? anchor.y + BELOW_OFFSET_PX : anchor.y - size.height - TIP_GAP_PX);
+  return { x, y };
+}
+
+/** The tip shown while the cursor is over a character. */
 export class HoverTip implements UiComponent {
   readonly el: HTMLElement;
-  private id: string | null = null;
-  private raf = 0;
+  private agentId: string | null = null;
+  private frame = 0;
   private name: HTMLElement;
   private chip: HTMLElement;
-  private prov: HTMLElement;
+  private providerTag: HTMLElement;
   private dot: HTMLElement;
   private status: HTMLElement;
   private activity: HTMLElement;
@@ -34,7 +67,7 @@ export class HoverTip implements UiComponent {
   constructor(private ctx: UiContext) {
     this.name = h('strong', { class: 'ui-tip__name' });
     this.chip = createAccountChip('sm');
-    this.prov = createProviderTag('ui-prov--xs');
+    this.providerTag = createProviderTag('ui-prov--xs');
     this.dot = createStatusDot();
     this.status = h('span', { class: 'ui-tip__status' });
     this.activity = createActivityLine();
@@ -44,7 +77,7 @@ export class HoverTip implements UiComponent {
     this.el = h(
       'div',
       { class: 'ui-tip', attrs: { 'aria-hidden': 'true' } },
-      h('div', { class: 'ui-tip__top' }, this.name, this.chip, this.prov),
+      h('div', { class: 'ui-tip__top' }, this.name, this.chip, this.providerTag),
       this.task,
       h('div', { class: 'ui-tip__line' }, this.dot, this.status, this.since),
       this.activity,
@@ -54,63 +87,68 @@ export class HoverTip implements UiComponent {
   }
 
   private setTarget(id: string | null): void {
-    if (id === this.id) return;
-    this.id = id;
+    if (id === this.agentId) return;
+    this.agentId = id;
     this.el.classList.toggle('is-visible', !!id);
-    cancelAnimationFrame(this.raf);
+    cancelAnimationFrame(this.frame);
     if (id) {
       this.render();
       this.follow();
     }
   }
 
-  /** Reposiciona a cada quadro enquanto houver alguém sob o cursor. */
+  /** Repositions every frame while someone is under the cursor. */
   private follow = (): void => {
-    if (!this.id) return;
-    const p = this.ctx.world.screenPositionOf(this.id);
-    if (!p) {
+    if (!this.agentId) return;
+    const anchor = this.ctx.world.screenPositionOf(this.agentId);
+    if (!anchor) {
       this.el.classList.remove('is-visible');
     } else {
       this.el.classList.add('is-visible');
-      const w = this.el.offsetWidth;
-      const hgt = this.el.offsetHeight;
-      const x = Math.round(Math.min(innerWidth - w - 8, Math.max(8, p.x - w / 2)));
-      const below = p.y - hgt - 10 < 72;
-      const y = Math.round(below ? p.y + 46 : p.y - hgt - 10);
+      const { x, y } = tipPosition(anchor, { width: this.el.offsetWidth, height: this.el.offsetHeight });
       this.el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     }
-    this.raf = requestAnimationFrame(this.follow);
+    this.frame = requestAnimationFrame(this.follow);
   };
 
   render(): void {
-    if (!this.id) return;
-    const a = this.ctx.agent(this.id);
-    if (!a) {
+    if (!this.agentId) return;
+    const agent = this.ctx.agent(this.agentId);
+    if (!agent) {
       this.setTarget(null);
       return;
     }
-    setText(this.name, a.name);
-    updateAccountChip(this.chip, this.ctx.account(a.account), a.account, a.provider);
-    updateProviderTag(this.prov, providerOf(a));
-    // Esperando um shell: o que ele espera (com o tempo correndo) e o que anda fazendo enquanto isso.
     const now = this.ctx.now();
-    const wait = shellWaitIn(a, this.ctx.store.snapshot?.agents ?? [], now);
-    const status = wait ? 'shell' : a.status;
+    // Waiting for a shell: what it waits for (with the time running) and what it does meanwhile.
+    const wait = shellWaitIn(agent, this.ctx.store.snapshot?.agents ?? [], now);
+    this.renderIdentity(agent);
+    this.renderStatus(agent, wait ? 'shell' : agent.status, now);
+    this.renderActivity(agent, wait, now);
+  }
+
+  private renderIdentity(agent: AgentInfo): void {
+    setText(this.name, agent.name);
+    updateAccountChip(this.chip, this.ctx.account(agent.account), agent.account, agent.provider);
+    updateProviderTag(this.providerTag, providerOf(agent));
+  }
+
+  private renderStatus(agent: AgentInfo, status: AgentInfo['status'] | 'shell', now: number): void {
     updateStatusDot(this.dot, status);
-    setText(this.status, a.status === 'waiting' && a.waitingFor ? `${statusLabel(a.status)}: ${a.waitingFor}` : `${statusLabel(status)}${a.kind === 'sub' ? ` · ${a.role}` : ''}`);
+    setText(this.status, statusText(agent, status));
     setVariant(this.el, 'is-', status);
-    // Do que se trata a sessão (título) e há quanto tempo está nesse estado (ex.: ociosa há 12 min).
-    const title = a.title?.trim();
+    // What the session is about (title) and for how long it has been in this state (e.g. idle for 12 min).
+    const title = agent.title?.trim();
     setHidden(this.task, !title);
     if (title) setText(this.task, title);
-    const inStatus = now - a.statusSince;
-    setText(this.since, a.statusSince && inStatus >= 60_000 ? tr('há {0}', [formatDuration(inStatus)]) : '');
+    setText(this.since, sinceText(agent, now));
+  }
+
+  private renderActivity(agent: AgentInfo, wait: ShellWait | null | undefined, now: number): void {
     if (wait) updateShellActivityLine(this.activity, wait, now);
-    else updateActivityLine(this.activity, a.activity);
+    else updateActivityLine(this.activity, agent.activity);
     setHidden(this.mood, !wait);
-    if (wait) {
-      const stage = shellStage(now - wait.since);
-      setText(this.mood, `${stage.emoji} ${stage.text}`);
-    }
+    if (!wait) return;
+    const stage = shellStage(now - wait.since);
+    setText(this.mood, `${stage.emoji} ${stage.text}`);
   }
 }

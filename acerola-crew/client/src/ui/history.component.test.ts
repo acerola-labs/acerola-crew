@@ -77,7 +77,18 @@ describe('parseRecentSessions', () => {
   it('aceita as válidas, ignora o resto e ordena da mais recente para a mais antiga', () => {
     const raw = {
       sessions: [
-        { account: '.claude', sessionId: 's1', projectDir: '-p', project: '/p', title: 'Um', firstAt: 1, lastAt: 10, size: 99, open: false, agentId: 'x' },
+        {
+          account: '.claude',
+          sessionId: 's1',
+          projectDir: '-p',
+          project: '/p',
+          title: 'Um',
+          firstAt: 1,
+          lastAt: 10,
+          size: 99,
+          open: false,
+          agentId: 'x',
+        },
         { account: '.claude', sessionId: 's2', lastAt: 20, open: true, agentId: '.claude:7' },
         { account: '.claude', lastAt: 30 },
         { sessionId: 's4', lastAt: 30 },
@@ -90,7 +101,17 @@ describe('parseRecentSessions', () => {
     expect(out.map((s) => s.sessionId)).toEqual(['s2', 's1']);
     expect(out[0]).toEqual({ account: '.claude', sessionId: 's2', projectDir: '', lastAt: 20, size: 0, open: true, agentId: '.claude:7' });
     // agentId só vale para sessão aberta.
-    expect(out[1]).toEqual({ account: '.claude', sessionId: 's1', projectDir: '-p', project: '/p', title: 'Um', firstAt: 1, lastAt: 10, size: 99, open: false });
+    expect(out[1]).toEqual({
+      account: '.claude',
+      sessionId: 's1',
+      projectDir: '-p',
+      project: '/p',
+      title: 'Um',
+      firstAt: 1,
+      lastAt: 10,
+      size: 99,
+      open: false,
+    });
     expect(parseRecentSessions(null)).toEqual([]);
     expect(parseRecentSessions({ sessions: 'x' })).toEqual([]);
   });

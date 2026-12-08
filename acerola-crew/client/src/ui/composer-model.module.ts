@@ -1,270 +1,268 @@
-// Caixa de mensagem (ui/composer.ts), parte pura e testada em ui/composer-model.test.ts: quando a caixa aparece (e
-// por que não), o que a tecla Enter faz, o menu de comandos de barra e o de arquivos citados com `@` (quando abrem, o
-// que listam e o que cada tecla faz neles), a linha de situação de cada envio e o ritmo da consulta da entrega.
-// No Codex a mensagem entra na fila da sessão (`codex queue`) e vira prompt quando ela fica ociosa: "Entregue" diz
-// isso; sem quem entregue (no Docker, o auxiliar do host), a dica é a do `npm run codex:bridge`.
+// Message composer (ui/composer.component.ts), pure part tested in ui/composer-model.module.test.ts: when the box shows
+// up (and why not), what the Enter key does, the slash command menu and the `@` file mention menu (when they open,
+// what they list and what each key does in them). The send status line and the delivery polling pace live in
+// ui/composer-send.module.ts and are reexported from here.
+// On Codex the message enters the session queue (`codex queue`) and becomes a prompt when the session goes idle:
+// "Delivered" says so; with nobody to deliver (on Docker, the host helper), the hint is the `npm run codex:bridge` one.
 import { MESSAGE_MAX, panelCommandReason } from '../../../shared/messages';
-import type { AgentInfo, OutboxStatus, Provider, SessionCommand } from '../../../shared/types';
+import type { AgentInfo, Provider, SessionCommand } from '../../../shared/types';
 import { tr } from '../../../shared/i18n';
 
-/** Dica para quem tem o recurso ligado, mas a sessão do agente não está com o plugin conectado. */
+export * from './composer-send.module';
+
+/** Hint for whoever has the feature on, but whose agent session has no plugin connected. */
 export const PLUGIN_HINT = tr('Para mandar mensagens daqui: npm run mod:install (plugin crew-mensagens)');
-/** A mesma dica para um agente do Codex sem entregador (no modo Node o próprio servidor entrega). */
-export const CODEX_BRIDGE_HINT = tr('Para mandar mensagens ao Codex: com o Crew no Docker, deixe npm run codex:bridge rodando; no modo Node funciona sozinho');
+/** The same hint for a Codex agent without a deliverer (in Node mode the server itself delivers). */
+export const CODEX_BRIDGE_HINT = tr(
+  'Para mandar mensagens ao Codex: com o Crew no Docker, deixe npm run codex:bridge rodando; no modo Node funciona sozinho',
+);
 
 /**
- * - ready: dá para mandar (principal com o plugin conectado, recurso ligado, página local);
- * - hint: recurso ligado e principal presente, mas a sessão não está com o plugin (`text` diz como instalar);
- * - off: não dá (`text` diz por quê). A gaveta esconde a caixa; o terminal mostra o motivo no lugar dela.
+ * - ready: it can send (main agent with the plugin connected, feature on, local page);
+ * - hint: feature on and main agent present, but the session has no plugin (`text` says how to install it);
+ * - off: it cannot (`text` says why). The drawer hides the box; the terminal shows the reason in its place.
  */
 export type ComposerMode = { kind: 'ready' } | { kind: 'hint'; text: string } | { kind: 'off'; text: string };
 
+/** What the page knows about the environment the composer runs in. */
 export interface ComposerEnv {
-  /** Recurso ligado no servidor (OfficeSnapshot.meta.messages; no ?mock=1, sempre). */
+  /** Feature on at the server (OfficeSnapshot.meta.messages; with ?mock=1, always). */
   enabled: boolean;
-  /** Página aberta pelo próprio computador (o servidor só aceita mensagens assim). */
+  /** Page opened by the computer itself (the server only accepts messages that way). */
   local: boolean;
-  /** Timelapse: o escritório mostrado é o do momento reproduzido. */
+  /** Timelapse: the office shown is the one of the replayed moment. */
   replaying: boolean;
 }
 
+/** One rule that may turn the composer off: it returns the reason, or undefined when it does not apply. */
+type OffRule = (agent: AgentInfo | undefined, env: ComposerEnv) => string | undefined;
+
+const isCodex = (agent: AgentInfo | undefined): boolean => agent?.provider === 'codex';
+
+/** Rules in priority order: the first one that gives a reason turns the composer off. */
+const OFF_RULES: readonly OffRule[] = [
+  (_agent, env) => (env.replaying ? tr('Sem mensagens no timelapse: o escritório mostrado é o de outro momento') : undefined),
+  (agent) => (agent?.kind === 'sub' ? tr('Subagentes não recebem mensagens: escreva para o agente principal') : undefined),
+  (agent) => (!agent || agent.status === 'offline' || agent.status === 'done' ? tr('Sessão encerrada') : undefined),
+  (agent, env) =>
+    env.enabled ? undefined : isCodex(agent) ? tr('Para responder, use o Codex') : tr('Para responder, use o terminal do Claude Code'),
+  (_agent, env) => (env.local ? undefined : tr('Para mandar mensagens por aqui, abra o Crew por http://localhost (ou 127.0.0.1)')),
+];
+
+/** Whether the composer is ready, only shows a hint, or is off for the given agent and environment. */
 export function composerMode(agent: AgentInfo | undefined, env: ComposerEnv): ComposerMode {
-  if (env.replaying) return { kind: 'off', text: tr('Sem mensagens no timelapse: o escritório mostrado é o de outro momento') };
-  if (agent?.kind === 'sub') return { kind: 'off', text: tr('Subagentes não recebem mensagens: escreva para o agente principal') };
-  if (!agent || agent.status === 'offline' || agent.status === 'done') return { kind: 'off', text: tr('Sessão encerrada') };
-  const codex = agent.provider === 'codex';
-  if (!env.enabled) return { kind: 'off', text: codex ? tr('Para responder, use o Codex') : tr('Para responder, use o terminal do Claude Code') };
-  if (!env.local) return { kind: 'off', text: tr('Para mandar mensagens por aqui, abra o Crew por http://localhost (ou 127.0.0.1)') };
-  if (!agent.canMessage) return { kind: 'hint', text: codex ? CODEX_BRIDGE_HINT : PLUGIN_HINT };
+  for (const rule of OFF_RULES) {
+    const reason = rule(agent, env);
+    if (reason !== undefined) return { kind: 'off', text: reason };
+  }
+  if (agent && !agent.canMessage) return { kind: 'hint', text: isCodex(agent) ? CODEX_BRIDGE_HINT : PLUGIN_HINT };
   return { kind: 'ready' };
 }
 
-/** Dica embaixo da caixa (gaveta): como a mensagem entra na sessão. */
+/** Tip under the box (drawer): how the message enters the session. */
 export function composerTip(provider: Provider = 'claude'): string {
   return provider === 'codex'
-    ? tr('Entra na fila da sessão e vira o próximo prompt quando o Codex terminar o que está fazendo. Enter manda; Shift+Enter quebra a linha.')
+    ? tr(
+        'Entra na fila da sessão e vira o próximo prompt quando o Codex terminar o que está fazendo. Enter manda; Shift+Enter quebra a linha.',
+      )
     : tr('Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha.');
 }
 
-/** Dica dos anexos (gravados no computador da sessão; a mensagem leva os caminhos). */
+/** Attachments tip (saved on the session computer; the message carries the paths). */
 export const ATTACH_TIP = tr('Cole ou arraste imagens e arquivos para anexar.');
 
-/** O que sai da caixa: o texto como foi digitado, sem os espaços e linhas em branco do fim. */
+/** What leaves the box: the text as typed, without the trailing spaces and blank lines. */
 export function messageText(raw: string): string {
   return raw.replace(/\s+$/, '');
 }
 
-/** Dá para mandar: há texto (ou, sem texto, ao menos um anexo) e ele cabe no limite. */
+/** It can be sent: there is text (or, without text, at least one attachment) and it fits the limit. */
 export function canSend(raw: string, attachments = 0): boolean {
   const text = messageText(raw);
   return (text.trim().length > 0 || attachments > 0) && text.length <= MESSAGE_MAX;
 }
 
-/** Anexos por mensagem e o tamanho de cada um (os mesmos limites do servidor: spawn/attachments.ts). */
+/** Attachments per message (the same limit as the server: spawn/attachments.ts). */
 export const MESSAGE_FILES_MAX = 5;
+/** Size limit of each attachment in bytes (the same limit as the server: spawn/attachments.ts). */
 export const MESSAGE_FILE_MAX_BYTES = 15 * 1024 * 1024;
 
+/** Outcome of choosing which pasted or dropped files become attachments. */
+interface AcceptedFiles<T> {
+  accepted: T[];
+  problem?: string;
+}
+
 /**
- * Quais dos arquivos colados ou arrastados entram como anexos, com `have` já na caixa: os vazios e os grandes demais
- * ficam de fora, e a lista para no limite por mensagem. `problem` diz o primeiro motivo de algum ter ficado de fora.
+ * Which of the pasted or dropped files enter as attachments, with `have` already in the box: empty and oversized ones
+ * are left out, and the list stops at the per-message limit. `problem` gives the first reason some were left out.
  */
-export function acceptFiles<T extends { name: string; size: number }>(files: readonly T[], have: number): { accepted: T[]; problem?: string } {
+export function acceptFiles<T extends { name: string; size: number }>(files: readonly T[], have: number): AcceptedFiles<T> {
   const accepted: T[] = [];
   let problem: string | undefined;
-  for (const f of files) {
-    if (!f.size) continue;
-    if (f.size > MESSAGE_FILE_MAX_BYTES) problem ??= tr('{0} passa de {1} MB.', [f.name, MESSAGE_FILE_MAX_BYTES / 1024 / 1024]);
+  for (const file of files) {
+    if (!file.size) continue;
+    if (file.size > MESSAGE_FILE_MAX_BYTES) problem ??= tr('{0} passa de {1} MB.', [file.name, MESSAGE_FILE_MAX_BYTES / 1024 / 1024]);
     else if (have + accepted.length >= MESSAGE_FILES_MAX) problem ??= tr('No máximo {0} anexos por mensagem.', [MESSAGE_FILES_MAX]);
-    else accepted.push(f);
+    else accepted.push(file);
   }
   return problem ? { accepted, problem } : { accepted };
 }
 
-/** Rótulo de um anexo que não é imagem, no lugar da miniatura: a extensão (até 4 letras) ou "ARQ". */
+/** Label of a non-image attachment, in place of the thumbnail: the extension (up to 4 letters) or "ARQ". */
 export function fileBadge(name: string): string {
   const dot = name.lastIndexOf('.');
   return (dot > 0 ? name.slice(dot + 1) : '').slice(0, 4).toUpperCase() || tr('ARQ');
 }
 
-/** Enter manda; Shift+Enter (e Alt+Enter) quebram a linha; Enter compondo um acento (IME) não conta. */
-export function enterSends(e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'altKey' | 'isComposing'>): boolean {
-  return e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing;
+/** Enter sends; Shift+Enter (and Alt+Enter) break the line; Enter composing an accent (IME) does not count. */
+export function enterSends(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'altKey' | 'isComposing'>): boolean {
+  return event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.isComposing;
 }
 
-// ---------------------------------------------------------------- menu de comandos de barra
+// ---------------------------------------------------------------- slash command menu
 
 /**
- * O que filtra o menu de comandos (undefined = fechado): a caixa começa com `/` e o cursor ainda está no nome do
- * comando (nenhum espaço antes dele). Só a barra = '' (todos os comandos).
+ * What filters the command menu (undefined = closed): the box starts with `/` and the caret is still in the command
+ * name (no space before it). Only the slash = '' (all commands).
  */
 export function commandQuery(value: string, caret: number): string | undefined {
   return /^\/(\S*)$/.exec(value.slice(0, caret))?.[1];
 }
 
-/** Uma linha do menu da caixa: um comando de barra ou um arquivo do projeto. */
+/** One row of the box menu: a slash command or a project file. */
 export interface CommandOption {
-  /** O nome do comando (sem a barra) ou o caminho do arquivo: é o que vai para a caixa. */
+  /** The command name (without the slash) or the file path: it is what goes into the box. */
   name: string;
-  /** A descrição do comando; num arquivo, vazia. */
+  /** The command description; empty for a file. */
   description: string;
-  /** Abre sempre um painel no terminal da sessão: o escritório não o manda (shared/messages.ts). */
+  /** Always opens a panel in the session terminal: the office does not send it (shared/messages.ts). */
   panel: boolean;
-  /** Arquivo do projeto (citado com `@`), e não um comando. */
+  /** Project file (mentioned with `@`), not a command. */
   file?: true;
 }
 
+/** Letters needed before a query also matches command descriptions (with fewer, it matches almost everything). */
 export const DESCRIPTION_QUERY_MIN = 3;
 
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Lowercases and strips accents so matching ignores case and diacritics. */
+const fold = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Match groups in display order: names that start with the query, names containing it, descriptions containing it. */
+const RANK_PREFIX = 0;
+const RANK_NAME = 1;
+const RANK_DESCRIPTION = 2;
+const RANK_NONE = -1;
+
+/** Where a command ranks for the (already folded) query, or RANK_NONE when it does not match. */
+function commandRank(command: SessionCommand, query: string): number {
+  const name = fold(command.name);
+  const afterColon = name.slice(name.lastIndexOf(':') + 1);
+  if (!query || name.startsWith(query) || afterColon.startsWith(query)) return RANK_PREFIX;
+  if (name.includes(query)) return RANK_NAME;
+  const describedBy = query.length >= DESCRIPTION_QUERY_MIN && fold(command.description).includes(query);
+  return describedBy ? RANK_DESCRIPTION : RANK_NONE;
+}
 
 /**
- * Os comandos que casam com o que foi digitado, sem diferenciar maiúsculas nem acentos. Primeiro os que começam
- * assim (no nome ou na parte depois de `:`, como em `plugin:comando`), depois os que têm o trecho no nome e, por
- * fim, só na descrição (a partir de DESCRIPTION_QUERY_MIN letras: com menos, casa com quase tudo); em cada grupo, na
- * ordem em que a sessão os lista.
+ * The commands matching what was typed, ignoring case and accents. First the ones that start that way (in the name or
+ * in the part after `:`, as in `plugin:command`), then the ones with the fragment in the name and, last, only in the
+ * description (from DESCRIPTION_QUERY_MIN letters on); inside each group, in the order the session lists them.
  */
 export function commandOptions(list: readonly SessionCommand[], query: string): CommandOption[] {
-  const q = fold(query);
+  const folded = fold(query);
   const groups: CommandOption[][] = [[], [], []];
-  for (const c of list) {
-    const name = fold(c.name);
-    const rank = !q || name.startsWith(q) || name.slice(name.lastIndexOf(':') + 1).startsWith(q) ? 0 : name.includes(q) ? 1 : q.length >= DESCRIPTION_QUERY_MIN && fold(c.description).includes(q) ? 2 : -1;
-    if (rank < 0) continue;
-    groups[rank].push({ name: c.name, description: c.description, panel: panelCommandReason(`/${c.name} x`, c.source) !== undefined });
+  for (const command of list) {
+    const rank = commandRank(command, folded);
+    if (rank === RANK_NONE) continue;
+    groups[rank].push({
+      name: command.name,
+      description: command.description,
+      panel: panelCommandReason(`/${command.name} x`, command.source) !== undefined,
+    });
   }
   return groups.flat();
 }
 
-/** O comando escolhido no lugar do que foi digitado: `/nome ` (o que vinha depois do nome fica) e o cursor depois dele. */
+/** The chosen command in place of what was typed: `/name ` (what came after the name stays) with the caret after it. */
 export function applyCommand(value: string, name: string): { value: string; caret: number } {
   const head = `/${name} `;
   return { value: head + value.replace(/^\/\S*\s*/, ''), caret: head.length };
 }
 
 /**
- * O arquivo sendo citado (undefined = nenhum): o `@` no começo da caixa ou depois de um espaço, e o cursor ainda no
- * caminho. `start` é onde está o `@`. Só o `@` = '' (os arquivos mais rasos do projeto).
+ * The file being mentioned (undefined = none): the `@` at the start of the box or after a space, with the caret still
+ * in the path. `start` is where the `@` is. Only the `@` = '' (the shallowest project files).
  */
 export function mentionQuery(value: string, caret: number): { query: string; start: number } | undefined {
-  const m = /(?:^|\s)@(\S*)$/.exec(value.slice(0, caret));
-  return m ? { query: m[1], start: caret - m[1].length - 1 } : undefined;
+  const match = /(?:^|\s)@(\S*)$/.exec(value.slice(0, caret));
+  return match ? { query: match[1], start: caret - match[1].length - 1 } : undefined;
 }
 
-/** Os arquivos encontrados como linhas do menu. */
+/** The files found, as menu rows. */
 export function fileOptions(paths: readonly string[]): CommandOption[] {
   return paths.map((name) => ({ name, description: '', panel: false, file: true }));
 }
 
-/** Um caminho como aparece no menu: o nome do arquivo e, à parte, a pasta dele ('' na raiz do projeto). */
+/** A path as it shows in the menu: the file name and, apart, its folder ('' at the project root). */
 export function splitPath(path: string): { name: string; dir: string } {
-  const i = path.lastIndexOf('/');
-  return { name: path.slice(i + 1), dir: i < 0 ? '' : path.slice(0, i) };
+  const slash = path.lastIndexOf('/');
+  return { name: path.slice(slash + 1), dir: slash < 0 ? '' : path.slice(0, slash) };
 }
 
 /**
- * O arquivo escolhido no lugar do que foi digitado depois do `@` (de `start` até o cursor): `@caminho `, entre aspas se
- * o caminho tem espaço, como no Claude Code. O espaço não se repete se já havia um depois do cursor.
+ * The chosen file in place of what was typed after the `@` (from `start` to the caret): `@path `, quoted if the path
+ * has a space, as in Claude Code. The space is not repeated if there already was one after the caret.
  */
 export function applyMention(value: string, start: number, caret: number, path: string): { value: string; caret: number } {
   const mention = /\s/.test(path) ? `@"${path}"` : `@${path}`;
   const rest = value.slice(caret);
-  const head = `${value.slice(0, start)}${mention}${/^\s/.test(rest) ? '' : ' '}`;
-  return { value: head + rest, caret: head.length + (/^\s/.test(rest) ? 1 : 0) };
+  const spaceFollows = /^\s/.test(rest);
+  const head = `${value.slice(0, start)}${mention}${spaceFollows ? '' : ' '}`;
+  return { value: head + rest, caret: head.length + (spaceFollows ? 1 : 0) };
 }
 
-/** Quanto esperar a digitação parar antes de buscar os arquivos, e quantas buscas ficam guardadas. */
+/** How long to wait for typing to stop before searching files. */
 export const FILE_SEARCH_DELAY_MS = 90;
+/** How many file searches are kept. */
 export const FILE_SEARCH_CACHE = 40;
 
+/** What a key does to the open menu. */
 export type MenuAction = 'next' | 'prev' | 'pick' | 'close';
 
-/**
- * O que uma tecla faz com o menu aberto (undefined = segue o caminho normal da caixa). Setas andam, Tab completa,
- * Esc fecha. Enter completa o comando destacado; com o nome já digitado por inteiro, manda a mensagem.
- */
-export function menuAction(e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey' | 'isComposing'>, query: string, active: CommandOption | undefined): MenuAction | undefined {
-  if (e.isComposing || e.ctrlKey || e.metaKey) return undefined;
-  if (e.key === 'Escape') return 'close';
-  if (!active) return undefined;
-  if (e.key === 'ArrowDown') return 'next';
-  if (e.key === 'ArrowUp') return 'prev';
-  if (e.key === 'Tab' && !e.shiftKey && !e.altKey) return 'pick';
-  if (enterSends(e) && active.name !== query) return 'pick';
-  return undefined;
+/** Keyboard event fields the menu looks at. */
+type MenuKey = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey' | 'isComposing'>;
+
+/** Arrow keys and what they do to the menu once it has an active row. */
+const MENU_ARROW_ACTIONS: ReadonlyMap<string, MenuAction> = new Map<string, MenuAction>([
+  ['ArrowDown', 'next'],
+  ['ArrowUp', 'prev'],
+]);
+
+/** What a key does once the menu has an active row (Tab completes, Enter completes unless the name is complete). */
+function activeRowAction(event: MenuKey, query: string, active: CommandOption): MenuAction | undefined {
+  const arrow = MENU_ARROW_ACTIONS.get(event.key);
+  if (arrow) return arrow;
+  if (event.key === 'Tab' && !event.shiftKey && !event.altKey) return 'pick';
+  return enterSends(event) && active.name !== query ? 'pick' : undefined;
 }
 
-/** O índice destacado depois de andar `delta` numa lista de `count` itens (dá a volta nas pontas). */
+/**
+ * What a key does to the open menu (undefined = takes the box normal path). Arrows walk, Tab completes, Esc closes.
+ * Enter completes the highlighted command; with the name already fully typed, it sends the message.
+ */
+export function menuAction(event: MenuKey, query: string, active: CommandOption | undefined): MenuAction | undefined {
+  if (event.isComposing || event.ctrlKey || event.metaKey) return undefined;
+  if (event.key === 'Escape') return 'close';
+  return active ? activeRowAction(event, query, active) : undefined;
+}
+
+/** The highlighted index after moving `delta` in a list of `count` items (wraps around at the ends). */
 export function moveActive(index: number, count: number, delta: number): number {
   return count > 0 ? (index + delta + count) % count : 0;
 }
 
-/** A lista de comandos de uma sessão vale este tempo na página; vazia (a sessão ainda não a mandou), bem menos. */
+/** A session command list is valid this long on the page; empty (the session has not sent it yet), much less. */
 export const COMMANDS_FRESH_MS = 30_000;
+/** How long an empty session command list stays valid on the page. */
 export const COMMANDS_EMPTY_FRESH_MS = 4_000;
-
-/**
- * Situação do último envio de um agente: `sending` (o POST ainda não voltou), `rejected` (o servidor recusou: o texto
- * fica na caixa) ou a situação da mensagem no servidor (OutboxStatus).
- */
-export type SendPhase = 'sending' | 'rejected' | OutboxStatus;
-
-export interface SendState {
-  phase: SendPhase;
-  /** Id da mensagem no servidor (depois do 201). */
-  id?: string;
-  error?: string;
-  /** Última mudança (epoch ms, relógio da página). */
-  at: number;
-}
-
-export function isSettled(phase: SendPhase): boolean {
-  return phase === 'delivered' || phase === 'failed' || phase === 'rejected';
-}
-
-/** "Entregue" some sozinho depois deste tempo; erros ficam até o próximo envio. */
-export const DELIVERED_SHOW_MS = 12_000;
-
-/** Texto da linha de situação ('' = nada a mostrar). */
-export function sendStatusText(s: SendState | undefined, now: number, provider: Provider = 'claude'): string {
-  if (!s) return '';
-  const codex = provider === 'codex';
-  switch (s.phase) {
-    case 'sending':
-      return tr('Enviando…');
-    case 'queued':
-      return codex ? tr('Na fila: entregando ao Codex…') : tr('Na fila: esperando a sessão buscar a mensagem…');
-    case 'sent':
-      return tr('Entregando à sessão…');
-    case 'delivered':
-      // Entregue = entrou na sessão ou na fila dela (com o agente ocupado, só entra quando ele terminar o turno). No
-      // Codex é sempre a fila: o dono da sessão a consulta a cada ~10 s e só a usa com a sessão ociosa.
-      if (now - s.at >= DELIVERED_SHOW_MS) return '';
-      return codex
-        ? tr('Entregue ✓ na fila da sessão: entra quando o Codex terminar o que está fazendo (até ~10 s)')
-        : tr('Entregue ✓ (se o agente estiver ocupado, entra quando ele terminar)');
-    case 'rejected':
-      return tr('Não foi possível mandar: {0}', [s.error ?? tr('erro desconhecido')]);
-    case 'failed':
-      return tr('Não foi entregue: {0}', [s.error ?? tr('erro desconhecido')]);
-  }
-}
-
-/** Consulta da entrega: o servidor leva até ~90 s para desistir (60 s na fila + 30 s sem confirmação). */
-export const POLL_LIMIT_MS = 120_000;
-
-/** Espera até a próxima consulta: rápida no começo (a sessão busca a cada 2 s), mais espaçada depois. */
-export function pollDelay(elapsed: number): number {
-  if (elapsed < 10_000) return 700;
-  if (elapsed < 40_000) return 1_500;
-  return 3_000;
-}
-
-export const LOST_ERROR = tr('o Crew não conhece mais esta mensagem (ele reiniciou?)');
-export const TIMEOUT_ERROR = tr('sem notícia da entrega: confira no terminal do Claude Code');
-export const CODEX_TIMEOUT_ERROR = tr('sem notícia da entrega: confira no Codex');
-export const OFFLINE_ERROR = tr('não foi possível falar com o Crew');
-
-/** Prazo da consulta acabou sem notícia: onde conferir. */
-export function timeoutError(provider: Provider = 'claude'): string {
-  return provider === 'codex' ? CODEX_TIMEOUT_ERROR : TIMEOUT_ERROR;
-}

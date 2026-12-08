@@ -1,6 +1,5 @@
-// Notificações (opt-in): Notification do navegador para alertas com a aba oculta, sons de aviso
-// (sino de "precisa de você", estalo de conclusão; pela mesa de som da UI) e o contador no título da
-// aba quando há agentes esperando você.
+// Notifications (opt-in): the browser Notification for alerts while the tab is hidden, notice sounds (the "needs you" bell and
+// the completion pop, through the UI sound board) and the counter in the tab title when agents are waiting for you.
 import type { Notice } from '../../../shared/types';
 import type { SoundBoard } from '../audio/board.component';
 import type { UiComponent, UiContext } from './context.type';
@@ -8,14 +7,18 @@ import { computeCounters } from './model.module';
 import { tr } from '../../../shared/i18n';
 
 const BASE_TITLE = 'Crew';
+const NOTIFICATION_ICON = '/assets/brand/favicon-32.png';
 
+/** What the browser says about notifications: unsupported, or the permission state. */
 export type NotificationState = 'unsupported' | 'default' | 'granted' | 'denied';
 
+/** The browser's notification permission, or "unsupported" where there is no Notification API. */
 export function notificationState(): NotificationState {
   if (typeof Notification === 'undefined') return 'unsupported';
   return Notification.permission;
 }
 
+/** Plays the notice sounds, raises browser notifications for alerts and keeps the tab title counting who needs you. */
 export class Notifier implements UiComponent {
   private lastTitle = '';
 
@@ -23,10 +26,10 @@ export class Notifier implements UiComponent {
     private ctx: UiContext,
     private sounds: SoundBoard,
   ) {
-    ctx.store.on('notice', (n) => this.onNotice(n));
+    ctx.store.on('notice', (notice) => this.onNotice(notice));
   }
 
-  /** Pede permissão de notificação ao ligar a opção. Devolve o estado final. */
+  /** Asks for the notification permission when the option is switched on. Returns the final state. */
   async enableBrowserNotifications(): Promise<NotificationState> {
     const state = notificationState();
     if (state === 'unsupported' || state === 'denied' || state === 'granted') return state;
@@ -38,7 +41,7 @@ export class Notifier implements UiComponent {
   }
 
   render(): void {
-    // Ao vivo, mesmo durante o timelapse: o título da aba avisa quem precisa de você agora.
+    // Live, even during the timelapse: the tab title says who needs you right now.
     const waiting = computeCounters(this.ctx.store.liveSnapshot).waiting;
     const title = waiting > 0 ? `(${waiting}) ${BASE_TITLE}` : BASE_TITLE;
     if (title !== this.lastTitle) {
@@ -47,26 +50,29 @@ export class Notifier implements UiComponent {
     }
   }
 
-  private onNotice(n: Notice): void {
-    const prefs = this.ctx.prefs;
-    // o sino toca mesmo com a aba oculta (é ele que chama você de volta); o estalo, só com ela à vista
-    if (n.level === 'alert') this.sounds.play('chime');
-    else if (n.level === 'success') this.sounds.play('pop');
-    if (n.level === 'alert' && prefs.browserNotifications && document.hidden && notificationState() === 'granted') {
-      try {
-        const notification = new Notification(tr('Crew — precisa de você'), {
-          body: n.text,
-          tag: n.agentId ?? n.id,
-          icon: '/assets/brand/favicon-32.png',
-        });
-        notification.onclick = () => {
-          window.focus();
-          if (n.agentId && this.ctx.agent(n.agentId)) this.ctx.select({ type: 'agent', id: n.agentId }, { focus: true });
-          notification.close();
-        };
-      } catch {
-        // Alguns navegadores só permitem notificações via service worker; o toast continua aparecendo.
-      }
+  private onNotice(notice: Notice): void {
+    // The bell rings even with the tab hidden (it is what calls you back); the pop only with the tab in sight.
+    if (notice.level === 'alert') this.sounds.play('chime');
+    else if (notice.level === 'success') this.sounds.play('pop');
+    const wantsBrowserAlert =
+      notice.level === 'alert' && this.ctx.prefs.browserNotifications && document.hidden && notificationState() === 'granted';
+    if (wantsBrowserAlert) this.raiseBrowserNotification(notice);
+  }
+
+  private raiseBrowserNotification(notice: Notice): void {
+    try {
+      const notification = new Notification(tr('Crew — precisa de você'), {
+        body: notice.text,
+        tag: notice.agentId ?? notice.id,
+        icon: NOTIFICATION_ICON,
+      });
+      notification.onclick = () => {
+        window.focus();
+        if (notice.agentId && this.ctx.agent(notice.agentId)) this.ctx.select({ type: 'agent', id: notice.agentId }, { focus: true });
+        notification.close();
+      };
+    } catch {
+      // Some browsers only allow notifications through a service worker; the toast keeps showing.
     }
   }
 }

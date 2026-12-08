@@ -118,7 +118,14 @@ describe('parseInit / parseAppend', () => {
     const data = JSON.stringify({
       agentId: 'a1',
       truncated: true,
-      entries: [user('u1'), { kind: 'user', id: 'sem-texto' }, { kind: 'xyz', id: 'k', text: 'x' }, null, result('r1', 't1'), { kind: 'result', id: 'r2', text: 'x' }],
+      entries: [
+        user('u1'),
+        { kind: 'user', id: 'sem-texto' },
+        { kind: 'xyz', id: 'k', text: 'x' },
+        null,
+        result('r1', 't1'),
+        { kind: 'result', id: 'r2', text: 'x' },
+      ],
     });
     const init = parseInit(data);
     expect(init?.agentId).toBe('a1');
@@ -229,7 +236,9 @@ describe('terminalFooter', () => {
 
   it('esperando você, ocioso e encerrado', () => {
     const perm = { id: 'p1', tool: 'Bash', title: 'Bash(ls)' } as unknown as NonNullable<AgentInfo['permission']>;
-    expect(terminalFooter(agent({ status: 'waiting', waitingFor: 'aprovar uma permissão', permission: perm }), [], now).text).toBe('Esperando você: aprovar uma permissão');
+    expect(terminalFooter(agent({ status: 'waiting', waitingFor: 'aprovar uma permissão', permission: perm }), [], now).text).toBe(
+      'Esperando você: aprovar uma permissão',
+    );
     expect(terminalFooter(agent({ status: 'waiting', waitingFor: 'aprovar uma permissão' }), [], now).text).toBe(
       'Esperando você: aprovar uma permissão · responda no Claude Code: este pedido não chegou ao Crew ou passou do tempo de espera',
     );
@@ -294,10 +303,17 @@ describe('rodapé do Codex', () => {
 });
 
 describe('currentTaskText', () => {
-  const task = (title: string, status: TaskItem['status'], activeForm?: string): TaskItem => ({ id: title, title, status, ...(activeForm ? { activeForm } : {}) });
+  const task = (title: string, status: TaskItem['status'], activeForm?: string): TaskItem => ({
+    id: title,
+    title,
+    status,
+    ...(activeForm ? { activeForm } : {}),
+  });
 
   it('mostra o passo em andamento (no gerúndio), senão o próximo pendente', () => {
-    expect(currentTaskText([task('Ler', 'completed'), task('Corrigir', 'in_progress', 'Corrigindo o bug'), task('Testar', 'pending')])).toBe('Corrigindo o bug');
+    expect(
+      currentTaskText([task('Ler', 'completed'), task('Corrigir', 'in_progress', 'Corrigindo o bug'), task('Testar', 'pending')]),
+    ).toBe('Corrigindo o bug');
     expect(currentTaskText([task('Ler', 'completed'), task('Corrigir', 'in_progress'), task('Testar', 'pending')])).toBe('Corrigir');
     expect(currentTaskText([task('Ler', 'completed'), task('Testar', 'pending')])).toBe('Testar');
   });

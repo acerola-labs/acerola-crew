@@ -102,7 +102,15 @@ describe('tokenizeBlocks', () => {
 
   it('tabela sem separador (linhas começando com |) fica sem cabeçalho', () => {
     expect(tokenizeBlocks('| a | b |\n| c |')).toEqual<MdBlock[]>([
-      { type: 'table', align: [null, null], head: null, rows: [['a', 'b'], ['c', '']] },
+      {
+        type: 'table',
+        align: [null, null],
+        head: null,
+        rows: [
+          ['a', 'b'],
+          ['c', ''],
+        ],
+      },
     ]);
   });
 
@@ -153,7 +161,11 @@ describe('tokenizeInline', () => {
     expect(tokenizeInline('**a *b* c**')).toEqual([
       {
         type: 'strong',
-        children: [{ type: 'text', text: 'a ' }, { type: 'em', children: [{ type: 'text', text: 'b' }] }, { type: 'text', text: ' c' }],
+        children: [
+          { type: 'text', text: 'a ' },
+          { type: 'em', children: [{ type: 'text', text: 'b' }] },
+          { type: 'text', text: ' c' },
+        ],
       },
     ]);
   });

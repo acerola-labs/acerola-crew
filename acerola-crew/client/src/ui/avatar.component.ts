@@ -1,58 +1,68 @@
-// Avatares dos agentes para a UI: gerados pelo módulo de arte uma única vez e reaproveitados como data URL.
+// Agent avatars for the UI: generated once by the art module and reused as a data URL.
 import { partsKey } from '../../../shared/appearance';
 import type { AgentInfo } from '../../../shared/types';
 import { avatarCanvas } from '../art/art.module';
 import { h } from './dom.component';
 
-const cache = new Map<string, { url: string; w: number; h: number }>();
+/** An avatar image ready to use: its data URL and size. */
+interface AvatarData {
+  url: string;
+  w: number;
+  h: number;
+}
 
+const cache = new Map<string, AvatarData>();
+
+/** The fields of an agent that decide how its avatar looks. */
 type AvatarSource = Pick<AgentInfo, 'seed' | 'look' | 'kind' | 'parts'>;
 
-function avatarData(agent: AvatarSource, scale: number): { url: string; w: number; h: number } {
+/** Image of the agent's avatar at `scale`, built on the first request and cached after. */
+function avatarData(agent: AvatarSource, scale: number): AvatarData {
   const key = `${agent.seed}|${agent.look}|${agent.kind}|${scale}|${partsKey(agent.parts)}`;
   let entry = cache.get(key);
   if (!entry) {
-    const c = avatarCanvas(agent.seed, { look: agent.look, sub: agent.kind === 'sub', scale, parts: agent.parts });
-    entry = { url: c.toDataURL('image/png'), w: c.width, h: c.height };
+    const canvas = avatarCanvas(agent.seed, { look: agent.look, sub: agent.kind === 'sub', scale, parts: agent.parts });
+    entry = { url: canvas.toDataURL('image/png'), w: canvas.width, h: canvas.height };
     cache.set(key, entry);
   }
   return entry;
 }
 
+/** The avatar sizes the UI uses. */
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg';
 
-/** Escala inteira do módulo de arte para cada tamanho (pixels sempre nítidos). */
+/** Integer scale of the art module for each size (pixels always crisp). */
 const SCALE: Record<AvatarSize, number> = { xs: 1, sm: 2, md: 2, lg: 4 };
 
-/** Moldura do avatar (caixa com fundo) + imagem em tamanho natural, alinhada pelos ombros. */
+/** Avatar frame (box with background) + image at natural size, aligned by the shoulders. */
 export function createAvatar(agent: AvatarSource, size: AvatarSize): HTMLElement {
   const box = createAvatarPlaceholder(size);
   updateAvatar(box, agent, size);
   return box;
 }
 
-/** Moldura vazia (agente desconhecido); `updateAvatar` preenche depois. */
+/** Empty frame (unknown agent); `updateAvatar` fills it later. */
 export function createAvatarPlaceholder(size: AvatarSize): HTMLElement {
   return h('span', { class: `ui-avatar ui-avatar--${size}`, attrs: { 'aria-hidden': 'true' } });
 }
 
-/** Atualiza o avatar só se a aparência (semente, look, peças) mudou. */
+/** Updates the avatar only if the look (seed, look, parts) changed. */
 export function updateAvatar(box: HTMLElement, agent: AvatarSource, size: AvatarSize): void {
-  const sig = `${agent.seed}|${agent.look}|${agent.kind}|${partsKey(agent.parts)}`;
-  if (box.dataset.sig === sig) return;
-  box.dataset.sig = sig;
-  let img = box.querySelector('img');
-  if (!img) {
-    img = h('img', { attrs: { alt: '', draggable: 'false', decoding: 'async' } });
-    box.append(img);
+  const signature = `${agent.seed}|${agent.look}|${agent.kind}|${partsKey(agent.parts)}`;
+  if (box.dataset.sig === signature) return;
+  box.dataset.sig = signature;
+  let image = box.querySelector('img');
+  if (!image) {
+    image = h('img', { attrs: { alt: '', draggable: 'false', decoding: 'async' } });
+    box.append(image);
   }
   try {
     const data = avatarData(agent, SCALE[size]);
-    img.width = data.w;
-    img.height = data.h;
-    img.src = data.url;
+    image.width = data.w;
+    image.height = data.h;
+    image.src = data.url;
   } catch (err) {
-    // A arte ainda pode estar em construção; a moldura vazia continua legível.
-    console.warn('[ui] falha ao gerar avatar', err);
+    // The art may still be under construction; the empty frame stays readable.
+    console.warn('[ui] failed to build the avatar', err);
   }
 }

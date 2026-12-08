@@ -61,7 +61,15 @@ describe('preferências', () => {
   });
 
   it('extrai só as opções do mundo', () => {
-    expect(worldOptionsFrom({ ...DEFAULT_PREFS, daylight: 'day' })).toEqual({ showNames: true, bubbles: 'important', liveliness: 'normal', dayNight: false, daylight: 'day', theme: 'auto', powerSave: false });
+    expect(worldOptionsFrom({ ...DEFAULT_PREFS, daylight: 'day' })).toEqual({
+      showNames: true,
+      bubbles: 'important',
+      liveliness: 'normal',
+      dayNight: false,
+      daylight: 'day',
+      theme: 'auto',
+      powerSave: false,
+    });
     expect(worldOptionsFrom({ ...DEFAULT_PREFS, daylight: 'night' })).toMatchObject({ dayNight: true, daylight: 'night' });
   });
   it('ciclo dia/noite: valida o modo e migra o interruptor antigo', () => {

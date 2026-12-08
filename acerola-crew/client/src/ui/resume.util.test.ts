@@ -107,9 +107,9 @@ describe('resumeCommand (Codex)', () => {
   });
 
   it('outra conta do Codex: CODEX_HOME com a pasta da conta antes do codex', () => {
-    expect(
-      resumeCommand(codex({ account: '.codex-trabalho' }), { id: '.codex-trabalho', configDir: '/home/ana/.codex-trabalho' }),
-    ).toBe(`cd '/home/ana/proj' && CODEX_HOME='/home/ana/.codex-trabalho' codex resume ${ID}`);
+    expect(resumeCommand(codex({ account: '.codex-trabalho' }), { id: '.codex-trabalho', configDir: '/home/ana/.codex-trabalho' })).toBe(
+      `cd '/home/ana/proj' && CODEX_HOME='/home/ana/.codex-trabalho' codex resume ${ID}`,
+    );
   });
 
   it('conta do Codex desconhecida e sessão aberta do Codex não geram comando', () => {

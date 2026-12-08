@@ -1,15 +1,17 @@
-// Ferramentas do terminal: busca na conversa (casamentos sem diferenciar maiúsculas nem acentos,
-// navegação com contador "3/17"), filtro "Tudo / Só prompts / Sem ferramentas" e o texto copiado de cada entrada.
-// As funções do modelo são puras e testadas em ui/termtools.test.ts. O destaque dos resultados troca nós de texto
-// por spans criados com createElement/textContent: nenhum texto do transcript passa por innerHTML.
+// Terminal tools: search in the conversation (matches ignoring case and accents, navigation with a "3/17" counter),
+// the filter (all / prompts only / no tools) and the text copied from each entry.
+// The model functions are pure and tested in ui/termtools.component.test.ts. Highlighting a result swaps text nodes
+// for spans created with createElement/textContent: no text of the transcript goes through innerHTML.
 import type { TerminalEntry } from '../../../shared/types';
-import type { TerminalItem } from './terminal.component';
+import type { SearchRef, TerminalItem } from './terminal-entry.type';
 import { tr } from '../../../shared/i18n';
 
-// ---------------------------------------------------------------- filtro
+// ---------------------------------------------------------------- filter
 
+/** Which part of the conversation is shown. */
 export type TerminalFilter = 'all' | 'prompts' | 'noTools';
 
+/** The filter options as [value, label, tooltip], in the order they appear. */
 export const TERMINAL_FILTERS: readonly [TerminalFilter, string, string][] = [
   ['all', tr('Tudo'), tr('Toda a conversa')],
   ['prompts', tr('Só prompts'), tr('Só os seus prompts e as respostas finais do agente')],
@@ -17,43 +19,45 @@ export const TERMINAL_FILTERS: readonly [TerminalFilter, string, string][] = [
 ];
 
 /**
- * Respostas finais de cada turno: os textos do agente sem nenhuma ferramenta depois deles até o próximo prompt
- * (ou o fim da conversa). Os textos intermediários ("Vou ler o arquivo.") ficam de fora.
+ * Final answers of each turn: the agent texts with no tool after them up to the next prompt (or the end of the
+ * conversation). Intermediate texts ("Vou ler o arquivo.") are left out.
  */
 export function finalAnswerKeys(items: Iterable<TerminalItem>): Set<string> {
   const finals = new Set<string>();
   let pending: string[] = [];
+  const closeTurn = () => {
+    for (const key of pending) finals.add(key);
+    pending = [];
+  };
   for (const item of items) {
-    if (item.type !== 'entry') {
-      // Ferramenta (ou resultado avulso) depois do texto: ele era só um passo intermediário.
-      pending = [];
-      continue;
-    }
-    const kind = item.entry.kind;
-    if (kind === 'assistant') pending.push(item.key);
-    else if (kind === 'user') {
-      for (const k of pending) finals.add(k);
-      pending = [];
-    }
+    // A tool (or a loose result) after the text: it was only an intermediate step.
+    if (item.type !== 'entry') pending = [];
+    else if (item.entry.kind === 'assistant') pending.push(item.key);
+    else if (item.entry.kind === 'user') closeTurn();
   }
-  for (const k of pending) finals.add(k);
+  closeTurn();
   return finals;
 }
 
-/** O item aparece com o filtro? (`finals` = finalAnswerKeys, usado só por "Só prompts".) */
+/** Whether an item shows under each filter (`finals` = finalAnswerKeys, used only by the prompts-only filter). */
+const VISIBILITY: Record<TerminalFilter, (item: TerminalItem, finals: ReadonlySet<string>) => boolean> = {
+  all: () => true,
+  noTools: (item) => item.type === 'entry',
+  prompts: (item, finals) =>
+    item.type === 'entry' && (item.entry.kind === 'user' || (item.entry.kind === 'assistant' && finals.has(item.key))),
+};
+
+/** Whether the item shows with the filter. */
 export function itemVisible(item: TerminalItem, filter: TerminalFilter, finals: ReadonlySet<string>): boolean {
-  if (filter === 'all') return true;
-  if (item.type !== 'entry') return false;
-  if (filter === 'noTools') return true;
-  return item.entry.kind === 'user' || (item.entry.kind === 'assistant' && finals.has(item.key));
+  return VISIBILITY[filter](item, finals);
 }
 
-// ---------------------------------------------------------------- busca
+// ---------------------------------------------------------------- search
 
-/** Texto "dobrado" para a busca (minúsculas, sem acentos) e, para cada caractere dele, de onde veio no original. */
+/** "Folded" text for the search (lowercase, no accents) and, for each character of it, where it came from in the original. */
 export interface FoldedText {
   text: string;
-  /** Início e fim (no original) do caractere que gerou cada posição de `text`; ausentes = identidade (ASCII). */
+  /** Start and end (in the original) of the character that produced each position of `text`; absent = identity (ASCII). */
   starts?: number[];
   ends?: number[];
 }
@@ -61,109 +65,121 @@ export interface FoldedText {
 const ASCII = /^[\x00-\x7f]*$/;
 const COMBINING = /[̀-ͯ]/g;
 
-/** Minúsculas e sem acentos ("Ação" -> "acao"), guardando as posições originais para o destaque. */
-export function foldText(s: string): FoldedText {
-  if (ASCII.test(s)) return { text: s.toLowerCase() };
-  let text = '';
+/** Lowercase and without accents (an accented "a-tilde" becomes "a"), keeping the original positions for the highlight. */
+export function foldText(text: string): FoldedText {
+  if (ASCII.test(text)) return { text: text.toLowerCase() };
+  let folded = '';
   const starts: number[] = [];
   const ends: number[] = [];
-  let i = 0;
-  for (const ch of s) {
-    const f = ch.normalize('NFD').replace(COMBINING, '').toLowerCase();
-    // Acento solto (e + U+0301): some do texto dobrado, mas o destaque da letra anterior o inclui.
-    if (!f && ends.length) ends[ends.length - 1] = i + ch.length;
-    for (let k = 0; k < f.length; k++) {
-      starts.push(i);
-      ends.push(i + ch.length);
+  let offset = 0;
+  for (const char of text) {
+    const plain = char.normalize('NFD').replace(COMBINING, '').toLowerCase();
+    // A loose accent (e + U+0301) vanishes from the folded text, but the highlight of the previous letter includes it.
+    if (!plain && ends.length) ends[ends.length - 1] = offset + char.length;
+    for (let k = 0; k < plain.length; k++) {
+      starts.push(offset);
+      ends.push(offset + char.length);
     }
-    text += f;
-    i += ch.length;
+    folded += plain;
+    offset += char.length;
   }
-  return { text, starts, ends };
+  return { text: folded, starts, ends };
 }
 
-/** Só o texto dobrado, sem o mapa de posições (para descartar rápido o que não tem o termo). */
-function foldPlain(s: string): string {
-  return ASCII.test(s) ? s.toLowerCase() : s.normalize('NFD').replace(COMBINING, '').toLowerCase();
+/** Only the folded text, without the position map (to quickly discard what lacks the term). */
+function foldPlain(text: string): string {
+  return ASCII.test(text) ? text.toLowerCase() : text.normalize('NFD').replace(COMBINING, '').toLowerCase();
 }
 
-/** Termo da busca já dobrado; só espaços = sem busca (''). */
+/** Search term already folded; only spaces = no search (''). */
 export function foldQuery(query: string): string {
   return query.trim() ? foldText(query).text : '';
 }
 
-/** Trechos [início, fim) do original que casam com o termo (já dobrado por foldQuery), sem sobreposição. */
+/** Ranges [start, end) of the original that match the term (already folded by foldQuery), without overlap. */
 export function findMatches(text: string, folded: string): [number, number][] {
   if (!folded || !text) return [];
-  const f = foldText(text);
+  const fold = foldText(text);
   const out: [number, number][] = [];
-  for (let i = f.text.indexOf(folded); i !== -1; i = f.text.indexOf(folded, i + folded.length)) {
-    const end = i + folded.length;
-    out.push(f.starts ? [f.starts[i], f.ends![end - 1]] : [i, end]);
+  for (let start = fold.text.indexOf(folded); start !== -1; start = fold.text.indexOf(folded, start + folded.length)) {
+    const end = start + folded.length;
+    out.push(fold.starts ? [fold.starts[start], fold.ends![end - 1]] : [start, end]);
   }
   return out;
 }
 
-/** Próximo (dir = 1) ou anterior (-1) resultado, dando a volta; sem resultado atual (-1), começa do primeiro ou do último. */
+/** Next (dir = 1) or previous (-1) result, wrapping around; with no current result (-1), starts from the first or the last. */
 export function stepMatch(current: number, total: number, dir: 1 | -1): number {
   if (total <= 0) return -1;
   if (current < 0 || current >= total) return dir === 1 ? 0 : total - 1;
   return (current + dir + total) % total;
 }
 
-/** Posição do resultado atual numa lista de [chave da linha, nº de resultados] (na ordem da tela); -1 se não estiver lá. */
-export function globalIndex(counts: readonly (readonly [string, number])[], ref: { key: string; index: number } | null): number {
+/** [row key, number of results] of each row, in screen order. */
+export type HitCounts = readonly (readonly [string, number])[];
+
+/** Position of the current result in a list of [row key, number of results] (screen order); -1 if it is not there. */
+export function globalIndex(counts: HitCounts, ref: SearchRef | null): number {
   if (!ref) return -1;
   let base = 0;
-  for (const [key, n] of counts) {
-    if (key === ref.key) return ref.index < n ? base + ref.index : -1;
-    base += n;
+  for (const [key, count] of counts) {
+    if (key === ref.key) return ref.index < count ? base + ref.index : -1;
+    base += count;
   }
   return -1;
 }
 
-/** O resultado de número `index` (0 = primeiro) na mesma lista. */
-export function refAt(counts: readonly (readonly [string, number])[], index: number): { key: string; index: number } | null {
+/** The result number `index` (0 = first) in the same list. */
+export function refAt(counts: HitCounts, index: number): SearchRef | null {
   if (index < 0) return null;
   let rest = index;
-  for (const [key, n] of counts) {
-    if (rest < n) return { key, index: rest };
-    rest -= n;
+  for (const [key, count] of counts) {
+    if (rest < count) return { key, index: rest };
+    rest -= count;
   }
   return null;
 }
 
-/** Contador da busca: "3/17"; sem resultado atual, "0/17". */
+/** Search counter: "3/17"; with no current result, "0/17". */
 export function searchCounter(index: number, total: number): string {
   return `${index >= 0 && index < total ? index + 1 : 0}/${total}`;
 }
 
-// ---------------------------------------------------------------- cópia
+// ---------------------------------------------------------------- copy
 
-/** O que o botão de copiar de uma entrada põe na área de transferência (o comando, no caso de uma ferramenta). */
-export function copyTextOf(e: TerminalEntry): string {
-  switch (e.kind) {
-    case 'tool':
-      return e.input?.trim() ? e.input.replace(/\s+$/, '') : e.title;
-    case 'thinking':
-      return e.text ?? '';
-    case 'system':
-      return e.detail?.trim() ? `${e.text}\n${e.detail.replace(/\s+$/, '')}` : e.text;
-    default:
-      return e.text.replace(/\s+$/, '');
-  }
+const trimEnd = (text: string): string => text.replace(/\s+$/, '');
+
+/** What the copy button of each kind of entry puts on the clipboard (the command, for a tool). */
+const COPY_TEXT: { [K in TerminalEntry['kind']]: (entry: Extract<TerminalEntry, { kind: K }>) => string } = {
+  tool: (entry) => (entry.input?.trim() ? trimEnd(entry.input) : entry.title),
+  thinking: (entry) => entry.text ?? '',
+  system: (entry) => (entry.detail?.trim() ? `${entry.text}\n${trimEnd(entry.detail)}` : entry.text),
+  user: (entry) => trimEnd(entry.text),
+  assistant: (entry) => trimEnd(entry.text),
+  result: (entry) => trimEnd(entry.text),
+};
+
+/** What the copy button of an entry puts on the clipboard (the command, for a tool). */
+export function copyTextOf(entry: TerminalEntry): string {
+  return (COPY_TEXT[entry.kind] as (entry: TerminalEntry) => string)(entry);
 }
 
-// ---------------------------------------------------------------- destaque (DOM)
+// ---------------------------------------------------------------- highlight (DOM)
 
+/** Class of a highlighted search result. */
 export const HIT_CLASS = 'ui-term__hit';
 
-/** Elementos que não fazem parte da conversa: botões, marcas decorativas e rótulos (ex.: "Pensando…", "$", "⎿"). */
-function isChrome(el: Element): boolean {
-  return el.tagName === 'BUTTON' || el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('data-chrome') || el.classList.contains('ui-md__lang');
+/** Elements that are not part of the conversation: buttons, decorative marks and labels (e.g. "Pensando…", "$", "⎿"). */
+function isChrome(element: Element): boolean {
+  return (
+    element.tagName === 'BUTTON' ||
+    element.getAttribute('aria-hidden') === 'true' ||
+    element.hasAttribute('data-chrome') ||
+    element.classList.contains('ui-md__lang')
+  );
 }
 
-/** Desfaz os destaques (`hits`) de uma linha, juntando de novo os nós de texto. */
+/** Undoes the highlights (`hits`) of a row, joining the text nodes again. */
 export function clearHits(hits: readonly HTMLElement[]): void {
   const parents = new Set<Node>();
   for (const span of hits) {
@@ -172,39 +188,53 @@ export function clearHits(hits: readonly HTMLElement[]): void {
     parent.replaceChild(document.createTextNode(span.textContent ?? ''), span);
     parents.add(parent);
   }
-  for (const p of parents) p.normalize();
+  for (const parent of parents) parent.normalize();
 }
 
-/**
- * Destaca em `root` os trechos que casam com o termo (já dobrado) e devolve os spans na ordem do documento. Só olha
- * nós de texto da conversa (inclusive os de blocos recolhidos, que ficam no DOM escondidos); um trecho que atravessa
- * dois elementos (ex.: **neg**rito) não casa.
- */
-export function highlightHits(root: HTMLElement, folded: string): HTMLElement[] {
-  if (!folded || !foldPlain(root.textContent ?? '').includes(folded)) return [];
+/** The text nodes of the conversation under `root` (collapsed blocks included), skipping the chrome. */
+function conversationTextNodes(root: HTMLElement): Text[] {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.nodeType === Node.TEXT_NODE ? NodeFilter.FILTER_ACCEPT : isChrome(n as Element) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP),
+    acceptNode: (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
+      return isChrome(node as Element) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+    },
   });
   const nodes: Text[] = [];
   while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+  return nodes;
+}
+
+/** Replaces the matching ranges of a text node by highlight spans; returns the spans created. */
+function wrapRanges(node: Text, ranges: [number, number][]): HTMLElement[] {
+  const text = node.data;
+  const spans: HTMLElement[] = [];
+  const fragment = document.createDocumentFragment();
+  let last = 0;
+  for (const [start, end] of ranges) {
+    if (start > last) fragment.append(text.slice(last, start));
+    const span = document.createElement('span');
+    span.className = HIT_CLASS;
+    span.textContent = text.slice(start, end);
+    fragment.append(span);
+    spans.push(span);
+    last = end;
+  }
+  if (last < text.length) fragment.append(text.slice(last));
+  node.replaceWith(fragment);
+  return spans;
+}
+
+/**
+ * Highlights in `root` the excerpts that match the term (already folded) and returns the spans in document order. It
+ * only looks at conversation text nodes (collapsed blocks included, which stay hidden in the DOM); an excerpt that
+ * crosses two elements (e.g. **bo**ld) does not match.
+ */
+export function highlightHits(root: HTMLElement, folded: string): HTMLElement[] {
+  if (!folded || !foldPlain(root.textContent ?? '').includes(folded)) return [];
   const out: HTMLElement[] = [];
-  for (const node of nodes) {
-    const text = node.data;
-    const ranges = findMatches(text, folded);
-    if (!ranges.length) continue;
-    const frag = document.createDocumentFragment();
-    let last = 0;
-    for (const [a, b] of ranges) {
-      if (a > last) frag.append(text.slice(last, a));
-      const span = document.createElement('span');
-      span.className = HIT_CLASS;
-      span.textContent = text.slice(a, b);
-      frag.append(span);
-      out.push(span);
-      last = b;
-    }
-    if (last < text.length) frag.append(text.slice(last));
-    node.replaceWith(frag);
+  for (const node of conversationTextNodes(root)) {
+    const ranges = findMatches(node.data, folded);
+    if (ranges.length) out.push(...wrapRanges(node, ranges));
   }
   return out;
 }

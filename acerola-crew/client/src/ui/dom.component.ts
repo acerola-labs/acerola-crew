@@ -1,6 +1,16 @@
-// Utilitários de DOM da interface: criação de elementos, atualizações mínimas e listas com chave.
+// DOM helpers of the interface: element creation (`h`), minimal updates and the clipboard fallback. Keyed lists and the
+// motion helpers live in their own modules and are re-exported here, so every caller keeps importing from this file.
 
+export { animateOut, markEntering, prefersReducedMotion } from './dom-motion.util';
+export { KeyedList, type KeyedListOptions } from './keyed-list.component';
+
+/** One child of an element: a node, a text, or nothing (null/undefined/false are skipped). */
 type Child = Node | string | null | undefined | false;
+
+/** Event handlers by event name, typed from the DOM event map. */
+type Handlers = Partial<{ [K in keyof HTMLElementEventMap]: (ev: HTMLElementEventMap[K]) => void }>;
+
+/** What `h` can set on a new element. */
 type Props = {
   class?: string;
   text?: string;
@@ -10,220 +20,132 @@ type Props = {
   tabIndex?: number;
   hidden?: boolean;
   type?: string;
-  on?: Partial<{ [K in keyof HTMLElementEventMap]: (ev: HTMLElementEventMap[K]) => void }>;
-  /** Atributos arbitrários (aria-*, data-*, ...). */
+  on?: Handlers;
+  /** Arbitrary attributes (aria-*, data-*, ...); undefined and false are skipped, true becomes an empty attribute. */
   attrs?: Record<string, string | number | boolean | undefined>;
 };
 
-/** Cria um elemento com propriedades e filhos. */
+/** Writes the attributes of `attrs` that carry a value. */
+function applyAttrs(element: HTMLElement, attrs: NonNullable<Props['attrs']>): void {
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value !== undefined && value !== false) element.setAttribute(name, value === true ? '' : String(value));
+  }
+}
+
+/** Subscribes every handler of `on`. */
+function applyHandlers(element: HTMLElement, handlers: Handlers): void {
+  for (const [name, handler] of Object.entries(handlers)) element.addEventListener(name, handler as EventListener);
+}
+
+/** Sets the class, the text, the tooltip and the inline style. */
+function applyContent(element: HTMLElement, props: Props): void {
+  if (props.class) element.className = props.class;
+  if (props.text !== undefined) element.textContent = props.text;
+  if (props.title) element.title = props.title;
+  if (props.style) element.setAttribute('style', props.style);
+}
+
+/** Sets the role, the tab index, `hidden` and the type. */
+function applyBehavior(element: HTMLElement, props: Props): void {
+  if (props.role) element.setAttribute('role', props.role);
+  if (props.tabIndex !== undefined) element.tabIndex = props.tabIndex;
+  if (props.hidden) element.hidden = true;
+  if (props.type) element.setAttribute('type', props.type);
+}
+
+/** Creates an element with props and children. */
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  if (props.class) el.className = props.class;
-  if (props.text !== undefined) el.textContent = props.text;
-  if (props.title) el.title = props.title;
-  if (props.style) el.setAttribute('style', props.style);
-  if (props.role) el.setAttribute('role', props.role);
-  if (props.tabIndex !== undefined) el.tabIndex = props.tabIndex;
-  if (props.hidden) el.hidden = true;
-  if (props.type) el.setAttribute('type', props.type);
-  if (props.attrs) for (const [k, v] of Object.entries(props.attrs)) if (v !== undefined && v !== false) el.setAttribute(k, v === true ? '' : String(v));
-  if (props.on) for (const [k, fn] of Object.entries(props.on)) el.addEventListener(k, fn as EventListener);
-  for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(c);
-  return el;
+  const element = document.createElement(tag);
+  applyContent(element, props);
+  applyBehavior(element, props);
+  if (props.attrs) applyAttrs(element, props.attrs);
+  if (props.on) applyHandlers(element, props.on);
+  for (const child of children) if (child !== null && child !== undefined && child !== false) element.append(child);
+  return element;
 }
 
-/** Botão com ícone e rótulo acessível. */
+/** Button holding an icon (markup) with an accessible label; `extraClass` is appended to the base class. */
 export function iconButton(icon: string, label: string, onClick: (ev: MouseEvent) => void, extraClass = ''): HTMLButtonElement {
-  const b = h('button', { class: `ui-icon-btn ${extraClass}`.trim(), type: 'button', title: label, attrs: { 'aria-label': label }, on: { click: onClick } });
-  b.innerHTML = icon;
-  return b;
+  const button = h('button', {
+    class: `ui-icon-btn ${extraClass}`.trim(),
+    type: 'button',
+    title: label,
+    attrs: { 'aria-label': label },
+    on: { click: onClick },
+  });
+  button.innerHTML = icon;
+  return button;
 }
 
-/** Atualiza o texto só quando muda (evita relayout desnecessário). */
-export function setText(el: Element, text: string): void {
-  if (el.textContent !== text) el.textContent = text;
+/** Updates the text only when it changed (avoids needless relayout). */
+export function setText(element: Element, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
 }
 
-export function setAttr(el: Element, name: string, value: string | null | undefined): void {
+/** Sets an attribute only when it differs; null/undefined removes it (when present). */
+export function setAttr(element: Element, name: string, value: string | null | undefined): void {
   if (value === null || value === undefined) {
-    if (el.hasAttribute(name)) el.removeAttribute(name);
-  } else if (el.getAttribute(name) !== value) {
-    el.setAttribute(name, value);
+    if (element.hasAttribute(name)) element.removeAttribute(name);
+  } else if (element.getAttribute(name) !== value) {
+    element.setAttribute(name, value);
   }
 }
 
-export function setTitle(el: HTMLElement, title: string): void {
-  if (el.title !== title) el.title = title;
+/** Updates the tooltip only when it changed. */
+export function setTitle(element: HTMLElement, title: string): void {
+  if (element.title !== title) element.title = title;
 }
 
-export function setStyleVar(el: HTMLElement, name: string, value: string): void {
-  if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+/** Sets a CSS custom property only when its value changed. */
+export function setStyleVar(element: HTMLElement, name: string, value: string): void {
+  if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value);
 }
 
-export function setHidden(el: HTMLElement, hidden: boolean): void {
-  if (el.hidden !== hidden) el.hidden = hidden;
+/** Updates `hidden` only when it changed. */
+export function setHidden(element: HTMLElement, hidden: boolean): void {
+  if (element.hidden !== hidden) element.hidden = hidden;
 }
 
-/** Ajusta a classe de um "grupo" (ex.: status-*) trocando a anterior pela nova. */
-export function setVariant(el: HTMLElement, prefix: string, value: string): void {
+/** Adjusts the class of a "group" (e.g. status-*) by swapping the previous one for the new one. */
+export function setVariant(element: HTMLElement, prefix: string, value: string): void {
   const key = `__variant_${prefix}`;
-  const rec = el as unknown as Record<string, string | undefined>;
-  const prev = rec[key];
-  if (prev === value) return;
-  if (prev) el.classList.remove(`${prefix}${prev}`);
-  el.classList.add(`${prefix}${value}`);
-  rec[key] = value;
+  const stored = element as unknown as Record<string, string | undefined>;
+  const previous = stored[key];
+  if (previous === value) return;
+  if (previous) element.classList.remove(`${prefix}${previous}`);
+  element.classList.add(`${prefix}${value}`);
+  stored[key] = value;
 }
 
-export function prefersReducedMotion(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-/** Anima a saída (fade + colapso de altura) e remove o elemento. */
-export function animateOut(el: HTMLElement, done: () => void, ms = 260): void {
-  if (prefersReducedMotion() || typeof el.animate !== 'function' || !el.isConnected) {
-    done();
-    return;
-  }
-  const height = el.offsetHeight;
-  el.style.overflow = 'hidden';
-  el.style.pointerEvents = 'none';
-  const anim = el.animate(
-    [
-      { opacity: 1, height: `${height}px`, transform: 'translateX(0)' },
-      { opacity: 0, height: `${height}px`, transform: 'translateX(-10px)', offset: 0.55 },
-      { opacity: 0, height: '0px', marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px', transform: 'translateX(-10px)' },
-    ],
-    { duration: ms, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' },
-  );
-  anim.onfinish = done;
-  anim.oncancel = done;
-}
-
-/** Marca um elemento recém-criado para a animação de entrada (classe removida ao terminar). */
-export function markEntering(el: HTMLElement): void {
-  if (prefersReducedMotion()) return;
-  el.classList.add('is-entering');
-  el.addEventListener('animationend', () => el.classList.remove('is-entering'), { once: true });
-}
-
-export interface KeyedListOptions<T, E extends HTMLElement> {
-  key(item: T): string;
-  create(item: T): E;
-  update(el: E, item: T): void;
-  /** Anima entradas/saídas (padrão: true). */
-  animate?: boolean;
-}
-
-/**
- * Lista reconciliada por chave: cria, atualiza, reordena e remove (com animação) só o que mudou.
- * Elementos que estão saindo permanecem no lugar até a animação terminar.
- */
-export class KeyedList<T, E extends HTMLElement = HTMLElement> {
-  private nodes = new Map<string, E>();
-  private leaving = new Map<string, E>();
-  private initialized = false;
-
-  constructor(
-    readonly container: HTMLElement,
-    private opts: KeyedListOptions<T, E>,
-  ) {}
-
-  get size(): number {
-    return this.nodes.size;
-  }
-
-  get(key: string): E | undefined {
-    return this.nodes.get(key);
-  }
-
-  keys(): IterableIterator<string> {
-    return this.nodes.keys();
-  }
-
-  sync(items: readonly T[]): void {
-    const animate = this.opts.animate !== false && this.initialized;
-    const seen = new Set<string>();
-    const next = new Set(items.map((item) => this.opts.key(item)));
-    let cursor: ChildNode | null = this.container.firstChild;
-    // Pula nós que estão saindo ou que vão sair: eles ficam onde estão e não "empurram" os demais.
-    const skipStale = () => {
-      while (cursor && (this.isLeaving(cursor) || !next.has((cursor as HTMLElement).dataset?.key ?? ''))) cursor = cursor.nextSibling;
-    };
-    for (const item of items) {
-      const k = this.opts.key(item);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      let el = this.nodes.get(k);
-      if (!el) {
-        const old = this.leaving.get(k);
-        if (old) {
-          // Voltou antes de terminar de sair: descarta o antigo e recria.
-          old.getAnimations?.().forEach((a) => a.cancel());
-          old.remove();
-          this.leaving.delete(k);
-        }
-        el = this.opts.create(item);
-        el.dataset.key = k;
-        this.nodes.set(k, el);
-        if (animate) markEntering(el);
-      }
-      this.opts.update(el, item);
-      skipStale();
-      if (cursor === el) cursor = el.nextSibling;
-      else this.container.insertBefore(el, cursor);
-    }
-    for (const [k, el] of this.nodes) {
-      if (seen.has(k)) continue;
-      this.nodes.delete(k);
-      if (!animate) {
-        el.remove();
-        continue;
-      }
-      this.leaving.set(k, el);
-      el.classList.add('is-leaving');
-      animateOut(el, () => {
-        if (this.leaving.get(k) === el) this.leaving.delete(k);
-        el.remove();
-      });
-    }
-    this.initialized = true;
-  }
-
-  clear(): void {
-    for (const el of this.nodes.values()) el.remove();
-    for (const el of this.leaving.values()) el.remove();
-    this.nodes.clear();
-    this.leaving.clear();
-    // O próximo preenchimento é "do zero": sem animação de entrada item a item.
-    this.initialized = false;
-  }
-
-  private isLeaving(node: ChildNode): boolean {
-    return node instanceof HTMLElement && node.classList.contains('is-leaving');
+/** Runs the browser copy command; false when it throws. */
+function execCopyCommand(): boolean {
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
   }
 }
 
-/** Copia texto para a área de transferência, com alternativa para contextos sem Clipboard API. */
+/** Copies through a hidden textarea (for contexts without the Clipboard API) and returns whether it worked. */
+function copyWithTextarea(text: string): boolean {
+  const field = h('textarea', { style: 'position:fixed;opacity:0;pointer-events:none' });
+  field.value = text;
+  // With a modal dialog open the rest of the page is inert (and the field could not be selected): it goes inside it.
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  (active?.closest('dialog[open]') ?? document.body).append(field);
+  field.select();
+  const copied = execCopyCommand();
+  field.remove();
+  active?.focus();
+  return copied;
+}
+
+/** Copies text to the clipboard, falling back to a hidden textarea where the Clipboard API is unavailable. */
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    const ta = h('textarea', { style: 'position:fixed;opacity:0;pointer-events:none' });
-    ta.value = text;
-    // Com uma janela modal aberta, o resto da página fica inerte (e o campo não seria selecionado): ele entra nela.
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    (active?.closest('dialog[open]') ?? document.body).append(ta);
-    ta.select();
-    let ok = false;
-    try {
-      ok = document.execCommand('copy');
-    } catch {
-      ok = false;
-    }
-    ta.remove();
-    active?.focus();
-    return ok;
+    return copyWithTextarea(text);
   }
 }

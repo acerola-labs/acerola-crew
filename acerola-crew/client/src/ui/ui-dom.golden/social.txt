@@ -1,0 +1,83 @@
+<section class="ui-sec ui-social">
+  <div class="ui-sec__head">
+    <h3 class="ui-sec__title">
+      "Vida social"
+    <span class="ui-sec__extra ui-social__balance">
+  <p class="ui-social__doing">
+  <div class="ui-social__wallet" title="Moedinhas fictícias: entra no escritório com um saldo, ganha 🪙10 por tarefa concluída e 🪙5 por pedido atendido, e aposta com os colegas. Ficam salvas neste navegador.">
+    <span aria-hidden="true" class="ui-social__purse">
+      "🪙"
+    <div class="ui-social__wallet-body">
+      <div class="ui-social__wallet-line">
+        <strong class="ui-social__coins">
+        <span class="ui-social__record">
+      <span class="ui-social__earned">
+  <div class="ui-social__traits">
+  <p class="ui-social__phrase">
+  <p class="ui-social__bond">
+    <span class="ui-social__bond-label">
+      "💛 Amizades"
+    <span class="ui-social__names">
+  <p class="ui-social__bond">
+    <span class="ui-social__bond-label">
+      "⚔️ Rivalidades"
+    <span class="ui-social__names">
+  <details class="ui-social__extract">
+    <summary>
+      "Extrato"
+    <ol class="ui-social__ledger">
+=====
+<section class="ui-sec ui-social">
+  <div class="ui-sec__head">
+    <h3 class="ui-sec__title">
+      "Vida social"
+    <span class="ui-sec__extra ui-social__balance">
+      "🪙 120"
+  <p class="ui-social__doing">
+    "Jogando pingue-pongue"
+  <div class="ui-social__wallet" title="Moedinhas fictícias: entra no escritório com um saldo, ganha 🪙10 por tarefa concluída e 🪙5 por pedido atendido, e aposta com os colegas. Ficam salvas neste navegador.">
+    <span aria-hidden="true" class="ui-social__purse">
+      "🪙"
+    <div class="ui-social__wallet-body">
+      <div class="ui-social__wallet-line">
+        <strong class="ui-social__coins">
+          "120 moedinhas"
+        <span class="ui-social__record">
+          "3 vitórias · 1 derrota"
+      <span class="ui-social__earned">
+        "+🪙40 ganhos trabalhando"
+  <div class="ui-social__traits">
+    <span class="ui-trait" title="Adora ganhar">
+      "🏆 Competitiva"
+  <p class="ui-social__phrase">
+    "Bordão: “Bora!”"
+  <p class="ui-social__bond">
+    <span class="ui-social__bond-label">
+      "💛 Amizades"
+    <span class="ui-social__names">
+      <button class="ui-social__name" title="Ver Bia" type="button" on:click>
+        "Bia"
+  <p class="ui-social__bond">
+    <span class="ui-social__bond-label">
+      "⚔️ Rivalidades"
+    <span class="ui-social__names">
+      <button class="ui-social__name" title="Retrospecto contra Caio: 2 vitórias · 1 derrota" type="button" on:click>
+        "Caio (2×1)"
+  <details class="ui-social__extract">
+    <summary>
+      "Extrato"
+    <ol class="ui-social__ledger">
+      <li class="ui-social__entry is-plus">
+        <span class="ui-social__delta">
+          "+🪙10"
+        <span class="ui-social__what">
+          "✅ Tarefa concluída"
+        <time class="ui-social__when">
+          "há 1 min"
+      <li class="ui-social__entry is-minus">
+        <span class="ui-social__delta">
+          "−🪙5"
+        <span class="ui-social__what">
+          "🎲 Aposta perdida"
+        <time class="ui-social__when">
+          "há 1 h"

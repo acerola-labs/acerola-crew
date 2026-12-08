@@ -1,64 +1,69 @@
-// Caixa de resposta a uma pergunta de fim de turno (AgentInfo.reply): o resumo, a pergunta e os botões que o agente
-// ofereceu. Clicar manda o texto do botão pela caixa de mensagem (ui/composer.ts), como se você o tivesse digitado —
-// não é um pedido de permissão (ui/permission.ts), a sessão não fica presa esperando.
-// Aparece no rodapé do terminal e na gaveta do agente, sempre logo acima da caixa de mensagem, que mostra a entrega.
-// Ação do próprio app do Claude Code (commit, abrir PR...) vira um botão desligado: só de lá dá para fazer.
+// Reply box for an end-of-turn question (AgentInfo.reply): the recap, the question and the buttons the agent offered.
+// Clicking sends the button text through the message box (ui/composer.component.ts), as if you had typed it — it is
+// not a permission request (ui/permission.component.ts), the session is not stuck waiting.
+// It shows at the bottom of the terminal and in the agent drawer, always right above the message box, which shows the delivery.
+// An action of the Claude Code app itself (commit, open PR...) becomes a disabled button: it can only be done there.
 import type { Activity, AgentInfo, PendingReply, ReplyOption } from '../../../shared/types';
 import type { MessageComposer } from './composer.component';
 import { h, setAttr, setHidden, setText, setTitle } from './dom.component';
 import { tr } from '../../../shared/i18n';
 
-/** A pergunta vale enquanto a sessão está no escritório: encerrada, não há a quem responder. */
+/** Where the reply box is placed. */
+type ReplyVariant = 'drawer' | 'terminal';
+
+/** The question is valid while the session is in the office: once it ended, there is nobody to answer. */
 export function pendingReply(agent: AgentInfo | undefined): PendingReply | undefined {
   if (!agent || agent.kind !== 'main' || agent.status === 'offline' || agent.status === 'done') return undefined;
   return agent.reply;
 }
 
 /**
- * A pergunta como uma linha de atividade ("❓ Commito essa mudança?"), para a barra lateral mostrar o que o agente
- * está esperando no lugar da última coisa que ele fez ("Escrevendo a resposta"). Só com o turno terminado.
+ * The question as an activity line ("❓ Commit this change?"), so the sidebar shows what the agent is waiting for
+ * instead of the last thing it did ("Writing the answer"). Only once the turn is over.
  */
 export function replyActivity(agent: AgentInfo | undefined): Activity | undefined {
-  const r = agent?.status === 'idle' ? pendingReply(agent) : undefined;
-  if (!r) return undefined;
-  return { id: r.id, kind: 'ask', icon: '❓', text: r.ask, at: r.at, ...(r.recap ? { detail: r.recap } : {}) };
+  const reply = agent?.status === 'idle' ? pendingReply(agent) : undefined;
+  if (!reply) return undefined;
+  return { id: reply.id, kind: 'ask', icon: '❓', text: reply.ask, at: reply.at, ...(reply.recap ? { detail: reply.recap } : {}) };
 }
 
-/** Texto que o botão manda à sessão: o da ferramenta ou, sem ele, o próprio rótulo (como o app faz). */
-export function replyText(o: ReplyOption): string {
-  return o.message ?? o.label;
+/** Text the button sends to the session: the tool's own or, without it, the label itself (as the app does). */
+export function replyText(option: ReplyOption): string {
+  return option.message ?? option.label;
 }
 
+/** Card with the agent's question and its answer buttons. */
 export class ReplyCard {
   readonly el: HTMLElement;
   private recapEl: HTMLElement;
   private askEl: HTMLElement;
-  private opts: HTMLElement;
-  private note: HTMLElement;
-  /** O que está na tela ("<agente>|<pergunta>"): ao mudar, os botões são refeitos. */
+  private optionsEl: HTMLElement;
+  private noteEl: HTMLElement;
+  /** What is on screen ("<agent>|<question>"): when it changes, the buttons are rebuilt. */
   private shown = '';
-  /** Pergunta já respondida por aqui (os botões saem até vir outra). */
+  /** Question already answered from here (the buttons go away until another comes). */
   private answered = '';
 
   constructor(
     private invalidate: () => void,
     private composer: MessageComposer,
-    variant: 'drawer' | 'terminal',
+    variant: ReplyVariant,
   ) {
     this.recapEl = h('p', { class: 'ui-reply__recap' });
     this.askEl = h('p', { class: 'ui-reply__ask' });
-    this.opts = h('div', { class: 'ui-reply__opts' });
-    this.note = h('p', { class: 'ui-reply__note', hidden: true });
+    this.optionsEl = h('div', { class: 'ui-reply__opts' });
+    this.noteEl = h('p', { class: 'ui-reply__note', hidden: true });
     this.el = h(
       'div',
       { class: `ui-reply ui-reply--${variant}`, hidden: true, role: 'group', attrs: { 'aria-label': tr('Pergunta do agente') } },
       this.recapEl,
       this.askEl,
-      this.opts,
-      this.note,
+      this.optionsEl,
+      this.noteEl,
     );
   }
 
+  /** Redraws the card for the agent's pending question (hides it when there is none). */
   render(agent: AgentInfo | undefined): void {
     const reply = pendingReply(agent);
     setHidden(this.el, !reply);
@@ -67,46 +72,53 @@ export class ReplyCard {
       return;
     }
     const key = `${agent.id}|${reply.id}`;
-    if (key !== this.shown) {
-      this.shown = key;
-      setText(this.recapEl, reply.recap ?? '');
-      setHidden(this.recapEl, !reply.recap);
-      setText(this.askEl, reply.ask);
-      this.opts.replaceChildren(...reply.options.map((o, i) => this.button(o, i === 0)));
-    }
+    if (key !== this.shown) this.showQuestion(key, reply);
     const answered = this.answered === key;
-    // Sem o plugin de mensagens (ou fora do acesso local) os botões não mandam nada: a caixa de mensagem logo abaixo
-    // já diz o porquê, então aqui basta deixá-los apagados.
+    // Without the messages plugin (or outside local access) the buttons send nothing: the message box right below
+    // already says why, so here it is enough to dim them.
     const ready = this.composer.ready && !answered;
-    for (const el of this.opts.children) this.setEnabled(el as HTMLButtonElement, ready);
-    setHidden(this.opts, answered);
-    setText(this.note, answered ? tr('Resposta enviada.') : '');
-    setHidden(this.note, !answered);
+    for (const button of this.optionsEl.children) this.setEnabled(button as HTMLButtonElement, ready);
+    setHidden(this.optionsEl, answered);
+    setText(this.noteEl, answered ? tr('Resposta enviada.') : '');
+    setHidden(this.noteEl, !answered);
   }
 
-  private button(o: ReplyOption, recommended: boolean): HTMLButtonElement {
-    const app = o.appAction;
-    // aria-disabled (e não disabled): o botão continua focável e a dica do porquê aparece no hover.
-    const btn = h('button', { class: `ui-btn ui-btn--sm${recommended && !app ? ' is-on' : ''}`, type: 'button', text: o.label });
-    if (app) {
-      btn.dataset.app = app;
-      setTitle(btn, tr('“{0}” é do Claude Code; por aqui dá para responder com texto.', [o.label]));
-      this.setEnabled(btn, false);
-      return btn;
+  /** Fills the recap, the question and the buttons for a new question. */
+  private showQuestion(key: string, reply: PendingReply): void {
+    this.shown = key;
+    setText(this.recapEl, reply.recap ?? '');
+    setHidden(this.recapEl, !reply.recap);
+    setText(this.askEl, reply.ask);
+    this.optionsEl.replaceChildren(...reply.options.map((option, index) => this.button(option, index === 0)));
+  }
+
+  private button(option: ReplyOption, recommended: boolean): HTMLButtonElement {
+    const appAction = option.appAction;
+    // aria-disabled (not disabled): the button stays focusable and the hint explaining why shows on hover.
+    const button = h('button', {
+      class: `ui-btn ui-btn--sm${recommended && !appAction ? ' is-on' : ''}`,
+      type: 'button',
+      text: option.label,
+    });
+    if (appAction) {
+      button.dataset.app = appAction;
+      setTitle(button, tr('“{0}” é do Claude Code; por aqui dá para responder com texto.', [option.label]));
+      this.setEnabled(button, false);
+      return button;
     }
-    const text = replyText(o);
-    setTitle(btn, tr('Responder “{0}” — vai para a sessão como se você tivesse digitado', [text]));
-    btn.addEventListener('click', () => {
-      if (btn.getAttribute('aria-disabled') === 'true' || !this.composer.sendText(text)) return;
+    const text = replyText(option);
+    setTitle(button, tr('Responder “{0}” — vai para a sessão como se você tivesse digitado', [text]));
+    button.addEventListener('click', () => {
+      if (button.getAttribute('aria-disabled') === 'true' || !this.composer.sendText(text)) return;
       this.answered = this.shown;
       this.invalidate();
     });
-    return btn;
+    return button;
   }
 
-  private setEnabled(btn: HTMLButtonElement, enabled: boolean): void {
-    const on = enabled && !btn.dataset.app;
-    setAttr(btn, 'aria-disabled', on ? null : 'true');
-    btn.classList.toggle('is-disabled', !on);
+  private setEnabled(button: HTMLButtonElement, enabled: boolean): void {
+    const enabledNow = enabled && !button.dataset.app;
+    setAttr(button, 'aria-disabled', enabledNow ? null : 'true');
+    button.classList.toggle('is-disabled', !enabledNow);
   }
 }

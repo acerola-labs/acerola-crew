@@ -1,18 +1,21 @@
-// Versão do app: o número na barra superior e a seção "Sobre" das configurações. O app não consulta a internet atrás
-// de versão nova: a versão em uso é a do package.json do servidor (meta.version).
+// App version: the number in the top bar and the "About" section of the settings. The app does not look on the internet
+// for a newer version: the version in use is the one in the server's package.json (meta.version).
 import type { OfficeSnapshot } from '../../../shared/types';
 import type { UiComponent, UiContext } from './context.type';
 import { h, setAttr, setHidden, setText, setTitle } from './dom.component';
 import { tr } from '../../../shared/i18n';
 
-/** Versão em uso, do snapshot ao vivo (no timelapse e no ?mock=1 não há versão real). */
-export function versionInfo(snap: OfficeSnapshot | null | undefined): { version: string } | null {
-  const v = snap?.meta.version;
-  if (!v || !/^\d+\.\d+\.\d+/.test(v)) return null;
-  return { version: v };
+/** Shape of a semantic version ("1.2.3", optionally followed by a suffix). */
+const SEMVER_PREFIX = /^\d+\.\d+\.\d+/;
+
+/** Version in use, read from the live snapshot (in the timelapse and with ?mock=1 there is no real version). */
+export function versionInfo(snapshot: OfficeSnapshot | null | undefined): { version: string } | null {
+  const version = snapshot?.meta.version;
+  if (!version || !SEMVER_PREFIX.test(version)) return null;
+  return { version };
 }
 
-/** Número da versão na barra superior; abre a seção "Sobre" das configurações. */
+/** Version number in the top bar; opens the "About" section of the settings. */
 export class VersionChip implements UiComponent {
   readonly el: HTMLButtonElement;
   private text: HTMLElement;
@@ -33,7 +36,7 @@ export class VersionChip implements UiComponent {
   }
 }
 
-/** Seção "Sobre" das configurações. */
+/** "About" section of the settings. */
 export class AboutGroup {
   readonly el: HTMLElement;
   private name: HTMLElement;
@@ -54,7 +57,7 @@ export class AboutGroup {
     if (info) setText(this.name, `v${info.version}`);
   }
 
-  /** Rola até a seção e a destaca por um instante (clique no número da versão). */
+  /** Scrolls to the section and highlights it for a moment (click on the version number). */
   highlight(): void {
     this.el.scrollIntoView({ block: 'nearest' });
     this.el.classList.remove('is-highlight');

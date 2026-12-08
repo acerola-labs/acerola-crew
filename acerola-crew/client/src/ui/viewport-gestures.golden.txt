@@ -1,0 +1,33 @@
+setViewInsets {"top":72,"right":0,"bottom":56,"left":308}
+wheel on canvas: setViewInsets {"top":72,"right":0,"bottom":56,"left":308}
+setViewInsets {"top":72,"right":0,"bottom":56,"left":0}
+focusAgent a1 {"follow":true}
+wheel elsewhere: setViewInsets {"top":72,"right":0,"bottom":56,"left":0}|focusAgent a1 {"follow":true}
+setViewInsets {"top":72,"right":0,"bottom":56,"left":308}
+camera key: setViewInsets {"top":72,"right":0,"bottom":56,"left":308}
+setViewInsets {"top":72,"right":0,"bottom":56,"left":0}
+focusAgent a1 {"follow":true}
+other key: setViewInsets {"top":72,"right":0,"bottom":56,"left":0}|focusAgent a1 {"follow":true}
+setViewInsets {"top":72,"right":0,"bottom":56,"left":308}
+focusAgent a1 {"follow":true}
+camera key with ctrl: setViewInsets {"top":72,"right":0,"bottom":56,"left":308}|focusAgent a1 {"follow":true}
+setViewInsets {"top":72,"right":0,"bottom":56,"left":0}
+focusAgent a1 {"follow":true}
+camera key while typing: setViewInsets {"top":72,"right":0,"bottom":56,"left":0}|focusAgent a1 {"follow":true}
+setViewInsets {"top":72,"right":0,"bottom":56,"left":308}
+drag on canvas: setViewInsets {"top":72,"right":0,"bottom":56,"left":308}
+setViewInsets {"top":72,"right":0,"bottom":56,"left":0}
+focusAgent a1 {"follow":true}
+pointer down elsewhere then move: setViewInsets {"top":72,"right":0,"bottom":56,"left":0}|focusAgent a1 {"follow":true}
+setViewInsets {"top":72,"right":0,"bottom":56,"left":308}
+focusAgent a1 {"follow":true}
+double click on canvas: setViewInsets {"top":72,"right":0,"bottom":56,"left":308}|focusAgent a1 {"follow":true}
+setViewInsets {"top":72,"right":0,"bottom":56,"left":0}
+focusRoom r9
+double click on a room: setViewInsets {"top":72,"right":0,"bottom":56,"left":0}|focusRoom r9
+setViewInsets {"top":72,"right":0,"bottom":56,"left":308}
+focusAgent a1 {"follow":true}
+double tap: setViewInsets {"top":72,"right":0,"bottom":56,"left":308}|focusAgent a1 {"follow":true}
+setViewInsets {"top":72,"right":0,"bottom":56,"left":0}
+focusAgent a1 {"follow":true}
+taps that do not count: setViewInsets {"top":72,"right":0,"bottom":56,"left":0}|focusAgent a1 {"follow":true}

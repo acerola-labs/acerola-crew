@@ -1,7 +1,8 @@
 import { pixelIcon } from './icons.module';
 
+/** Pixel icons of the timelapse: the top bar button, play, pause and the peak marker of the timeline. */
 export const TIMELAPSE_ICONS = {
-  // Relógio com a seta de voltar no tempo.
+  // Clock with the go-back-in-time arrow.
   timelapse: pixelIcon([
     '....#####..',
     '..##.....#.',

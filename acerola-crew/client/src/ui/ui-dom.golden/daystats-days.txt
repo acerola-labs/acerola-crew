@@ -1,0 +1,666 @@
+<dialog aria-labelledby="ui-day-title" class="ui-dialog ui-day" on:click,close,keydown,scroll>
+  <div class="ui-dialog__head ui-day__head">
+    <div class="ui-day__title">
+      <h2 id="ui-day-title">
+        "Meu dia"
+      <span class="ui-day__badge" hidden="" title="Números fictícios do modo demonstração">
+        "demonstração"
+    <div class="ui-day__controls">
+      <select aria-label="Dia" class="ui-day__select" value="2026-10-08" on:change>
+        <option selected="" value="2026-10-08">
+          "Hoje"
+        <option value="2026-10-07">
+          "Ontem"
+        <option value="2026-10-01">
+          "qui., 01/10"
+      <div aria-label="Dados exibidos" class="ui-seg ui-day__source" role="radiogroup">
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click>
+          "Demonstração"
+        <button aria-checked="true" class="ui-seg__opt" role="radio" type="button" on:click>
+          "Dados reais"
+    <button aria-label="Fechar (Esc)" class="ui-icon-btn ui-icon-btn--sm" title="Fechar (Esc)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+  <div class="ui-day__body">
+    <p class="ui-day__status">
+      <span>
+        "Atualizado às 15:00:00 · atualiza a cada 30 s"
+      <button class="ui-link-btn" hidden="" type="button" on:click>
+        "Tentar de novo"
+    <div class="ui-day__content">
+      <section aria-label="Destaques do dia" class="ui-day__kpis">
+        <div class="ui-day__hero">
+          <p class="ui-day__kpi-label">
+            <span aria-hidden="true" class="ui-day__swatch is-waiting">
+            <span>
+              "Esperando você"
+          <p class="ui-day__hero-value">
+            "0 s"
+          <p class="ui-day__kpi-sub">
+            "nenhuma espera"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span aria-hidden="true" class="ui-day__swatch is-working">
+            <span>
+              "Trabalhando"
+          <p class="ui-day__kpi-value">
+            "0 s"
+          <p class="ui-day__kpi-sub">
+            "soma do tempo de todos os agentes"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Sessões"
+          <p class="ui-day__kpi-value">
+            "0"
+          <p class="ui-day__kpi-sub">
+            "0 subagentes"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Pedidos"
+          <p class="ui-day__kpi-value">
+            "0"
+          <p class="ui-day__kpi-sub">
+            "0 ferramentas · 0 tarefas concluídas"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Tokens"
+          <p class="ui-day__kpi-value">
+            "0"
+          <p class="ui-day__kpi-sub">
+            "0 entrada · 0 saída"
+        <div class="ui-day__kpi" title="Nenhum gasto registrado">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Custo"
+          <p class="ui-day__kpi-value">
+            "—"
+          <p class="ui-day__kpi-sub">
+            "Nenhum gasto registrado"
+      <p class="ui-day__empty">
+        "Ainda não há tempo registrado hoje. Os números aparecem assim que algum agente trabalhar com o Crew aberto."
+    <p class="ui-day__note">
+      "Tempo de agentes é a soma de todos eles: dois agentes trabalhando por 1 hora contam 2 horas. “Esperando você” é o tempo de mão levantada no escritório (permissão, pergunta ou escolha). O Crew só conta o que acontece enquanto ele está rodando."
+  <div aria-hidden="true" class="ui-day__tip" hidden="" role="tooltip">
+=====
+<dialog aria-labelledby="ui-day-title" class="ui-dialog ui-day" on:click,close,keydown,scroll>
+  <div class="ui-dialog__head ui-day__head">
+    <div class="ui-day__title">
+      <h2 id="ui-day-title">
+        "Meu dia"
+      <span class="ui-day__badge" hidden="" title="Números fictícios do modo demonstração">
+        "demonstração"
+    <div class="ui-day__controls">
+      <select aria-label="Dia" class="ui-day__select" value="2026-10-07" on:change>
+        <option value="2026-10-08">
+          "Hoje"
+        <option selected="" value="2026-10-07">
+          "Ontem"
+        <option value="2026-10-01">
+          "qui., 01/10"
+      <div aria-label="Dados exibidos" class="ui-seg ui-day__source" role="radiogroup">
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click>
+          "Demonstração"
+        <button aria-checked="true" class="ui-seg__opt" role="radio" type="button" on:click>
+          "Dados reais"
+    <button aria-label="Fechar (Esc)" class="ui-icon-btn ui-icon-btn--sm" title="Fechar (Esc)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+  <div class="ui-day__body">
+    <p class="ui-day__status">
+      <span>
+      <button class="ui-link-btn" hidden="" type="button" on:click>
+        "Tentar de novo"
+    <div class="ui-day__content">
+      <section aria-label="Destaques do dia" class="ui-day__kpis">
+        <div class="ui-day__hero">
+          <p class="ui-day__kpi-label">
+            <span aria-hidden="true" class="ui-day__swatch is-waiting">
+            <span>
+              "Esperando você"
+          <p class="ui-day__hero-value">
+            "0 s"
+          <p class="ui-day__kpi-sub">
+            "nenhuma espera"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span aria-hidden="true" class="ui-day__swatch is-working">
+            <span>
+              "Trabalhando"
+          <p class="ui-day__kpi-value">
+            "0 s"
+          <p class="ui-day__kpi-sub">
+            "soma do tempo de todos os agentes"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Sessões"
+          <p class="ui-day__kpi-value">
+            "0"
+          <p class="ui-day__kpi-sub">
+            "0 subagentes"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Pedidos"
+          <p class="ui-day__kpi-value">
+            "0"
+          <p class="ui-day__kpi-sub">
+            "0 ferramentas · 0 tarefas concluídas"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Tokens"
+          <p class="ui-day__kpi-value">
+            "0"
+          <p class="ui-day__kpi-sub">
+            "0 entrada · 0 saída"
+        <div class="ui-day__kpi" title="Nenhum gasto registrado">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Custo"
+          <p class="ui-day__kpi-value">
+            "—"
+          <p class="ui-day__kpi-sub">
+            "Nenhum gasto registrado"
+      <p class="ui-day__empty">
+        "Nada registrado neste dia."
+    <p class="ui-day__note">
+      "Tempo de agentes é a soma de todos eles: dois agentes trabalhando por 1 hora contam 2 horas. “Esperando você” é o tempo de mão levantada no escritório (permissão, pergunta ou escolha). O Crew só conta o que acontece enquanto ele está rodando."
+  <div aria-hidden="true" class="ui-day__tip" hidden="" role="tooltip">
+=====
+<dialog aria-labelledby="ui-day-title" class="ui-dialog ui-day" on:click,close,keydown,scroll>
+  <div class="ui-dialog__head ui-day__head">
+    <div class="ui-day__title">
+      <h2 id="ui-day-title">
+        "Meu dia"
+      <span class="ui-day__badge" title="Números fictícios do modo demonstração">
+        "demonstração"
+    <div class="ui-day__controls">
+      <select aria-label="Dia" class="ui-day__select" value="2026-10-08" on:change>
+        <option selected="" value="2026-10-08">
+          "Hoje"
+        <option value="2026-10-06">
+          "ter., 06/10"
+      <div aria-label="Dados exibidos" class="ui-seg ui-day__source" role="radiogroup">
+        <button aria-checked="true" class="ui-seg__opt" role="radio" type="button" on:click>
+          "Demonstração"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click>
+          "Dados reais"
+    <button aria-label="Fechar (Esc)" class="ui-icon-btn ui-icon-btn--sm" title="Fechar (Esc)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+  <div class="ui-day__body">
+    <p class="ui-day__status">
+      <span>
+        "Atualizado às 15:00:00 · atualiza a cada 30 s"
+      <button class="ui-link-btn" hidden="" type="button" on:click>
+        "Tentar de novo"
+    <div class="ui-day__content">
+      <section aria-label="Destaques do dia" class="ui-day__kpis">
+        <div class="ui-day__hero">
+          <p class="ui-day__kpi-label">
+            <span aria-hidden="true" class="ui-day__swatch is-waiting">
+            <span>
+              "Esperando você"
+          <p class="ui-day__hero-value">
+            "1 h 10 min"
+          <p class="ui-day__kpi-sub">
+            "3 esperas"
+          <p class="ui-day__kpi-sub">
+            <span class="ui-day__muted">
+              "Maior espera: "
+            <strong>
+              "1 h · Marina em loja, às 14:00 (ainda esperando)"
+          <p class="ui-day__kpi-sub">
+            "Alguém esperou por você durante 50 min do dia"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span aria-hidden="true" class="ui-day__swatch is-working">
+            <span>
+              "Trabalhando"
+          <p class="ui-day__kpi-value">
+            "4 h 30 min"
+          <p class="ui-day__kpi-sub">
+            "soma do tempo de todos os agentes"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Sessões"
+          <p class="ui-day__kpi-value">
+            "4"
+          <p class="ui-day__kpi-sub">
+            "2 subagentes"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Pedidos"
+          <p class="ui-day__kpi-value">
+            "14"
+          <p class="ui-day__kpi-sub">
+            "84 ferramentas · 6 tarefas concluídas"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Tokens"
+          <p class="ui-day__kpi-value">
+            "2,8 M"
+          <p class="ui-day__kpi-sub">
+            "2,6 M entrada · 130 k saída"
+        <div class="ui-day__kpi" title="Só do Claude Code: o Codex não grava custo, só tokens">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Custo"
+          <p class="ui-day__kpi-value">
+            "US$ 4,25"
+          <p class="ui-day__kpi-sub">
+            "Só do Claude Code: o Codex não grava custo, só tokens"
+      <div aria-label="Status nos gráficos (clique para mostrar ou esconder)" class="ui-day__legend" role="group">
+        <button aria-pressed="true" class="ui-day__key" data-focus-key="key:waiting" title="Esconder “Esperando você” dos gráficos" type="button" on:click>
+          <span aria-hidden="true" class="ui-day__swatch is-waiting">
+          <span>
+            "Esperando você"
+        <button aria-pressed="true" class="ui-day__key" data-focus-key="key:working" title="Esconder “Trabalhando” dos gráficos" type="button" on:click>
+          <span aria-hidden="true" class="ui-day__swatch is-working">
+          <span>
+            "Trabalhando"
+        <button aria-pressed="true" class="ui-day__key" data-focus-key="key:idle" title="Esconder “Ocioso” dos gráficos" type="button" on:click>
+          <span aria-hidden="true" class="ui-day__swatch is-idle">
+          <span>
+            "Ocioso"
+        <button aria-pressed="true" class="ui-day__key" data-focus-key="key:shell" title="Esconder “Esperando o shell” dos gráficos" type="button" on:click>
+          <span aria-hidden="true" class="ui-day__swatch is-shell">
+          <span>
+            "Esperando o shell"
+      <section aria-labelledby="ui-day-hours" class="ui-day__card ui-day__card--hours">
+        <div class="ui-day__card-head">
+          <div>
+            <h3 id="ui-day-hours">
+              "Por hora"
+            <p class="ui-day__card-sub">
+              "Tempo de agentes em cada hora do dia"
+          <button aria-pressed="false" class="ui-link-btn ui-day__table-btn" data-focus-key="table:hours" type="button" on:click>
+            "Ver tabela"
+        <div class="ui-day__card-body">
+          <div class="ui-day__plot">
+            <div aria-hidden="true" class="ui-day__grid">
+              <span class="ui-day__gridline" style="bottom:33.33333333333333%">
+                <span class="ui-day__tick">
+                  "30 min"
+              <span class="ui-day__gridline" style="bottom:66.66666666666666%">
+                <span class="ui-day__tick">
+                  "1 h"
+              <span class="ui-day__gridline" style="bottom:100%">
+                <span class="ui-day__tick">
+                  "1 h 30"
+            <div aria-label="Tempo de agentes por hora (setas para navegar)" class="ui-day__cols" role="list" on:keydown>
+              <div aria-label="0h–1h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791417600000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="1h–2h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791421200000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="2h–3h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791424800000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="3h–4h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791428400000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="4h–5h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791432000000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="5h–6h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791435600000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="6h–7h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791439200000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="7h–8h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791442800000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="8h–9h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791446400000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="9h–10h: esperando você 6 min, trabalhando 29 min" class="ui-day__col" data-focus-key="hour:1791450000000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+                  <span class="ui-day__seg is-waiting" data-status="waiting" style="height:6.666666666666667%">
+                  <span class="ui-day__seg is-working" data-status="working" style="height:32.22222222222222%">
+              <div aria-label="10h–11h: esperando você 12 min, trabalhando 30 min, ocioso 5 min" class="ui-day__col" data-focus-key="hour:1791453600000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+                  <span class="ui-day__seg is-waiting" data-status="waiting" style="height:13.333333333333334%">
+                  <span class="ui-day__seg is-working" data-status="working" style="height:33.33333333333333%">
+                  <span class="ui-day__seg is-idle" data-status="idle" style="height:5.555555555555555%">
+              <div aria-label="11h–12h: esperando você 18 min, trabalhando 31 min, ocioso 10 min, esperando o shell 12 min" class="ui-day__col" data-focus-key="hour:1791457200000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+                  <span class="ui-day__seg is-waiting" data-status="waiting" style="height:20%">
+                  <span class="ui-day__seg is-working" data-status="working" style="height:34.44444444444444%">
+                  <span class="ui-day__seg is-idle" data-status="idle" style="height:11.11111111111111%">
+                  <span class="ui-day__seg is-shell" data-status="shell" style="height:13.333333333333334%">
+              <div aria-label="12h–13h: trabalhando 32 min" class="ui-day__col" data-focus-key="hour:1791460800000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+                  <span class="ui-day__seg is-working" data-status="working" style="height:35.55555555555556%">
+              <div aria-label="13h–14h: esperando você 6 min, trabalhando 33 min, ocioso 5 min" class="ui-day__col" data-focus-key="hour:1791464400000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+                  <span class="ui-day__seg is-waiting" data-status="waiting" style="height:6.666666666666667%">
+                  <span class="ui-day__seg is-working" data-status="working" style="height:36.666666666666664%">
+                  <span class="ui-day__seg is-idle" data-status="idle" style="height:5.555555555555555%">
+              <div aria-label="14h–15h: esperando você 12 min, trabalhando 34 min, ocioso 10 min" class="ui-day__col" data-focus-key="hour:1791468000000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+                  <span class="ui-day__seg is-waiting" data-status="waiting" style="height:13.333333333333334%">
+                  <span class="ui-day__seg is-working" data-status="working" style="height:37.77777777777778%">
+                  <span class="ui-day__seg is-idle" data-status="idle" style="height:11.11111111111111%">
+              <div aria-label="15h–16h: esperando você 18 min, trabalhando 35 min (agora)" class="ui-day__col is-now" data-focus-key="hour:1791471600000" role="listitem" tabindex="0" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+                  <span class="ui-day__seg is-waiting" data-status="waiting" style="height:20%">
+                  <span class="ui-day__seg is-working" data-status="working" style="height:38.88888888888889%">
+              <div aria-label="16h–17h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791475200000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="17h–18h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791478800000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="18h–19h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791482400000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="19h–20h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791486000000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="20h–21h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791489600000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="21h–22h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791493200000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="22h–23h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791496800000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+              <div aria-label="23h–0h: sem tempo registrado" class="ui-day__col" data-focus-key="hour:1791500400000" role="listitem" tabindex="-1" on:blur,focus,pointerenter,pointerleave,pointermove>
+                <span class="ui-day__stack">
+          <div aria-hidden="true" class="ui-day__xaxis">
+            <span class="ui-day__xlabel">
+              "0h"
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+              "6h"
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+              "12h"
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel is-now">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+              "18h"
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+            <span class="ui-day__xlabel">
+      <section aria-labelledby="ui-day-rooms" class="ui-day__card ui-day__card--rooms">
+        <div class="ui-day__card-head">
+          <div>
+            <h3 id="ui-day-rooms">
+              "Por projeto"
+            <p class="ui-day__card-sub">
+              "Ordenado pelo tempo esperando você"
+          <button aria-pressed="false" class="ui-link-btn ui-day__table-btn" data-focus-key="table:rooms" type="button" on:click>
+            "Ver tabela"
+        <div class="ui-day__card-body">
+          <ul class="ui-day__bars">
+            <li aria-label="loja: esperando você 40 min, trabalhando 3 h, ocioso 20 min" class="ui-day__bar" data-focus-key="room:/p/loja" tabindex="0" on:blur,focus,pointerenter,pointerleave,pointermove>
+              <span class="ui-day__bar-head">
+                <span class="ui-day__bar-name" title="/p/loja">
+                  "loja"
+                <span class="ui-day__bar-value">
+                  <strong>
+                    "40 min esperando você"
+                  <span class="ui-day__muted">
+                    "4 h no total"
+              <span class="ui-day__track">
+                <span class="ui-day__seg is-waiting" data-status="waiting" style="width:16.666666666666664%">
+                <span class="ui-day__seg is-working" data-status="working" style="width:75%">
+                <span class="ui-day__seg is-idle" data-status="idle" style="width:8.333333333333332%">
+            <li aria-label="api: trabalhando 1 h 30 min, esperando o shell 10 min" class="ui-day__bar" data-focus-key="room:/p/api" tabindex="0" on:blur,focus,pointerenter,pointerleave,pointermove>
+              <span class="ui-day__bar-head">
+                <span class="ui-day__bar-name" title="/p/api">
+                  "api"
+                <span class="ui-day__bar-value">
+                  <strong>
+                    "0 s esperando você"
+                  <span class="ui-day__muted">
+                    "1 h 40 min no total"
+              <span class="ui-day__track">
+                <span class="ui-day__seg is-working" data-status="working" style="width:37.5%">
+                <span class="ui-day__seg is-shell" data-status="shell" style="width:4.166666666666666%">
+      <section aria-labelledby="ui-day-waits" class="ui-day__card ui-day__card--waits">
+        <div class="ui-day__card-head">
+          <div>
+            <h3 id="ui-day-waits">
+              "Maiores esperas"
+            <p class="ui-day__card-sub">
+              "Quanto tempo cada agente ficou de mão levantada esperando você"
+        <div class="ui-day__card-body">
+          <ol class="ui-day__waits">
+            <li aria-label="1º: 1 h, Marina em loja, desde 14:00, para aprovar Bash, ainda esperando" class="ui-day__wait is-ongoing">
+              <span aria-hidden="true" class="ui-day__rank">
+                "1"
+              <span aria-hidden="true" class="ui-day__wait-main">
+                <span class="ui-day__wait-top">
+                  <strong class="ui-day__wait-dur">
+                    "1 h"
+                  <span class="ui-day__wait-bar">
+                    <span class="ui-day__seg is-waiting" style="width:100%">
+                  <span class="ui-day__now">
+                    "esperando agora"
+                <span class="ui-day__wait-who">
+                  <span class="ui-acc-chip" title="Conta C" var(--acc)="var(--primary)">
+                    "C"
+                  <span class="ui-day__wait-name">
+                    "Marina"
+                  <span class="ui-day__muted">
+                    "em loja · desde 14:00 · aprovar Bash"
+            <li aria-label="2º: 25 min, Bruno em api, 10:00–10:25" class="ui-day__wait">
+              <span aria-hidden="true" class="ui-day__rank">
+                "2"
+              <span aria-hidden="true" class="ui-day__wait-main">
+                <span class="ui-day__wait-top">
+                  <strong class="ui-day__wait-dur">
+                    "25 min"
+                  <span class="ui-day__wait-bar">
+                    <span class="ui-day__seg is-waiting" style="width:41.66666666666667%">
+                <span class="ui-day__wait-who">
+                  <span class="ui-acc-chip" title="Codex" data.provider="codex" var(--acc)="var(--chart-2)">
+                    "X"
+                  <span class="ui-day__wait-name">
+                    "Bruno"
+                  <span class="ui-day__muted">
+                    "em api · 10:00–10:25"
+            <li aria-label="3º: 2 min, Caio em api, 09:00–09:02" class="ui-day__wait">
+              <span aria-hidden="true" class="ui-day__rank">
+                "3"
+              <span aria-hidden="true" class="ui-day__wait-main">
+                <span class="ui-day__wait-top">
+                  <strong class="ui-day__wait-dur">
+                    "2 min"
+                  <span class="ui-day__wait-bar">
+                    <span class="ui-day__seg is-waiting" style="width:3.3333333333333335%">
+                <span class="ui-day__wait-who">
+                  <span class="ui-acc-chip" title=".old" var(--acc)="var(--muted-foreground)">
+                    "?"
+                  <span class="ui-day__wait-name">
+                    "Caio"
+                  <span class="ui-day__muted">
+                    "em api · 09:00–09:02"
+      <section aria-labelledby="ui-day-accounts" class="ui-day__card ui-day__card--accounts">
+        <div class="ui-day__card-head">
+          <div>
+            <h3 id="ui-day-accounts">
+              "Por conta"
+            <p class="ui-day__card-sub">
+              "Cada conta na cor dela, com a fatia do tempo de trabalho do dia"
+        <div class="ui-day__card-body">
+          <div class="ui-day__accounts">
+            <article aria-label="Conta C" class="ui-day__account" var(--acc)="var(--primary)">
+              <div class="ui-day__account-head">
+                <span aria-hidden="true" class="ui-acc-chip ui-acc-chip--md" var(--acc)="var(--primary)">
+                  "C"
+                <strong class="ui-day__account-name">
+                  "Conta C"
+                <span class="ui-day__muted">
+                  "3 sessões · 2 sub"
+              <span aria-label="67% do trabalho do dia" class="ui-day__meter" role="img">
+                <span class="ui-day__meter-fill" style="width:67%">
+              <p class="ui-day__kpi-sub">
+                "67% do trabalho do dia"
+              <dl class="ui-day__account-stats">
+                <dt>
+                  "Trabalhando"
+                <dd>
+                  "3 h"
+                <dt>
+                  "Esperando você"
+                <dd>
+                  "30 min"
+                <dt>
+                  "Tokens"
+                <dd>
+                  "150 k"
+                <dt>
+                  "Custo"
+                <dd>
+                  "US$ 4,25"
+            <article aria-label="Codex" class="ui-day__account" var(--acc)="var(--chart-2)">
+              <div class="ui-day__account-head">
+                <span aria-hidden="true" class="ui-acc-chip ui-acc-chip--md" data-provider="codex" var(--acc)="var(--chart-2)">
+                  "X"
+                <strong class="ui-day__account-name">
+                  "Codex"
+                <span class="ui-day__muted">
+                  "1 sessão"
+              <span aria-label="33% do trabalho do dia" class="ui-day__meter" role="img">
+                <span class="ui-day__meter-fill" style="width:33%">
+              <p class="ui-day__kpi-sub">
+                "33% do trabalho do dia"
+              <dl class="ui-day__account-stats">
+                <dt>
+                  "Trabalhando"
+                <dd>
+                  "1 h 30 min"
+                <dt>
+                  "Esperando você"
+                <dd>
+                  "10 min"
+                <dt>
+                  "Tokens"
+                <dd>
+                  "2,6 M"
+                <dt>
+                  "Custo"
+                <dd title="O Codex não grava custo, só tokens">
+                  "só tokens"
+            <article aria-label="Saiu" class="ui-day__account" var(--acc)="var(--chart-3)">
+              <div class="ui-day__account-head">
+                <span aria-hidden="true" class="ui-acc-chip ui-acc-chip--md" var(--acc)="var(--chart-3)">
+                  "S"
+                <strong class="ui-day__account-name">
+                  "Saiu"
+                <span class="ui-day__muted">
+                  "1 sessão"
+              <span aria-label="0% do trabalho do dia" class="ui-day__meter" role="img">
+                <span class="ui-day__meter-fill" style="width:0%">
+              <p class="ui-day__kpi-sub">
+                "0% do trabalho do dia"
+              <dl class="ui-day__account-stats">
+                <dt>
+                  "Trabalhando"
+                <dd>
+                  "0 s"
+                <dt>
+                  "Esperando você"
+                <dd>
+                  "0 s"
+                <dt>
+                  "Tokens"
+                <dd>
+                  "5"
+                <dt>
+                  "Custo"
+                <dd>
+                  "—"
+    <p class="ui-day__note">
+      "Tempo de agentes é a soma de todos eles: dois agentes trabalhando por 1 hora contam 2 horas. “Esperando você” é o tempo de mão levantada no escritório (permissão, pergunta ou escolha). O Crew só conta o que acontece enquanto ele está rodando."
+  <div aria-hidden="true" class="ui-day__tip" hidden="" role="tooltip">
+=====
+<dialog aria-labelledby="ui-day-title" class="ui-dialog ui-day" on:click,close,keydown,scroll>
+  <div class="ui-dialog__head ui-day__head">
+    <div class="ui-day__title">
+      <h2 id="ui-day-title">
+        "Meu dia"
+      <span class="ui-day__badge" hidden="" title="Números fictícios do modo demonstração">
+        "demonstração"
+    <div class="ui-day__controls">
+      <select aria-label="Dia" class="ui-day__select" value="2026-10-08" on:change>
+        <option selected="" value="2026-10-08">
+          "Hoje"
+        <option value="2026-10-07">
+          "Ontem"
+        <option value="2026-10-01">
+          "qui., 01/10"
+      <div aria-label="Dados exibidos" class="ui-seg ui-day__source" role="radiogroup">
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click>
+          "Demonstração"
+        <button aria-checked="true" class="ui-seg__opt" role="radio" type="button" on:click>
+          "Dados reais"
+    <button aria-label="Fechar (Esc)" class="ui-icon-btn ui-icon-btn--sm" title="Fechar (Esc)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+  <div class="ui-day__body">
+    <p class="ui-day__status">
+      <span>
+        "Atualizado às 15:00:00 · atualiza a cada 30 s"
+      <button class="ui-link-btn" hidden="" type="button" on:click>
+        "Tentar de novo"
+    <div class="ui-day__content">
+      <section aria-label="Destaques do dia" class="ui-day__kpis">
+        <div class="ui-day__hero">
+          <p class="ui-day__kpi-label">
+            <span aria-hidden="true" class="ui-day__swatch is-waiting">
+            <span>
+              "Esperando você"
+          <p class="ui-day__hero-value">
+            "0 s"
+          <p class="ui-day__kpi-sub">
+            "nenhuma espera"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span aria-hidden="true" class="ui-day__swatch is-working">
+            <span>
+              "Trabalhando"
+          <p class="ui-day__kpi-value">
+            "0 s"
+          <p class="ui-day__kpi-sub">
+            "soma do tempo de todos os agentes"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Sessões"
+          <p class="ui-day__kpi-value">
+            "0"
+          <p class="ui-day__kpi-sub">
+            "0 subagentes"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Pedidos"
+          <p class="ui-day__kpi-value">
+            "0"
+          <p class="ui-day__kpi-sub">
+            "0 ferramentas · 0 tarefas concluídas"
+        <div class="ui-day__kpi">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Tokens"
+          <p class="ui-day__kpi-value">
+            "0"
+          <p class="ui-day__kpi-sub">
+            "0 entrada · 0 saída"
+        <div class="ui-day__kpi" title="Nenhum gasto registrado">
+          <p class="ui-day__kpi-label">
+            <span>
+              "Custo"
+          <p class="ui-day__kpi-value">
+            "—"
+          <p class="ui-day__kpi-sub">
+            "Nenhum gasto registrado"
+      <p class="ui-day__empty">
+        "Ainda não há tempo registrado hoje. Os números aparecem assim que algum agente trabalhar com o Crew aberto."
+    <p class="ui-day__note">
+      "Tempo de agentes é a soma de todos eles: dois agentes trabalhando por 1 hora contam 2 horas. “Esperando você” é o tempo de mão levantada no escritório (permissão, pergunta ou escolha). O Crew só conta o que acontece enquanto ele está rodando."
+  <div aria-hidden="true" class="ui-day__tip" hidden="" role="tooltip">

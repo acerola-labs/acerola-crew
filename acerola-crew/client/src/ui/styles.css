@@ -933,9 +933,7 @@
   min-width: 188px;
   padding: 5px 10px 5px 6px;
   border-radius: var(--radius-inner);
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--acc) 14%, transparent), transparent 46%),
-    var(--ui-bg-soft);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 14%, transparent), transparent 46%), var(--ui-bg-soft);
   border: 0;
   outline-offset: 2px;
   cursor: default;
@@ -2546,9 +2544,7 @@
   width: 44px;
   height: 44px;
   border-radius: var(--radius-inner);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--foreground) 22%, transparent), transparent 50%),
-    var(--room);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--foreground) 22%, transparent), transparent 50%), var(--room);
   box-shadow:
     inset 0 -4px 0 color-mix(in srgb, var(--scrim) 22%, transparent),
     0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent);
@@ -3373,9 +3369,7 @@
   z-index: 100;
   display: grid;
   place-items: center;
-  background:
-    radial-gradient(ellipse 60% 50% at 50% 45%, var(--surface), var(--mantle) 70%),
-    var(--mantle);
+  background: radial-gradient(ellipse 60% 50% at 50% 45%, var(--surface), var(--mantle) 70%), var(--mantle);
   transition: opacity 0.5s ease;
 }
 
@@ -4607,7 +4601,11 @@
   position: fixed;
   z-index: 30;
   top: calc(var(--top-h) + var(--gap) + (100vh - var(--top-h) - var(--gap) * 2 - var(--term-h)) / 2);
-  left: clamp(var(--gap), calc((var(--free-left) + 100vw - var(--free-right) - var(--term-w)) / 2), calc(100vw - var(--term-w) - var(--gap)));
+  left: clamp(
+    var(--gap),
+    calc((var(--free-left) + 100vw - var(--free-right) - var(--term-w)) / 2),
+    calc(100vw - var(--term-w) - var(--gap))
+  );
   width: var(--term-w);
   height: var(--term-h);
   display: flex;
@@ -6966,7 +6964,6 @@ html.is-replay #world {
   cursor: pointer;
 }
 
-
 .ui-perm-ask__opt:has(.ui-perm-ask__input:checked) {
   border-color: transparent;
   background: color-mix(in srgb, var(--warning) 13%, transparent);
@@ -7196,7 +7193,6 @@ html.is-replay #world {
   }
 }
 
-
 /* ---------------------------------------------------------------- meu dia (painel de métricas) */
 
 /* Cores dos status nos gráficos: os mesmos tons do escritório, escurecidos para áreas grandes de barra (OKLCH L entre
@@ -7270,7 +7266,6 @@ html.is-replay #world {
   appearance: none;
   cursor: pointer;
 }
-
 
 .ui-day__select:disabled {
   cursor: default;
@@ -8369,7 +8364,6 @@ html.is-replay #world {
   touch-action: manipulation;
 }
 
-
 .ui-spawn__folder.is-on {
   border-color: transparent;
   background: color-mix(in srgb, var(--ui-accent) 14%, transparent);
@@ -9291,9 +9285,15 @@ html.is-replay #world {
 }
 
 @keyframes ui-deliv-pop {
-  0% { transform: scale(0.4); }
-  70% { transform: scale(1.2); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(0.4);
+  }
+  70% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 @media (min-width: 721px) {
@@ -9331,15 +9331,20 @@ html.is-replay #world {
   padding: 11px 12px;
   border-radius: var(--radius-inner);
   border: 0;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--foreground) 4.5%, transparent), color-mix(in srgb, var(--foreground) 1.5%, transparent));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--foreground) 4.5%, transparent),
+    color-mix(in srgb, var(--foreground) 1.5%, transparent)
+  );
   color: var(--ui-text);
   text-align: left;
   font: inherit;
   cursor: pointer;
   touch-action: manipulation;
-  transition: border-color 0.15s, transform 0.1s;
+  transition:
+    border-color 0.15s,
+    transform 0.1s;
 }
-
 
 .ui-deliv-card:active {
   transform: scale(0.99);
@@ -9443,9 +9448,15 @@ html.is-replay #world {
   color: var(--ui-muted);
 }
 
-.ui-deliv-thumb--pdf b { color: var(--destructive); }
-.ui-deliv-thumb--video b { color: var(--primary); }
-.ui-deliv-thumb--page b { color: var(--ui-accent); }
+.ui-deliv-thumb--pdf b {
+  color: var(--destructive);
+}
+.ui-deliv-thumb--video b {
+  color: var(--primary);
+}
+.ui-deliv-thumb--page b {
+  color: var(--ui-accent);
+}
 
 .ui-deliv-thumb--big {
   width: 100%;
@@ -9470,8 +9481,15 @@ html.is-replay #world {
   font: 700 12px/1 var(--font-ui);
 }
 
-.ui-deliv-initial--sm { width: 22px; height: 22px; }
-.ui-deliv-initial--md { width: 40px; height: 40px; font-size: 18px; }
+.ui-deliv-initial--sm {
+  width: 22px;
+  height: 22px;
+}
+.ui-deliv-initial--md {
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+}
 
 /* Modal da entrega: folha inteira no celular, cartão central no computador. */
 .ui-deliv-modal,
@@ -9501,8 +9519,14 @@ html.is-replay #world {
 }
 
 @keyframes ui-deliv-in {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .ui-deliv-modal__body {
@@ -9776,8 +9800,14 @@ html.is-replay #world {
 }
 
 @keyframes ui-deliv-toast-in {
-  from { opacity: 0; transform: translate(-50%, 24px) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
 .ui-deliv-toast__icon {
@@ -9884,12 +9914,21 @@ html.is-replay #world {
 
   /* Painéis e dialogs com cantos grandes (28 a 32 px): o trilho começa e termina depois da curva. */
   .ui-root
-    :is(.ui-popover, .ui-drawer, .ui-sidebar, .ui-side__scroll, .ui-drawer__body, .ui-feed__scroll, .ui-hist__list, .ui-term__scroll, .ui-empty)::-webkit-scrollbar-track {
+    :is(
+      .ui-popover,
+      .ui-drawer,
+      .ui-sidebar,
+      .ui-side__scroll,
+      .ui-drawer__body,
+      .ui-feed__scroll,
+      .ui-hist__list,
+      .ui-term__scroll,
+      .ui-empty
+    )::-webkit-scrollbar-track {
     margin: 36px 0;
   }
 
-  .ui-root
-    :is(.ui-dialog, .ui-dialog__body, .ui-day__body, .ui-deliv-modal__body, .ui-deliv-viewer__body)::-webkit-scrollbar-track {
+  .ui-root :is(.ui-dialog, .ui-dialog__body, .ui-day__body, .ui-deliv-modal__body, .ui-deliv-viewer__body)::-webkit-scrollbar-track {
     margin: 40px 0;
   }
 

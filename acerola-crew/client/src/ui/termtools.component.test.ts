@@ -17,7 +17,14 @@ import {
 
 const user = (id: string, text = 'oi'): TerminalEntry => ({ kind: 'user', id, at: 1, text });
 const say = (id: string, text = 'feito'): TerminalEntry => ({ kind: 'assistant', id, at: 2, text });
-const tool = (id: string, extra: Partial<Extract<TerminalEntry, { kind: 'tool' }>> = {}): TerminalEntry => ({ kind: 'tool', id, at: 3, tool: 'Bash', title: 'Bash(npm test)', ...extra });
+const tool = (id: string, extra: Partial<Extract<TerminalEntry, { kind: 'tool' }>> = {}): TerminalEntry => ({
+  kind: 'tool',
+  id,
+  at: 3,
+  tool: 'Bash',
+  title: 'Bash(npm test)',
+  ...extra,
+});
 const result = (id: string, toolUseId: string, text = 'ok'): TerminalEntry => ({ kind: 'result', id, at: 4, toolUseId, text });
 const think = (id: string): TerminalEntry => ({ kind: 'thinking', id, at: 5, text: 'hmm' });
 const sys = (id: string): TerminalEntry => ({ kind: 'system', id, at: 6, text: 'Contexto compactado', detail: 'resumo' });
@@ -104,7 +111,18 @@ describe('busca: navegação', () => {
 
 describe('filtro', () => {
   it('respostas finais: o texto sem ferramenta depois dele até o próximo prompt (ou o fim)', () => {
-    const list = items(user('u1'), say('a1', 'Vou ler.'), tool('t1'), result('r1', 't1'), say('a2', 'Pronto.'), sys('s1'), user('u2'), say('a3', 'Olhando…'), tool('t2'), say('a4', 'Fim.'));
+    const list = items(
+      user('u1'),
+      say('a1', 'Vou ler.'),
+      tool('t1'),
+      result('r1', 't1'),
+      say('a2', 'Pronto.'),
+      sys('s1'),
+      user('u2'),
+      say('a3', 'Olhando…'),
+      tool('t2'),
+      say('a4', 'Fim.'),
+    );
     expect([...finalAnswerKeys(list)]).toEqual(['assistant:a2', 'assistant:a4']);
     // Ainda trabalhando: o último texto pode deixar de ser final quando chega uma ferramenta.
     expect([...finalAnswerKeys(items(user('u1'), say('a1')))]).toEqual(['assistant:a1']);
@@ -112,7 +130,16 @@ describe('filtro', () => {
   });
 
   it('Tudo / Só prompts / Sem ferramentas', () => {
-    const list = items(user('u1'), think('th1'), say('a1', 'Vou rodar.'), tool('t1'), result('r1', 't1'), result('r9', 'outra'), say('a2', 'Passou.'), sys('s1'));
+    const list = items(
+      user('u1'),
+      think('th1'),
+      say('a1', 'Vou rodar.'),
+      tool('t1'),
+      result('r1', 't1'),
+      result('r9', 'outra'),
+      say('a2', 'Passou.'),
+      sys('s1'),
+    );
     const finals = finalAnswerKeys(list);
     const visible = (f: TerminalFilter) => list.filter((i) => itemVisible(i, f, finals)).map((i) => i.key);
     expect(visible('all')).toEqual(list.map((i) => i.key));

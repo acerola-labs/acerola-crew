@@ -23,16 +23,42 @@ import {
 const MIN = 60_000;
 const H = 60 * MIN;
 const ms = (p: Partial<StatusMs> = {}): StatusMs => ({ waiting: 0, working: 0, idle: 0, shell: 0, ...p });
-const counts = (p: Partial<DayStats['totals']['counts']> = {}) => ({ prompts: 0, toolCalls: 0, tasksDone: 0, tokensIn: 0, tokensOut: 0, costUSD: 0, ...p });
-const totals = (p: Partial<RoomDayStats> = {}) => ({ ms: ms(), counts: counts(), sessions: 0, subagents: 0, waits: 0, longestWaitMs: 0, ...p });
+const counts = (p: Partial<DayStats['totals']['counts']> = {}) => ({
+  prompts: 0,
+  toolCalls: 0,
+  tasksDone: 0,
+  tokensIn: 0,
+  tokensOut: 0,
+  costUSD: 0,
+  ...p,
+});
+const totals = (p: Partial<RoomDayStats> = {}) => ({
+  ms: ms(),
+  counts: counts(),
+  sessions: 0,
+  subagents: 0,
+  waits: 0,
+  longestWaitMs: 0,
+  ...p,
+});
 const clock = (t: number) => new Date(t).toISOString().slice(11, 16);
 
 describe('Meu dia com o Codex', () => {
-  const acc = (id: string, p: Partial<AccountDayStats> = {}): AccountDayStats => ({ id, name: id, short: 'X', color: '#000', ...totals(), ...p });
+  const acc = (id: string, p: Partial<AccountDayStats> = {}): AccountDayStats => ({
+    id,
+    name: id,
+    short: 'X',
+    color: '#000',
+    ...totals(),
+    ...p,
+  });
 
   it('custo só do Claude Code: a conta do Codex mostra tokens, sem custo', () => {
     const cards = accountCards(
-      [acc('.claude', { ms: ms({ working: H }), counts: counts({ tokensIn: 10, costUSD: 1.5 }) }), acc('.codex', { ms: ms({ working: H }), counts: counts({ tokensIn: 2_000_000 }) })],
+      [
+        acc('.claude', { ms: ms({ working: H }), counts: counts({ tokensIn: 10, costUSD: 1.5 }) }),
+        acc('.codex', { ms: ms({ working: H }), counts: counts({ tokensIn: 2_000_000 }) }),
+      ],
       (id) => id === '.codex',
     );
     expect(cards.map((c) => [c.id, c.codex, c.cost, c.tokens])).toEqual([
@@ -44,8 +70,11 @@ describe('Meu dia com o Codex', () => {
   });
 
   it('dica do custo diz que o Codex não grava custo', () => {
-    const day = (c: Partial<DayStats['totals']['counts']>) => ({ totals: { ...totals(), counts: counts(c), waitWallMs: 0 }, waits: [] }) as unknown as DayStats;
-    expect(highlights(day({ tokensIn: 5, costUSD: 2 }), clock, true).costHint).toBe('Só do Claude Code: o Codex não grava custo, só tokens');
+    const day = (c: Partial<DayStats['totals']['counts']>) =>
+      ({ totals: { ...totals(), counts: counts(c), waitWallMs: 0 }, waits: [] }) as unknown as DayStats;
+    expect(highlights(day({ tokensIn: 5, costUSD: 2 }), clock, true).costHint).toBe(
+      'Só do Claude Code: o Codex não grava custo, só tokens',
+    );
     expect(highlights(day({ tokensIn: 5 }), clock, true).costHint).toBe('O Codex não grava custo, só tokens');
     expect(highlights(day({ tokensIn: 5, costUSD: 2 }), clock).costHint).toBe('Custo calculado pelo próprio Claude Code');
   });
@@ -125,7 +154,11 @@ describe('por hora', () => {
 
   it('colunas: escala comum, hora em curso, horas futuras e marcas a cada 3 h', () => {
     const t0 = Date.UTC(2026, 9, 8, 3);
-    const hours: HourDayStats[] = Array.from({ length: 24 }, (_, i) => ({ t: t0 + i * H, hour: i, ms: ms(i === 9 ? { working: 40 * MIN, waiting: 10 * MIN } : {}) }));
+    const hours: HourDayStats[] = Array.from({ length: 24 }, (_, i) => ({
+      t: t0 + i * H,
+      hour: i,
+      ms: ms(i === 9 ? { working: 40 * MIN, waiting: 10 * MIN } : {}),
+    }));
     const now = t0 + 9 * H + 20 * MIN;
     const { columns, axis } = hourColumns(hours, ALL_VISIBLE, now);
     expect(axis.max).toBe(H);
@@ -142,7 +175,18 @@ describe('por hora', () => {
 
 describe('contas, esperas e destaques', () => {
   const accounts: AccountDayStats[] = [
-    { id: '.c', name: 'Conta C', short: 'C', color: '#f08a3c', ...totals({ ms: ms({ working: 3 * H, waiting: 20 * MIN }), sessions: 2, subagents: 3, counts: counts({ tokensIn: 1_200_000, tokensOut: 30_000, costUSD: 4.5 }) }) },
+    {
+      id: '.c',
+      name: 'Conta C',
+      short: 'C',
+      color: '#f08a3c',
+      ...totals({
+        ms: ms({ working: 3 * H, waiting: 20 * MIN }),
+        sessions: 2,
+        subagents: 3,
+        counts: counts({ tokensIn: 1_200_000, tokensOut: 30_000, costUSD: 4.5 }),
+      }),
+    },
     { id: '.d', name: 'Conta D', short: 'D', color: '#4aa8e8', ...totals({ ms: ms({ working: H }), sessions: 1 }) },
     { id: '.e', name: 'Conta E', short: 'E', color: '#5cc97b', ...totals() },
   ];
@@ -153,15 +197,41 @@ describe('contas, esperas e destaques', () => {
       ['C', 75],
       ['D', 25],
     ]);
-    expect(cards[0]).toMatchObject({ color: '#f08a3c', shareText: '75% do trabalho do dia', sessions: '2 sessões · 3 sub', tokens: '1,2 M', cost: 'US$ 4,50' });
+    expect(cards[0]).toMatchObject({
+      color: '#f08a3c',
+      shareText: '75% do trabalho do dia',
+      sessions: '2 sessões · 3 sub',
+      tokens: '1,2 M',
+      cost: 'US$ 4,50',
+    });
     expect(cards[1]).toMatchObject({ sessions: '1 sessão', cost: '—' });
   });
 
   it('ranking das esperas', () => {
     const t = Date.UTC(2026, 9, 8, 14, 32);
     const waits: WaitDayStats[] = [
-      { agentId: 'a', agentName: 'Marina', roomId: '/p/loja', roomName: 'loja', account: '.c', start: t, end: t + 12 * MIN, ms: 12 * MIN, reason: 'aprovar uma permissão' },
-      { agentId: 'b', agentName: 'Caio', roomId: '/p/api', roomName: 'api', account: '.d', start: t + H, end: t + H + 3 * MIN, ms: 3 * MIN, ongoing: true },
+      {
+        agentId: 'a',
+        agentName: 'Marina',
+        roomId: '/p/loja',
+        roomName: 'loja',
+        account: '.c',
+        start: t,
+        end: t + 12 * MIN,
+        ms: 12 * MIN,
+        reason: 'aprovar uma permissão',
+      },
+      {
+        agentId: 'b',
+        agentName: 'Caio',
+        roomId: '/p/api',
+        roomName: 'api',
+        account: '.d',
+        start: t + H,
+        end: t + H + 3 * MIN,
+        ms: 3 * MIN,
+        ongoing: true,
+      },
     ];
     const rows = waitRows(waits, clock);
     expect(rows[0]).toMatchObject({ rank: 1, duration: '12 min', pct: 100, when: '14:32–14:44', ongoing: false });
@@ -177,11 +247,31 @@ describe('contas, esperas e destaques', () => {
       tz: 'UTC',
       start: 0,
       end: 0,
-      totals: { ...totals({ ms: ms({ waiting: 48 * MIN, working: 5 * H + 20 * MIN }), sessions: 3, subagents: 1, waits: 4, counts: counts({ prompts: 12, toolCalls: 300, tasksDone: 1, tokensIn: 2_000_000, tokensOut: 50_000 }) }), waitWallMs: 35 * MIN },
+      totals: {
+        ...totals({
+          ms: ms({ waiting: 48 * MIN, working: 5 * H + 20 * MIN }),
+          sessions: 3,
+          subagents: 1,
+          waits: 4,
+          counts: counts({ prompts: 12, toolCalls: 300, tasksDone: 1, tokensIn: 2_000_000, tokensOut: 50_000 }),
+        }),
+        waitWallMs: 35 * MIN,
+      },
       rooms: [],
       accounts: [],
       hours: [],
-      waits: [{ agentId: 'a', agentName: 'Marina', roomId: '/p/loja', roomName: 'loja', account: '.c', start: t, end: t + 12 * MIN, ms: 12 * MIN }],
+      waits: [
+        {
+          agentId: 'a',
+          agentName: 'Marina',
+          roomId: '/p/loja',
+          roomName: 'loja',
+          account: '.c',
+          start: t,
+          end: t + 12 * MIN,
+          ms: 12 * MIN,
+        },
+      ],
     };
     const h = highlights(stats, clock);
     expect(h).toMatchObject({

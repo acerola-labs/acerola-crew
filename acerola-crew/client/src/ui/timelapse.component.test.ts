@@ -23,12 +23,14 @@ vi.mock('./toasts.component');
 vi.mock('./version.component');
 vi.mock('./update.component');
 vi.mock('./viewport.component');
-vi.mock('./topbar.component', () => ({ TopBar: class {
-  panelGroup = { prepend() {} };
-  addPanelButton() {}
-  addStatus() {}
-  render() {}
-} }));
+vi.mock('./topbar.component', () => ({
+  TopBar: class {
+    panelGroup = { prepend() {} };
+    addPanelButton() {}
+    addStatus() {}
+    render() {}
+  },
+}));
 
 /** DOM mínimo para os controles do player, sem layout nem canvas. */
 class ElementStub extends EventTarget {
@@ -39,14 +41,24 @@ class ElementStub extends EventTarget {
   classList = { add() {}, toggle() {} };
   style = { getPropertyValue: () => '', setProperty() {} };
   private attrs = new Map<string, string>();
-  append(...children: ElementStub[]): void { this.children.push(...children.filter((el) => el instanceof ElementStub)); }
+  append(...children: ElementStub[]): void {
+    this.children.push(...children.filter((el) => el instanceof ElementStub));
+  }
   insertBefore(child: ElementStub, ref: ElementStub): void {
     if (child instanceof ElementStub) this.children.splice(Math.max(0, this.children.indexOf(ref)), 0, child);
   }
-  replaceChildren(...children: ElementStub[]): void { this.children = children; }
-  setAttribute(name: string, value: string): void { this.attrs.set(name, value); }
-  getAttribute(name: string): string | null { return this.attrs.get(name) ?? null; }
-  getContext(): null { return null; }
+  replaceChildren(...children: ElementStub[]): void {
+    this.children = children;
+  }
+  setAttribute(name: string, value: string): void {
+    this.attrs.set(name, value);
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null;
+  }
+  getContext(): null {
+    return null;
+  }
 }
 
 afterEach(() => {
@@ -91,15 +103,21 @@ describe('timelapse: relógio dos painéis', () => {
       { t: 'k', at: from, v: 1, every: 300_000, rooms: [], agents: [], accounts: [] },
       { t: 'end', at: from + 600_000 },
     ];
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ recording: true, days: [{ day: '2026-10-07', from, to: from + 600_000 }] })))
-      .mockResolvedValueOnce(new Response(records.map((r) => JSON.stringify(r)).join('\n'))));
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response(JSON.stringify({ recording: true, days: [{ day: '2026-10-07', from, to: from + 600_000 }] })))
+        .mockResolvedValueOnce(new Response(records.map((r) => JSON.stringify(r)).join('\n'))),
+    );
     let playback: WorldPlayback | null = null;
     const world = {
       getSelection: () => null,
       onSelect() {},
       setOptions() {},
-      setPlayback: (p: WorldPlayback | null) => { playback = p; },
+      setPlayback: (p: WorldPlayback | null) => {
+        playback = p;
+      },
     } as unknown as WorldApi;
     const show = vi.spyOn(TimelapsePlayer.prototype, 'show');
     createUI(new ElementStub() as unknown as HTMLElement, new OfficeStore(), world);
@@ -111,7 +129,8 @@ describe('timelapse: relógio dos painéis', () => {
     expect(show).toHaveBeenCalled();
     const player = show.mock.contexts[0] as TimelapsePlayer;
     const control = (name: string) => {
-      const find = (el: ElementStub): ElementStub | undefined => el.className === name ? el : el.children.filter(Boolean).map(find).find(Boolean);
+      const find = (el: ElementStub): ElementStub | undefined =>
+        el.className === name ? el : el.children.filter(Boolean).map(find).find(Boolean);
       return find(player.el as unknown as ElementStub)!;
     };
     const play = control('ui-icon-btn ui-lapse__play');
