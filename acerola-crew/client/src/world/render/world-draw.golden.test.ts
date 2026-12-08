@@ -22,8 +22,13 @@ import { badgeText, countBadge, fallbackIcon } from './shell-sprites.component';
 const GOLDEN_FILE = join(dirname(fileURLToPath(import.meta.url)), 'world-draw.golden.json');
 
 const range = (count: number, step: number, from = 0): number[] => Array.from({ length: count }, (_, i) => from + i * step);
-const hashOf = (value: unknown): string =>
-  sha1(JSON.stringify(value, (_key, item) => (typeof item === 'number' && !Number.isFinite(item) ? String(item) : item)));
+/** Math.sin, Math.pow and friends may differ in the last digit between Node versions and platforms: round before hashing. */
+const stable = (item: unknown): unknown => {
+  if (typeof item !== 'number') return item;
+  return Number.isFinite(item) ? Number(item.toFixed(9)) : String(item);
+};
+
+const hashOf = (value: unknown): string => sha1(JSON.stringify(value, (_key, item) => stable(item)));
 
 function dayCycleScenario(): unknown {
   const hours = [...range(97, 0.25), -1, 24, 25.5, 47.9, Number.NaN, Number.POSITIVE_INFINITY, 6.1, 18.4];

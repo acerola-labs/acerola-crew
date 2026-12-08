@@ -54,6 +54,8 @@ function show(v: unknown): string {
   if (isCanvas(v)) return `cv${v.width}x${v.height}#${v.hash.toString(16)}`;
   if (typeof v === 'object' && v !== null && 'desc' in v) return String((v as { desc: string }).desc);
   if (v instanceof Uint8ClampedArray) return `bytes${v.length}#${mixText(0x811c9dc5, v.join(',')).toString(16)}`;
+  // Trigonometry and powers may differ in the last digit between Node versions and platforms: round before comparing.
+  if (typeof v === 'number' && Number.isFinite(v)) return String(Number(v.toFixed(6)));
   return typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v);
 }
 
