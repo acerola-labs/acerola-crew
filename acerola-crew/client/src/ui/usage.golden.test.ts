@@ -11,7 +11,10 @@ import type { UiContext } from './context.type';
 import { FakeElement, installFakeDom, serializeTree } from './fake-dom.test';
 import { UsageCards } from './usage.component';
 
-process.env.TZ = 'UTC';
+// Before the imports: the formatters the UI uses read the time zone when their module loads.
+vi.hoisted(() => {
+  process.env.TZ = 'UTC';
+});
 const NOW = Date.UTC(2026, 9, 8, 15, 0, 0);
 const MIN = 60_000;
 const HOUR = 60 * MIN;

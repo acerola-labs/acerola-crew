@@ -34,7 +34,7 @@
       <h3 class="ui-hist__day-label">
         "Hoje"
       <div class="ui-hist__row">
-        <button aria-label="Sessão sem título, loja, Conta C, aberta" class="ui-hist__item is-live" title="Sessão sem título\n/p/loja\nConta C · 08 de out., 11:59 · 1 KB\nAinda aberta: abre o terminal ao vivo do agente" type="button" data.session=".claude:s3" on:click>
+        <button aria-label="Sessão sem título, loja, Conta C, aberta" class="ui-hist__item is-live" title="Sessão sem título\n/p/loja\nConta C · 08 de out., 14:59 · 1 KB\nAinda aberta: abre o terminal ao vivo do agente" type="button" data.session=".claude:s3" on:click>
           <span aria-label="Conta C" class="ui-acc-chip ui-acc-chip--sm" title="Conta C" var(--acc)="var(--primary)">
             "C"
           <span class="ui-hist__text">
@@ -44,12 +44,12 @@
               <span class="ui-hist__project">
                 "loja"
               <span class="ui-hist__time">
-                "11:59"
+                "14:59"
               <span class="ui-hist__live">
                 "aberta"
         <button aria-label="Favoritar sessão" aria-pressed="false" class="ui-icon-btn ui-hist__fav" title="Favoritar sessão" type="button" data.fav=".claude:s3" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 0h2v1h-2zM4 1h2v1h-2zM3 2h1v1h-1zM6 2h1v1h-1zM0 3h4v1h-4zM6 3h4v1h-4zM0 4h1v1h-1zM9 4h1v1h-1zM1 5h1v1h-1zM8 5h1v1h-1zM2 6h1v1h-1zM7 6h1v1h-1zM2 7h1v1h-1zM4 7h2v1h-2zM7 7h1v1h-1zM1 8h1v1h-1zM3 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM1 9h2v1h-2zM7 9h2v1h-2z\"/></svg>" on:click>
       <div class="ui-hist__row">
-        <button aria-label="Corrigir o carrinho, loja, Conta C, última atividade hoje às 11:00" class="ui-hist__item" title="Corrigir o carrinho\n/p/loja\nConta C · 08 de out., 10:00 → 11:00 · 1,9 MB\nEncerrada: abre a conversa no terminal" type="button" data.session=".claude:s1" on:click>
+        <button aria-label="Corrigir o carrinho, loja, Conta C, última atividade hoje às 14:00" class="ui-hist__item" title="Corrigir o carrinho\n/p/loja\nConta C · 08 de out., 13:00 → 14:00 · 1,9 MB\nEncerrada: abre a conversa no terminal" type="button" data.session=".claude:s1" on:click>
           <span aria-label="Conta C" class="ui-acc-chip ui-acc-chip--sm" title="Conta C" var(--acc)="var(--primary)">
             "C"
           <span class="ui-hist__text">
@@ -59,13 +59,13 @@
               <span class="ui-hist__project">
                 "loja"
               <span class="ui-hist__time">
-                "11:00"
+                "14:00"
         <button aria-label="Favoritar sessão" aria-pressed="false" class="ui-icon-btn ui-hist__fav" title="Favoritar sessão" type="button" data.fav=".claude:s1" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 0h2v1h-2zM4 1h2v1h-2zM3 2h1v1h-1zM6 2h1v1h-1zM0 3h4v1h-4zM6 3h4v1h-4zM0 4h1v1h-1zM9 4h1v1h-1zM1 5h1v1h-1zM8 5h1v1h-1zM2 6h1v1h-1zM7 6h1v1h-1zM2 7h1v1h-1zM4 7h2v1h-2zM7 7h1v1h-1zM1 8h1v1h-1zM3 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM1 9h2v1h-2zM7 9h2v1h-2z\"/></svg>" on:click>
     <section aria-label="Ontem" class="ui-hist__day">
       <h3 class="ui-hist__day-label">
         "Ontem"
       <div class="ui-hist__row">
-        <button aria-label="Sessão sem título, /p/api, Codex, Codex, última atividade ontem às 11:00" class="ui-hist__item" title="Sessão sem título\n/p/api\nCodex (Codex) · 07 de out., 11:00 · 1 KB\nEncerrada: abre a conversa no terminal" type="button" data.session=".codex:s2" on:click>
+        <button aria-label="Sessão sem título, /p/api, Codex, Codex, última atividade ontem às 14:00" class="ui-hist__item" title="Sessão sem título\n/p/api\nCodex (Codex) · 07 de out., 14:00 · 1 KB\nEncerrada: abre a conversa no terminal" type="button" data.session=".codex:s2" on:click>
           <span aria-label="Codex" class="ui-acc-chip ui-acc-chip--sm" data-provider="codex" title="Codex" var(--acc)="var(--chart-2)">
             "X"
           <span class="ui-hist__text">
@@ -77,7 +77,7 @@
               <span class="ui-hist__project">
                 "/p/api"
               <span class="ui-hist__time">
-                "11:00"
+                "14:00"
         <button aria-label="Favoritar sessão" aria-pressed="false" class="ui-icon-btn ui-hist__fav" title="Favoritar sessão" type="button" data.fav=".codex:s2" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 0h2v1h-2zM4 1h2v1h-2zM3 2h1v1h-1zM6 2h1v1h-1zM0 3h4v1h-4zM6 3h4v1h-4zM0 4h1v1h-1zM9 4h1v1h-1zM1 5h1v1h-1zM8 5h1v1h-1zM2 6h1v1h-1zM7 6h1v1h-1zM2 7h1v1h-1zM4 7h2v1h-2zM7 7h1v1h-1zM1 8h1v1h-1zM3 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM1 9h2v1h-2zM7 9h2v1h-2z\"/></svg>" on:click>
   <p class="ui-hist__foot">
     "3 sessões"

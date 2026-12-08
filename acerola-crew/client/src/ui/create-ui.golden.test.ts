@@ -9,7 +9,10 @@ import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../shared/types'
 import { createUI } from './create-ui.module';
 import { FakeElement, installFakeDom, runFrames, serializeTree } from './fake-dom.test';
 
-process.env.TZ = 'UTC';
+// Before the imports: the formatters the UI uses read the time zone when their module loads.
+vi.hoisted(() => {
+  process.env.TZ = 'UTC';
+});
 const NOW = Date.UTC(2026, 9, 8, 15, 0, 0);
 const ROOM: RoomInfo = { id: '/p/loja', name: 'loja', path: '/p/loja', slot: 0, seed: 7, createdAt: 0 };
 const KEYS = ['/', 'f', 't', 'l', 'p', 'o', 'm', '[', ']', 'Escape', 'x', '?'];

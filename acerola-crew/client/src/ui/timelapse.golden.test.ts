@@ -3,6 +3,11 @@
 // time (as the player shows local clocks), so the transcript does not depend on the time zone. Re-record with
 // UPDATE_GOLDEN=1 only when a behavior change is intended.
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
+
+// Before the imports: the formatters the UI uses read the time zone when their module loads.
+vi.hoisted(() => {
+  process.env.TZ = 'UTC';
+});
 import type { UiContext } from './context.type';
 import { FakeElement, installFakeDom, makeEvent, serialize, type FakeDomHandle } from './fake-dom.util';
 import { expectGolden } from './golden-file.util';

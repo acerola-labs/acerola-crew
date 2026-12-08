@@ -22,7 +22,7 @@
   <div class="ui-day__body">
     <p class="ui-day__status">
       <span>
-        "Atualizado às 12:00:00 · atualiza a cada 30 s"
+        "Atualizado às 15:00:00 · atualiza a cada 30 s"
       <button class="ui-link-btn" hidden="" type="button" on:click>
         "Tentar de novo"
     <div class="ui-day__content">
@@ -189,7 +189,7 @@
   <div class="ui-day__body">
     <p class="ui-day__status">
       <span>
-        "Atualizado às 12:00:00 · atualiza a cada 30 s"
+        "Atualizado às 15:00:00 · atualiza a cada 30 s"
       <button class="ui-link-btn" hidden="" type="button" on:click>
         "Tentar de novo"
     <div class="ui-day__content">
@@ -207,7 +207,7 @@
             <span class="ui-day__muted">
               "Maior espera: "
             <strong>
-              "1 h · Marina em loja, às 11:00 (ainda esperando)"
+              "1 h · Marina em loja, às 14:00 (ainda esperando)"
           <p class="ui-day__kpi-sub">
             "Alguém esperou por você durante 50 min do dia"
         <div class="ui-day__kpi">
@@ -430,7 +430,7 @@
               "Quanto tempo cada agente ficou de mão levantada esperando você"
         <div class="ui-day__card-body">
           <ol class="ui-day__waits">
-            <li aria-label="1º: 1 h, Marina em loja, desde 11:00, para aprovar Bash, ainda esperando" class="ui-day__wait is-ongoing">
+            <li aria-label="1º: 1 h, Marina em loja, desde 14:00, para aprovar Bash, ainda esperando" class="ui-day__wait is-ongoing">
               <span aria-hidden="true" class="ui-day__rank">
                 "1"
               <span aria-hidden="true" class="ui-day__wait-main">
@@ -447,8 +447,8 @@
                   <span class="ui-day__wait-name">
                     "Marina"
                   <span class="ui-day__muted">
-                    "em loja · desde 11:00 · aprovar Bash"
-            <li aria-label="2º: 25 min, Bruno em api, 07:00–07:25" class="ui-day__wait">
+                    "em loja · desde 14:00 · aprovar Bash"
+            <li aria-label="2º: 25 min, Bruno em api, 10:00–10:25" class="ui-day__wait">
               <span aria-hidden="true" class="ui-day__rank">
                 "2"
               <span aria-hidden="true" class="ui-day__wait-main">
@@ -463,8 +463,8 @@
                   <span class="ui-day__wait-name">
                     "Bruno"
                   <span class="ui-day__muted">
-                    "em api · 07:00–07:25"
-            <li aria-label="3º: 2 min, Caio em api, 06:00–06:02" class="ui-day__wait">
+                    "em api · 10:00–10:25"
+            <li aria-label="3º: 2 min, Caio em api, 09:00–09:02" class="ui-day__wait">
               <span aria-hidden="true" class="ui-day__rank">
                 "3"
               <span aria-hidden="true" class="ui-day__wait-main">
@@ -479,7 +479,7 @@
                   <span class="ui-day__wait-name">
                     "Caio"
                   <span class="ui-day__muted">
-                    "em api · 06:00–06:02"
+                    "em api · 09:00–09:02"
       <section aria-labelledby="ui-day-accounts" class="ui-day__card ui-day__card--accounts">
         <div class="ui-day__card-head">
           <div>
@@ -604,7 +604,7 @@
   <div class="ui-day__body">
     <p class="ui-day__status">
       <span>
-        "Atualizado às 12:00:00 · atualiza a cada 30 s"
+        "Atualizado às 15:00:00 · atualiza a cada 30 s"
       <button class="ui-link-btn" hidden="" type="button" on:click>
         "Tentar de novo"
     <div class="ui-day__content">

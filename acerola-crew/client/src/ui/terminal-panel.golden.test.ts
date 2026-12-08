@@ -12,7 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentInfo, RecentSession, TerminalEntry } from '../../../shared/types';
 import type { UiContext } from './context.type';
 
-process.env.TZ = 'UTC';
+// Before the imports: the formatters the UI uses read the time zone when their module loads.
+vi.hoisted(() => {
+  process.env.TZ = 'UTC';
+});
 
 const GOLDEN_FILE = join(dirname(fileURLToPath(import.meta.url)), 'terminal-panel.golden.json');
 const NOW = 1_000_000;

@@ -16,7 +16,7 @@
           <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
           <span>
       <div class="ui-usage-card__meters">
-        <div aria-label="Sessão de 5 horas: 30% usado · reinicia às 14:00 (em 2 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 30% usado · reinicia às 14:00 (em 2 h)">
+        <div aria-label="Sessão de 5 horas: 30% usado · reinicia às 17:00 (em 2 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 30% usado · reinicia às 17:00 (em 2 h)">
           <span class="ui-meter__label">
             <span class="ui-meter__label-long">
               "5h"
@@ -31,7 +31,7 @@
               "↻ em 2 h"
             <span class="ui-meter__reset-short">
               "↻2h"
-        <div aria-label="Semana: 85% usado · reinicia dom., 12:00 (em 3 d)" class="ui-meter is-crit" role="img" title="Semana: 85% usado · reinicia dom., 12:00 (em 3 d)">
+        <div aria-label="Semana: 85% usado · reinicia dom., 15:00 (em 3 d)" class="ui-meter is-crit" role="img" title="Semana: 85% usado · reinicia dom., 15:00 (em 3 d)">
           <span class="ui-meter__label">
             <span class="ui-meter__label-long">
               "Semana"
@@ -43,7 +43,7 @@
             "85%"
           <span class="ui-meter__reset">
             <span class="ui-meter__reset-long">
-              "↻ dom., 12:00"
+              "↻ dom., 15:00"
             <span class="ui-meter__reset-short">
               "↻3d"
       <div class="ui-usage-card__msg" hidden="">
@@ -84,19 +84,19 @@
         <dt>
           "Sessão de 5 h"
         <dd>
-          "30% usado · reinicia às 14:00 (em 2 h)"
+          "30% usado · reinicia às 17:00 (em 2 h)"
         <dt>
           "Semana"
         <dd>
-          "85% usado · reinicia dom., 12:00 (em 3 d)"
+          "85% usado · reinicia dom., 15:00 (em 3 d)"
         <dt>
           "Opus (semana)"
         <dd>
-          "10% usado · reinicia dom., 12:00 (em 3 d)"
+          "10% usado · reinicia dom., 15:00 (em 3 d)"
         <dt>
           "Sonnet (semana)"
         <dd>
-          "60% usado · reinicia dom., 12:00 (em 3 d)"
+          "60% usado · reinicia dom., 15:00 (em 3 d)"
         <dt>
           "Origem"
         <dd>
@@ -336,7 +336,7 @@
           <span>
             "há 12 min"
       <div class="ui-usage-card__meters">
-        <div aria-label="Sessão de 5 horas: 40% usado · reinicia às 13:00 (em 1 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 40% usado · reinicia às 13:00 (em 1 h)">
+        <div aria-label="Sessão de 5 horas: 40% usado · reinicia às 16:00 (em 1 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 40% usado · reinicia às 16:00 (em 1 h)">
           <span class="ui-meter__label">
             <span class="ui-meter__label-long">
               "5h"
@@ -351,7 +351,7 @@
               "↻ em 1 h"
             <span class="ui-meter__reset-short">
               "↻1h"
-        <div aria-label="Semana: 90% usado · reinicia sáb., 12:00 (em 2 d)" class="ui-meter is-crit" role="img" title="Semana: 90% usado · reinicia sáb., 12:00 (em 2 d)">
+        <div aria-label="Semana: 90% usado · reinicia sáb., 15:00 (em 2 d)" class="ui-meter is-crit" role="img" title="Semana: 90% usado · reinicia sáb., 15:00 (em 2 d)">
           <span class="ui-meter__label">
             <span class="ui-meter__label-long">
               "Semana"
@@ -363,7 +363,7 @@
             "90%"
           <span class="ui-meter__reset">
             <span class="ui-meter__reset-long">
-              "↻ sáb., 12:00"
+              "↻ sáb., 15:00"
             <span class="ui-meter__reset-short">
               "↻2d"
         <div aria-label="Janela de 2 h: 0% usado" class="ui-meter is-ok is-zero" role="img" title="Janela de 2 h: 0% usado">
@@ -413,11 +413,11 @@
         <dt>
           "Sessão de 5 h"
         <dd>
-          "40% usado · reinicia às 13:00 (em 1 h)"
+          "40% usado · reinicia às 16:00 (em 1 h)"
         <dt>
           "Semana"
         <dd>
-          "90% usado · reinicia sáb., 12:00 (em 2 d)"
+          "90% usado · reinicia sáb., 15:00 (em 2 d)"
         <dt>
           "Janela de 2 h"
         <dd>
@@ -665,7 +665,7 @@
           <span>
             "há 12 min"
       <div class="ui-usage-card__meters">
-        <div aria-label="Sessão de 5 horas: 40% usado · reinicia às 13:00 (em 1 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 40% usado · reinicia às 13:00 (em 1 h)">
+        <div aria-label="Sessão de 5 horas: 40% usado · reinicia às 16:00 (em 1 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 40% usado · reinicia às 16:00 (em 1 h)">
           <span class="ui-meter__label">
             <span class="ui-meter__label-long">
               "5h"
@@ -680,7 +680,7 @@
               "↻ em 1 h"
             <span class="ui-meter__reset-short">
               "↻1h"
-        <div aria-label="Semana: 90% usado · reinicia sáb., 12:00 (em 2 d)" class="ui-meter is-crit" role="img" title="Semana: 90% usado · reinicia sáb., 12:00 (em 2 d)">
+        <div aria-label="Semana: 90% usado · reinicia sáb., 15:00 (em 2 d)" class="ui-meter is-crit" role="img" title="Semana: 90% usado · reinicia sáb., 15:00 (em 2 d)">
           <span class="ui-meter__label">
             <span class="ui-meter__label-long">
               "Semana"
@@ -692,7 +692,7 @@
             "90%"
           <span class="ui-meter__reset">
             <span class="ui-meter__reset-long">
-              "↻ sáb., 12:00"
+              "↻ sáb., 15:00"
             <span class="ui-meter__reset-short">
               "↻2d"
         <div aria-label="Janela de 2 h: 0% usado" class="ui-meter is-ok is-zero" role="img" title="Janela de 2 h: 0% usado">
@@ -742,11 +742,11 @@
         <dt>
           "Sessão de 5 h"
         <dd>
-          "40% usado · reinicia às 13:00 (em 1 h)"
+          "40% usado · reinicia às 16:00 (em 1 h)"
         <dt>
           "Semana"
         <dd>
-          "90% usado · reinicia sáb., 12:00 (em 2 d)"
+          "90% usado · reinicia sáb., 15:00 (em 2 d)"
         <dt>
           "Janela de 2 h"
         <dd>
@@ -798,7 +798,7 @@
           <span aria-hidden="true" class="ui-usage-card__state-icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>">
           <span>
       <div class="ui-usage-card__meters">
-        <div aria-label="Sessão de 5 horas: 30% usado · reinicia às 14:00 (em 2 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 30% usado · reinicia às 14:00 (em 2 h)">
+        <div aria-label="Sessão de 5 horas: 30% usado · reinicia às 17:00 (em 2 h)" class="ui-meter is-ok" role="img" title="Sessão de 5 horas: 30% usado · reinicia às 17:00 (em 2 h)">
           <span class="ui-meter__label">
             <span class="ui-meter__label-long">
               "5h"
@@ -813,7 +813,7 @@
               "↻ em 2 h"
             <span class="ui-meter__reset-short">
               "↻2h"
-        <div aria-label="Semana: 85% usado · reinicia dom., 12:00 (em 3 d)" class="ui-meter is-crit" role="img" title="Semana: 85% usado · reinicia dom., 12:00 (em 3 d)">
+        <div aria-label="Semana: 85% usado · reinicia dom., 15:00 (em 3 d)" class="ui-meter is-crit" role="img" title="Semana: 85% usado · reinicia dom., 15:00 (em 3 d)">
           <span class="ui-meter__label">
             <span class="ui-meter__label-long">
               "Semana"
@@ -825,7 +825,7 @@
             "85%"
           <span class="ui-meter__reset">
             <span class="ui-meter__reset-long">
-              "↻ dom., 12:00"
+              "↻ dom., 15:00"
             <span class="ui-meter__reset-short">
               "↻3d"
       <div class="ui-usage-card__msg" hidden="">
@@ -866,19 +866,19 @@
         <dt>
           "Sessão de 5 h"
         <dd>
-          "30% usado · reinicia às 14:00 (em 2 h)"
+          "30% usado · reinicia às 17:00 (em 2 h)"
         <dt>
           "Semana"
         <dd>
-          "85% usado · reinicia dom., 12:00 (em 3 d)"
+          "85% usado · reinicia dom., 15:00 (em 3 d)"
         <dt>
           "Opus (semana)"
         <dd>
-          "10% usado · reinicia dom., 12:00 (em 3 d)"
+          "10% usado · reinicia dom., 15:00 (em 3 d)"
         <dt>
           "Sonnet (semana)"
         <dd>
-          "60% usado · reinicia dom., 12:00 (em 3 d)"
+          "60% usado · reinicia dom., 15:00 (em 3 d)"
         <dt>
           "Origem"
         <dd>

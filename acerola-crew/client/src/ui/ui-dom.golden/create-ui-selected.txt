@@ -382,7 +382,7 @@
             <span aria-label="Trabalhando" class="ui-status-dot is-working" role="img" title="Trabalhando">
             <span class="ui-status__text">
               "Trabalhando"
-            <span class="ui-status__since" title="Desde 11:55:00">
+            <span class="ui-status__since" title="Desde 14:55:00">
               "há 5 min"
           <span class="ui-status__actions">
             <button aria-pressed="false" class="ui-btn" title="Câmera acompanha o agente (F)" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 0h2v1h-2zM4 1h2v1h-2zM2 2h6v1h-6zM1 3h1v1h-1zM8 3h1v1h-1zM0 4h2v1h-2zM4 4h2v1h-2zM8 4h2v1h-2zM0 5h2v1h-2zM4 5h2v1h-2zM8 5h2v1h-2zM1 6h1v1h-1zM8 6h1v1h-1zM2 7h6v1h-6zM4 8h2v1h-2zM4 9h2v1h-2z\"/></svg>" on:click>
@@ -640,7 +640,7 @@
             <dt>
               "Início"
             <dd>
-              "08 de out., 11:50"
+              "08 de out., 14:50"
             <dt>
               "Duração"
             <dd>
