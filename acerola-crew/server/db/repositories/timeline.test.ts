@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseTimeline, type TimelineRecord } from '../../../shared/timeline';
-import type { OfficeSnapshot } from '../../../shared/types';
+import { parseTimeline, type TimelineRecord } from '../../../shared/timeline.module';
+import type { OfficeSnapshot } from '../../../shared/types.type';
 import { TimelineRecorder, type TimelineRow } from '../../history/timeline';
 import { importLegacyFiles } from '../import-legacy';
 import { adminUrl, throwawayDatabase } from '../test-database';

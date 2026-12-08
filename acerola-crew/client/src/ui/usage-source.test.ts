@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AccountInfo } from '../../../shared/types';
+import type { AccountInfo } from '../../../shared/types.type';
 import {
   cardState,
   codexUsageNote,

@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { RecentSessionsResponse, TerminalEntry, TerminalInit } from '../../shared/types';
+import type { RecentSessionsResponse, TerminalEntry, TerminalInit } from '../../shared/types.type';
 import { AccountsService } from '../accounts/service';
 import { setQuiet } from '../log';
 import { NameStore } from '../model/names';

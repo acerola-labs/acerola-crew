@@ -8,8 +8,8 @@
 // - CI em segundo plano: o código de saída da notificação de término, quando ele é o do próprio gh.
 // Só sucesso conta (nada de festa por um comando que falhou); na dúvida, nenhum evento.
 // Puro: o parser (transcript.ts) guarda as chamadas e emite o sinal 'github'.
-import { basename, shellWords } from '../../shared/activity';
-import type { GitHubEvent } from '../../shared/github';
+import { basename, shellWords } from '../../shared/activity.module';
+import type { GitHubEvent } from '../../shared/github.module';
 import { notificationOutcome } from './shells';
 
 /** Operações do git/gh que podem virar evento. */

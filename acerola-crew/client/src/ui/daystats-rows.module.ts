@@ -7,8 +7,8 @@ import {
   type RoomDayStats,
   type StatusMs,
   type WaitDayStats,
-} from '../../../shared/daystats';
-import { tr } from '../../../shared/i18n';
+} from '../../../shared/daystats.module';
+import { tr } from '../../../shared/i18n.module';
 import { formatAgentTime, segments, STATUS_TEXT, statusSummary, visibleTotal, type Segment, type Visible } from './daystats-status.module';
 import { formatInt, formatTokens, formatUSD } from './format.module';
 

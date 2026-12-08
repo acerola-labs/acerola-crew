@@ -1,7 +1,7 @@
 // Detector de eventos do GitHub: saídas SINTÉTICAS de cada comando (sucesso, falha e ruído que não
 // pode disparar). Nada aqui vem de transcripts reais.
 import { describe, expect, it } from 'vitest';
-import type { GitHubEvent } from '../../shared/github';
+import type { GitHubEvent } from '../../shared/github.module';
 import { bashCall, detectGitHubNotification, detectGitHubResult, githubCallOf, scriptSegments } from './github';
 import { createTranscriptState, parseLine, type TranscriptSignal } from './transcript';
 import { L } from '../test/fixtures';

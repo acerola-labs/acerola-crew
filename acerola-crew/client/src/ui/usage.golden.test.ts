@@ -5,8 +5,8 @@
 //
 //   npx vitest run client/src/ui/usage.golden.test.ts -u
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setLocale } from '../../../shared/i18n';
-import type { AccountInfo } from '../../../shared/types';
+import { setLocale } from '../../../shared/i18n.module';
+import type { AccountInfo } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { FakeElement, installFakeDom, serializeTree } from './fake-dom.test';
 import { UsageCards } from './usage.component';

@@ -109,7 +109,7 @@ saem com `nosniff` e `Cross-Origin-Resource-Policy: same-origin`, sem CORS.
 O app não consulta a internet atrás de versão nova.
 
 Cada versão tem a sua seção no `CHANGELOG.md`; um teste falha se a versão do `package.json` não tiver seção, e o
-`npm run release` (`scripts/release.ts`) cria a tag e a release com o texto dela como notas.
+`npm run release` (`scripts/release/release.util.ts`) cria a tag e a release com o texto dela como notas.
 
 ## Terminal
 

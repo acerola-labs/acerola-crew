@@ -1,7 +1,7 @@
 // Deterministic appearance generation from a seed (pure, no DOM). The draw and the palettes used to live here and
 // moved to shared/appearance-flat.ts (the draw of the character parts); this module
 // re-exports them and keeps what only the character editor needs.
-import { ACCESSORIES, BOTTOM_STYLES, FACIAL_HAIR, HAIR_STYLES, TOP_STYLES, type PartKey } from '../../../../shared/appearance';
+import { ACCESSORIES, BOTTOM_STYLES, FACIAL_HAIR, HAIR_STYLES, TOP_STYLES, type PartKey } from '../../../../shared/appearance.module';
 import {
   ACC_COLORS,
   BOTTOMS,
@@ -16,12 +16,12 @@ import {
   TIE_COLORS,
   TOP_COLORS,
   type SeedAppearance,
-} from '../../../../shared/appearance-flat';
+} from '../../../../shared/appearance-flat.module';
 import type { Appearance, TopStyle } from '../api.type';
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 
-export { appearanceFromSeed, SKINS } from '../../../../shared/appearance-flat';
-export type { BottomStyle, FacialHair } from '../../../../shared/appearance-flat';
+export { appearanceFromSeed, SKINS } from '../../../../shared/appearance-flat.module';
+export type { BottomStyle, FacialHair } from '../../../../shared/appearance-flat.module';
 
 // The format of shared/appearance-flat.ts and the art one (art/api.type.ts) must not drift apart.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

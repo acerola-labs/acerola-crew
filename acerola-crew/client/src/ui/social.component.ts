@@ -4,7 +4,7 @@ import type { AgentSocial } from '../world/api.module';
 import type { UiContext } from './context.type';
 import { h, setHidden, setText, setTitle } from './dom.component';
 import { plural, relativeTime } from './format.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 type Bond = AgentSocial['bonds'][number];
 

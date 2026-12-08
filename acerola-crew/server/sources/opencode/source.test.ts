@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AgentInfo, Notice } from '../../../shared/types';
+import type { AgentInfo, Notice } from '../../../shared/types.type';
 import { AccountsService } from '../../accounts/service';
 import { log, setQuiet } from '../../log';
 import { NameStore } from '../../model/names';

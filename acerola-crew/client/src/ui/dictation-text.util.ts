@@ -1,6 +1,6 @@
 // Pure helpers of the dictation button (ui/dictation.component.ts): the "done" notice per language, how the dictated
 // text joins what is already in the field, and which recording format the browser supports.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Recording formats in order of preference: iPhone Safari records mp4 (AAC); Chrome and Firefox, webm/ogg (Opus). */
 const MIME_TYPES = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];

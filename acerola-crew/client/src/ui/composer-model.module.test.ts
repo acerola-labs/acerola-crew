@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo, SessionCommand } from '../../../shared/types';
+import type { AgentInfo, SessionCommand } from '../../../shared/types.type';
 import {
   acceptFiles,
   applyCommand,

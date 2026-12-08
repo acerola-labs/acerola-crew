@@ -3,7 +3,7 @@
 // On narrow screens the panels stay fixed.
 import { ICONS } from './icons.module';
 import { EDGES, fitBox, loadBox, resizedBox, saveBox, type Box, type Dragging, type Edge, type Sizing } from './movable-box.util';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Pointer travel (px) before a press on the bar becomes a drag, and the wait before a moved box is saved. */
 const DRAG_THRESHOLD = 4;

@@ -8,9 +8,9 @@
 // Término: <task-notification> (queue-operation 'enqueue', mensagem user ou anexo) casando task-id
 // ou tool-use-id; TaskStop/KillShell/KillBash com o id; fim de turno/interrupção (só os em primeiro
 // plano); /clear ou sessão encerrada (rastreador descartado); idade.
-import { tr } from '../../shared/i18n';
-import type { ShellJob } from '../../shared/types';
-import type { ShellOutcome } from '../../shared/activity';
+import { tr } from '../../shared/i18n.module';
+import type { ShellJob } from '../../shared/types.type';
+import type { ShellOutcome } from '../../shared/activity.module';
 import type { Office, ShellDoneInput } from '../model/office';
 
 /** Jobs mais velhos que isso são descartados (o processo certamente já morreu ou a notificação se perdeu). */

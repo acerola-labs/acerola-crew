@@ -1,5 +1,5 @@
 // The flow of entries into the terminal: it applies each `init` and `append` to the rows, the scroll position and the search.
-import type { TerminalEntry, TerminalInit } from '../../../shared/types';
+import type { TerminalEntry, TerminalInit } from '../../../shared/types.type';
 import type { TerminalConversation } from './terminal-conversation.component';
 import type { TerminalScroll } from './terminal-scroll.component';
 import type { TerminalSearch } from './terminal-search.component';

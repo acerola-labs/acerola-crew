@@ -12,13 +12,13 @@
 //
 // Limites conhecidos: uma sessão ociosa há mais de RECENT_MS sai do escritório até voltar a trabalhar; um vínculo com o
 // Claude Code só é visto se a sessão do Claude já estiver no escritório quando a sessão do OpenCode entra.
-import type { AgentStats, SourceInfo } from '../../../shared/types';
-import { tr } from '../../../shared/i18n';
+import type { AgentStats, SourceInfo } from '../../../shared/types.type';
+import { tr } from '../../../shared/i18n.module';
 import type { OpenCodeConfig } from '../../config';
 import type { AccountsService } from '../../accounts/service';
 import { errMsg, log } from '../../log';
 import type { Office } from '../../model/office';
-import { SPECIAL } from '../../../shared/activity';
+import { SPECIAL } from '../../../shared/activity.module';
 import type { AgentSource } from '../source';
 import { describeOpenCodeTool } from './activity';
 import { OpenCodeClient, OpenCodeHttpError, OpenCodeStallError, readSse, type OpenCodeSessionInfo } from './client';

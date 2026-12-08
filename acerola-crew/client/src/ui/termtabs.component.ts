@@ -2,7 +2,7 @@
 // Clicking a tab switches the window to that agent's terminal (interactive or live). Dragging a tab changes the order
 // (the same as the side list; see ui/agentorder.util.ts). Beside the name, the start of what the agent is doing; the X
 // ends the session (it asks for a second click) and only shows with the interactive terminal on.
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import { ConfirmTimer } from './confirm-timer.module';
 import type { UiContext } from './context.type';
 import { moveAgent, orderAgents } from './agentorder.util';
@@ -11,7 +11,7 @@ import { activityFallback } from './model.module';
 import { ptyControllable, stopAgent } from './ptyapi.module';
 import { TabDragger, type TabMove } from './termtabs-drag.component';
 import { createStatusDot, updateStatusDot } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** How long the X keeps asking for confirmation. */
 const CONFIRM_MS = 3000;

@@ -23,18 +23,18 @@ import type {
   ShellJob,
   SourceInfo,
   TaskItem,
-} from '../../shared/types';
-import { SHELL_WAIT_TOOL, SPECIAL, type ShellOutcome } from '../../shared/activity';
-import { nameKey, type AppearanceParts } from '../../shared/appearance';
-import { DemoSimulator } from '../../shared/demo/simulator';
-import { describeGitHubEvent, githubEventKey, RoomEffects, type GitHubEvent } from '../../shared/github';
-import { hash32 } from '../../shared/hash';
-import { nameFromType, uniqueName } from '../../shared/names';
+} from '../../shared/types.type';
+import { SHELL_WAIT_TOOL, SPECIAL, type ShellOutcome } from '../../shared/activity.module';
+import { nameKey, type AppearanceParts } from '../../shared/appearance.module';
+import { DemoSimulator } from '../../shared/demo/simulator.module';
+import { describeGitHubEvent, githubEventKey, RoomEffects, type GitHubEvent } from '../../shared/github.module';
+import { hash32 } from '../../shared/hash.util';
+import { nameFromType, uniqueName } from '../../shared/names.module';
 import { applyPermission } from '../permissions/registry';
 import type { NameStore, StoredCharacter } from './names';
 import { ROOM_NAME_MAX } from './room-aliases';
 import { normalizeCwd, roomDisplayNames, SlotAllocator } from './rooms';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 export const OFFLINE_GRACE_MS = 20_000;
 export const DONE_GRACE_MS = 25_000;

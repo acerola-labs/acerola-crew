@@ -6,8 +6,8 @@
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
-import type { DeliveryAttachmentKind } from '../../shared/types';
-import { tr } from '../../shared/i18n';
+import type { DeliveryAttachmentKind } from '../../shared/types.type';
+import { tr } from '../../shared/i18n.module';
 
 export const DELIVERY_FILE_MAX_BYTES = 25 * 1024 * 1024;
 

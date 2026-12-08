@@ -2,8 +2,8 @@
 // "wardrobe", a panel that widens the dialog to the right and shows every saved style, applied with a click. The list comes
 // from the server (net/styles.util.ts); applying a style is up to the user of this module (character-editor.component.ts),
 // which knows the agent's body and the draft.
-import { PART_KEYS } from '../../../shared/appearance';
-import { tr } from '../../../shared/i18n';
+import { PART_KEYS } from '../../../shared/appearance.module';
+import { tr } from '../../../shared/i18n.module';
 import { appearanceFromSeed, fitToOptions } from '../art/art.module';
 import type { Appearance } from '../art/api.type';
 import { deleteStyle, listStyles, saveStyle, type SavedStyle, type StyleBody } from '../net/styles.util';

@@ -1,5 +1,5 @@
 // Interface language chosen in the settings: stored in localStorage, applied by reloading the page.
-import { LOCALE_STORAGE_KEY, normalizeLocale, type Locale } from '../../../shared/i18n';
+import { LOCALE_STORAGE_KEY, normalizeLocale, type Locale } from '../../../shared/i18n.module';
 
 /** The language choice: "auto" follows the browser, otherwise a locale. */
 export type LanguageChoice = 'auto' | Locale;

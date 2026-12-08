@@ -8,8 +8,8 @@
 // (perguntas, permissões, ferramentas dinâmicas, renovação de token, atestado, elicitação MCP, aprovações v1) NUNCA
 // recebe resposta: a primeira resposta vence, e uma resposta do Crew quebraria a sessão do TUI.
 import { EventEmitter } from 'node:events';
-import { tr } from '../../../../shared/i18n';
-import type { CodexDecision } from '../../../../shared/types';
+import { tr } from '../../../../shared/i18n.module';
+import type { CodexDecision } from '../../../../shared/types.type';
 import { RpcError, RpcPeer } from './rpc';
 import { WsConnection } from './ws';
 

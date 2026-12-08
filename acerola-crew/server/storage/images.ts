@@ -1,6 +1,6 @@
 // Checks for the images the user uploads (the brand logo, the icon of an engine). Uploads arrive as JSON with the PNG in
 // base64: the server guard accepts writes only with Content-Type JSON (see http/guard.ts), the same as the spawn attachments.
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 /** Largest side accepted: a PNG is cheap to send and expensive to decode, so an absurd size is refused up front. */

@@ -22,7 +22,7 @@
 // - Light palette (cool neutrals + warm wood + saturated accents on objects); 1px dark blue-gray outline
 //   (not black); 3-4 tones per material; specular highlights; contact shadows; many small details.
 
-import type { AppearanceParts } from '../../../shared/appearance';
+import type { AppearanceParts } from '../../../shared/appearance.module';
 import type { FurnitureKind } from './furniture.data';
 import type { HeldItem, Pose } from './pose.type';
 

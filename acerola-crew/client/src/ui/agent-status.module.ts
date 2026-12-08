@@ -1,7 +1,7 @@
 // Presentation of an agent's status and role: the label of each status, the fallback activity line, who is still present
 // and the two orders the lists use (arrival and urgency). Pure functions (no DOM), tested in ui/model.module.test.ts.
-import type { AgentInfo, AgentStatus } from '../../../shared/types';
-import { tr } from '../../../shared/i18n';
+import type { AgentInfo, AgentStatus } from '../../../shared/types.type';
+import { tr } from '../../../shared/i18n.module';
 
 /** Label of each status. */
 export const STATUS_LABEL: Record<AgentStatus, string> = {

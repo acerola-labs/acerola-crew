@@ -1,5 +1,5 @@
 // Types of the office store: its events, its connection states and the pieces tests and callers may inject.
-import type { FeedItem, Notice, OfficeSnapshot } from '../../../shared/types';
+import type { FeedItem, Notice, OfficeSnapshot } from '../../../shared/types.type';
 
 /** How the page is connected to the server: trying, streaming, given up, or running the local simulator. */
 export type ConnectionState = 'connecting' | 'open' | 'closed' | 'mock';

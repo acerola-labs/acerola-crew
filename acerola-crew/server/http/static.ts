@@ -8,7 +8,7 @@
 import { createReadStream, statSync, type Stats } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

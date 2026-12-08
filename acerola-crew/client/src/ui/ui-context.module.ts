@@ -1,6 +1,6 @@
 // The UiContext the panels receive: preferences, selection, panels, camera, announcements and the windows they open. It
 // works on the shared UiRuntime; every method is an arrow function so the panels can pass them around as callbacks.
-import type { AccountInfo, AgentInfo } from '../../../shared/types';
+import type { AccountInfo, AgentInfo } from '../../../shared/types.type';
 import type { OfficeStore } from '../net/store.component';
 import type { Selection, WorldApi } from '../world/api.module';
 import type { HelpSection, PanelName, TerminalRouter, UiContext } from './context.type';

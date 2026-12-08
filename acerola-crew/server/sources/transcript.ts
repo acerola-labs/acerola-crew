@@ -3,9 +3,9 @@
 // atividades (o que o personagem está fazendo) e sinais (ciclo de vida de subagentes).
 // Tipos de linha desconhecidos são ignorados; uma linha inválida nunca derruba a leitura.
 import { createReadStream } from 'node:fs';
-import type { Activity, AgentStats, PendingReply, TaskItem, TaskStatus } from '../../shared/types';
-import { APP_PLAN_TOOL, APP_WRAP_UP_TOOL, describePrompt, describeShellJob, describeTool, maskSecrets, maskedCut, SPECIAL, truncate, wrapUpReply, type ActivityDescription } from '../../shared/activity';
-import type { GitHubEvent } from '../../shared/github';
+import type { Activity, AgentStats, PendingReply, TaskItem, TaskStatus } from '../../shared/types.type';
+import { APP_PLAN_TOOL, APP_WRAP_UP_TOOL, describePrompt, describeShellJob, describeTool, maskSecrets, maskedCut, SPECIAL, truncate, wrapUpReply, type ActivityDescription } from '../../shared/activity.module';
+import type { GitHubEvent } from '../../shared/github.module';
 import { detectGitHubNotification, detectGitHubResult, githubCallOf, type GitHubCall } from './github';
 import type { ShellStart } from './shells';
 import { LineBuffer, warnOversizedLine } from './tail';

@@ -1,5 +1,5 @@
 // The dialog markup of the character editor: head, preview and name on the side, the parts and the saved styles, the footer.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import type { AppearanceFields } from './appearance-fields.component';
 import type { CharacterStyles } from './character-styles.component';
 import { h, iconButton } from './dom.component';

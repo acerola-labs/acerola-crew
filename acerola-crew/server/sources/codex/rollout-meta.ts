@@ -1,7 +1,7 @@
 // Metadados que o rollout do Codex traz fora da conversa: o session_meta (1ª linha: formato, cwd, versão, branch,
 // subagente e thread pai) e o uso do plano (`rate_limits` do token_count, em janelas por duração).
-import { truncate } from '../../../shared/activity';
-import type { AccountUsage, UsageWindowInfo } from '../../../shared/types';
+import { truncate } from '../../../shared/activity.module';
+import type { AccountUsage, UsageWindowInfo } from '../../../shared/types.type';
 import { num, rec, str, toMs, type Rec } from './rollout-util';
 
 /** Id de thread do Codex (UUID). */

@@ -4,7 +4,7 @@ import { h, setHidden, setText } from './dom.component';
 import { OPEN_ERROR, SESSION_OPEN_ERROR } from './terminal.config';
 import { TerminalScroll } from './terminal-scroll.component';
 import type { ConnState } from './terminal-stream.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What decides which notices the body shows. */
 export interface BodyView {

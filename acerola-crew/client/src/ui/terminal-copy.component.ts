@@ -3,7 +3,7 @@ import { copyText, h, setText, setTitle } from './dom.component';
 import { ICONS } from './icons.module';
 import { COPIED_MS } from './terminal.config';
 import type { Copier } from './terminal-rows.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The parts of a copy button that change with the outcome of the copy. */
 interface CopyButtonParts {

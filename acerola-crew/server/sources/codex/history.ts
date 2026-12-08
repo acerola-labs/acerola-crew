@@ -12,8 +12,8 @@
 import { closeSync, openSync, readdirSync, readSync, realpathSync, statSync, type Stats } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import { maskSecrets, truncate } from '../../../shared/activity';
-import type { RecentSession } from '../../../shared/types';
+import { maskSecrets, truncate } from '../../../shared/activity.module';
+import type { RecentSession } from '../../../shared/types.type';
 import { errMsg, log } from '../../log';
 import { HISTORY_LIMIT, HISTORY_MAX_AGE_MS } from '../history';
 import type { HistoryProvider, HistoryResolveResult } from '../source';
@@ -21,7 +21,7 @@ import { encodeCwd } from '../watcher';
 import { compareRollouts, parseRolloutName, readRolloutHead as readHeadSync, rolloutDirs } from './files';
 import { createCodexState, isThreadId, metaFromLine, parseRolloutLine, type CodexState, type RolloutMeta } from './rollout';
 import { createCodexTerminalParser } from './terminal';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Começo lido de cada rollout (o session_meta costuma caber; senão lê mais, até META_MAX). */
 const HEAD_BYTES = 64 * 1024;

@@ -1,12 +1,12 @@
 // One row of the appearance editor: a radio group of color swatches or of style tiles (a carousel with scroll arrows).
-import type { PartKey } from '../../../shared/appearance';
+import type { PartKey } from '../../../shared/appearance.module';
 import { characterSprite, editorConflict, fitToOptions } from '../art/art.module';
 import type { Appearance } from '../art/api.type';
 import { styleLabel, type EditorRow } from './character-model.module';
 import { h, iconButton } from './dom.component';
 import { ICONS } from './icons.module';
 import { nextEnabledIndex, radioStepFor } from './radio-nav.util';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Screen pixels per character pixel in a style thumbnail. */
 const THUMB_SCALE = 3;

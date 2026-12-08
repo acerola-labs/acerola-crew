@@ -14,9 +14,9 @@ import type {
   StatsDaysResponse,
   StatusMs,
   WaitDayStats,
-} from '../../../shared/daystats';
-import { setLocale } from '../../../shared/i18n';
-import type { AccountInfo } from '../../../shared/types';
+} from '../../../shared/daystats.module';
+import { setLocale } from '../../../shared/i18n.module';
+import type { AccountInfo } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { DayPanel } from './daystats.component';
 import { FakeElement, installFakeDom, serializeTree } from './fake-dom.test';

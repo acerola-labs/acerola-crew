@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TerminalEntry } from '../../shared/types';
+import type { TerminalEntry } from '../../shared/types.type';
 import { L } from '../test/fixtures';
 import { createTerminalParser, COMMAND_LINE_MAX, DETAIL_MAX, INPUT_MAX, RESULT_MAX, RESULT_MAX_LINES, TEXT_MAX, THINKING_MAX } from './terminal';
 

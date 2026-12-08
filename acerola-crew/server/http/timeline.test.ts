@@ -2,7 +2,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { parseTimeline } from '../../shared/timeline';
+import { parseTimeline } from '../../shared/timeline.module';
 import { MemoryTimelineStorage } from '../history/timeline';
 import { AccountsService } from '../accounts/service';
 import { setQuiet } from '../log';

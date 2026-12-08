@@ -1,5 +1,5 @@
 // Favorite sessions, pure model: snapshots, merging with the server list and toggling. No DOM and no storage.
-import type { AgentInfo, RecentSession, RoomInfo } from '../../../shared/types';
+import type { AgentInfo, RecentSession, RoomInfo } from '../../../shared/types.type';
 import { parseRecentSessions } from './recent-sessions.util';
 
 /** Maximum number of favorite snapshots kept. */

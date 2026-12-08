@@ -4,7 +4,7 @@
 import { appendFileSync, mkdirSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AgentInfo } from '../../shared/types';
+import type { AgentInfo } from '../../shared/types.type';
 import { setQuiet } from '../log';
 import { L, symlinkOrSkip, tempDir, writeLines } from '../test/fixtures';
 import { HEAD_BYTES, HISTORY_MAX_AGE_MS, isSessionId, openMainAgent, SessionHistory, TAIL_BYTES, type HistoryAccount } from './history';

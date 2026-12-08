@@ -4,7 +4,7 @@ import { BUCKET_MS, type TimelineBucket, type TimelineReplay } from '../net/time
 import { h, setAttr, setStyleVar } from './dom.component';
 import { TIMELAPSE_ICONS } from './timelapse-icons.data';
 import { clockLabel, hourTicks } from './timelapse-model.util';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Seconds the keyboard moves the slider with the arrows: 1 min. */
 const STEP_SECONDS = 60;

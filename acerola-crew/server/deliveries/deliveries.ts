@@ -8,8 +8,8 @@
 import { createHash } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { isAbsolute, join, normalize } from 'node:path';
-import { tr } from '../../shared/i18n';
-import type { DeliveryAttachment, DeliveryInfo, Provider, RecentSession, TerminalEntry } from '../../shared/types';
+import { tr } from '../../shared/i18n.module';
+import type { DeliveryAttachment, DeliveryInfo, Provider, RecentSession, TerminalEntry } from '../../shared/types.type';
 import type { TerminalParser } from '../sources/terminal';
 import { FileTail } from '../sources/tail';
 import { fileType, pathProblem } from './files';

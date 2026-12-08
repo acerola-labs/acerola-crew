@@ -1,5 +1,5 @@
 // "Meu dia": the frame every chart card shares (title, subtitle, "see table" toggle) and the accessible table that mirrors a chart.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import { h } from './dom.component';
 
 /** The charts that can be shown as a table instead. */

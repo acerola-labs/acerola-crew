@@ -1,7 +1,7 @@
 // Máscara e corte do texto livre do rollout. O único caminho do texto do rollout até a tela é o maskedCut: mascara os
 // segredos ANTES de qualquer corte. Aqui também ficam o texto cifrado do Codex (nunca vai à tela) e a máscara das
 // entradas de ferramenta que caem no describeTool.
-import { maskedCut } from '../../../shared/activity';
+import { maskedCut } from '../../../shared/activity.module';
 import { rec, str, type Rec } from './rollout-util';
 
 // O maskedCut (máscara antes de qualquer corte, com teto fixo) mora no shared/activity.ts, o mesmo do lado do Claude.

@@ -3,8 +3,8 @@
 // bordas (decide, reconcile, turnTo), a leitura do rollout (pump) e o próximo ciclo (schedule) são da fonte.
 import { realpathSync } from 'node:fs';
 import { basename, resolve, sep } from 'node:path';
-import { codexApprovalReason } from '../../../shared/activity';
-import type { Activity, AgentStatus } from '../../../shared/types';
+import { codexApprovalReason } from '../../../shared/activity.module';
+import type { Activity, AgentStatus } from '../../../shared/types.type';
 import { networkTarget } from '../../permissions/codex';
 import { parseRolloutName, samePath } from './files';
 import { codexAgentPath, describeCodexTool, isThreadId } from './rollout';

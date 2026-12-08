@@ -1,5 +1,5 @@
 // One meter of a usage card (label, bar, percentage and reset) and the list of meters of a card.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import { h, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom.component';
 import { usageLevel, type UsageWindowView } from './format.module';
 import type { UsageMeter } from './usage-meters.module';

@@ -1,6 +1,6 @@
 // Timelapse bookkeeping: while an alternative source (ui/timelapse.ts) feeds the store, the live snapshots are kept aside,
 // with the time they arrived, so going back to live can resume from the latest one.
-import type { OfficeSnapshot } from '../../../shared/types';
+import type { OfficeSnapshot } from '../../../shared/types.type';
 
 /** Keeps the last live snapshot while a replay is on. */
 export class ReplayTracker {

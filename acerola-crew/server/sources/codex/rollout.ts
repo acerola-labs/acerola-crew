@@ -17,9 +17,9 @@
 // tools.update_plan no JS do code mode, filhos do multiagente v2 (SubAgentActivity started conta e dá o sinal 'spawn';
 // a tarefa que chega por agent_message é o título do filho) e extensões (web.search, clock.sleep, image_gen, web::run).
 // Tipos de linha desconhecidos são ignorados; uma linha inválida nunca derruba a leitura.
-import { describeTool, SPECIAL, type ActivityDescription } from '../../../shared/activity';
-import { tr } from '../../../shared/i18n';
-import type { Activity } from '../../../shared/types';
+import { describeTool, SPECIAL, type ActivityDescription } from '../../../shared/activity.module';
+import { tr } from '../../../shared/i18n.module';
+import type { Activity } from '../../../shared/types.type';
 import { detectGitHubResult, githubCallOf } from '../github';
 import type { ParsedActivity } from '../transcript';
 import { maskedCut, maskedText, plainText } from './rollout-mask';

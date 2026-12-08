@@ -1,7 +1,7 @@
 // Tipos da fonte do Codex (source.ts e os módulos source-* ao lado dela): as opções, a conta, o tracker de cada thread
 // e o tracker novo de um thread que acabou de aparecer.
 import type { FSWatcher } from 'node:fs';
-import type { AccountUsage, AgentStatus } from '../../../shared/types';
+import type { AccountUsage, AgentStatus } from '../../../shared/types.type';
 import type { AccountsService } from '../../accounts/service';
 import type { Office } from '../../model/office';
 import type { FileTail } from '../tail';

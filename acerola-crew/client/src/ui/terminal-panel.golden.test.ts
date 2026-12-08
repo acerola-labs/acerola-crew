@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AgentInfo, RecentSession, TerminalEntry } from '../../../shared/types';
+import type { AgentInfo, RecentSession, TerminalEntry } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 
 // Before the imports: the formatters the UI uses read the time zone when their module loads.

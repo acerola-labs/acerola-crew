@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AccountsService } from '../accounts/service';
 import { NameStore } from '../model/names';
 import { Office } from '../model/office';
-import type { Notice } from '../../shared/types';
+import type { Notice } from '../../shared/types.type';
 import { Hub } from './sse';
 
 function build(): { office: Office; hub: Hub } {

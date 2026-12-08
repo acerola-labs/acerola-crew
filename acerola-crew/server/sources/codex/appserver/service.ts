@@ -24,8 +24,8 @@
 import { execFile, spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
-import { tr } from '../../../../shared/i18n';
-import type { CodexDecision } from '../../../../shared/types';
+import { tr } from '../../../../shared/i18n.module';
+import type { CodexDecision } from '../../../../shared/types.type';
 import { errMsg, log } from '../../../log';
 import type { ParallelRequestInput, ParallelSink, PermissionRegistry } from '../../../permissions/registry';
 import { unwrapCommand } from '../command';

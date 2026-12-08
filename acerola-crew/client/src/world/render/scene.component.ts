@@ -1,7 +1,7 @@
 // Visual representation of the areas: static caches (floor, walls, fixed wall items) and the furniture/dynamic item lists
 // ready to draw each frame. The pieces live in the scene-*.ts modules; this file assembles an area and re-exports them.
 import { FURNITURE, TILE, type ArtModule } from '../../art/api.type';
-import { hash32 } from '../../../../shared/hash';
+import { hash32 } from '../../../../shared/hash.util';
 import type { AreaLayout, FurniturePlacement } from '../layout/types.type';
 import type { RoomState } from '../sim/room-state.module';
 import type { WorldAssets } from '../assets.util';

@@ -11,8 +11,8 @@ import {
   type StatsDaysResponse,
   type StatsSource,
   type TimedStatus,
-} from '../../../shared/daystats';
-import { tr } from '../../../shared/i18n';
+} from '../../../shared/daystats.module';
+import { tr } from '../../../shared/i18n.module';
 import type { UiComponent, UiContext } from './context.type';
 import { DayControls } from './daystats-controls.component';
 import { createDaySource, type DaySource } from './daystats-source.module';

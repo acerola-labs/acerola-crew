@@ -1,12 +1,12 @@
 // Playback bar of the timelapse: the DOM of the controls (play, clock, day, speed, demo, back to live), the timeline
 // track, the "REPLAY" badge and the sepia vignette. It only draws what the player tells it and reports the user's actions.
-import { dayKey } from '../../../shared/timeline';
+import { dayKey } from '../../../shared/timeline.module';
 import type { TimelineDayInfo, TimelineReplay } from '../net/timeline.module';
 import { h, iconButton, setAttr, setHidden, setText, setTitle } from './dom.component';
 import { TIMELAPSE_ICONS } from './timelapse-icons.data';
 import { clockLabel, dayLabel, SPEEDS, speedHint, type Speed } from './timelapse-model.util';
 import { TimelapseTrack } from './timelapse-track.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What the user can do on the bar; the player implements it. */
 export interface BarActions {

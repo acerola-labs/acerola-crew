@@ -2,7 +2,7 @@
 // The rebuild starts from the previous keyframe and applies the deltas up to the instant; moving forward, it only applies what
 // is missing. It also summarizes the day (agents present and working per minute) for the chart and the peaks.
 // Fetching the recording is in timeline-fetch.module.ts; the per-minute summary in timeline-buckets.module.ts.
-import type { Activity, OfficeSnapshot } from '../../../shared/types';
+import type { Activity, OfficeSnapshot } from '../../../shared/types.type';
 import {
   applyChanges,
   emptyFrame,
@@ -15,7 +15,7 @@ import {
   type TimelineFrame,
   type TimelinePatch,
   type TimelineRecord,
-} from '../../../shared/timeline';
+} from '../../../shared/timeline.module';
 import {
   buildBuckets,
   DEFAULT_KEYFRAME_EVERY_MS,

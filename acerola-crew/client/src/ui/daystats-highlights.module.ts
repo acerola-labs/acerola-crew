@@ -1,7 +1,7 @@
 // "Meu dia": the highlight tiles (waiting time, longest wait, sessions, tokens, cost). Pure functions (no DOM), tested through
 // ui/daystats-model.module.test.ts.
-import type { DayStats } from '../../../shared/daystats';
-import { tr } from '../../../shared/i18n';
+import type { DayStats } from '../../../shared/daystats.module';
+import { tr } from '../../../shared/i18n.module';
 import { formatAgentTime } from './daystats-status.module';
 import { formatInt, formatTokens, formatUSD, plural } from './format.module';
 

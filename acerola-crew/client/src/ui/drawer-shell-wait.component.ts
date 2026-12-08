@@ -1,5 +1,5 @@
 // "Waiting for the shell" box (with the wait phase) and the list of running commands in the agent view.
-import type { ShellJob } from '../../../shared/types';
+import type { ShellJob } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { section } from './drawer-parts.component';
 import { createShellItem, updateShellItem } from './drawer-shell-item.component';
@@ -7,7 +7,7 @@ import { h, KeyedList, setHidden, setText, setTitle } from './dom.component';
 import { formatDuration } from './format.module';
 import { ICONS } from './icons.module';
 import { shellBoxText, shellStage, type ShellWait } from './model.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 const MIN_NEXT_PHASE_MS = 1_000;
 

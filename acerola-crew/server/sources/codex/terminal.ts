@@ -9,8 +9,8 @@
 // o id da chamada, o resultado `<id>:r`, e o primeiro que chega vence (o resto cai no `seen`). No legacy (threads
 // antigos), o básico: user_message, agent_message, agent_reasoning e os pares function_call/function_call_output.
 // Só o 1º session_meta vale, e a história herdada por um subagente com fork (ordinal < historyStart) fica de fora.
-import type { TerminalEntry, TerminalInputKind } from '../../../shared/types';
-import { formatDuration, maskSecrets } from '../../../shared/activity';
+import type { TerminalEntry, TerminalInputKind } from '../../../shared/types.type';
+import { formatDuration, maskSecrets } from '../../../shared/activity.module';
 import { marked, oneLine, prepare, RESULT_MAX, RESULT_MAX_LINES, TEXT_MAX, THINKING_MAX, TITLE_ARG_MAX, toolView, INPUT_MAX, type TerminalParser } from '../terminal';
 import { unwrapCommand } from './command';
 import {
@@ -28,7 +28,7 @@ import {
   type HistoryMode,
   type RolloutMeta,
 } from './rollout';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 type Rec = Record<string, unknown>;
 type ToolEntry = Extract<TerminalEntry, { kind: 'tool' }>;

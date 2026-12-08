@@ -1,5 +1,5 @@
 // The status line at the bottom of the terminal ("✻ Trabalhando… (1 min)"), with the animated spinner while working.
-import type { AgentInfo, RecentSession } from '../../../shared/types';
+import type { AgentInfo, RecentSession } from '../../../shared/types.type';
 import { h, prefersReducedMotion, setHidden, setText, setTitle, setVariant } from './dom.component';
 import { formatDateTime, formatDuration, formatElapsed, relativeTime } from './format.module';
 import { providerOf } from './provider.module';

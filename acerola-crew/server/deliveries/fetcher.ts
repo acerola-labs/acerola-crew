@@ -9,7 +9,7 @@
 // arquivos em base64, o auxiliar os grava em ~/.crew/attachments/ e devolve os caminhos.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 import { HostWait, pollWithWait } from '../host-wait';
 import { checkFile, DELIVERY_FILE_MAX_BYTES } from './files';
 import { listProjectFiles, looksSecret, PROJECT_FILES_MAX, type ProjectFiles } from './project-files';

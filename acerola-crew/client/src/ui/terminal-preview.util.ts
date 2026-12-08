@@ -1,7 +1,7 @@
 // Pure text rules of the terminal rows: collapsed previews, tool titles and diff lines.
 import { calendarDayDiff, formatClock, formatDateTime } from './format.module';
 import type { DiffLineKind, PreviewSplit, TextPreview, ToolEntry } from './terminal-entry.type';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Characters per line that a preview may show before it is cut in the middle of a long line. */
 const CHARS_PER_PREVIEW_LINE = 200;

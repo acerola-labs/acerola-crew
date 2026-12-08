@@ -4,7 +4,7 @@
 // frames de texto mascarados (cliente), mensagens fragmentadas, ping → pong e close.
 import { createHash, randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 export const OP_CONTINUATION = 0x0;

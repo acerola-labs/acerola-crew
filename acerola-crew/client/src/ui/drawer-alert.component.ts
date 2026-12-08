@@ -1,11 +1,11 @@
 // "Needs you" alert of the agent view: where to answer, the pending questions (read only) and the hint about answering here.
 import { access } from '../net/access.module';
-import type { Activity, AskQuestion } from '../../../shared/types';
+import type { Activity, AskQuestion } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import type { AgentViewData } from './drawer.type';
 import { h, setHidden, setText } from './dom.component';
 import { ICONS } from './icons.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** One pending question with its options, read only. */
 function questionBlock(question: AskQuestion): HTMLElement {

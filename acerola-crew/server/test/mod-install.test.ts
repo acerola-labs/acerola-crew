@@ -27,7 +27,7 @@ import {
   type HealthInfo,
   type PluginInfo,
   type RunOptions,
-} from '../../scripts/install/mod-install';
+} from '../../scripts/install/mod-install.module';
 import { tempDir } from './fixtures';
 
 const ROOT = '/repo/crew';

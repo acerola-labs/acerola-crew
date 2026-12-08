@@ -1,7 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { DayStatsResponse, StatsDaysResponse } from '../../shared/daystats';
+import type { DayStatsResponse, StatsDaysResponse } from '../../shared/daystats.module';
 import { AccountsService } from '../accounts/service';
 import { DayStatsService } from '../history/daystats';
 import { setQuiet } from '../log';

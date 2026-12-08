@@ -3,7 +3,7 @@
 import type { CharacterFrameRequest, FurnitureKind, Sprite, WallStyle } from '../../art/api.type';
 import { mix } from '../../art/core/color.module';
 import type { SeasonalProp } from '../../art/seasonal.util';
-import { hash32 } from '../../../../shared/hash';
+import { hash32 } from '../../../../shared/hash.util';
 import type { SeasonalTheme } from '../api.module';
 import type { AreaLayout } from '../layout/types.type';
 import { paletteOf, WALL_BLEND, type ActiveTheme } from './seasonal-palette.data';

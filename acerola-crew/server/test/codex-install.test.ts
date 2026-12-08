@@ -27,7 +27,7 @@ import {
   windowsHookCommand,
   type RunContext,
   type RunOptions,
-} from '../../scripts/install/codex-install';
+} from '../../scripts/install/codex-install.module';
 import { posixShell, tempDir } from './fixtures';
 
 const CMD = hookCommand('/repo/crew/mod/crew-codex/hook.mjs');

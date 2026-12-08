@@ -2,7 +2,7 @@
 // With the turn finished and an end-of-turn question waiting (AgentInfo.reply), the activity line shows the question:
 // that is how you see, from the sidebar, who is waiting for an answer (answering happens in the drawer or in the terminal,
 // ui/reply.component.ts).
-import type { AccountInfo, AgentInfo } from '../../../shared/types';
+import type { AccountInfo, AgentInfo } from '../../../shared/types.type';
 import { createAvatar, updateAvatar, type AvatarSize } from './avatar.component';
 import { h, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom.component';
 import { formatDuration } from './format.module';
@@ -19,7 +19,7 @@ import {
   updateShellActivityLine,
   updateStatusDot,
 } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** How long a main agent must be idle before the time replaces the "Principal" badge. */
 const IDLE_SHOWN_AFTER_MS = 60_000;

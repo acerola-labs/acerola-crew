@@ -1,6 +1,6 @@
 // The Christmas version of the outdoor props: everything buried in snow, holly berries, poinsettias, lights on the pines and the
 // hedges.
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 import { drawShadow, makeCanvas, paintCanopy, Painter } from './prop-kit.util';
 import {
   bed,

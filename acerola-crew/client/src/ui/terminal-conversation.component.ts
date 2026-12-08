@@ -1,5 +1,5 @@
 // The rows of the conversation on screen: the log of items, the DOM row of each one and which rows the filter shows.
-import type { TerminalEntry } from '../../../shared/types';
+import type { TerminalEntry } from '../../../shared/types.type';
 import { h } from './dom.component';
 import type { TerminalBatch } from './terminal-entry.type';
 import { TerminalLog } from './terminal-log.module';

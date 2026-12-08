@@ -3,7 +3,7 @@
 // arrive on the recording clock, much faster. For the thresholds that compare the snapshot with
 // "now" (nap after 10 idle min, shell wait stages, long foreground command), ages are preserved:
 // the snapshot's timestamps are shifted to the world clock at the moment it is applied (rebaseSnapshot).
-import type { AgentInfo, OfficeSnapshot } from '../../../shared/types';
+import type { AgentInfo, OfficeSnapshot } from '../../../shared/types.type';
 
 const MAX_ANIM_SCALE = 16;
 const ANIM_SCALE_FACTOR = 0.75;

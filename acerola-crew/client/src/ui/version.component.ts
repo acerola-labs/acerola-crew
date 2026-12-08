@@ -1,9 +1,9 @@
 // App version: the number in the top bar and the "About" section of the settings. The app does not look on the internet
 // for a newer version: the version in use is the one in the server's package.json (meta.version).
-import type { OfficeSnapshot } from '../../../shared/types';
+import type { OfficeSnapshot } from '../../../shared/types.type';
 import type { UiComponent, UiContext } from './context.type';
 import { h, setAttr, setHidden, setText, setTitle } from './dom.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Shape of a semantic version ("1.2.3", optionally followed by a suffix). */
 const SEMVER_PREFIX = /^\d+\.\d+\.\d+/;

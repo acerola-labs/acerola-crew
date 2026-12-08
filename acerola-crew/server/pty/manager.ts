@@ -13,13 +13,13 @@ import { chmodSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import type { PtyInfo, PtyStatus } from '../../shared/types';
+import type { PtyInfo, PtyStatus } from '../../shared/types.type';
 import { frame } from '../http/sse';
 import { errMsg, log } from '../log';
 import { pidAlive } from '../sources/registry';
 import { descendsFrom, readParents, readProcInfo, sameProcess, type ProcInfo, type ProcParent, type RegisteredProc } from './procinfo';
 import { killWithConsoleReset } from './winkill';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 import { claudeLaunch, isExecutableFile } from '../claude-bin';
 
 export { claudeBinFrom, findExecutable, isExecutableFile } from '../claude-bin';

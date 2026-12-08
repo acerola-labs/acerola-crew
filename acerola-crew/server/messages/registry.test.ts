@@ -2,7 +2,7 @@
 // ao plugin, confirmação, prazos, agente que sai, limpeza das resolvidas e a entrega fictícia do demo.
 // Tudo com dados sintéticos e relógio injetado.
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo } from '../../shared/types';
+import type { AgentInfo } from '../../shared/types.type';
 import { setQuiet } from '../log';
 import { NameStore } from '../model/names';
 import { Office } from '../model/office';

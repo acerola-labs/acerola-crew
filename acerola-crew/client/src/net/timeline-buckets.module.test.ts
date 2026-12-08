@@ -1,6 +1,6 @@
 // The per-minute summary of a recorded day and the peaks picked from it.
 import { describe, expect, it } from 'vitest';
-import type { TimelineAgent, TimelineRecord } from '../../../shared/timeline';
+import type { TimelineAgent, TimelineRecord } from '../../../shared/timeline.module';
 import { buildBuckets, BUCKET_MS, findPeaks, isVisible, silenceLimitMs, type TimelineBucket } from './timeline-buckets.module';
 
 const T0 = Date.UTC(2026, 9, 7, 12, 0, 0);

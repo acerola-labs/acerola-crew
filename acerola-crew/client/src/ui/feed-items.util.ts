@@ -1,8 +1,8 @@
 // Pure helpers of the activity feed: social events as feed items and the tooltip of a row.
-import type { AgentInfo, FeedItem } from '../../../shared/types';
+import type { AgentInfo, FeedItem } from '../../../shared/types.type';
 import type { SocialEvent } from '../world/api.module';
 import { formatClock } from './format.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** A social event of the office as a feed item (the id keeps the "social:" prefix the world gives it). */
 export function feedItemOfSocialEvent(event: SocialEvent, agent: AgentInfo): FeedItem {

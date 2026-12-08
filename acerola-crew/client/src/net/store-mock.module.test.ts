@@ -1,6 +1,6 @@
 // The ?mock=1 backend: message refusal rules, ids and permission answers.
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import { MockOffice } from './store-mock.module';
 
 const agent = (patch: Partial<AgentInfo>): AgentInfo =>

@@ -1,6 +1,6 @@
 // Connects the pure decision (quota-alert.module.ts) to the interface: guards, storage and delivery of the notices.
 // No DOM: the storage and `push` are injected (testable in node).
-import type { Notice } from '../../../shared/types';
+import type { Notice } from '../../../shared/types.type';
 import type { UiComponent, UiContext } from './context.type';
 import { safeLocalStorage } from './prefs.module';
 import { evaluateQuota, QUOTA_KEY, sanitizeQuotaState, type QuotaLast, type QuotaState } from './quota-alert.module';

@@ -4,7 +4,7 @@
 // eles, a reprodução da saída bruta perderia esses modos: colar várias linhas viraria vários prompts.
 import { errMsg } from '../log';
 import type { PtyScreen, ScreenFactory } from './manager';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 /** Linhas de rolagem guardadas por terminal. */
 const SCROLLBACK = 5_000;

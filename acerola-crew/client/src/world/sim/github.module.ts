@@ -2,8 +2,8 @@
 // (RoomInfo.effect), with the server's timestamps converted to the browser clock, and the characters'
 // celebration at the start of the party. The drawing (confetti, siren, red floor tint, banner and "!"
 // bubble) lives in render/github-effect.ts.
-import type { RoomInfo } from '../../../../shared/types';
-import { hash32 } from '../../../../shared/hash';
+import type { RoomInfo } from '../../../../shared/types.type';
+import { hash32 } from '../../../../shared/hash.util';
 import { inRect } from '../layout/geometry.util';
 import type { Mode } from './behavior.module';
 import type { Character } from './character.module';

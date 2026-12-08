@@ -9,7 +9,7 @@ import { ICONS } from './icons.module';
 import { Movable } from './movable.component';
 import type { PtyControl } from './pty.component';
 import type { TerminalControl } from './terminal.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What the drawer shows. */
 type DrawerMode = 'agent' | 'room';

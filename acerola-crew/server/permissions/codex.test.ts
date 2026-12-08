@@ -3,7 +3,7 @@
 // permitir" = unsupported), sem a busca da resposta no transcript, waitingFor "aprovar um comando", e os títulos pelos
 // nomes do Codex (Bash, acesso à rede, apply_patch, request_permissions, mcp__…, write_stdin). Dados sintéticos.
 import { describe, expect, it } from 'vitest';
-import { setLocale } from '../../shared/i18n';
+import { setLocale } from '../../shared/i18n.module';
 import { setQuiet } from '../log';
 import { NameStore } from '../model/names';
 import { Office } from '../model/office';

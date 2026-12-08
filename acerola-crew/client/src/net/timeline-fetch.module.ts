@@ -1,6 +1,6 @@
 // Fetches the timeline the server recorded (GET /api/timeline/days and GET /api/timeline/:day).
-import { isDayKey, parseTimeline, type TimelineRecord } from '../../../shared/timeline';
-import { tr } from '../../../shared/i18n';
+import { isDayKey, parseTimeline, type TimelineRecord } from '../../../shared/timeline.module';
+import { tr } from '../../../shared/i18n.module';
 
 /** One recorded day the server can replay. */
 export interface TimelineDayInfo {

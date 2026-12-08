@@ -18,7 +18,7 @@ import { type CodexHookAuth, verifyHookCall } from '../codex/http';
 import { HttpError, readJson, sendJson } from '../http/app';
 import { log } from '../log';
 import { InvalidRequest, parseDecision, WAIT_MAX_MS, type PermissionRegistry } from './registry';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 const ITEM = /^\/api\/permissions\/([^/]+)(?:\/(wait|decision))?$/;
 /** Sem a guarda do processo: só o loopback (nenhuma chave, nenhuma prova vale). */

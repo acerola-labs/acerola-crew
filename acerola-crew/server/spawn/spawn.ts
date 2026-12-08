@@ -15,7 +15,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 import { claudeLaunch } from '../claude-bin';
 import { attachmentsRoot, promptWithAttachments, writeAttachments, type Attachment, type AttachmentStore } from './attachments';
 

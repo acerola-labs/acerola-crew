@@ -1,6 +1,6 @@
 // Comandos em segundo plano do Codex lidos das linhas cruas do rollout (unified exec e code mode), com linhas SINTÉTICAS.
 import { describe, expect, it } from 'vitest';
-import { describeShellJob } from '../../../shared/activity';
+import { describeShellJob } from '../../../shared/activity.module';
 import { threadId } from '../../test/codex-fixtures';
 import { B, withOrdinal } from '../../test/codex-fixtures-source-ii';
 import { maskedCut } from './rollout';

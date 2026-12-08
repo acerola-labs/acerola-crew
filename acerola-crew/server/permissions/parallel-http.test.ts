@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CodexDecision, OfficeSnapshot } from '../../shared/types';
+import type { CodexDecision, OfficeSnapshot } from '../../shared/types.type';
 import { keyProof, NONCE_HEADER, PROOF_HEADER } from '../codex/key';
 import { setQuiet } from '../log';
 import { tempDir } from '../test/fixtures';

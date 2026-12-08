@@ -5,7 +5,7 @@ import { FALLBACK_MARK, ICONS } from './icons.module';
 import { SpawnPanel } from './spawn.component';
 import { TIMELAPSE_ICONS } from './timelapse-icons.data';
 import type { CounterDefinition } from './topbar-counters.data';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** A custom logo wider than this is drawn smooth, without jagged edges (the pixel-art mark is at most this wide). */
 const SMOOTH_LOGO_MIN_WIDTH = 128;

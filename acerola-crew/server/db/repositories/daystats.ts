@@ -1,7 +1,7 @@
 // Postgres implementation of the daily statistics store: a day (StatsDayFile, the format the statistics code works with)
 // is spread over rows (history.day_stats*) so it can be queried, and put back together when the server starts.
 import { asc, lt, sql } from 'drizzle-orm';
-import type { AccountMeta, StatsCounts, StatsDayFile, StatsPart, StatusMs, WaitRecord } from '../../../shared/daystats';
+import type { AccountMeta, StatsCounts, StatsDayFile, StatsPart, StatusMs, WaitRecord } from '../../../shared/daystats.module';
 import type { DayStatsStorage } from '../../history/daystats';
 import type { Db } from '../client';
 import { dayStats, dayStatsHours, dayStatsLabels, dayStatsParts, dayStatsPresence, dayStatsWaits } from '../schema/all-tables.module';

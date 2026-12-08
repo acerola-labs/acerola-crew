@@ -1,6 +1,6 @@
 // Agents waiting for a shell: who counts as waiting, for which commands and since when. Pure functions (no DOM), tested in
 // ui/model.module.test.ts.
-import type { AgentInfo, AgentStatus, OfficeSnapshot, ShellJob } from '../../../shared/types';
+import type { AgentInfo, AgentStatus, OfficeSnapshot, ShellJob } from '../../../shared/types.type';
 import { byArrival, isPresent } from './agent-status.module';
 
 /** A foreground command only counts as "waiting for the shell" after this time (the same threshold as the world). */

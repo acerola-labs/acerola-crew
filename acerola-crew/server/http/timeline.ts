@@ -6,11 +6,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline, Readable } from 'node:stream';
 import { createGzip } from 'node:zlib';
-import { isDayKey } from '../../shared/timeline';
+import { isDayKey } from '../../shared/timeline.module';
 import type { TimelineStorage } from '../history/timeline';
 import { errMsg, log } from '../log';
 import { sendJson } from './app';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 const DAYS_PATH = '/api/timeline/days';
 const DAY_ROUTE = /^\/api\/timeline\/([^/]+)$/;

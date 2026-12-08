@@ -1,7 +1,7 @@
 // JSON-RPC do app-server do Codex: mensagens sem o campo "jsonrpc", uma por mensagem WebSocket. Separa
 // respostas (dos nossos pedidos, ids numéricos), notificações (sem id) e pedidos do servidor (com id, que
 // pode ser número ou string: a resposta precisa levar o id ORIGINAL).
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 
 export class RpcError extends Error {
   constructor(

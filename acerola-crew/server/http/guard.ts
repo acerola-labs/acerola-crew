@@ -10,7 +10,7 @@
 //    ou um nome de CREW_ALLOWED_HOSTS (outra porta do localhost só passa no modo dev).
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 /** Nomes liberados por CREW_ALLOWED_HOSTS (lista separada por vírgula; porta é ignorada). */
 export function parseAllowedHosts(raw: string | undefined): Set<string> {

@@ -3,7 +3,7 @@ import { SOUND_CATEGORIES, type SoundCategory, type SoundKind } from '../audio/s
 import type { UiContext } from './context.type';
 import { h, setAttr, setText } from './dom.component';
 import type { SoundControl } from './sound.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Id of the label that names the master switch (for aria-labelledby). */
 const MASTER_LABEL_ID = 'ui-snd-master';

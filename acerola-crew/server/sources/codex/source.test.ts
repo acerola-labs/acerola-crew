@@ -3,8 +3,8 @@ import { mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { describeShellJob } from '../../../shared/activity';
-import type { AgentInfo, Notice, PermissionRequestInfo } from '../../../shared/types';
+import { describeShellJob } from '../../../shared/activity.module';
+import type { AgentInfo, Notice, PermissionRequestInfo } from '../../../shared/types.type';
 import { AccountsService } from '../../accounts/service';
 import { log, setQuiet } from '../../log';
 import { NameStore } from '../../model/names';

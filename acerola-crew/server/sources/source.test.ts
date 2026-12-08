@@ -1,7 +1,7 @@
 // Fontes de agentes (SourceSet) e histórico de várias ferramentas (HistorySet): o que o servidor vê como uma
 // fonte só, o parser escolhido por agente, a falha isolada de uma fonte e o boot contado no Office.
 import { describe, expect, it } from 'vitest';
-import type { Provider, RecentSession, SourceInfo, TerminalEntry } from '../../shared/types';
+import type { Provider, RecentSession, SourceInfo, TerminalEntry } from '../../shared/types.type';
 import { setQuiet } from '../log';
 import { NameStore } from '../model/names';
 import { Office } from '../model/office';

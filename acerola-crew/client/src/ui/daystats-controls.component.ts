@@ -1,6 +1,6 @@
 // "Meu dia": the head of the window (title, demo badge, day picker, source picker and close button).
-import type { DayStatsResponse, StatsDaysResponse, StatsSource } from '../../../shared/daystats';
-import { tr } from '../../../shared/i18n';
+import type { DayStatsResponse, StatsDaysResponse, StatsSource } from '../../../shared/daystats.module';
+import { tr } from '../../../shared/i18n.module';
 import { dayLabel } from './daystats-model.module';
 import { h, iconButton, setAttr, setHidden } from './dom.component';
 import { ICONS } from './icons.module';

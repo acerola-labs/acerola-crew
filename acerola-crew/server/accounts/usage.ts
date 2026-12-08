@@ -5,7 +5,7 @@
 // - 'codex': rate_limits dos arquivos de sessão do Codex, empurrados pela fonte do Codex (AccountsService.setUsage).
 // Vale sempre a fonte com os números mais recentes (maior fetchedAt). Nenhuma delas lê credenciais
 // nem faz chamadas de rede: são só arquivos que o Claude Code já grava na máquina.
-import type { AccountInfo, AccountUsage, UsageWindow } from '../../shared/types';
+import type { AccountInfo, AccountUsage, UsageWindow } from '../../shared/types.type';
 
 export type UsageSource = AccountUsage['source'];
 export type UsageStatus = AccountInfo['usageStatus'];

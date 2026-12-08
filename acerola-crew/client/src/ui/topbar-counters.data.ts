@@ -1,5 +1,5 @@
 // The fixed counters of the top bar (rooms, agents, working, sub-agents, waiting): their keys, words and hints.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import type { Counters } from './model.module';
 
 /** A fixed counter: which count it shows, how it reads in singular and plural, and its tooltip. */

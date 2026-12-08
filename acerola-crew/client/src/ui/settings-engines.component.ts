@@ -1,8 +1,8 @@
 // "Tools" group of the settings: the name and color of each engine (Claude Code, Codex, OpenCode). They live on the server
 // (POST /api/engines/update, model/engines.ts) and apply to all tabs.
-import { DEFAULT_ENGINES, engine } from '../../../shared/engines';
-import { tr } from '../../../shared/i18n';
-import type { Provider } from '../../../shared/types';
+import { DEFAULT_ENGINES, engine } from '../../../shared/engines.module';
+import { tr } from '../../../shared/i18n.module';
+import type { Provider } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { h, iconButton, setAttr, setHidden } from './dom.component';
 import { canSaveLocally } from './rename.component';

@@ -3,8 +3,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PARTY_MS } from '../../shared/github';
-import type { Notice, RoomInfo } from '../../shared/types';
+import { PARTY_MS } from '../../shared/github.module';
+import type { Notice, RoomInfo } from '../../shared/types.type';
 import { AccountsService } from '../accounts/service';
 import { setQuiet } from '../log';
 import { NameStore } from '../model/names';

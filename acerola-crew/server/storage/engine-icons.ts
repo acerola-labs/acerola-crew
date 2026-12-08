@@ -1,6 +1,6 @@
 // The icon the user uploads for an engine: the PNG is a file in the object store, registered in storage.files, and the engine
 // points at it (app.engines.icon_file_id). Reading goes through here too, so the page asks for /api/engines/:id/icon.
-import type { EngineInfo } from '../../shared/types';
+import type { EngineInfo } from '../../shared/types.type';
 import type { EngineStore } from '../model/engines';
 import type { FileStore } from './file-store';
 

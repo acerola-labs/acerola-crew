@@ -3,7 +3,7 @@
 //   <projeto>/<sessionId>/subagents/workflows/<runId>/agent-<agentId>.jsonl (+ .meta.json, journal.jsonl)
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 export interface SubagentFile {
   agentId: string;

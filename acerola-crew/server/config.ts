@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { discoverObservedClaudeDirs } from './accounts/detect';
 import { parseAllowedHosts } from './http/guard';
 import { parseS3Config, type S3Config } from './storage/object-store';
-import { tr } from '../shared/i18n';
+import { tr } from '../shared/i18n.module';
 
 export interface ServerConfig {
   port: number;

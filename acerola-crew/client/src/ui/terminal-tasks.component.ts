@@ -1,11 +1,11 @@
 // The task list at the bottom of the terminal: the agent's tasks (the same as the drawer), collapsible, with progress.
-import type { AgentInfo, TaskItem } from '../../../shared/types';
+import type { AgentInfo, TaskItem } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { h, KeyedList, setHidden, setText, setTitle } from './dom.component';
 import { currentTaskText } from './terminal-footer.module';
 import { taskProgress } from './model.module';
 import { createProgress, createTaskItem, updateProgress, updateTaskItem } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The collapsible task list of the live agent (remembered open or shut in prefs.termTasksOpen). */
 export class TerminalTasks {

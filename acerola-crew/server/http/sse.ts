@@ -2,7 +2,7 @@
 // Eventos nomeados: snapshot | feed | notice (o `data` é o JSON do protocolo em shared/types.ts).
 // Snapshots saem com throttle (~200 ms); feed e avisos vão em lote logo depois do snapshot.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Notice, OfficeSnapshot } from '../../shared/types';
+import type { Notice, OfficeSnapshot } from '../../shared/types.type';
 import type { Office } from '../model/office';
 import { isLoopbackHost } from './guard';
 

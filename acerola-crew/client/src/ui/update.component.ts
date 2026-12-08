@@ -3,7 +3,7 @@
 // seconds (it can be postponed).
 import type { OfficeStore } from '../net/store.component';
 import { h, setHidden, setText } from './dom.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Seconds of countdown before the page reloads by itself. */
 const RELOAD_IN_S = 5;

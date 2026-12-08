@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OfficeSnapshot } from '../../../shared/types';
+import type { OfficeSnapshot } from '../../../shared/types.type';
 import { mockOptionsFrom, OfficeStore, pageBuild, reconnectDelay, type EventSourceLike } from './store.component';
 
 /** EventSource falso: o teste dispara open/error e muda o readyState. */

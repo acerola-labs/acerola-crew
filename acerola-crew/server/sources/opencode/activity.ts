@@ -1,6 +1,6 @@
 // Atividade de uma ferramenta do OpenCode no formato do escritório (shared/activity.ts): os nomes das ferramentas
 // embutidas viram os do Claude Code, para o mesmo texto e ícone; o resto cai no descritivo genérico.
-import { describeTool, truncate, type ActivityDescription } from '../../../shared/activity';
+import { describeTool, truncate, type ActivityDescription } from '../../../shared/activity.module';
 
 const TOOL_NAMES: Record<string, string> = {
   shell: 'Bash',

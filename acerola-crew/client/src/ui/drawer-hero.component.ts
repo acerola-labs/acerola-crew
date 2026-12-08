@@ -6,7 +6,7 @@ import type { AgentRef, AgentViewData } from './drawer.type';
 import { h, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom.component';
 import { roleLabel } from './model.module';
 import { createProviderTag, createAccountChip, updateAccountChip, updateProviderTag } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** The e-mail (Claude Code) or, on Codex (no e-mail), the plan. */
 function accountSubtitle(account: AgentViewData['account'], codex: boolean): string {

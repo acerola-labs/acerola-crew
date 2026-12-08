@@ -1,7 +1,7 @@
 // Send status of the message composer (pure part, tested through ui/composer-model.module.test.ts): the phase of
 // each send, the status line text and the pace of the delivery polling.
-import type { OutboxStatus, Provider } from '../../../shared/types';
-import { tr } from '../../../shared/i18n';
+import type { OutboxStatus, Provider } from '../../../shared/types.type';
+import { tr } from '../../../shared/i18n.module';
 
 /**
  * Phase of an agent's last send: `sending` (the POST has not returned yet), `rejected` (the server refused it: the

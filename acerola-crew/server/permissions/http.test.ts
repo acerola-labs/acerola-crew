@@ -2,7 +2,7 @@
 // status (400, 404, 405, 409), o fluxo completo (registrar → esperar → decidir), o long-poll sem decisão,
 // a resposta imediata sem páginas abertas, as perguntas do AskUserQuestion e os pedidos fictícios do demo.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { OfficeSnapshot, PermissionRequestInfo } from '../../shared/types';
+import type { OfficeSnapshot, PermissionRequestInfo } from '../../shared/types.type';
 import { setQuiet } from '../log';
 import { hookJson, MAIN, request, servePermissions, type PermissionServer } from '../test/permission-server';
 import { waitMs } from './http';

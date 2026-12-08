@@ -24,16 +24,16 @@
 // sem decidir; se ele chegou antes (corrida), o registerParallel da mesma thread o libera.
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
-import { askRealCount, describeTool, maskSecrets, truncate } from '../../shared/activity';
-import { answerSummary, checkAnswers } from '../../shared/answers';
-import { explainForLayperson } from '../../shared/explain';
-import type { Activity, AgentInfo, CodexDecision, PermissionAnswer, PermissionDecision, PermissionRequestInfo, PlainExplanation } from '../../shared/types';
+import { askRealCount, describeTool, maskSecrets, truncate } from '../../shared/activity.module';
+import { answerSummary, checkAnswers } from '../../shared/answers.module';
+import { explainForLayperson } from '../../shared/explain.module';
+import type { Activity, AgentInfo, CodexDecision, PermissionAnswer, PermissionDecision, PermissionRequestInfo, PlainExplanation } from '../../shared/types.type';
 import { errMsg, log } from '../log';
 import { toolView } from '../sources/terminal';
 import { codexToolView } from './codex';
 import { askCount, askFormat, DEFAULT_TIMEOUT_MS, fitsFormat, isQuestion, parallelChoice, parseHookInput, pickSuggestions, present, rec, unsupportedByCodex, wrongKind, type AskFormat } from './registry-parse';
 import { callSignature, scanToolCall } from './transcript';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 export { applyPermission, DEFAULT_TIMEOUT_MS, InvalidRequest, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, parseDecision, pickSuggestions } from './registry-parse';
 

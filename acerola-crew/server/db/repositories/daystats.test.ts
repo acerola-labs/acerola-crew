@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { HOUR_MS, type StatsDayFile } from '../../../shared/daystats';
-import type { AgentInfo } from '../../../shared/types';
+import { HOUR_MS, type StatsDayFile } from '../../../shared/daystats.module';
+import type { AgentInfo } from '../../../shared/types.type';
 import { DayStatsService } from '../../history/daystats';
 import { importLegacyFiles } from '../import-legacy';
 import { adminUrl, throwawayDatabase } from '../test-database';

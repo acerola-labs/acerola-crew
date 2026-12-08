@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo, AskQuestion, PermissionRequestInfo } from '../../../shared/types';
+import type { AgentInfo, AskQuestion, PermissionRequestInfo } from '../../../shared/types.type';
 import {
   answerFor,
   buildAnswers,

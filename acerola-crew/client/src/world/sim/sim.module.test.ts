@@ -1,7 +1,7 @@
 // Integração da simulação sem DOM: snapshots -> personagens andando, sentando, apagando a luz e indo embora.
 import { describe, expect, it } from 'vitest';
-import type { AppearanceParts } from '../../../../shared/appearance';
-import type { AgentInfo, OfficeSnapshot, RoomInfo, ShellJob } from '../../../../shared/types';
+import type { AppearanceParts } from '../../../../shared/appearance.module';
+import type { AgentInfo, OfficeSnapshot, RoomInfo, ShellJob } from '../../../../shared/types.type';
 import type { Appearance, ArtModule, RoomTheme } from '../../art/api.type';
 import { DEFAULT_WORLD_OPTIONS } from '../api.module';
 import type { Character } from './character.module';

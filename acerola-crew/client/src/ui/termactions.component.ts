@@ -1,13 +1,13 @@
 // Buttons at the top of the terminal window: "Assumir daqui" (a session open in another terminal: ends it there and
 // continues the same conversation here, interactive) and "Encerrar". Both ask for a second click.
 // Only for real main agents (the demo ones have no process) and with the interactive terminal on.
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import { ConfirmTimer } from './confirm-timer.module';
 import type { UiContext } from './context.type';
 import { h, setHidden, setText, setTitle } from './dom.component';
 import type { PtyControl } from './pty.component';
 import { ptyControllable } from './ptyapi.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** How long a button keeps asking for the second click. */
 const CONFIRM_MS = 4000;

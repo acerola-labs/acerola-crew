@@ -10,9 +10,9 @@ import {
   type DayStatsResponse,
   type StatsDaysResponse,
   type StatsSource,
-} from '../../../shared/daystats';
-import { seedDemoHistory } from '../../../shared/demo/daystats';
-import { tr } from '../../../shared/i18n';
+} from '../../../shared/daystats.module';
+import { seedDemoHistory } from '../../../shared/demo/daystats.util';
+import { tr } from '../../../shared/i18n.module';
 import type { OfficeStore } from '../net/store.component';
 import { daysUrl, statsUrl } from './daystats-model.module';
 

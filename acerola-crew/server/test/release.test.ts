@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { changelogSection, parseReleaseArgs, unwrapMarkdown } from '../../scripts/release/release';
+import { changelogSection, parseReleaseArgs, unwrapMarkdown } from '../../scripts/release/release.util';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 

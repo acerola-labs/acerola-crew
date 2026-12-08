@@ -5,13 +5,13 @@
 // descobertas pela fonte delas (setProviderAccounts), com ids únicos entre todas as contas; o uso delas também é
 // empurrado pela fonte (setUsage), ao lado do statusline e do cache do /usage do Claude Code.
 import { basename, resolve } from 'node:path';
-import type { AccountInfo, AccountUsage, Provider } from '../../shared/types';
+import type { AccountInfo, AccountUsage, Provider } from '../../shared/types.type';
 import { log } from '../log';
 import { detectAccounts, type DetectedAccount } from './detect';
 import type { AccountNames } from './names';
 import { StatuslineUsageReader, type StatuslineUsage } from './statusline';
 import { usageFromCache, UsageStore, type UsageSource, type UsageView } from './usage';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 export interface AccountEntry {
   id: string;

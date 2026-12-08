@@ -6,7 +6,7 @@
 //   POST /api/host/dictation/ack. Ele só busca quando tem o Whisper, então "disponível" = auxiliar visto há pouco.
 // O áudio fica só na memória e some assim que é entregue; o texto, até ser lido (ou 5 min).
 import { randomUUID } from 'node:crypto';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 import { HostWait, pollWithWait } from '../host-wait';
 import type { Transcriber } from './whisper';
 

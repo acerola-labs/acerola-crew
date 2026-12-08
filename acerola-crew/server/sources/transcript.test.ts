@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { APP_PLAN_TOOL, APP_WRAP_UP_TOOL } from '../../shared/activity';
+import { APP_PLAN_TOOL, APP_WRAP_UP_TOOL } from '../../shared/activity.module';
 import { log } from '../log';
 import { L, tempDir } from '../test/fixtures';
 import { FileTail, MAX_LINE_BYTES } from './tail';

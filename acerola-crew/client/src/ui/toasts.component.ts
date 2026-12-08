@@ -1,11 +1,11 @@
 // Quick notices (toasts) at the bottom right of the free area (above the feed, left of the drawer).
-import type { Notice, NoticeLevel } from '../../../shared/types';
+import type { Notice, NoticeLevel } from '../../../shared/types.type';
 import { createAvatar } from './avatar.component';
 import type { UiComponent, UiContext } from './context.type';
 import { h, iconButton, prefersReducedMotion, setHidden, setText } from './dom.component';
 import { ICONS } from './icons.module';
 import { focusPermission } from './permission.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 const MAX_VISIBLE = 4;
 /** Equal notices inside this window become one (with a counter). */

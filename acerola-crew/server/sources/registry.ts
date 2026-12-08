@@ -4,9 +4,9 @@
 // Sessão do Claude Code do Windows vista pelo WSL (`pidDomain` "win32:..."): o PID é conferido no Windows (ver ../wsl.ts).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AgentStatus } from '../../shared/types';
-import { describeWaitingFor } from '../../shared/activity';
-import { tr } from '../../shared/i18n';
+import type { AgentStatus } from '../../shared/types.type';
+import { describeWaitingFor } from '../../shared/activity.module';
+import { tr } from '../../shared/i18n.module';
 import { readProcInfo, sameProcess, type ProcInfo } from '../pty/procinfo';
 import { isWindowsPidDomain, windowsPidAlive } from '../wsl';
 

@@ -9,10 +9,10 @@
 //   digita), não o da sessão; `chars` pode ser uma senha digitada num prompt: o título só diz o tamanho e o texto
 //   (mascarado) fica no detalhe, que só sai por GET /api/permissions/:id.
 // Tudo mascarado (maskedCut, antes de qualquer corte) e cortado como no terminal.
-import { basename, describeTool, maskedCut, truncate } from '../../shared/activity';
-import type { TerminalInputKind } from '../../shared/types';
+import { basename, describeTool, maskedCut, truncate } from '../../shared/activity.module';
+import type { TerminalInputKind } from '../../shared/types.type';
 import { TITLE_ARG_MAX, toolView } from '../sources/terminal';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 /** Resumo de um pedido do Codex: o que vai em PermissionRequestInfo (title, text, icon, input, inputKind). */
 export interface CodexToolView {

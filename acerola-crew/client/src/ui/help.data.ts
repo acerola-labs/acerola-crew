@@ -1,7 +1,7 @@
 // Texts of the help dialog ("?"): legends of status and icons, shortcuts, social life, GitHub and the Codex.
-import type { AgentStatus } from '../../../shared/types';
+import type { AgentStatus } from '../../../shared/types.type';
 import { CODEX_LIVE_HINT } from './provider.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What each agent status looks like in the office. */
 export const STATUS_HELP: [AgentStatus, string][] = [

@@ -1,5 +1,5 @@
 // One row of a timeline list (agent timeline and room feed): icon, text and relative time.
-import type { Activity } from '../../../shared/types';
+import type { Activity } from '../../../shared/types.type';
 import { h, setAttr, setText, setTitle } from './dom.component';
 import { formatClock, relativeTime } from './format.module';
 import { shellDoneKind } from './model.module';

@@ -4,8 +4,8 @@
 // is and is reported, so nothing is lost.
 import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseDayFile } from '../../shared/daystats';
-import { isDayKey, parseTimeline } from '../../shared/timeline';
+import { parseDayFile } from '../../shared/daystats.module';
+import { isDayKey, parseTimeline } from '../../shared/timeline.module';
 import { parseNamesFile } from '../model/names';
 import { parseAliasesFile } from '../model/room-aliases';
 import { errMsg, log } from '../log';

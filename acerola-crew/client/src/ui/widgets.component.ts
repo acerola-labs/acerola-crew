@@ -1,11 +1,11 @@
 // Visual pieces reused by the panels: account chip (and the "Codex" tag), status dot, role badge, progress bar, task list
 // item and activity line.
-import type { AccountInfo, Activity, AgentInfo, AgentStatus, Provider, TaskItem } from '../../../shared/types';
+import type { AccountInfo, Activity, AgentInfo, AgentStatus, Provider, TaskItem } from '../../../shared/types.type';
 import { h, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom.component';
 import { shellDoneKind, shellLine, shellStage, statusLabel, type ShellWait } from './model.module';
 import { accountChipLabel, accountProvider, fallbackShort, showsProviderTag } from './provider.module';
-import { engineName } from '../../../shared/engines';
-import { tr } from '../../../shared/i18n';
+import { engineName } from '../../../shared/engines.module';
+import { tr } from '../../../shared/i18n.module';
 
 /**
  * Square chip with the account's short letter ("C", "D") in the account color. Codex account: the chip is hollow (dark

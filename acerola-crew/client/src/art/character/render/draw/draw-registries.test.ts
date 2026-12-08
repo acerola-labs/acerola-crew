@@ -1,7 +1,7 @@
 // Every option of the look must change the picture: a registry entry that was lost (or a painter that stopped painting) would
 // leave an option that looks like "none". The golden test catches any change; this one says which option broke and why.
 import { describe, expect, it } from 'vitest';
-import { ACCESSORIES, FACIAL_HAIR, TOP_STYLES } from '../../../../../../shared/appearance';
+import { ACCESSORIES, FACIAL_HAIR, TOP_STYLES } from '../../../../../../shared/appearance.module';
 import type { Appearance, CharacterFrameRequest, Dir, HeldItem } from '../../../api.type';
 import { appearanceFromSeed } from '../../appearance.util';
 import { renderCharacter } from '../../render.module';

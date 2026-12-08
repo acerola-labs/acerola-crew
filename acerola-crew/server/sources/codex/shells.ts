@@ -14,8 +14,8 @@
 // todo comando tem um CommandExecution com `process_id`, inclusive os de primeiro plano.
 //
 // As linhas herdadas de um fork (ordinal < subagent_history_start_ordinal) não contam: o processo é do pai.
-import { describeShellJob } from '../../../shared/activity';
-import { tr } from '../../../shared/i18n';
+import { describeShellJob } from '../../../shared/activity.module';
+import { tr } from '../../../shared/i18n.module';
 import { commandText, contentText, maskedCut, parseArguments } from './rollout';
 
 export type CodexShellStatus = 'completed' | 'failed' | 'killed';

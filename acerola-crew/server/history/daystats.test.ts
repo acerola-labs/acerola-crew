@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo, OfficeSnapshot } from '../../shared/types';
+import type { AgentInfo, OfficeSnapshot } from '../../shared/types.type';
 import { setQuiet } from '../log';
 import { DayStatsService, MemoryDayStatsStorage, type DayStatsStorage } from './daystats';
 

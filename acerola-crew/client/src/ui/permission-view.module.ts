@@ -1,5 +1,5 @@
 // What one render of the permission card needs, derived once from the agent and its request. Pure: no DOM.
-import type { AgentInfo, PermissionRequestInfo } from '../../../shared/types';
+import type { AgentInfo, PermissionRequestInfo } from '../../../shared/types.type';
 import type { LabelContext } from './permission-labels.util';
 import {
   isQuestionRequest,

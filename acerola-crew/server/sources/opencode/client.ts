@@ -1,6 +1,6 @@
 // Cliente do servidor do OpenCode (API v2, `opencode serve` 2.x): GETs de leitura e o stream SSE de /api/event. A fonte
 // só observa: nunca manda pedido que ocupe o servidor (prompt, comando, permissão, interrupção).
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Timeout dos GETs (o stream de eventos não tem: a fonte detecta a conexão parada pelo STALL_MS do readSse). */
 const REQUEST_TIMEOUT_MS = 10_000;

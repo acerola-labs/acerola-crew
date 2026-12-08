@@ -18,13 +18,13 @@
 // POST /api/codex/bridge/ack. Mesmos estados, prazos e limites; canMessage = há entregador (o binário no modo Node ou
 // o auxiliar visto há até PRESENCE_MS). `delivered` = entrou na fila da sessão (entra quando ela ficar ociosa).
 import { randomBytes } from 'node:crypto';
-import { maskSecrets, truncate } from '../../shared/activity';
-import { describeMessage, MESSAGE_MAX, panelCommandReason, slashCommandOf } from '../../shared/messages';
-import type { Activity, AgentInfo, InboxMessage, OutboxMessage, SessionCommand } from '../../shared/types';
+import { maskSecrets, truncate } from '../../shared/activity.module';
+import { describeMessage, MESSAGE_MAX, panelCommandReason, slashCommandOf } from '../../shared/messages.module';
+import type { Activity, AgentInfo, InboxMessage, OutboxMessage, SessionCommand } from '../../shared/types.type';
 import { errMsg, log } from '../log';
 import { ATTACHMENTS_PER_MESSAGE, messageWithAttachments, type Attachment, type AttachmentStore } from '../spawn/attachments';
 import type { CodexQueueResult, CodexQueueRunner } from './codex';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 /** Sessão que perguntou pela caixa de entrada há até este tempo: recebe mensagens (canMessage). */
 export const PRESENCE_MS = 10_000;

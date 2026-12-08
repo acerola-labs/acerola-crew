@@ -35,7 +35,10 @@
 	"quality": {
 		"app": "acerola-crew",
 		"scan": [
-			"acerola-crew/client/src"
+			"acerola-crew/client/src",
+			"acerola-crew/shared",
+			"acerola-crew/scripts",
+			".claude/plugins"
 		],
 		"extensions": [
 			".ts"
@@ -73,6 +76,10 @@
 			"cx",
 			"cy",
 			"id"
+		],
+		"suffixExempt": [
+			"/\\.claude/plugins/[^/]+/hooks/[^/]+\\.ts$",
+			"/acerola-crew/server/main\\.ts$"
 		]
 	}
 }

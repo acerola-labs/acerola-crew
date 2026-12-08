@@ -1,7 +1,7 @@
 // The ?mock=1 mode: a local simulator stands in for the server (snapshots, feed, notices, permission answers and message delivery).
-import type { AgentInfo, FeedItem, Notice, OfficeSnapshot, OutboxMessage, PermissionDecision } from '../../../shared/types';
-import { DemoSimulator } from '../../../shared/demo/simulator';
-import { tr } from '../../../shared/i18n';
+import type { AgentInfo, FeedItem, Notice, OfficeSnapshot, OutboxMessage, PermissionDecision } from '../../../shared/types.type';
+import { DemoSimulator } from '../../../shared/demo/simulator.module';
+import { tr } from '../../../shared/i18n.module';
 
 /** How often the simulator advances (ms). */
 const MOCK_TICK_MS = 250;

@@ -3,7 +3,7 @@
 // da fonte e lidos na hora da chamada (registrar as contas de novo troca a lista); nada aqui lê `auth.json`.
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AccountUsage } from '../../../shared/types';
+import type { AccountUsage } from '../../../shared/types.type';
 import type { DetectedAccount } from '../../accounts/detect';
 import { FileTail } from '../tail';
 import { codexPlanLabel } from './accounts';

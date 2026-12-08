@@ -3,7 +3,7 @@
 // it; `closeAll` (call it from afterEach) stops every server and deletes the temp folders.
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { OfficeSnapshot } from '../../shared/types';
+import type { OfficeSnapshot } from '../../shared/types.type';
 import { AccountsService, type AccountsServiceOptions } from '../accounts/service';
 import { createApiHandler, type ApiDeps } from '../http/app';
 import { Hub } from '../http/sse';

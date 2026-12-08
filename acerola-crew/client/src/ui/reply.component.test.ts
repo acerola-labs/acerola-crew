@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentInfo, PendingReply } from '../../../shared/types';
+import type { AgentInfo, PendingReply } from '../../../shared/types.type';
 import { pendingReply, replyActivity, replyText } from './reply.component';
 
 const reply: PendingReply = {

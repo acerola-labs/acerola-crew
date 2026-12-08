@@ -1,6 +1,6 @@
 // The visit scene's part of the world: the visitor, their keyboard, the building lights and the exit through the elevator.
 import { TILE } from '../art/api.type';
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import { RECEPTION_ID } from './layout/core.module';
 import type { Hit, ScreenPoint } from './input.type';
 import type { VisitLight } from './sim/sim.module';

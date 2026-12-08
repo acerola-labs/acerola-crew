@@ -9,7 +9,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 export const TRANSCRIBE_TIMEOUT_MS = 120_000;
 /** Idiomas do ditado: o primeiro é o de reserva quando o detectado não está na lista. */

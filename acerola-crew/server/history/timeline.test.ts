@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { AgentInfo, OfficeSnapshot } from '../../shared/types';
-import { applyChanges, frameOf, type TimelineDelta, type TimelineKeyframe, type TimelineRecord } from '../../shared/timeline';
+import type { AgentInfo, OfficeSnapshot } from '../../shared/types.type';
+import { applyChanges, frameOf, type TimelineDelta, type TimelineKeyframe, type TimelineRecord } from '../../shared/timeline.module';
 import { setQuiet } from '../log';
 import { MemoryTimelineStorage, TimelineRecorder, type TimelineRecorderOptions, type TimelineStorage } from './timeline';
 

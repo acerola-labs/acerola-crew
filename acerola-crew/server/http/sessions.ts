@@ -7,14 +7,14 @@
 // Quem lista e resolve é o HistorySet (sources/source.ts), que junta o histórico de todas as ferramentas.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
-import type { RecentSession, RecentSessionsResponse } from '../../shared/types';
+import type { RecentSession, RecentSessionsResponse } from '../../shared/types.type';
 import { errMsg, log } from '../log';
 import { HISTORY_DAYS, HISTORY_LIMIT } from '../sources/history';
 import type { SessionLookup } from '../sources/source';
 import { sendJson } from './app';
 import { isLoopbackHost } from './guard';
 import type { TerminalStreams } from './terminal';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 export interface SessionRoutesDeps {
   /** Ausente = recurso desligado (sem bind local). */

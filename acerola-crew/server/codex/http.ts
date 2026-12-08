@@ -14,7 +14,7 @@ import type { AccountEntry } from '../accounts/service';
 import { HttpError, readJson, sendJson } from '../http/app';
 import { errMsg, log } from '../log';
 import type { CodexLive } from '../sources/codex/live';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 import { keyProof, NONCE_HEADER, PROOF_HEADER } from './key';
 
 type Rec = Record<string, unknown>;

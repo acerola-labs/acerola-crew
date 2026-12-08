@@ -4,7 +4,7 @@ import { h } from './dom.component';
 import type { UiPrefs } from './prefs.module';
 import { segmented, type Segmented } from './settings-controls.component';
 import { pickLanguage, type LanguageChoice } from './settings-language.module';
-import { LOCALES, tr } from '../../../shared/i18n';
+import { LOCALES, tr } from '../../../shared/i18n.module';
 
 /** All the segmented choices of the popover. */
 export interface Segments {

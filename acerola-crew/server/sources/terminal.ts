@@ -12,10 +12,10 @@
 // - comandos de barra locais e a saída deles vêm em linhas system `local_command` (a saída vira uma resposta);
 // - erros da API: uma linha system `api_error` por tentativa e, quando o Claude Code desiste, uma
 //   mensagem sintética do assistant com `isApiErrorMessage`.
-import type { TerminalEntry, TerminalInputKind } from '../../shared/types';
-import { APP_PLAN_TOOL, APP_WRAP_UP_TOOL, formatDuration, maskSecrets, truncate } from '../../shared/activity';
+import type { TerminalEntry, TerminalInputKind } from '../../shared/types.type';
+import { APP_PLAN_TOOL, APP_WRAP_UP_TOOL, formatDuration, maskSecrets, truncate } from '../../shared/activity.module';
 import { forkDirective, parseTaskNotification } from './transcript';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 export interface TerminalParser {
   /** Interpreta uma linha do JSONL. Linhas inválidas ou irrelevantes devolvem []. */

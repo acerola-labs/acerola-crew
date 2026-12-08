@@ -1,5 +1,5 @@
 // Seasonal lights and weather: soft lights on the walls, snow on the windows, and snow or fireflies over the outdoor map.
-import { hash32 } from '../../../../shared/hash';
+import { hash32 } from '../../../../shared/hash.util';
 import type { SeasonalTheme } from '../api.module';
 import type { AreaLayout } from '../layout/types.type';
 import { paletteOf, type ActiveTheme } from './seasonal-palette.data';

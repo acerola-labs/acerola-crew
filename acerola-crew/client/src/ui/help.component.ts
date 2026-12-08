@@ -21,7 +21,7 @@ import { ICONS } from './icons.module';
 import { SHELL_STAGES, STATUS_LABEL } from './model.module';
 import { createUsageSetup, richText } from './usage.component';
 import { createAccountChip, updateAccountChip } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** A row of keycaps ("Ctrl" "F"). */
 function keycaps(keys: string[]): HTMLElement {

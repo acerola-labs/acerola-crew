@@ -3,7 +3,7 @@
 // Crew World does not change (see shared/world/README.md).
 // The dismissal is kept in prefs.dismissedAgents (localStorage) with the time of the click and expires by itself when the
 // session records anything new (AgentInfo.lastEventAt gets past the dismissal time) or when it leaves the office.
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 
 /** One dismissed main agent and when the user dismissed it. */
 export interface Dismissal {

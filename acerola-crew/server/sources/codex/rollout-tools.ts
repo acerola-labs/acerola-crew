@@ -2,9 +2,9 @@
 // plano, multiagente...), pelo nome que ela tem no rollout, no hook ou no app. O texto livre do modelo passa pela
 // máscara (rollout-mask.ts) antes de qualquer corte.
 import { fileURLToPath } from 'node:url';
-import { describePrompt, describeTool, truncate, type ActivityDescription } from '../../../shared/activity';
-import { tr } from '../../../shared/i18n';
-import type { TaskItem, TaskStatus } from '../../../shared/types';
+import { describePrompt, describeTool, truncate, type ActivityDescription } from '../../../shared/activity.module';
+import { tr } from '../../../shared/i18n.module';
+import type { TaskItem, TaskStatus } from '../../../shared/types.type';
 import { unwrapCommand } from './command';
 import { ACTIVITY_TEXT_MAX, maskedCut, maskedInput, maskedQuestions, maskedText, plainText } from './rollout-mask';
 import { contentText } from './rollout-state';

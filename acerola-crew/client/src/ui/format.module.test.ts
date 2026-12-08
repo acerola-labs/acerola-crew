@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { setLocale } from '../../../shared/i18n';
+import { setLocale } from '../../../shared/i18n.module';
 import {
   calendarDayDiff,
   clampPercent,

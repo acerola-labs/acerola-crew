@@ -12,11 +12,11 @@
 // depois, SEMPRE em par (num `finally`, inclusive num boot assíncrono). O Office conta os boots: enquanto alguma
 // fonte boota não há avisos e o feed fica guardado para sair em ordem cronológica no fim do último boot (uma fonte
 // que nunca chamasse endBoot calaria os avisos de todas).
-import type { Provider, RecentSession, SourceInfo } from '../../shared/types';
+import type { Provider, RecentSession, SourceInfo } from '../../shared/types.type';
 import { errMsg, log } from '../log';
 import { HISTORY_LIMIT } from './history';
 import { createTerminalParser, type TerminalParser } from './terminal';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 /** Uma fonte de agentes: observa as sessões abertas de uma ferramenta e alimenta o Office. */
 export interface AgentSource {

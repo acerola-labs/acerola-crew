@@ -3,10 +3,10 @@
 // respostas de um AskUserQuestion contra o formato original (askFormat, fitsFormat), as regras de decisão por tipo de
 // pedido (Claude Code, Codex e canal paralelo) e o applyPermission, que o Office usa no snapshot. Nada aqui guarda
 // estado nem importa do registry.ts, que reexporta o que os outros módulos já importavam dele.
-import { codexApprovalReason, maskSecrets, truncate } from '../../shared/activity';
-import { ANSWER_OTHER_MAX, ASK_TOOL } from '../../shared/answers';
-import { tr } from '../../shared/i18n';
-import type { AgentInfo, CodexDecision, PermissionAnswer, PermissionDecision, PermissionRequestInfo, PermissionSuggestionInfo } from '../../shared/types';
+import { codexApprovalReason, maskSecrets, truncate } from '../../shared/activity.module';
+import { ANSWER_OTHER_MAX, ASK_TOOL } from '../../shared/answers.module';
+import { tr } from '../../shared/i18n.module';
+import type { AgentInfo, CodexDecision, PermissionAnswer, PermissionDecision, PermissionRequestInfo, PermissionSuggestionInfo } from '../../shared/types.type';
 import { networkTitlePrefix } from './codex';
 
 /** Tempo que o hook espera por padrão (ele manda o próprio em `timeout_ms`). */

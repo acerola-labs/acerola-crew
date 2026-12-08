@@ -1,5 +1,5 @@
 // Types of the world debug API (console: `crew.world.debug`).
-import type { AgentStatus, ShellJob } from '../../../shared/types';
+import type { AgentStatus, ShellJob } from '../../../shared/types.type';
 import type { Camera } from './camera.module';
 import type { Renderer } from './render/renderer.component';
 import type { Sim } from './sim/sim.module';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AccountInfo, Notice } from '../../../shared/types';
+import type { AccountInfo, Notice } from '../../../shared/types.type';
 import { QUOTA_KEY } from './quota-alert.module';
 import { QuotaToaster } from './quota-watch.module';
 import type { UiContext } from './context.type';

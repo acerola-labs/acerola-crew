@@ -8,8 +8,8 @@
 // fs.watch é só um acelerador (no Docker com bind mount do macOS os eventos podem não chegar).
 import { existsSync, readdirSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs';
 import { join, sep } from 'node:path';
-import { SPECIAL } from '../../shared/activity';
-import type { Activity, AgentStatus, SourceInfo } from '../../shared/types';
+import { SPECIAL } from '../../shared/activity.module';
+import type { Activity, AgentStatus, SourceInfo } from '../../shared/types.type';
 import type { AccountsService } from '../accounts/service';
 import { errMsg, log } from '../log';
 import type { Office, TranscriptSummary } from '../model/office';
@@ -45,7 +45,7 @@ import {
   type TranscriptSignal,
   type TranscriptState,
 } from './transcript';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 import { windowsPathToWsl } from '../wsl';
 
 export interface WatcherOptions {

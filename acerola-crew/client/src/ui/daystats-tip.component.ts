@@ -1,5 +1,5 @@
 // "Meu dia": the tooltip shared by the columns and the bars (shown on hover and on focus).
-import { TIMED_STATUSES, type StatusMs, type TimedStatus } from '../../../shared/daystats';
+import { TIMED_STATUSES, type StatusMs, type TimedStatus } from '../../../shared/daystats.module';
 import { formatAgentTime, STATUS_TEXT, type Visible } from './daystats-status.module';
 import { h } from './dom.component';
 

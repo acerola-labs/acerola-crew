@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 import { tempDir } from '../test/fixtures';
 import {
   BOOT_RECENT_MS,

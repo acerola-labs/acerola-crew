@@ -58,19 +58,19 @@ import { CodexHistory } from './sources/codex/history';
 import { CodexSource } from './sources/codex/source';
 import { OpenCodeSource } from './sources/opencode/source';
 import { createBuildReader } from './build';
-import { getLocale, tr } from '../shared/i18n';
-import type { PermissionRequestInfo, PlainExplanation } from '../shared/types';
+import { getLocale, tr } from '../shared/i18n.module';
+import type { PermissionRequestInfo, PlainExplanation } from '../shared/types.type';
 import { createCliRunner, createOpener, SpawnService } from './spawn/spawn';
 import { runnableClaudeBin } from './claude-bin';
 import { createClaudeRefiner } from './permissions/explain-claude';
 import { AttachmentStore, attachmentsRoot, pruneAttachments, writeAttachments } from './spawn/attachments';
 import { recentFolders } from './spawn/folders';
-import { isDemoId } from '../shared/timeline';
+import { isDemoId } from '../shared/timeline.module';
 import { DictationService } from './dictation/dictation';
 import { createWhisperTranscriber, findWhisper } from './dictation/whisper';
 import { DeliveryIndex } from './deliveries/deliveries';
 import { FileFetcher } from './deliveries/fetcher';
-import type { AgentInfo } from '../shared/types';
+import type { AgentInfo } from '../shared/types.type';
 
 const config = loadConfig();
 // Postgres first: nothing else starts until the schema is up to date.

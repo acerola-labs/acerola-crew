@@ -2,9 +2,9 @@
 // Só números agregados e nomes de projeto, conta e agente — a mesma exposição do /api/snapshot, então valem com
 // a porta exposta (sem a trava de bind local do terminal). Os parâmetros são validados com rigor (400).
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { addDays, canonicalTimeZone, parseDayKey, RETENTION_DAYS, type StatsSource } from '../../shared/daystats';
+import { addDays, canonicalTimeZone, parseDayKey, RETENTION_DAYS, type StatsSource } from '../../shared/daystats.module';
 import type { DayStatsService } from '../history/daystats';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 type Send = (res: ServerResponse, status: number, body: unknown) => void;
 

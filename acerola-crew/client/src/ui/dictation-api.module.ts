@@ -1,6 +1,6 @@
 // Server side of the dictation button (ui/dictation.component.ts): the browser can record, the Crew server can
 // transcribe (local Whisper on the Mac), and the audio goes up as a job that is polled until it is done.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 const POLL_MS = 600;
 const WAIT_MS = 150_000;

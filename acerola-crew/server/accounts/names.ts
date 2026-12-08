@@ -1,6 +1,6 @@
 // Account names chosen by the user (the usage card), kept per account id. Without a name the account shows the name
 // detected from its config dir. Kept in memory and saved through `AccountNameStorage` (Postgres).
-import type { Provider } from '../../shared/types';
+import type { Provider } from '../../shared/types.type';
 import { errMsg, log } from '../log';
 
 export const ACCOUNT_NAME_MAX = 40;

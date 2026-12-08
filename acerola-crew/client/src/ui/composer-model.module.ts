@@ -4,9 +4,9 @@
 // ui/composer-send.module.ts and are reexported from here.
 // On Codex the message enters the session queue (`codex queue`) and becomes a prompt when the session goes idle:
 // "Delivered" says so; with nobody to deliver (on Docker, the host helper), the hint is the `npm run codex:bridge` one.
-import { MESSAGE_MAX, panelCommandReason } from '../../../shared/messages';
-import type { AgentInfo, Provider, SessionCommand } from '../../../shared/types';
-import { tr } from '../../../shared/i18n';
+import { MESSAGE_MAX, panelCommandReason } from '../../../shared/messages.module';
+import type { AgentInfo, Provider, SessionCommand } from '../../../shared/types.type';
+import { tr } from '../../../shared/i18n.module';
 
 export * from './composer-send.module';
 

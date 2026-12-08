@@ -1,6 +1,6 @@
 // The live connection to the server (SSE on /api/stream) and its reconnection: when the browser gives up on the stream
 // (EventSource closed after an HTTP error, e.g. the server restarting behind a proxy), tries again with a growing wait.
-import type { FeedItem, Notice, OfficeSnapshot } from '../../../shared/types';
+import type { FeedItem, Notice, OfficeSnapshot } from '../../../shared/types.type';
 import type { ConnectionState, EventSourceLike } from './store-events.type';
 import { reconnectDelay } from './store-reconnect.util';
 

@@ -1,7 +1,7 @@
 // Session scenarios of the world debug API: simulated sessions arriving/leaving, status changes,
 // rooms closing and a summary of the world state.
-import type { Activity, AgentInfo, AgentStatus, RoomInfo } from '../../../shared/types';
-import { hash32 } from '../../../shared/hash';
+import type { Activity, AgentInfo, AgentStatus, RoomInfo } from '../../../shared/types.type';
+import { hash32 } from '../../../shared/hash.util';
 import { now, reapply } from './debug-context.util';
 import { applySpawnShells } from './debug-shells.module';
 import type { DebugContext, SpawnOptions, WorldDebug } from './debug.type';

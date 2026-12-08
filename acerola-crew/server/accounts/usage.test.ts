@@ -1,6 +1,6 @@
 // rollover com as janelas do Codex (`windows`): números sintéticos.
 import { describe, expect, it } from 'vitest';
-import type { AccountUsage } from '../../shared/types';
+import type { AccountUsage } from '../../shared/types.type';
 import { rollover } from './usage';
 
 const NOW = Date.parse('2026-10-09T12:00:00Z');

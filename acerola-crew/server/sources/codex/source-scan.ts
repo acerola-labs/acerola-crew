@@ -1,7 +1,7 @@
 // Leitura de um rollout ao abrir a sessão (source.ts): a fronteira de turno da varredura reversa, o horário da última
 // linha lida e o começo de um rollout grande, lido em stream depois, em segundo plano.
 import { createReadStream } from 'node:fs';
-import type { Activity } from '../../../shared/types';
+import type { Activity } from '../../../shared/types.type';
 import { LineBuffer, warnOversizedLine } from '../tail';
 import { isTurnBoundary, lineTimestamp } from './reader';
 import { createCodexState, parseRolloutLine, type CodexState } from './rollout';

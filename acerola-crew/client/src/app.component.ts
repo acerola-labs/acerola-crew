@@ -6,7 +6,7 @@ import { createWorld } from './world/create-world.module';
 import { createUI } from './ui/create-ui.module';
 import { loadPrefs, safeLocalStorage } from './ui/prefs.module';
 import { setCoreLayout } from './world/constants.data';
-import { getLocale, tr } from '../../shared/i18n';
+import { getLocale, tr } from '../../shared/i18n.module';
 
 /** Reloads the access rules whenever the connection (re)opens or drops after having been open: the server may have restarted. */
 function reloadAccessOnReconnect(store: OfficeStore): void {

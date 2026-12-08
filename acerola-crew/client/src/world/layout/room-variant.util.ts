@@ -1,5 +1,5 @@
 // The random variations of a project room, drawn from its seed, and the color helper used by the room decoration.
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 
 /** Meeting corner (extra seats for subagents). */
 export type MeetingStyle = 'table' | 'round' | 'lounge';

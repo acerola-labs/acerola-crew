@@ -1,6 +1,6 @@
 // The editor parts of a character are stored as JSON next to a version number. When the editor's pieces change shape,
 // bump PARTS_VERSION and add the step that upgrades the previous version to `upgrade`; old rows are read through it.
-import { parseAppearanceParts, type AppearanceParts } from '../../../shared/appearance';
+import { parseAppearanceParts, type AppearanceParts } from '../../../shared/appearance.module';
 
 export const PARTS_VERSION = 1;
 

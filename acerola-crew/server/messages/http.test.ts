@@ -4,7 +4,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { InboxMessage, OfficeSnapshot, OutboxMessage } from '../../shared/types';
+import type { InboxMessage, OfficeSnapshot, OutboxMessage } from '../../shared/types.type';
 import { AccountsService } from '../accounts/service';
 import { loadConfig, messagesOffReason } from '../config';
 import { createApiHandler } from '../http/app';

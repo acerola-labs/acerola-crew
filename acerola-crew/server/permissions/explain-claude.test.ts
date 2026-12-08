@@ -1,6 +1,6 @@
 // Refino opcional da explicação com o Claude Code local: prompt, aceite da resposta, cache e falhas (sem rodar o claude).
 import { describe, expect, it } from 'vitest';
-import type { PermissionRequestInfo, PlainExplanation } from '../../shared/types';
+import type { PermissionRequestInfo, PlainExplanation } from '../../shared/types.type';
 import { acceptRefined, createClaudeRefiner, refinePrompt, type Runner } from './explain-claude';
 
 const info: PermissionRequestInfo = { id: 'p1', tool: 'Bash', title: 'Bash(rm -rf dist)', text: 'Organizando arquivos', icon: '🗂️', input: 'rm -rf dist', inputKind: 'command', createdAt: 0, expiresAt: 1 };

@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 /** Quantos caminhos uma lista leva (o que passar fica de fora, com `truncated`). */
 export const PROJECT_FILES_MAX = 20_000;

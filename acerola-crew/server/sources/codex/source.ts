@@ -46,7 +46,7 @@
 // onde a varredura parou e o começo anterior a ela é lido depois, em segundo plano (números e linha do tempo longa).
 // Boot síncrono, com endBoot num `finally`.
 import type { FSWatcher } from 'node:fs';
-import type { AgentStatus, SourceInfo } from '../../../shared/types';
+import type { AgentStatus, SourceInfo } from '../../../shared/types.type';
 import type { DetectedAccount } from '../../accounts/detect';
 import type { AccountEntry } from '../../accounts/service';
 import { detectDocker } from '../../config';
@@ -73,7 +73,7 @@ import { newTracker, type CodexAccount, type CodexSourceOptions, type ThreadTrac
 import { CodexUsage } from './source-usage';
 import { CodexWatchers } from './source-watch';
 import { createCodexTerminalParser } from './terminal';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 export { FALLBACK_RECENT_MS, HOOK_PRESENCE_MS, LOCK_SETTLE_MS, SESSION_END_GRACE_MS, STALE_LOCK_MS } from './source-presence';
 export { scanPrefix } from './source-scan';

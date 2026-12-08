@@ -1,5 +1,5 @@
 // An agent in the sidebar list: the row, the terminal shortcut under it and the sub-agents.
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import type { UiContext } from './context.type';
 import { h, KeyedList, setAttr, setHidden, setStyleVar, setText, setTitle } from './dom.component';
 import { plural } from './format.module';
@@ -7,7 +7,7 @@ import { ICONS } from './icons.module';
 import { subLevels, type AgentNode } from './model.module';
 import { createAgentRow, updateAgentRow } from './rows.component';
 import type { SidebarReorder } from './sidebar-drag.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 interface NodeRefs {
   row: HTMLButtonElement;

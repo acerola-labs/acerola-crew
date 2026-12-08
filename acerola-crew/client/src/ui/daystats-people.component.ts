@@ -1,6 +1,6 @@
 // "Meu dia": the longest-waits ranking and the per-account cards.
-import type { AccountDayStats, DayStatsResponse } from '../../../shared/daystats';
-import { tr } from '../../../shared/i18n';
+import type { AccountDayStats, DayStatsResponse } from '../../../shared/daystats.module';
+import { tr } from '../../../shared/i18n.module';
 import { createCard } from './daystats-card.component';
 import type { DaySectionEnv } from './daystats-env.type';
 import { accountCards, type AccountCard, type WaitRow } from './daystats-rows.module';

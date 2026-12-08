@@ -1,5 +1,5 @@
 // Behavior decisions - PURE functions (testable without a DOM).
-import type { ActivityKind, AgentKind, AgentStatus, ShellJob } from '../../../../shared/types';
+import type { ActivityKind, AgentKind, AgentStatus, ShellJob } from '../../../../shared/types.type';
 import type { ScreenMode } from '../../art/api.type';
 import type { WorldOptions } from '../api.module';
 import type { SpotDef } from '../layout/types.type';

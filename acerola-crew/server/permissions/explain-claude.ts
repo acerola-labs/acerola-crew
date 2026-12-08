@@ -11,8 +11,8 @@
 // - o que vai ao modelo é o que o cartão já mostra (título mascarado, explicação automática, comando/diff cortado),
 //   nunca o `input` inteiro.
 import { spawn } from 'node:child_process';
-import type { PermissionRequestInfo, PlainExplanation } from '../../shared/types';
-import { tr } from '../../shared/i18n';
+import type { PermissionRequestInfo, PlainExplanation } from '../../shared/types.type';
+import { tr } from '../../shared/i18n.module';
 
 export const REFINE_TIMEOUT_MS = 8_000;
 /** Tamanho máximo do `what` refinado (o cartão mostra uma ou duas linhas). */

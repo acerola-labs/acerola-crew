@@ -1,8 +1,8 @@
 // State of a usage card of the top bar and the texts that depend on it: where the numbers came from, the subtitle, the
 // message that replaces the bars and the Codex explanation. Pure functions (no DOM), tested through ui/usage-source.test.ts.
-import { engineName } from '../../../shared/engines';
-import { tr } from '../../../shared/i18n';
-import type { AccountInfo } from '../../../shared/types';
+import { engineName } from '../../../shared/engines.module';
+import { tr } from '../../../shared/i18n.module';
+import type { AccountInfo } from '../../../shared/types.type';
 import { relativeTime } from './format.module';
 import { isCodex } from './provider.module';
 

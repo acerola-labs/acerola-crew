@@ -1,9 +1,9 @@
 // The pure rules of the session history: search, grouping by day and the labels the list shows.
-import type { RecentSession } from '../../../shared/types';
+import type { RecentSession } from '../../../shared/types.type';
 import { calendarDayDiff, normalizeSearch, plural } from './format.module';
 import { isCodex } from './provider.module';
-import { engineName } from '../../../shared/engines';
-import { intlLocale, tr } from '../../../shared/i18n';
+import { engineName } from '../../../shared/engines.module';
+import { intlLocale, tr } from '../../../shared/i18n.module';
 
 const weekdayDateFmt = new Intl.DateTimeFormat(intlLocale(), { weekday: 'short', day: '2-digit', month: 'short' });
 const BYTES_PER_KB = 1024;

@@ -1,5 +1,5 @@
 // Wall items of an area: building the per-frame records and painting the fixed ones into the cached wall layer.
-import { hash32 } from '../../../../shared/hash';
+import { hash32 } from '../../../../shared/hash.util';
 import type { ArtModule, FurnitureKind } from '../../art/api.type';
 import type { WallArtAsset, WorldAssets } from '../assets.util';
 import type { WallItemPlacement } from '../layout/types.type';

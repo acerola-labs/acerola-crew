@@ -1,5 +1,5 @@
 // Everything the overlay writes about rooms: selection outline, sign texts, name pills and the GitHub effect banners.
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 import { TILE } from '../../art/api.type';
 import { COL_W } from '../constants.data';
 import type { RoomFx } from '../sim/github.module';

@@ -1,8 +1,8 @@
 // Button row of the permission card: Approve, Approve for this session, Answer, Deny and Answer in the terminal.
-import type { PermissionDecision } from '../../../shared/types';
+import type { PermissionDecision } from '../../../shared/types.type';
 import { h, setHidden, setText, setTitle } from './dom.component';
 import type { ParallelOptions } from './permission-model.module';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** What the buttons trigger. */
 export interface ActionHandlers {

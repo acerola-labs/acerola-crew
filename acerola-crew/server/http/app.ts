@@ -1,12 +1,12 @@
 // Rotas da API (/api/*). Respostas JSON; rotas desconhecidas -> 404 JSON.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { NAME_MAX, parseAppearanceParts, parseCharacterName, parseSeed } from '../../shared/appearance';
+import { NAME_MAX, parseAppearanceParts, parseCharacterName, parseSeed } from '../../shared/appearance.module';
 import type { SearchHit } from '../db/repositories/search';
 import { BRAND_MAX_BYTES, isBrandName, type BrandName } from '../storage/brand';
 import { ENGINE_ICON_MAX_BYTES, type EngineIconImage } from '../storage/engine-icons';
 import { parsePngUpload, uploadBodyLimit } from '../storage/images';
 import { StyleLimitError, type CharacterStyle } from '../model/styles';
-import type { AccessInfo, AgentInfo, EngineInfo, ModSummary, OfficeSnapshot, SourceInfo } from '../../shared/types';
+import type { AccessInfo, AgentInfo, EngineInfo, ModSummary, OfficeSnapshot, SourceInfo } from '../../shared/types.type';
 import type { AccountsService } from '../accounts/service';
 import { type CodexHookAuth, handleCodexEvent, verifyHookCall } from '../codex/http';
 import { createProofChecker } from '../codex/key';
@@ -19,7 +19,7 @@ import { handleSessionsRoute } from './sessions';
 import type { Hub } from './sse';
 import { handleStatsRoute } from './stats';
 import type { TerminalStreams } from './terminal';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 import type { SpawnService } from '../spawn/spawn';
 import { ATTACHMENT_BODY_MAX, parseAttachment, type AttachmentStore } from '../spawn/attachments';
 import type { SpawnFolder } from '../spawn/folders';

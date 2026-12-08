@@ -1,8 +1,8 @@
 // Loads the recent sessions of every account from the server (GET /api/sessions/recent).
-import type { RecentSession } from '../../../shared/types';
+import type { RecentSession } from '../../../shared/types.type';
 import { parseRecentSessions } from './recent-sessions.util';
 import { TERMINAL_UNAVAILABLE_HINT } from './terminal.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Where the list of recent sessions comes from. */
 export const HISTORY_URL = '/api/sessions/recent';

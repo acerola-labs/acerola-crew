@@ -1,6 +1,6 @@
 // Shapes shared by the seasonal prop painters (trunks, round trees, conifers, low beds and hedges), so each event only has to
 // choose colors and decorations.
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 import type { ExteriorProp } from '../layout/types.type';
 import { drawShadow, makeCanvas, paintCanopy, Painter, toneIndexOf, type PropSprite } from './prop-kit.util';
 

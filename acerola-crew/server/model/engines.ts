@@ -1,7 +1,7 @@
 // The engines the office shows (Claude Code, Codex, OpenCode): the user can rename them and pick their color. Kept in
 // memory and saved through `EngineStorage` (Postgres). Without storage the built-in list is used (tests).
-import { DEFAULT_ENGINES } from '../../shared/engines';
-import type { EngineInfo, Provider } from '../../shared/types';
+import { DEFAULT_ENGINES } from '../../shared/engines.module';
+import type { EngineInfo, Provider } from '../../shared/types.type';
 import { errMsg, log } from '../log';
 
 // The built-in list lives in shared/ (the page needs it too); the store and its tests start from it.

@@ -1,5 +1,5 @@
 // Attachment area of the "New agent" panel: the attach button, the hidden file input and the list of pending files.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import { h, iconButton } from './dom.component';
 import { ICONS } from './icons.module';
 import { uploadAttachment } from './spawn-api.service';

@@ -1,5 +1,5 @@
 // Project picker of the "New agent" panel: radio list of recent folders plus an "Other folder" typed path.
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 import { h, setHidden } from './dom.component';
 import { readLastFolder } from './spawn-api.service';
 import { ago, shortPath } from './spawn-format.util';

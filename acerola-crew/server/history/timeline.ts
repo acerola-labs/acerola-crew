@@ -8,8 +8,8 @@
 // player lê o dia como linhas JSON (NDJSON).
 // Falha do armazenamento nunca derruba o servidor: o gravador avisa no log uma vez, espera 1 min e tenta de novo (com um
 // keyframe, já que os deltas do intervalo se perderam).
-import type { OfficeSnapshot } from '../../shared/types';
-import { compactSnapshot, dayKey, diffFrames, isDemoId, keyframeOf, shiftDay, type TimelineFrame, type TimelineRecord } from '../../shared/timeline';
+import type { OfficeSnapshot } from '../../shared/types.type';
+import { compactSnapshot, dayKey, diffFrames, isDemoId, keyframeOf, shiftDay, type TimelineFrame, type TimelineRecord } from '../../shared/timeline.module';
 import { errMsg, log } from '../log';
 
 export const KEYFRAME_MS = 5 * 60_000;

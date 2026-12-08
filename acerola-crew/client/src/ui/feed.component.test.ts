@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AgentInfo, FeedItem } from '../../../shared/types';
-import { setLocale } from '../../../shared/i18n';
+import type { AgentInfo, FeedItem } from '../../../shared/types.type';
+import { setLocale } from '../../../shared/i18n.module';
 import type { SocialEvent } from '../world/api.module';
 import type { UiContext } from './context.type';
 import { FeedPanel } from './feed.component';

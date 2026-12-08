@@ -2,7 +2,7 @@
 // `{a}`/`{b}` = the score. Nothing here depends on the gender of the speaker. The lines themselves are what the user reads, so
 // they stay in Portuguese (and the order of each list is part of the behaviour: the rng picks by index).
 import type { TraitId } from './persona.module';
-import { tr } from '../../../../shared/i18n';
+import { tr } from '../../../../shared/i18n.module';
 
 /** A list of alternative lines for one situation. */
 export type Pool = readonly string[];

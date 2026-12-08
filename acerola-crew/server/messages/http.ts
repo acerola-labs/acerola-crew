@@ -22,11 +22,11 @@
 //   POST /api/codex/bridge/ack  (auxiliar) {results: [{id, ok, error?}]}: 200 {ok: true}
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { HttpError, readJson, sendJson } from '../http/app';
-import { rankFiles } from '../../shared/messages';
+import { rankFiles } from '../../shared/messages.module';
 import type { ListResult } from '../deliveries/fetcher';
 import { ATTACHMENT_BODY_MAX, parseAttachment, type AttachmentStore } from '../spawn/attachments';
 import { InvalidRequest, MAX_OPEN, type MessageRegistry } from './registry';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 const ITEM = /^\/api\/messages\/([^/]+)$/;
 const COMMANDS = /^\/api\/messages\/commands\/([^/]+)$/;

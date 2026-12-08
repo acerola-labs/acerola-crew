@@ -1,5 +1,5 @@
 // Validation of the /api/sessions/recent response (and of snapshots kept in the browser): pure, no DOM.
-import type { RecentSession } from '../../../shared/types';
+import type { RecentSession } from '../../../shared/types.type';
 
 /** The value when it is a non-blank string. */
 function nonBlankString(value: unknown): string | undefined {

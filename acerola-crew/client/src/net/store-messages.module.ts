@@ -1,7 +1,7 @@
 // The message box backend: the same five operations either against the real server or against the ?mock=1 simulator.
-import type { AgentInfo, OfficeSnapshot, OutboxMessage, SessionCommand } from '../../../shared/types';
-import { DEMO_COMMANDS, DEMO_FILES } from '../../../shared/demo/composer';
-import { rankFiles } from '../../../shared/messages';
+import type { AgentInfo, OfficeSnapshot, OutboxMessage, SessionCommand } from '../../../shared/types.type';
+import { DEMO_COMMANDS, DEMO_FILES } from '../../../shared/demo/composer.data';
+import { rankFiles } from '../../../shared/messages.module';
 import {
   fetchMessageStatus,
   fetchProjectFiles,

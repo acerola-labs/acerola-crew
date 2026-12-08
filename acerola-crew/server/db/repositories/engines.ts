@@ -2,7 +2,7 @@
 import { asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { AccountNames, type AccountNameStorage } from '../../accounts/names';
 import type { EnginePatch, EngineRecord, EngineStorage } from '../../model/engines';
-import type { Provider } from '../../../shared/types';
+import type { Provider } from '../../../shared/types.type';
 import type { Db } from '../client';
 import { accounts, engines, files } from '../schema/all-tables.module';
 

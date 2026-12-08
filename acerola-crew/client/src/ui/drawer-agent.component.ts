@@ -1,6 +1,6 @@
 // Agent view of the details drawer: assembles the hero, status, terminal button, alerts, permission card, shells, current
 // activity, message box, tasks, team, timeline and statistics, and redraws them for the selected agent.
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import type { CharacterEditor } from './character-editor.component';
 import type { UiContext } from './context.type';
 import { AgentAlert } from './drawer-alert.component';

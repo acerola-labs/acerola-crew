@@ -2,7 +2,7 @@
 // ("↓ Novas mensagens") when they are reading above.
 import { h, setHidden, setText } from './dom.component';
 import { STICK_PX } from './terminal.config';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Where the user was reading: the first visible row and how far its top was from the top of the scroll area. */
 export interface ScrollAnchor {

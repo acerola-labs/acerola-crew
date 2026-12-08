@@ -1,5 +1,5 @@
 // A room in the sidebar list: the header (name, count, accounts, path, task progress) and the agents under it.
-import type { AccountInfo } from '../../../shared/types';
+import type { AccountInfo } from '../../../shared/types.type';
 import { roomTheme } from '../art/art.module';
 import type { UiContext } from './context.type';
 import { orderAgents } from './agentorder.util';
@@ -9,7 +9,7 @@ import type { AgentNode, RoomGroup } from './model.module';
 import type { AgentNodes } from './sidebar-node.component';
 import type { SidebarReorder } from './sidebar-drag.module';
 import { createAccountChip, createProgress, updateAccountChip, updateProgress } from './widgets.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Offset of the rename field from the header's left/bottom edge, in px. */
 const RENAME_OFFSET = { x: 12, y: 4 };

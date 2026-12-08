@@ -1,6 +1,6 @@
 // Feeds the world: the store's snapshots go into the simulation, the art assets load in the background, and the text caches reset
 // when a font finishes loading.
-import { onlyProject } from '../../../shared/projects';
+import { onlyProject } from '../../../shared/projects.util';
 import { loadWorldAssets } from './assets.util';
 import { rebaseSnapshot } from './playback.util';
 import type { WorldState } from './world-state.type';

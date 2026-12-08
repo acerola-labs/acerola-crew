@@ -3,7 +3,7 @@
 // per hour the time of every agent in each state and the counts, then the same split by room and by account.
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, date, doublePrecision, foreignKey, index, integer, jsonb, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
-import type { TimelineRecord } from '../../../shared/timeline';
+import type { TimelineRecord } from '../../../shared/timeline.module';
 import { history } from './namespaces';
 
 /** Time spent in each state (milliseconds of agent time: two agents working 1 h = 2 h) and the counts of an hour. */

@@ -1,5 +1,5 @@
 // Rows of the terminal conversation: the DOM of each prompt, answer, tool call, result and event.
-import type { TerminalInputKind } from '../../../shared/types';
+import type { TerminalInputKind } from '../../../shared/types.type';
 import { h } from './dom.component';
 import { renderMarkdown } from './markdown.component';
 import { collapsible, expander, fillDiff, fillPlain } from './terminal-collapsible.component';
@@ -14,7 +14,7 @@ import {
 } from './terminal.config';
 import type { PlainEntry, ResultEntry, TerminalItem, ToolEntry } from './terminal-entry.type';
 import { entryTimeTitle, showToolInput, splitToolTitle } from './terminal-preview.util';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** Creates the copy button of an entry (`what` = "prompt", "resposta", "comando", "resultado"...). */
 export type Copier = (text: string, what: string) => HTMLElement;

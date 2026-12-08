@@ -2,7 +2,7 @@
 // guarda a linha parcial para o próximo ciclo (até MAX_LINE_BYTES) e detecta truncamento/rotação.
 import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
 import { log } from '../log';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 export interface TailRead {
   lines: string[];

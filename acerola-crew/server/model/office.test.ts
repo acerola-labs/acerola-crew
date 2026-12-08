@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nameKey } from '../../shared/appearance';
-import { NAME_POOL, nameFromType } from '../../shared/names';
+import { nameKey } from '../../shared/appearance.module';
+import { NAME_POOL, nameFromType } from '../../shared/names.module';
 import { setQuiet } from '../log';
 import { subagentTypeOf } from '../sources/subagents';
 import { NameStore } from './names';

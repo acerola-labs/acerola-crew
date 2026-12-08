@@ -10,8 +10,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Provider } from '../../shared/types';
-import { tr } from '../../shared/i18n';
+import type { Provider } from '../../shared/types.type';
+import { tr } from '../../shared/i18n.module';
 import { isWsl, WSL_MOUNTS } from '../wsl';
 
 export interface DetectedAccount {

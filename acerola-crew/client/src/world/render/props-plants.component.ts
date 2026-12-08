@@ -1,6 +1,6 @@
 // Procedural plant props of the outdoor area (trees, pines, bushes, flowers, hedges, rocks). Same art direction as the art
 // module: dark blue-gray outline, 3-4 tones per material, light coming from above/left.
-import { mulberry32 } from '../../../../shared/hash';
+import { mulberry32 } from '../../../../shared/hash.util';
 import { makeCanvas, Painter, paintCanopy, shadowEllipse, toneIndexOf, type PropSprite } from './prop-kit.util';
 
 const TRUNK_LIGHT = '#8a6243';

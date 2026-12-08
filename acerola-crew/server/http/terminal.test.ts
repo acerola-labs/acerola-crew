@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { appendFileSync, mkdirSync, renameSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { TerminalEntry, TerminalInit } from '../../shared/types';
+import type { TerminalEntry, TerminalInit } from '../../shared/types.type';
 import { AccountsService } from '../accounts/service';
 import { isLoopbackBind, loadConfig, terminalOffReason } from '../config';
 import { setQuiet } from '../log';

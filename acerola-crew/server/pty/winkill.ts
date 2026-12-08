@@ -7,7 +7,7 @@
 // Antes de encerrar, o auxiliar confere que o PID ainda é o mesmo processo (início exato, FILETIME): um PID
 // reaproveitado por outro programa não é encerrado.
 import { execFile } from 'node:child_process';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 /** Desliga o que o Claude Code liga: mouse, foco, colagem, teclado (kitty e win32-input), tela alternativa. */
 export const TERMINAL_RESET =

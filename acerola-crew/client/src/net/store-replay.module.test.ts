@@ -1,6 +1,6 @@
 // Timelapse bookkeeping: the live snapshot is kept aside and resumed with its clock advanced.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OfficeSnapshot } from '../../../shared/types';
+import type { OfficeSnapshot } from '../../../shared/types.type';
 import { ReplayTracker } from './store-replay.module';
 
 const snapshot = (rev: number, serverTime = 0): OfficeSnapshot =>

@@ -5,7 +5,7 @@
 //
 // Agentes do demo (prefixo "demo:") nunca entram nos dados reais: com o demo ligado eles alimentam um balde
 // separado, só em memória, semeado com um histórico fictício (shared/demo/daystats.ts) para o painel e os prints.
-import type { AgentInfo, OfficeSnapshot } from '../../shared/types';
+import type { AgentInfo, OfficeSnapshot } from '../../shared/types.type';
 import {
   addDays,
   dayKeyOf,
@@ -23,8 +23,8 @@ import {
   type StatsDaysResponse,
   type StatsSource,
   type StatsView,
-} from '../../shared/daystats';
-import { seedDemoHistory } from '../../shared/demo/daystats';
+} from '../../shared/daystats.module';
+import { seedDemoHistory } from '../../shared/demo/daystats.util';
 import { errMsg, log } from '../log';
 
 /** Prefixo dos ids dos agentes do modo demonstração no servidor (ver Office.setDemo). */

@@ -1,5 +1,5 @@
 // "Now" section of the agent view (current activity) and the message section (reply card plus message box).
-import type { AgentInfo } from '../../../shared/types';
+import type { AgentInfo } from '../../../shared/types.type';
 import { MessageComposer } from './composer.component';
 import type { UiContext } from './context.type';
 import { section } from './drawer-parts.component';
@@ -7,7 +7,7 @@ import { h, setHidden, setText } from './dom.component';
 import { formatDuration, relativeTime } from './format.module';
 import { activityFallback } from './model.module';
 import { ReplyCard } from './reply.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 /** An activity text that already says how long it took ("Concluiu em 33s"). */
 const DURATION_IN_TEXT = /\d\s?(?:ms|s|min|h)\b/;

@@ -3,7 +3,7 @@
 // mode); a session still open opens the agent's live terminal. Only exists with the terminal on (local access). The rules
 // (search, grouping, labels) are pure: history-model.util.ts.
 import { access } from '../net/access.module';
-import type { RecentSession } from '../../../shared/types';
+import type { RecentSession } from '../../../shared/types.type';
 import type { UiComponent, UiContext } from './context.type';
 import { h, iconButton, setAttr, setHidden, setText, setTitle } from './dom.component';
 import { favorites, sessionKey, splitFavorites } from './favorites.component';
@@ -22,7 +22,7 @@ import { createHistorySearchInput } from './history-search.component';
 import { ICONS } from './icons.module';
 import { resumeCommand } from './resume.util';
 import { TERMINAL_UNAVAILABLE_HINT, type TerminalControl } from './terminal.component';
-import { tr } from '../../../shared/i18n';
+import { tr } from '../../../shared/i18n.module';
 
 export { dayLabel, filterSessions, formatSize, groupSessionsByDay, type SessionDay } from './history-model.util';
 export { HISTORY_URL };

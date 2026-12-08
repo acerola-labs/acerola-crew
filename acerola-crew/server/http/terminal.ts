@@ -11,15 +11,15 @@
 // Sessões do histórico (GET /api/sessions/:conta/:sessionId/terminal, http/sessions.ts) usam o mesmo
 // leitor sobre o transcript já validado pela rota, com polling mais espaçado (~2 s).
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { demoTerminalEntries } from '../../shared/demo/terminal';
-import type { Activity, AgentInfo, TerminalEntry, TerminalInit } from '../../shared/types';
+import { demoTerminalEntries } from '../../shared/demo/terminal.util';
+import type { Activity, AgentInfo, TerminalEntry, TerminalInit } from '../../shared/types.type';
 import { errMsg, log } from '../log';
 import type { Office } from '../model/office';
 import { FileTail } from '../sources/tail';
 import { createTerminalParser, type TerminalParser } from '../sources/terminal';
 import { sendJson } from './app';
 import { frame } from './sse';
-import { tr } from '../../shared/i18n';
+import { tr } from '../../shared/i18n.module';
 
 /** Terminais abertos ao mesmo tempo (cada um lê o transcript por conta própria). */
 export const MAX_STREAMS = 8;

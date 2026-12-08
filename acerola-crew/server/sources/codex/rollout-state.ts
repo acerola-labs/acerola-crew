@@ -2,8 +2,8 @@
 // texto do parser, das descrições de ferramenta e do shells.ts: título, resumo de pergunta, tarefa do filho, instrução de
 // verdade, saída de ferramenta e 1ª linha de erro. Só os que cortam (askSummary, titleText, firstLine) mascaram ANTES do
 // corte (ver `maskedCut`); contentText, promptText e outputOf entregam o texto cru a quem mascara adiante.
-import type { GitHubEvent } from '../../../shared/github';
-import type { AccountUsage, Activity, AgentStats, TaskItem } from '../../../shared/types';
+import type { GitHubEvent } from '../../../shared/github.module';
+import type { AccountUsage, Activity, AgentStats, TaskItem } from '../../../shared/types.type';
 import type { ParsedActivity } from '../transcript';
 import { maskedCut, plainText } from './rollout-mask';
 import type { HistoryMode, RolloutMeta } from './rollout-meta';

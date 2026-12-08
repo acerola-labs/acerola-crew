@@ -9,7 +9,7 @@
 // `resets_at` vem em segundos (como o Claude Code envia); `fetchedAt` em ms.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AccountUsage } from '../../shared/types';
+import type { AccountUsage } from '../../shared/types.type';
 import { toEpochMs, usageFromWindows } from './usage';
 
 /** Arquivos maiores que isto não são do tap (o tap grava ~250 bytes): ignorados. */

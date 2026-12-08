@@ -1,5 +1,5 @@
 // The conversation in memory: deduplicates entries, joins each result to its tool and caps the total.
-import type { TerminalEntry } from '../../../shared/types';
+import type { TerminalEntry } from '../../../shared/types.type';
 import type { ResultEntry, TerminalBatch, TerminalItem, ToolEntry } from './terminal-entry.type';
 
 /** Stable key of an entry (the kind is part of it: the id of a result may repeat the id of its tool). */
