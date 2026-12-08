@@ -24,7 +24,14 @@ describe('timelapse no mundo', () => {
       recent: [],
       shells: [{ id: 'j', label: 'Build', startedAt: 800, background: true, kind: 'shell' }],
     } as unknown as AgentInfo;
-    const snap = { rev: 1, serverTime: 2_000, rooms: [], agents: [agent], accounts: [], meta: { demo: false, sources: [], startedAt: 0, version: 't' } } as OfficeSnapshot;
+    const snap = {
+      rev: 1,
+      serverTime: 2_000,
+      rooms: [],
+      agents: [agent],
+      accounts: [],
+      meta: { demo: false, sources: [], startedAt: 0, version: 't' },
+    } as OfficeSnapshot;
     const out = rebaseSnapshot(snap, 10_000);
     expect(out.serverTime).toBe(12_000);
     expect(out.agents[0].statusSince).toBe(11_000);
@@ -45,9 +52,15 @@ describe('descarte do mundo', () => {
     const removed = vi.spyOn(fonts, 'removeEventListener');
     vi.stubGlobal('document', Object.assign(new EventTarget(), { fonts }));
     vi.stubGlobal('window', new EventTarget());
-    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn(() => 1),
+    );
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
     const canvas = Object.assign(new EventTarget(), {
       clientWidth: 800,
       clientHeight: 600,

@@ -1,4 +1,4 @@
-// Decisões de comportamento — funções PURAS (testáveis sem DOM).
+// Behavior decisions - PURE functions (testable without a DOM).
 import type { ActivityKind, AgentKind, AgentStatus, ShellJob } from '../../../../shared/types';
 import type { ScreenMode } from '../../art/api.type';
 import type { WorldOptions } from '../api.module';
@@ -6,67 +6,89 @@ import type { SpotDef } from '../layout/types.type';
 import { foregroundWaiting } from './shell.module';
 
 /**
- * Modo de alto nível do personagem (deriva do status do agente).
- * 'shell' = esperando um shell terminar: fica na mesa (sem passear) com a gag da espera (sim/shell.ts).
+ * High-level mode of the character (derived from the agent's status).
+ * 'shell' = waiting for a shell to finish: stays at the desk (no wandering) with the waiting gag (sim/shell.module.ts).
  */
 export type Mode = 'work' | 'wait' | 'idle' | 'shell' | 'deliver' | 'leave';
 
-export function modeFor(
-  status: AgentStatus,
-  opts: { kind: AgentKind; missing?: boolean; parentGone?: boolean; shells?: readonly ShellJob[]; now?: number },
-): Mode {
+/** Extra facts that decide the character's mode besides the status. */
+export interface ModeOptions {
+  kind: AgentKind;
+  missing?: boolean;
+  parentGone?: boolean;
+  shells?: readonly ShellJob[];
+  now?: number;
+}
+
+/** Working, but standing still waiting on a long foreground command, counts as 'shell'. */
+function workingMode(opts: ModeOptions): Mode {
+  return opts.now !== undefined && foregroundWaiting(opts.shells, opts.now) ? 'shell' : 'work';
+}
+
+/** Mode of a live (not done, not leaving) agent by status; statuses not listed are 'idle'. */
+const LIVE_MODE: Partial<Record<AgentStatus, (opts: ModeOptions) => Mode>> = {
+  waiting: () => 'wait',
+  shell: () => 'shell',
+  working: workingMode,
+};
+
+/** Mode of a character for the agent's status and context. */
+export function modeFor(status: AgentStatus, opts: ModeOptions): Mode {
   if (opts.missing || status === 'offline') return 'leave';
   if (status === 'done') return opts.kind === 'sub' ? 'deliver' : 'idle';
   if (opts.kind === 'sub' && opts.parentGone) return 'leave';
-  if (status === 'waiting') return 'wait';
-  if (status === 'shell') return 'shell';
-  // trabalhando, mas parado esperando um comando longo em primeiro plano
-  if (status === 'working') return opts.now !== undefined && foregroundWaiting(opts.shells, opts.now) ? 'shell' : 'work';
-  return 'idle';
+  return LIVE_MODE[status]?.(opts) ?? 'idle';
 }
 
-/** O que aparece no monitor de quem trabalha, conforme o tipo da atividade. */
+/** What the monitor of someone working shows, by activity kind ('other' and unknown fall back to 'code'). */
+const SCREEN_MODE: Readonly<Record<ActivityKind, ScreenMode>> = {
+  edit: 'code',
+  write: 'code',
+  think: 'code',
+  other: 'code',
+  run: 'terminal',
+  test: 'terminal',
+  git: 'terminal',
+  web: 'browser',
+  browser: 'browser',
+  mcp: 'browser',
+  search: 'search',
+  read: 'docs',
+  respond: 'docs',
+  compact: 'docs',
+  plan: 'tasks',
+  skill: 'tasks',
+  communicate: 'chat',
+  ask: 'chat',
+  prompt: 'chat',
+  delegate: 'chat',
+  wait: 'alert',
+  error: 'alert',
+  done: 'idle',
+};
+
+/** What appears on the monitor of someone working, by the kind of the activity. */
 export function screenModeFor(kind: ActivityKind | undefined): ScreenMode {
-  switch (kind) {
-    case 'edit':
-    case 'write':
-    case 'think':
-      return 'code';
-    case 'run':
-    case 'test':
-    case 'git':
-      return 'terminal';
-    case 'web':
-    case 'browser':
-    case 'mcp':
-      return 'browser';
-    case 'search':
-      return 'search';
-    case 'read':
-    case 'respond':
-    case 'compact':
-      return 'docs';
-    case 'plan':
-      return 'tasks';
-    case 'communicate':
-    case 'ask':
-    case 'prompt':
-    case 'delegate':
-      return 'chat';
-    case 'wait':
-    case 'error':
-      return 'alert';
-    case 'skill':
-      return 'tasks';
-    case 'done':
-      return 'idle';
-    default:
-      return 'code';
-  }
+  return (kind && SCREEN_MODE[kind]) || 'code';
 }
 
-export type IdleActivity = 'coffee' | 'water' | 'bathroom' | 'lounge' | 'pingpong' | 'talk' | 'window' | 'shelf' | 'stretch' | 'arcade' | 'snack' | 'mirror' | 'phone';
+/** Something an idle character may decide to go do. */
+export type IdleActivity =
+  | 'coffee'
+  | 'water'
+  | 'bathroom'
+  | 'lounge'
+  | 'pingpong'
+  | 'talk'
+  | 'window'
+  | 'shelf'
+  | 'stretch'
+  | 'arcade'
+  | 'snack'
+  | 'mirror'
+  | 'phone';
 
+/** Default draw weight of each idle activity. */
 export const IDLE_WEIGHTS: Readonly<Record<IdleActivity, number>> = {
   coffee: 18,
   water: 12,
@@ -83,106 +105,155 @@ export const IDLE_WEIGHTS: Readonly<Record<IdleActivity, number>> = {
   phone: 6,
 };
 
-/** Sorteio ponderado entre as atividades disponíveis (`avail[k] === false` exclui). */
+/** Weighted draw among the available activities (`avail[kind] === false` excludes). */
 export function pickIdleActivity(
   rng: () => number,
   avail: Partial<Record<IdleActivity, boolean>> = {},
   weights: Readonly<Record<IdleActivity, number>> = IDLE_WEIGHTS,
 ): IdleActivity | null {
+  const kinds = Object.keys(IDLE_WEIGHTS) as IdleActivity[];
   let total = 0;
-  for (const k of Object.keys(IDLE_WEIGHTS) as IdleActivity[]) if (avail[k] !== false) total += weights[k];
+  for (const kind of kinds) if (avail[kind] !== false) total += weights[kind];
   if (total <= 0) return null;
-  let r = rng() * total;
-  for (const k of Object.keys(IDLE_WEIGHTS) as IdleActivity[]) {
-    if (avail[k] === false) continue;
-    r -= weights[k];
-    if (r < 0) return k;
+  let roll = rng() * total;
+  for (const kind of kinds) {
+    if (avail[kind] === false) continue;
+    roll -= weights[kind];
+    if (roll < 0) return kind;
   }
   return null;
 }
 
+/** [min, max] ms an idle character stays seated, by liveliness. */
 const SIT_RANGE: Record<WorldOptions['liveliness'], [number, number]> = {
   calm: [16_000, 42_000],
   normal: [6_000, 20_000],
   lively: [3_000, 10_000],
 };
 
-/** Quanto tempo o ocioso fica sentado na mesa antes do próximo passeio. */
+/** How long the idle character sits at the desk before the next stroll. */
 export function idleSitMs(rng: () => number, liveliness: WorldOptions['liveliness']): number {
-  const [a, b] = SIT_RANGE[liveliness] ?? SIT_RANGE.normal;
-  return a + rng() * (b - a);
+  const [min, max] = SIT_RANGE[liveliness] ?? SIT_RANGE.normal;
+  return min + rng() * (max - min);
 }
 
-/** Ocioso há mais que isso: cochila na mesa e para de passear. */
+/** Idle for longer than this: naps at the desk and stops wandering. */
 export const LONG_IDLE_MS = 10 * 60_000;
 
+/** Has the agent been idle long enough to nap at the desk? */
 export function isLongIdle(status: AgentStatus, statusSince: number, now: number): boolean {
   return status === 'idle' && now - statusSince > LONG_IDLE_MS;
 }
 
+/** Rank used for desks that have none, so they sort last. */
+const UNRANKED_DESK = 99;
+/** Fallback spot kinds, in order of preference, when no desk is free. */
+const FALLBACK_SEATS = ['stool', 'nook', 'stand'] as const;
+
 /**
- * Lugar de trabalho: mesa livre (por ordem de preferência); sem mesa, banqueta do canto de
- * reunião, depois poltrona/puff da sala e, por fim, um ponto em pé.
+ * Workplace: a free desk (by order of preference); with no desk, a stool from the meeting corner,
+ * then the room's armchair/puff and, finally, a standing spot.
  */
 export function chooseSeat(spots: readonly SpotDef[], isFree: (id: string) => boolean, _kind: AgentKind): SpotDef | null {
-  const desks = spots.filter((s) => s.kind === 'desk' && isFree(s.id)).sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+  const desks = spots
+    .filter((spot) => spot.kind === 'desk' && isFree(spot.id))
+    .sort((first, second) => (first.rank ?? UNRANKED_DESK) - (second.rank ?? UNRANKED_DESK));
   if (desks.length) return desks[0];
-  for (const kind of ['stool', 'nook', 'stand'] as const) {
-    const free = spots.find((s) => s.kind === kind && isFree(s.id));
+  for (const kind of FALLBACK_SEATS) {
+    const free = spots.find((spot) => spot.kind === kind && isFree(spot.id));
     if (free) return free;
   }
   return null;
 }
 
-/** Corre para a mesa se estiver longe (ou sempre que precisa do usuário). Esperando um shell: só se estiver muito longe. */
+/** Path length (tiles) above which a character runs to the desk, by mode; modes not listed never run. */
+const RUN_THRESHOLD_TILES: Readonly<Record<Mode, number>> = {
+  wait: 2,
+  work: 12,
+  shell: 20,
+  idle: Infinity,
+  deliver: Infinity,
+  leave: Infinity,
+};
+
+/** Runs to the desk if far away (or whenever the user is needed). Waiting on a shell: only if very far. */
 export function shouldRun(pathTiles: number, mode: Mode): boolean {
-  if (mode === 'wait') return pathTiles > 2;
-  if (mode === 'work') return pathTiles > 12;
-  if (mode === 'shell') return pathTiles > 20;
-  return false;
+  return pathTiles > RUN_THRESHOLD_TILES[mode];
 }
 
-/** Estado da sala na placa e na luz: alguém precisa de você, alguém trabalha, todos ociosos (repouso) ou vazia. */
+/** Room state on the sign and the light: someone needs you, someone works, all idle (rest) or empty. */
 export type RoomActivity = 'waiting' | 'busy' | 'rest' | 'empty';
 
+/** Room activity from the statuses of the agents that belong to it. */
 export function roomActivity(statuses: Iterable<AgentStatus>): RoomActivity {
   let any = false;
   let busy = false;
-  for (const s of statuses) {
-    if (s === 'waiting') return 'waiting';
-    if (s === 'working' || s === 'shell') busy = true;
-    if (s !== 'offline') any = true;
+  for (const status of statuses) {
+    if (status === 'waiting') return 'waiting';
+    if (status === 'working' || status === 'shell') busy = true;
+    if (status !== 'offline') any = true;
   }
   if (busy) return 'busy';
   return any ? 'rest' : 'empty';
 }
 
-/** É o último personagem (não saindo) pertencente à sala? */
+/** Is this the last character (not leaving) belonging to the room? */
 export function isLastInRoom(roomId: string, selfId: string, chars: Iterable<{ id: string; roomId: string; leaving: boolean }>): boolean {
-  for (const c of chars) if (c.id !== selfId && c.roomId === roomId && !c.leaving) return false;
+  for (const other of chars) if (other.id !== selfId && other.roomId === roomId && !other.leaving) return false;
   return true;
 }
 
-/** Sala pode ser desmontada: o servidor não a lista, ninguém dentro e luz apagada há algum tempo. */
-export function canDismantle(r: { listed: boolean; occupants: number; lightOn: boolean; dark: boolean; unlistedForMs: number }, delayMs: number): boolean {
-  return !r.listed && r.occupants === 0 && !r.lightOn && r.dark && r.unlistedForMs >= delayMs;
+/** State of a room considered for dismantling. */
+export interface DismantleState {
+  listed: boolean;
+  occupants: number;
+  lightOn: boolean;
+  dark: boolean;
+  unlistedForMs: number;
+}
+
+/** A room can be dismantled: the server does not list it, nobody inside and the light off for a while. */
+export function canDismantle(room: DismantleState, delayMs: number): boolean {
+  return !room.listed && room.occupants === 0 && !room.lightOn && room.dark && room.unlistedForMs >= delayMs;
+}
+
+/** A step of a light animation: below `untilMs` the level is `level`. */
+type LightStep = readonly [untilMs: number, level: number];
+
+/** Turning on: flickers a few times before settling. */
+const LIGHT_ON_STEPS: readonly LightStep[] = [
+  [70, 0.75],
+  [160, 0.1],
+  [220, 0.9],
+  [330, 0.25],
+];
+/** Turning off: a slight shake before the fade. */
+const LIGHT_OFF_STEPS: readonly LightStep[] = [
+  [60, 0.55],
+  [120, 0.95],
+];
+const LIGHT_ON_RAMP_START_MS = 330;
+const LIGHT_ON_RAMP_FROM = 0.25;
+const LIGHT_ON_RAMP_MS = 220;
+const LIGHT_OFF_FADE_START_MS = 120;
+const LIGHT_OFF_FADE_FROM = 0.95;
+const LIGHT_OFF_FADE_MS = 480;
+
+/** Level of the first step that has not ended yet, or undefined when all have. */
+function stepLevel(steps: readonly LightStep[], elapsedMs: number): number | undefined {
+  return steps.find(([untilMs]) => elapsedMs < untilMs)?.[1];
 }
 
 /**
- * Nível de luz (0–1) da animação de acender/apagar.
- * Acender: pisca algumas vezes antes de firmar. Apagar: leve tremida e fade de ~0,6s.
+ * Light level (0-1) of the turn-on/turn-off animation.
+ * On: flickers a few times before settling. Off: slight shake and a ~0.6 s fade.
  */
-export function lightLevel(on: boolean, elapsedMs: number): number {
-  const e = Math.max(0, elapsedMs);
-  if (on) {
-    if (e < 70) return 0.75;
-    if (e < 160) return 0.1;
-    if (e < 220) return 0.9;
-    if (e < 330) return 0.25;
-    return Math.min(1, 0.25 + (e - 330) / 220);
+export function lightLevel(turningOn: boolean, elapsedMs: number): number {
+  const elapsed = Math.max(0, elapsedMs);
+  if (turningOn) {
+    return stepLevel(LIGHT_ON_STEPS, elapsed) ?? Math.min(1, LIGHT_ON_RAMP_FROM + (elapsed - LIGHT_ON_RAMP_START_MS) / LIGHT_ON_RAMP_MS);
   }
-  if (e < 60) return 0.55;
-  if (e < 120) return 0.95;
-  return Math.max(0, 0.95 * (1 - (e - 120) / 480));
+  return (
+    stepLevel(LIGHT_OFF_STEPS, elapsed) ?? Math.max(0, LIGHT_OFF_FADE_FROM * (1 - (elapsed - LIGHT_OFF_FADE_START_MS) / LIGHT_OFF_FADE_MS))
+  );
 }
-

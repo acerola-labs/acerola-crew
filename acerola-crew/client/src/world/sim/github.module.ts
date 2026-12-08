@@ -1,131 +1,175 @@
-// GitHub no escritório, lado da simulação: a festa e o alarme das salas que chegam no snapshot
-// (RoomInfo.effect), com os horários do servidor convertidos para o relógio do navegador, e a
-// comemoração dos personagens no começo da festa. O desenho (confete, giroflex, tom vermelho no
-// chão, faixa e balão "!") fica em render/github-fx.ts.
+// GitHub in the office, simulation side: the party and alarm of the rooms that arrive in the snapshot
+// (RoomInfo.effect), with the server's timestamps converted to the browser clock, and the characters'
+// celebration at the start of the party. The drawing (confetti, siren, red floor tint, banner and "!"
+// bubble) lives in render/github-effect.ts.
 import type { RoomInfo } from '../../../../shared/types';
 import { hash32 } from '../../../../shared/hash';
 import { inRect } from '../layout/geometry.util';
+import type { Mode } from './behavior.module';
 import type { Character } from './character.module';
 import type { Sim } from './sim.module';
 
-/** Efeito ativo numa sala, no relógio do navegador. */
+/** Active effect in a room, on the browser clock. */
 export interface RoomFx {
   roomId: string;
   kind: 'party' | 'alarm';
   text: string;
-  /** Agente responsável (quem abriu/mergeou; quem viu o CI falhar). */
+  /** Responsible agent (who opened/merged; who saw the CI fail). */
   agentId?: string;
-  /** `at` do servidor: identifica o efeito (outro valor = efeito novo, a animação recomeça). */
+  /** Server `at`: identifies the effect (another value = new effect, the animation restarts). */
   key: number;
-  /** Início e fim no relógio do navegador. */
+  /** Start of the effect on the browser clock. */
   start: number;
+  /** End of the effect on the browser clock. */
   end: number;
-  /** Quem já comemorou esta festa. */
+  /** Who has already celebrated this party. */
   cheered: Set<string>;
-  /** Forçado pela depuração (debug.roomEffect): o snapshot não apaga. */
+  /** Forced by debugging (debug.roomEffect): the snapshot does not erase it. */
   sticky?: boolean;
 }
 
-/** Duração dos pulinhos com os braços para cima ('cheer': 2 quadros de 260 ms). */
+/** Duration of the little jumps with arms up ('cheer': 2 frames of 260 ms). */
 export const PARTY_CHEER_MS = 2_600;
-/** Entrada/saída do assento (igual à da simulação). */
+/** Seat enter/exit time (same as the simulation's). */
 const SEAT_MS = 180;
-/** Atraso máximo de cada um para começar a comemorar (a sala não pula em uníssono). */
+/** Maximum delay of each character before starting to celebrate (the room does not jump in unison). */
 const CHEER_STAGGER_MS = 700;
-/** Festa com menos tempo que isto pela frente não começa comemoração nova. */
+/** A party with less time than this ahead does not start new celebrations. */
 const CHEER_MIN_LEFT_MS = 3_000;
+/** How long the party emoji bubble stays over a character who cannot jump. */
+const CHEER_EMOJI_MS = 2_400;
+/** Slack added to the reaction window after the jumps. */
+const CHEER_REACT_SLACK_MS = 200;
+/** Alpha below which a character is too faded to celebrate. */
+const MIN_PARTY_ALPHA = 0.5;
+const PARTY_EMOJI = '🎉';
 
-/** Concilia os efeitos das salas com o snapshot. Puro (sem DOM), testável. */
+/** Tile rectangle of a room. */
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Reconciles room effects with the snapshot. Pure (no DOM), testable. */
 export class RoomFxState {
   readonly active = new Map<string, RoomFx>();
 
   /**
-   * Aplica os efeitos do snapshot. Relógios do servidor e do navegador podem divergir: o que vale é
-   * quanto já passou e quanto falta segundo o próprio servidor (`serverTime`).
+   * Applies the snapshot's effects. Server and browser clocks may diverge: what counts is how much has
+   * elapsed and how much remains according to the server itself (`serverTime`).
    */
   sync(rooms: readonly RoomInfo[], serverTime: number, now: number): void {
     const seen = new Set<string>();
-    for (const r of rooms) {
-      const e = r.effect;
-      if (!e || e.until <= serverTime) continue;
-      seen.add(r.id);
-      const end = now + (e.until - serverTime);
-      const cur = this.active.get(r.id);
-      if (cur && cur.key === e.at && cur.kind === e.kind) {
-        cur.end = end;
-        cur.text = e.text;
-        cur.agentId = e.agentId;
+    for (const room of rooms) {
+      const effect = room.effect;
+      if (!effect || effect.until <= serverTime) continue;
+      seen.add(room.id);
+      const end = now + (effect.until - serverTime);
+      const current = this.active.get(room.id);
+      if (current && current.key === effect.at && current.kind === effect.kind) {
+        current.end = end;
+        current.text = effect.text;
+        current.agentId = effect.agentId;
         continue;
       }
-      const elapsed = Math.max(0, Math.min(serverTime - e.at, e.until - e.at));
-      this.active.set(r.id, { roomId: r.id, kind: e.kind, text: e.text, agentId: e.agentId, key: e.at, start: now - elapsed, end, cheered: new Set() });
+      const elapsed = Math.max(0, Math.min(serverTime - effect.at, effect.until - effect.at));
+      this.active.set(room.id, {
+        roomId: room.id,
+        kind: effect.kind,
+        text: effect.text,
+        agentId: effect.agentId,
+        key: effect.at,
+        start: now - elapsed,
+        end,
+        cheered: new Set(),
+      });
     }
-    for (const [id, fx] of [...this.active]) if (!seen.has(id) && !fx.sticky) this.active.delete(id);
+    for (const [id, effect] of [...this.active]) if (!seen.has(id) && !effect.sticky) this.active.delete(id);
   }
 
-  /** Efeito visível da sala agora, se houver. */
+  /** The room's visible effect right now, if any. */
   get(roomId: string, now: number): RoomFx | undefined {
-    const fx = this.active.get(roomId);
-    return fx && now < fx.end ? fx : undefined;
+    const effect = this.active.get(roomId);
+    return effect && now < effect.end ? effect : undefined;
   }
 
-  /** Quem está com o alarme da própria sala ligado (o balão "!"): id do agente -> efeito. */
+  /** Who has their own room's alarm on (the "!" bubble): agent id -> effect. */
   alarmOwner(agentId: string, now: number): RoomFx | undefined {
-    for (const fx of this.active.values()) if (fx.kind === 'alarm' && fx.agentId === agentId && now < fx.end) return fx;
+    for (const effect of this.active.values()) if (effect.kind === 'alarm' && effect.agentId === agentId && now < effect.end) return effect;
     return undefined;
   }
 
-  /** Esquece os vencidos e faz a sala comemorar as festas em andamento. */
+  /** Forgets the expired ones and makes the room celebrate the parties in progress. */
   update(sim: Sim, now: number): void {
-    for (const [id, fx] of this.active) {
-      if (now >= fx.end) {
+    for (const [id, effect] of this.active) {
+      if (now >= effect.end) {
         this.active.delete(id);
         continue;
       }
-      if (fx.kind === 'party' && fx.end - now >= CHEER_MIN_LEFT_MS) celebrate(sim, fx, now);
+      if (effect.kind === 'party' && effect.end - now >= CHEER_MIN_LEFT_MS) celebrate(sim, effect, now);
     }
   }
 }
 
-/** Atraso determinístico de cada personagem para começar a comemorar. */
+/** Deterministic delay of each character before starting to celebrate. */
 export function cheerDelay(charId: string): number {
   return hash32(charId) % CHEER_STAGGER_MS;
 }
 
-/**
- * Comemoração da festa: quem está na própria mesa (ou lugar) e parado levanta e dá pulinhos com os
- * braços para cima; quem está andando, numa roda ou ocupado ganha um balãozinho 🎉. O responsável
- * ainda ganha a estrela e um confete. Quem precisa de você (mão levantada) ou está indo embora fica
- * de fora.
- */
-export function celebrate(sim: Sim, fx: RoomFx, now: number): void {
-  const room = sim.rooms.get(fx.roomId);
-  if (!room || !room.present) return;
-  for (const ch of sim.chars.values()) {
-    if (fx.cheered.has(ch.id) || !inParty(ch, fx.roomId, room.layout.rect, now)) continue;
-    if (now - fx.start < cheerDelay(ch.id)) continue;
-    fx.cheered.add(ch.id);
-    const mine = ch.id === fx.agentId;
-    if (mine) {
-      ch.setIcon('star', PARTY_CHEER_MS, now);
-      sim.pushEffect({ kind: 'confetti', charId: ch.id, at: now });
-    }
-    const home = sim.spots.get(ch.homeSpot);
-    if (home && ch.atSpot === home.id && !ch.step && !ch.queue.length && !ch.gathering) {
-      ch.reactUntil = now + PARTY_CHEER_MS + 2 * SEAT_MS + 200;
-      if (home.seated) ch.queue.push({ t: 'exit' });
-      ch.queue.push({ t: 'act', pose: 'cheer', ms: PARTY_CHEER_MS });
-      if (home.seated) ch.queue.push({ t: 'enter', spot: home.id });
-    } else if (!mine) {
-      ch.chatEmoji = '🎉';
-      ch.chatUntil = now + 2_400;
-    }
+/** Modes in which a character is busy with something else and skips the party. */
+const NON_PARTY_MODES: readonly Mode[] = ['wait', 'leave', 'deliver'];
+
+/** Is the character visible, present and not busy with something that excludes the party? */
+function isAvailableForParty(character: Character, now: number): boolean {
+  const absent = character.gone || character.leaving || character.inside || character.arriving;
+  const hidden = character.alpha < MIN_PARTY_ALPHA || now < character.hiddenUntil;
+  return !absent && !hidden && !NON_PARTY_MODES.includes(character.mode);
+}
+
+/** Can the character celebrate this room's party: belongs to it (or is inside), visible and available. */
+function inParty(character: Character, roomId: string, rect: Rect, now: number): boolean {
+  if (!isAvailableForParty(character, now)) return false;
+  return character.roomId === roomId || inRect(rect, character.tx, character.ty);
+}
+
+/** Queues the arms-up jumps for a character sitting still at their home spot. */
+function queueCheerJumps(character: Character, seated: boolean, homeId: string, now: number): void {
+  character.reactUntil = now + PARTY_CHEER_MS + 2 * SEAT_MS + CHEER_REACT_SLACK_MS;
+  if (seated) character.queue.push({ t: 'exit' });
+  character.queue.push({ t: 'act', pose: 'cheer', ms: PARTY_CHEER_MS });
+  if (seated) character.queue.push({ t: 'enter', spot: homeId });
+}
+
+/** Makes one character celebrate: jumps if idle at their spot, otherwise a little emoji bubble. */
+function cheerOne(sim: Sim, character: Character, effect: RoomFx, now: number): void {
+  const isOwner = character.id === effect.agentId;
+  if (isOwner) {
+    character.setIcon('star', PARTY_CHEER_MS, now);
+    sim.pushEffect({ kind: 'confetti', charId: character.id, at: now });
+  }
+  const home = sim.spots.get(character.homeSpot);
+  if (home && character.atSpot === home.id && !character.step && !character.queue.length && !character.gathering) {
+    queueCheerJumps(character, !!home.seated, home.id, now);
+  } else if (!isOwner) {
+    character.chatEmoji = PARTY_EMOJI;
+    character.chatUntil = now + CHEER_EMOJI_MS;
   }
 }
 
-/** Pode comemorar a festa desta sala: é dela (ou está lá dentro), visível e disponível. */
-function inParty(ch: Character, roomId: string, rect: { x: number; y: number; w: number; h: number }, now: number): boolean {
-  if (ch.gone || ch.leaving || ch.inside || ch.arriving || ch.alpha < 0.5 || now < ch.hiddenUntil) return false;
-  if (ch.mode === 'wait' || ch.mode === 'leave' || ch.mode === 'deliver') return false;
-  return ch.roomId === roomId || inRect(rect, ch.tx, ch.ty);
+/**
+ * Party celebration: whoever is at their own desk (or spot) and still stands up and jumps with arms
+ * raised; whoever is walking, in a gathering or busy gets a little 🎉 bubble. The responsible agent
+ * also gets the star and a confetti burst. Anyone who needs you (raised hand) or is leaving is left out.
+ */
+export function celebrate(sim: Sim, effect: RoomFx, now: number): void {
+  const room = sim.rooms.get(effect.roomId);
+  if (!room || !room.present) return;
+  for (const character of sim.chars.values()) {
+    if (effect.cheered.has(character.id) || !inParty(character, effect.roomId, room.layout.rect, now)) continue;
+    if (now - effect.start < cheerDelay(character.id)) continue;
+    effect.cheered.add(character.id);
+    cheerOne(sim, character, effect, now);
+  }
 }

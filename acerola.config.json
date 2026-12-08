@@ -41,7 +41,8 @@
 			"acerola-crew/client/src/app.component.ts",
 			"acerola-crew/client/src/main.module.ts",
 			"acerola-crew/client/src/world/render/seasonal-props.module.ts",
-			"acerola-crew/client/src/world/render/prop-kit.util.ts"
+			"acerola-crew/client/src/world/render/prop-kit.util.ts",
+			"acerola-crew/client/src/world"
 		],
 		"extensions": [
 			".ts"

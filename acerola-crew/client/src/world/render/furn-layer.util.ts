@@ -1,8 +1,8 @@
-// Camadas de desenho do escritório: o que pode ser pintado uma vez e o que precisa ser redesenhado por quadro.
-// Puro (sem DOM): testado em furn-layer.test.ts.
+// Drawing layers of the office: what can be painted once and what must be redrawn every frame.
+// Pure (no DOM): tested in furn-layer.util.test.ts.
 import type { ExteriorProp } from '../layout/types.type';
 
-/** Retângulo no mundo. */
+/** Rectangle in the world. */
 export interface Rect {
   x: number;
   y: number;
@@ -10,53 +10,57 @@ export interface Rect {
   h: number;
 }
 
-/** Item da camada de móveis: profundidade (`ay`) e retângulo do sprite no mundo. */
+/** Item of the furniture layer: depth (`ay`) and the sprite's rectangle in the world. */
 export interface DepthRect extends Rect {
   ay: number;
 }
 
+/** Outdoor prop kinds that move relative to passers-by or sit near their path, so they are never pre-painted. */
+const DYNAMIC_KINDS: ReadonlySet<ExteriorProp['kind']> = new Set(['lamp', 'bench', 'totem', 'paving']);
+
 /**
- * Props do lado de fora que nunca se cruzam com nada que se mexe: vão para as camadas pré-pintadas.
- * Fora: os que surgem com a sala (`whenRoom`), o poste (carro passa na frente), banco, totem e calçamento
- * (perto do caminho do visitante).
+ * Outdoor props that never cross anything that moves: they go to the pre-painted layers.
+ * Left out: those that appear with a room (`whenRoom`), the lamp post (a car passes in front), the bench, the totem and the
+ * paving (near the visitor's path).
  */
-export function isStaticProp(p: Pick<ExteriorProp, 'kind' | 'whenRoom'>): boolean {
-  return p.whenRoom === undefined && p.kind !== 'lamp' && p.kind !== 'bench' && p.kind !== 'totem' && p.kind !== 'paving';
+export function isStaticProp(prop: Pick<ExteriorProp, 'kind' | 'whenRoom'>): boolean {
+  return prop.whenRoom === undefined && !DYNAMIC_KINDS.has(prop.kind);
 }
 
-export function overlaps(a: Rect, b: Rect): boolean {
-  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+/** Whether two rectangles overlap (touching edges do not count). */
+export function overlaps(first: Rect, second: Rect): boolean {
+  return first.x < second.x + second.w && first.x + first.w > second.x && first.y < second.y + second.h && first.y + first.h > second.y;
 }
 
 /**
- * Móveis da camada que precisam ser redesenhados depois de algo desenhado em `hit` com profundidade `depth`:
- * os de `ay` maior que cruzam `hit` e, em cascata, os de `ay` ainda maior que cruzam algum já escolhido (senão o
- * redesenho cobriria um móvel que está na frente dele). `items` vem ordenado por `ay`; `out` é reaproveitado.
+ * Furniture of the layer that must be redrawn after something was drawn at `hit` with depth `depth`:
+ * those with a greater `ay` that cross `hit` and, in cascade, those with an even greater `ay` that cross any already chosen
+ * (otherwise the redraw would cover a piece that is in front of it). `items` comes sorted by `ay`; `out` is reused.
  */
 export function redrawSet<T extends DepthRect>(items: readonly T[], hit: Rect, depth: number, out: T[]): T[] {
   out.length = 0;
-  for (const it of items) {
-    if (it.ay <= depth) continue;
-    let pick = overlaps(it, hit);
-    for (let i = 0; i < out.length && !pick; i++) pick = overlaps(it, out[i]);
-    if (pick) out.push(it);
+  for (const item of items) {
+    if (item.ay <= depth) continue;
+    let pick = overlaps(item, hit);
+    for (let i = 0; i < out.length && !pick; i++) pick = overlaps(item, out[i]);
+    if (pick) out.push(item);
   }
   return out;
 }
 
 /**
- * Props que vão para as camadas pré-pintadas: os estáticos que não tocam nenhum prop dinâmico. Um estático que
- * cruza o poste (ou outro dinâmico) fica na lista de profundidade, senão a camada o pintaria por cima do poste
- * (ou por baixo) mesmo quando o `y` manda o contrário.
+ * Props that go to the pre-painted layers: the static ones that touch no dynamic prop. A static prop that crosses the lamp
+ * post (or another dynamic one) stays in the depth-sorted list, otherwise the layer would paint it over the post (or under it)
+ * even when its `y` says the opposite.
  */
-export function layerProps<P extends Pick<ExteriorProp, 'kind' | 'whenRoom'>>(props: readonly P[], rectOf: (p: P) => Rect): Set<P> {
-  const dyn: Rect[] = [];
-  for (const p of props) if (!isStaticProp(p)) dyn.push(rectOf(p));
-  const out = new Set<P>();
-  for (const p of props) {
-    if (!isStaticProp(p)) continue;
-    const r = rectOf(p);
-    if (!dyn.some((d) => overlaps(d, r))) out.add(p);
+export function layerProps<P extends Pick<ExteriorProp, 'kind' | 'whenRoom'>>(props: readonly P[], rectOf: (prop: P) => Rect): Set<P> {
+  const dynamicRects: Rect[] = [];
+  for (const prop of props) if (!isStaticProp(prop)) dynamicRects.push(rectOf(prop));
+  const layered = new Set<P>();
+  for (const prop of props) {
+    if (!isStaticProp(prop)) continue;
+    const rect = rectOf(prop);
+    if (!dynamicRects.some((dynamicRect) => overlaps(dynamicRect, rect))) layered.add(prop);
   }
-  return out;
+  return layered;
 }

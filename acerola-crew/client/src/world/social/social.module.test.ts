@@ -184,15 +184,32 @@ describe('vida social', () => {
     const sim = newSim();
     const clock = { now: T0 };
     const tasks = [{ id: '1', title: 'Login', status: 'in_progress' as const }];
-    sim.applySnapshot(snap(ROOMS, [agent('ana', '/a', 'working', { tasks, activity: { id: 'a1', kind: 'edit', icon: '✏️', text: 'Editando', at: T0 } })]), clock.now);
+    sim.applySnapshot(
+      snap(ROOMS, [agent('ana', '/a', 'working', { tasks, activity: { id: 'a1', kind: 'edit', icon: '✏️', text: 'Editando', at: T0 } })]),
+      clock.now,
+    );
     expect(sim.social.wallets.coins('ana')).toBe(START_COINS.main);
     run(sim, clock, 1);
     sim.applySnapshot(
-      snap(ROOMS, [agent('ana', '/a', 'idle', { tasks: [{ ...tasks[0], status: 'completed' }], activity: { id: 'a2', kind: 'done', icon: '✅', text: 'Concluiu', at: clock.now } })], 2),
+      snap(
+        ROOMS,
+        [
+          agent('ana', '/a', 'idle', {
+            tasks: [{ ...tasks[0], status: 'completed' }],
+            activity: { id: 'a2', kind: 'done', icon: '✅', text: 'Concluiu', at: clock.now },
+          }),
+        ],
+        2,
+      ),
       clock.now,
     );
     expect(sim.social.wallets.coins('ana')).toBe(START_COINS.main + TASK_REWARD + TURN_REWARD);
-    expect(sim.social.floaters.filter((f) => f.charId === 'ana').map((f) => f.text).sort()).toEqual([`+🪙${TASK_REWARD}`, `+🪙${TURN_REWARD}`].sort());
+    expect(
+      sim.social.floaters
+        .filter((f) => f.charId === 'ana')
+        .map((f) => f.text)
+        .sort(),
+    ).toEqual([`+🪙${TASK_REWARD}`, `+🪙${TURN_REWARD}`].sort());
   });
 
   it(`quem espera shell só entra numa roda depois de ${SHELL_SOCIAL_MIN_MS / 1000} s (antes, pipoca na mesa)`, () => {

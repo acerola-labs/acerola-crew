@@ -134,7 +134,8 @@ describe('layout do prédio', () => {
 
   it('pontos de conversa e ping-pong vêm em pares', () => {
     const groups = new Map<string, number>();
-    for (const s of b.spots) if (s.group && (s.kind === 'talk' || s.kind === 'pingpong')) groups.set(s.group, (groups.get(s.group) ?? 0) + 1);
+    for (const s of b.spots)
+      if (s.group && (s.kind === 'talk' || s.kind === 'pingpong')) groups.set(s.group, (groups.get(s.group) ?? 0) + 1);
     for (const [, n] of groups) expect(n).toBe(2);
   });
 
@@ -158,7 +159,17 @@ describe('layout do prédio', () => {
 });
 
 /** Móveis de chão altos que escondem o que está pendurado na parede logo atrás. */
-const TALL_FLOOR = new Set<FurnitureKind>(['plant_tall', 'bookshelf', 'binder_shelf', 'fridge', 'vending_machine', 'arcade', 'water_cooler', 'floor_lamp', 'toilet_stall']);
+const TALL_FLOOR = new Set<FurnitureKind>([
+  'plant_tall',
+  'bookshelf',
+  'binder_shelf',
+  'fridge',
+  'vending_machine',
+  'arcade',
+  'water_cooler',
+  'floor_lamp',
+  'toilet_stall',
+]);
 const WALL_DECOR = new Set<FurnitureKind>(['painting', 'poster', 'window', 'tv', 'whiteboard', 'sign', 'clock', 'mirror', 'door_frame']);
 
 /** Itens de parede decorativos com algum móvel alto encostado na frente (ids). */
@@ -191,7 +202,10 @@ describe('variações das salas de projeto', () => {
           const def = FURNITURE[f.kind];
           for (let y = f.ty; y < f.ty + def.footprint.h; y++)
             for (let x = f.tx; x < f.tx + def.footprint.w; x++) {
-              expect(x >= room.rect.x + 1 && x < room.rect.x + 15 && y >= room.rect.y + 2 && y < room.rect.y + 11, `${f.id} fora do piso`).toBe(true);
+              expect(
+                x >= room.rect.x + 1 && x < room.rect.x + 15 && y >= room.rect.y + 2 && y < room.rect.y + 11,
+                `${f.id} fora do piso`,
+              ).toBe(true);
               if (!def.blocks) continue;
               expect(used.get(`${x},${y}`), `${f.id} sobre ${used.get(`${x},${y}`)}`).toBeUndefined();
               used.set(`${x},${y}`, f.id);
@@ -202,7 +216,8 @@ describe('variações das salas de projeto', () => {
         for (const sp of room.spots) expect(reach[sp.ty * b.grid.w + sp.tx], `${sp.id} inalcançável (semente ${seed})`).toBe(1);
         const r = room.rect;
         for (let y = r.y + 2; y < r.y + 11; y++)
-          for (let x = r.x + 1; x < r.x + 15; x++) if (b.grid.walkable(x, y)) expect(reach[y * b.grid.w + x], `tile ${x},${y} isolado (semente ${seed})`).toBe(1);
+          for (let x = r.x + 1; x < r.x + 15; x++)
+            if (b.grid.walkable(x, y)) expect(reach[y * b.grid.w + x], `tile ${x},${y} isolado (semente ${seed})`).toBe(1);
         expect(room.spots.filter((sp) => sp.kind === 'desk')).toHaveLength(6);
         expect(room.spots.filter((sp) => sp.kind === 'stool' || sp.kind === 'nook').length).toBeGreaterThanOrEqual(4);
         // spots de uso não podem cair em cima de móvel que bloqueia
@@ -233,7 +248,11 @@ describe('itens de parede', () => {
   it('passagens nas faces das paredes têm batente', () => {
     const restroom = coreAreas().find((a) => a.kind === 'restroom')!;
     expect(restroom.wallItems.some((w) => w.kind === 'door_frame')).toBe(true);
-    for (const room of roomsFor([1, 3, 7])) expect(room.wallItems.some((w) => w.kind === 'door_frame'), room.id).toBe(true);
+    for (const room of roomsFor([1, 3, 7]))
+      expect(
+        room.wallItems.some((w) => w.kind === 'door_frame'),
+        room.id,
+      ).toBe(true);
   });
 });
 

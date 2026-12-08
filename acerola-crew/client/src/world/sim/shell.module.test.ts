@@ -178,7 +178,15 @@ describe('shells do agente', () => {
 });
 
 describe('fim do shell', () => {
-  const act = (id: string, at: number, tool?: string, error?: boolean) => ({ id, kind: 'run' as const, icon: '✅', text: id, at, tool, error });
+  const act = (id: string, at: number, tool?: string, error?: boolean) => ({
+    id,
+    kind: 'run' as const,
+    icon: '✅',
+    text: id,
+    at,
+    tool,
+    error,
+  });
 
   it("acha a 'ShellDone' mais recente, mesmo atrás de outra atividade do mesmo snapshot", () => {
     expect(latestShellDone({ activity: act('x', 5), recent: [] })).toBeNull();

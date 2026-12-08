@@ -1,49 +1,45 @@
-// Câmera 2D: centro (px de mundo) + zoom (px CSS por px de mundo), com transições suaves,
-// níveis de zoom "nítidos" (zoom × devicePixelRatio inteiro) e deslocamento alinhado ao pixel.
-import { TILE, ZOOM_MAX, ZOOM_MIN } from './constants.data';
+// 2D camera: center (world px) + zoom (CSS px per world px), with smooth transitions, "sharp" zoom levels (zoom x devicePixelRatio
+// whole) and a pixel-aligned offset.
+import { ZOOM_MAX, ZOOM_MIN } from './constants.data';
+import { type Bounds, type Insets } from './camera-frame.util';
+import { snapToLevel, stepLevel, zoomLevels, type SnapDirection } from './camera-zoom.util';
 
-export interface Bounds {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
+export { OVERVIEW_MARGIN, overviewFrame, renderDpr, type Bounds } from './camera-frame.util';
+
+/** Default duration of a camera move, in ms. */
+const DEFAULT_MOVE_MS = 400;
+/** Duration of the zoom moves (wheel steps, settling a pinch), in ms. */
+const ZOOM_MOVE_MS = 160;
+/** Smallest free side (CSS px) a fit zoom is computed for. */
+const MIN_FIT_SIDE = 80;
+/** Default margin (CSS px) around a rectangle the camera fits. */
+const DEFAULT_FIT_MARGIN = 24;
+/** How fast the camera catches up with the followed target (higher is quicker). */
+const FOLLOW_SPEED = 6;
+
+/** Ease-in-out cubic: 0..1 in, 0..1 out. */
+const ease = (progress: number) => (progress < 0.5 ? 4 * progress * progress * progress : 1 - Math.pow(-2 * progress + 2, 3) / 2);
+
+/** An animated move of the camera from one center/zoom to another. */
+interface CameraTween {
+  fromX: number;
+  fromY: number;
+  fromZoom: number;
+  toX: number;
+  toY: number;
+  toZoom: number;
+  startedAt: number;
+  duration: number;
 }
 
-/** Margens (px CSS) da visão geral: pílulas flutuantes acima das salas, meio-fio abaixo, laterais. */
-export const OVERVIEW_MARGIN = { top: 34, bottom: 10, side: 16 } as const;
-
-/**
- * Enquadramento da visão geral: o prédio de 1,5 tile acima da parede norte (placas e itens altos)
- * até o meio-fio sul (cerca viva e calçada), dentro da área livre (fora dos painéis da UI).
- * Retorna o zoom que cabe, o ponto do mundo a centralizar e quanto (px CSS) esse ponto fica abaixo
- * do centro da área livre (as margens de cima e de baixo são diferentes). Puro.
- */
-export function overviewFrame(
-  building: Bounds,
-  viewW: number,
-  viewH: number,
-  insets: { top: number; right: number; bottom: number; left: number },
-): { zoom: number; cx: number; cy: number; dy: number } {
-  const m = OVERVIEW_MARGIN;
-  const r = { x: building.x - TILE / 2, y: building.y - 1.5 * TILE, w: building.w + TILE, h: building.h + 3.5 * TILE };
-  const freeW = Math.max(80, viewW - insets.left - insets.right - 2 * m.side);
-  const freeH = Math.max(80, viewH - insets.top - insets.bottom - m.top - m.bottom);
-  return { zoom: Math.min(freeW / r.w, freeH / r.h), cx: r.x + r.w / 2, cy: r.y + r.h / 2, dy: (m.top - m.bottom) / 2 };
+/** Clamps one axis: keeps the free span [low, high] inside [start, start + size]; when it fits entirely, centers it. */
+function clampAxis(current: number, bounds: { start: number; size: number }, span: { low: number; high: number }): number {
+  const { start, size } = bounds;
+  if (size <= span.high - span.low) return start + size / 2 - (span.low + span.high) / 2;
+  return Math.max(start - span.low, Math.min(start + size - span.high, current));
 }
 
-/**
- * Densidade em que o cenário é desenhado: a da tela (de 1 a 3) ou, na economia de energia, a menor que ainda dá
- * ~0,7 pixel por pixel do mundo (1 com zoom ≥ 0,7; 2 na visão geral do celular, senão a pixel art vira borrão), nunca
- * acima da tela. O mundo é ampliado sem suavizar no canvas da tela; os textos ficam na densidade dela.
- */
-export function renderDpr(deviceDpr: number | undefined, powerSave: boolean, zoom = 1): number {
-  const dev = Math.max(1, Math.min(3, deviceDpr || 1));
-  if (!powerSave) return dev;
-  return Math.min(dev, Math.max(1, Math.ceil(0.7 / Math.max(zoom, 1e-3) - 1e-6)));
-}
-
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
+/** The world camera: where it looks, how much it zooms, and the moves between views. */
 export class Camera {
   x = 0;
   y = 0;
@@ -51,165 +47,162 @@ export class Camera {
   viewW = 800;
   viewH = 600;
   dpr = 1;
-  /** Zoom mínimo dinâmico (permite enquadrar prédios grandes abaixo de 1×). */
+  /** Dynamic minimum zoom (lets big buildings be framed below 1x). */
   minZoom = ZOOM_MIN;
   bounds: Bounds = { x: 0, y: 0, w: 800, h: 600 };
   follow: string | null = null;
-  /** Margens cobertas pela UI (px CSS): enquadramentos usam só a área livre. */
-  insets = { top: 0, right: 0, bottom: 0, left: 0 };
-  private anim: { fx: number; fy: number; fz: number; tx: number; ty: number; tz: number; t0: number; dur: number } | null = null;
-  /** Zoom contínuo em andamento (pinça); ao terminar, encaixa num nível nítido. */
+  /** Margins covered by the UI (CSS px): framings use only the free area. */
+  insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  private tween: CameraTween | null = null;
+  /** Continuous zoom in progress (pinch); when it ends, it snaps to a sharp level. */
   private freeZoom = false;
 
+  /** Sets the size of the view (CSS px) and the pixel density. */
   setView(w: number, h: number, dpr: number): void {
     this.viewW = Math.max(1, w);
     this.viewH = Math.max(1, h);
     this.dpr = dpr || 1;
   }
 
+  /** Whether a move is in progress. */
   get animating(): boolean {
-    return this.anim !== null;
+    return this.tween !== null;
   }
 
-  /** Níveis de zoom nítidos: zoom × dpr inteiro (e meio-inteiro acima de 2× no dpr 1). */
+  /** Sharp zoom levels: zoom x dpr whole (and half-whole above 2x on dpr 1). */
   levels(): number[] {
-    const min = Math.min(this.minZoom, ZOOM_MIN);
-    const set = new Set<number>();
-    // inteiros em pixels de dispositivo (nitidez perfeita)
-    for (let k = 1; k <= ZOOM_MAX * this.dpr; k++) set.add(Math.round((k / this.dpr) * 1000) / 1000);
-    // meio-níveis a partir de 2× (a irregularidade de 1px fica imperceptível)
-    for (let h = 4; h <= ZOOM_MAX * 2; h++) set.add(h / 2);
-    const out = [...set].filter((z) => z >= min - 1e-6 && z <= ZOOM_MAX + 1e-6).sort((a, b) => a - b);
-    if (!out.length || out[0] > min + 1e-6) out.unshift(min);
-    return out;
+    return zoomLevels(this.dpr, this.minZoom);
   }
 
-  snapZoom(z: number, dir: 'nearest' | 'down' | 'up' = 'nearest'): number {
-    const lv = this.levels();
-    if (dir === 'down') {
-      let best = lv[0];
-      for (const l of lv) if (l <= z + 1e-6) best = l;
-      return best;
-    }
-    if (dir === 'up') {
-      for (const l of lv) if (l >= z - 1e-6) return l;
-      return lv[lv.length - 1];
-    }
-    let best = lv[0];
-    for (const l of lv) if (Math.abs(l - z) < Math.abs(best - z)) best = l;
-    return best;
+  /** The sharp level a zoom snaps to. */
+  snapZoom(zoom: number, direction: SnapDirection = 'nearest'): number {
+    return snapToLevel(this.levels(), zoom, direction);
   }
 
-  /** Próximo nível acima/abaixo do zoom atual. */
+  /** Next level above/below the current zoom (or the zoom the running move is heading to). */
   stepZoom(steps: number): number {
-    const lv = this.levels();
-    const cur = this.anim ? this.anim.tz : this.zoom;
-    let i = 0;
-    for (let k = 0; k < lv.length; k++) if (Math.abs(lv[k] - cur) < Math.abs(lv[i] - cur)) i = k;
-    return lv[Math.max(0, Math.min(lv.length - 1, i + steps))];
+    return stepLevel(this.levels(), this.tween ? this.tween.toZoom : this.zoom, steps);
   }
 
-  animateTo(x: number, y: number, zoom: number, now: number, dur = 400): void {
-    const tz = Math.max(Math.min(this.minZoom, ZOOM_MIN), Math.min(ZOOM_MAX, zoom));
-    this.anim = { fx: this.x, fy: this.y, fz: this.zoom, tx: x, ty: y, tz, t0: now, dur };
+  /** Starts a smooth move to a center and zoom; `timing` is the current time in ms and, optionally, the duration (default 400). */
+  animateTo(x: number, y: number, zoom: number, ...timing: [now: number, duration?: number]): void {
+    const [now, duration = DEFAULT_MOVE_MS] = timing;
+    const toZoom = this.limitZoom(zoom);
+    this.tween = { fromX: this.x, fromY: this.y, fromZoom: this.zoom, toX: x, toY: y, toZoom, startedAt: now, duration };
   }
 
+  /** Cancels the running move. */
   stop(): void {
-    this.anim = null;
+    this.tween = null;
   }
 
-  /** Arrastar: desloca pelo equivalente em px CSS. */
+  /** Drag: moves by the equivalent in CSS px. */
   panBy(dx: number, dy: number): void {
-    this.anim = null;
+    this.tween = null;
     this.x -= dx / this.zoom;
     this.y -= dy / this.zoom;
     this.clamp();
   }
 
-  /** Zoom ancorado num ponto da tela (CSS px). */
-  zoomAt(newZoom: number, sx: number, sy: number, now: number, animate = true): void {
-    const z = Math.max(Math.min(this.minZoom, ZOOM_MIN), Math.min(ZOOM_MAX, newZoom));
-    const wx = this.x + (sx - this.viewW / 2) / this.zoom;
-    const wy = this.y + (sy - this.viewH / 2) / this.zoom;
-    const nx = wx - (sx - this.viewW / 2) / z;
-    const ny = wy - (sy - this.viewH / 2) / z;
-    if (animate) this.animateTo(nx, ny, z, now, 160);
-    else {
-      this.anim = null;
-      this.x = nx;
-      this.y = ny;
-      this.zoom = z;
-      this.freeZoom = true;
-      this.clamp();
+  /** Zoom anchored on a screen point (CSS px); `mode` is the current time in ms and whether to animate (default yes). */
+  zoomAt(newZoom: number, screenX: number, screenY: number, ...mode: [now: number, animate?: boolean]): void {
+    const [now, animate = true] = mode;
+    const zoom = this.limitZoom(newZoom);
+    const offsetX = screenX - this.viewW / 2;
+    const offsetY = screenY - this.viewH / 2;
+    const worldX = this.x + offsetX / this.zoom;
+    const worldY = this.y + offsetY / this.zoom;
+    const nextX = worldX - offsetX / zoom;
+    const nextY = worldY - offsetY / zoom;
+    if (animate) {
+      this.animateTo(nextX, nextY, zoom, now, ZOOM_MOVE_MS);
+      return;
     }
+    this.tween = null;
+    this.x = nextX;
+    this.y = nextY;
+    this.zoom = zoom;
+    this.freeZoom = true;
+    this.clamp();
   }
 
-  /** Encaixa o zoom contínuo (pinça) no nível nítido mais próximo. */
+  /** Snaps the continuous zoom (pinch) to the closest sharp level. */
   settle(now: number): void {
     if (!this.freeZoom) return;
     this.freeZoom = false;
     this.zoomAt(this.snapZoom(this.zoom), this.viewW / 2, this.viewH / 2, now, true);
   }
 
-  update(now: number, followTarget: { x: number; y: number } | null, dt: number): void {
-    if (this.anim) {
-      const a = this.anim;
-      const t = Math.min(1, (now - a.t0) / a.dur);
-      const k = ease(t);
-      this.zoom = a.fz + (a.tz - a.fz) * k;
-      this.x = a.fx + (a.tx - a.fx) * k;
-      this.y = a.fy + (a.ty - a.fy) * k;
-      if (t >= 1) this.anim = null;
-    } else if (followTarget) {
-      const k = 1 - Math.exp(-dt * 6);
-      this.x += (followTarget.x - this.x) * k;
-      this.y += (followTarget.y - this.y) * k;
+  /** Advances the camera by one frame: the running move or, without one, the follow of a target. */
+  update(now: number, followTarget: { x: number; y: number } | null, deltaSeconds: number): void {
+    if (this.tween) this.stepTween(now, this.tween);
+    else if (followTarget) {
+      const catchUp = 1 - Math.exp(-deltaSeconds * FOLLOW_SPEED);
+      this.x += (followTarget.x - this.x) * catchUp;
+      this.y += (followTarget.y - this.y) * catchUp;
     }
     this.clamp();
   }
 
-  /** Mantém a área livre (fora dos painéis da UI) dentro dos limites; se couber inteira, centraliza. */
+  /** Keeps the free area (outside the UI panels) inside the bounds; if it fits entirely, centers it. */
   clamp(): void {
-    const b = this.bounds;
-    const z = this.zoom;
-    const ins = this.insets;
-    const l = (-this.viewW / 2 + ins.left) / z;
-    const r = (this.viewW / 2 - ins.right) / z;
-    const t = (-this.viewH / 2 + ins.top) / z;
-    const btm = (this.viewH / 2 - ins.bottom) / z;
-    if (b.w <= r - l) this.x = b.x + b.w / 2 - (l + r) / 2;
-    else this.x = Math.max(b.x - l, Math.min(b.x + b.w - r, this.x));
-    if (b.h <= btm - t) this.y = b.y + b.h / 2 - (t + btm) / 2;
-    else this.y = Math.max(b.y - t, Math.min(b.y + b.h - btm, this.y));
+    const { bounds, zoom, insets } = this;
+    this.x = clampAxis(
+      this.x,
+      { start: bounds.x, size: bounds.w },
+      { low: (-this.viewW / 2 + insets.left) / zoom, high: (this.viewW / 2 - insets.right) / zoom },
+    );
+    this.y = clampAxis(
+      this.y,
+      { start: bounds.y, size: bounds.h },
+      { low: (-this.viewH / 2 + insets.top) / zoom, high: (this.viewH / 2 - insets.bottom) / zoom },
+    );
   }
 
-  /** Transformação para o contexto em px de dispositivo, com deslocamento inteiro (sem tremido). */
+  /** Transform for the context in device px, with a whole-number offset (no jitter). */
   transform(): { scale: number; ox: number; oy: number } {
     const scale = this.zoom * this.dpr;
-    const ox = Math.round((this.viewW * this.dpr) / 2 - this.x * scale);
-    const oy = Math.round((this.viewH * this.dpr) / 2 - this.y * scale);
-    return { scale, ox, oy };
+    const offsetX = Math.round((this.viewW * this.dpr) / 2 - this.x * scale);
+    const offsetY = Math.round((this.viewH * this.dpr) / 2 - this.y * scale);
+    return { scale, ox: offsetX, oy: offsetY };
   }
 
-  worldToScreen(wx: number, wy: number): { x: number; y: number } {
-    const { scale, ox, oy } = this.transform();
-    return { x: (wx * scale + ox) / this.dpr, y: (wy * scale + oy) / this.dpr };
+  /** Where a world point lands on the screen (CSS px). */
+  worldToScreen(worldX: number, worldY: number): { x: number; y: number } {
+    const { scale, ox: offsetX, oy: offsetY } = this.transform();
+    return { x: (worldX * scale + offsetX) / this.dpr, y: (worldY * scale + offsetY) / this.dpr };
   }
 
-  screenToWorld(sx: number, sy: number): { x: number; y: number } {
-    const { scale, ox, oy } = this.transform();
-    return { x: (sx * this.dpr - ox) / scale, y: (sy * this.dpr - oy) / scale };
+  /** Which world point a screen point (CSS px) shows. */
+  screenToWorld(screenX: number, screenY: number): { x: number; y: number } {
+    const { scale, ox: offsetX, oy: offsetY } = this.transform();
+    return { x: (screenX * this.dpr - offsetX) / scale, y: (screenY * this.dpr - offsetY) / scale };
   }
 
-  /** Zoom que enquadra um retângulo do mundo com margem (CSS px), dentro da área livre. */
-  fitZoom(r: Bounds, margin = 24): number {
-    const w = Math.max(80, this.viewW - this.insets.left - this.insets.right);
-    const h = Math.max(80, this.viewH - this.insets.top - this.insets.bottom);
-    return Math.min((w - margin * 2) / r.w, (h - margin * 2) / r.h);
+  /** Zoom that frames a world rectangle with a margin (CSS px), inside the free area. */
+  fitZoom(rect: Bounds, margin = DEFAULT_FIT_MARGIN): number {
+    const w = Math.max(MIN_FIT_SIDE, this.viewW - this.insets.left - this.insets.right);
+    const h = Math.max(MIN_FIT_SIDE, this.viewH - this.insets.top - this.insets.bottom);
+    return Math.min((w - margin * 2) / rect.w, (h - margin * 2) / rect.h);
   }
 
-  /** Centro de câmera que põe o ponto (wx, wy) no meio da área livre, para um dado zoom. */
-  centerFor(wx: number, wy: number, zoom: number): { x: number; y: number } {
-    return { x: wx - (this.insets.left - this.insets.right) / 2 / zoom, y: wy - (this.insets.top - this.insets.bottom) / 2 / zoom };
+  /** Camera center that puts the world point (worldX, worldY) in the middle of the free area, for a given zoom. */
+  centerFor(worldX: number, worldY: number, zoom: number): { x: number; y: number } {
+    return { x: worldX - (this.insets.left - this.insets.right) / 2 / zoom, y: worldY - (this.insets.top - this.insets.bottom) / 2 / zoom };
+  }
+
+  /** Keeps a zoom between the lowest allowed (dynamic minimum, never above the default) and the maximum. */
+  private limitZoom(zoom: number): number {
+    return Math.max(Math.min(this.minZoom, ZOOM_MIN), Math.min(ZOOM_MAX, zoom));
+  }
+
+  /** Moves along the running tween up to `now`; ends it when it is done. */
+  private stepTween(now: number, tween: CameraTween): void {
+    const progress = Math.min(1, (now - tween.startedAt) / tween.duration);
+    const eased = ease(progress);
+    this.zoom = tween.fromZoom + (tween.toZoom - tween.fromZoom) * eased;
+    this.x = tween.fromX + (tween.toX - tween.fromX) * eased;
+    this.y = tween.fromY + (tween.toY - tween.fromY) * eased;
+    if (progress >= 1) this.tween = null;
   }
 }

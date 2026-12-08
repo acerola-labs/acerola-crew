@@ -1,216 +1,230 @@
-// Partículas em pixel art (px de mundo): pipoca pulando do balde, confete da comemoração, chuva
-// da nuvenzinha de quando um shell falha, moedinhas voando (aposta paga) e brilhos (espelho).
-// Pool fixo em arrays tipados: nada é alocado por frame.
+// Pixel-art particles (world px): popcorn jumping out of the bucket, party confetti, the rain from the little cloud when a shell
+// fails, flying coins (paid bet) and sparkles (mirror). Fixed pool in typed arrays: nothing is allocated per frame.
+import { CONFETTI_COLORS, DRAG, GRAVITY, ParticleKind, SPARKLE_COLORS } from './particle-kind.data';
+import { PARTICLE_PAINTERS } from './particle-painters.module';
 
-/** Tipos de partícula. */
-const enum PK {
-  Popcorn,
-  Confetti,
-  Rain,
-  Coin,
-  Sparkle,
+/** Default number of particles the pool holds. */
+const DEFAULT_CAPACITY = 600;
+/** Longest simulation step, in seconds (a stalled frame must not teleport the particles). */
+const MAX_STEP_SECONDS = 0.1;
+/** Fastest a confetti piece falls (px/s): it floats down flat, swaying. */
+const CONFETTI_TERMINAL_SPEED = 38;
+/** Range of a particle's own phase (about one turn, in radians; kept as the original literal). */
+const PHASE_RANGE = 6.283;
+/** Margin, in px, outside the viewport where particles are still painted. */
+const CULL_MARGIN = 2;
+
+/** What a new particle starts with. */
+interface ParticleSeed {
+  kind: ParticleKind;
+  x: number;
+  y: number;
+  velocityX: number;
+  velocityY: number;
+  /** Lifetime in seconds. */
+  life: number;
+  /** Index into the kind's color list. */
+  color?: number;
 }
 
-/** Cores do confete (saturadas, legíveis sobre o piso claro e o carpete). */
-export const CONFETTI_COLORS: readonly string[] = ['#ff4d6d', '#ffb11f', '#ffe14d', '#3ddc84', '#3fa7ff', '#b06bff', '#ff7ad9'];
-const POPCORN_BODY = '#fff6dc';
-const POPCORN_SHADE = '#f2c75c';
-const RAIN_COLOR = '#7cc4ff';
-const COIN_BODY = '#ffcf3a';
-const COIN_EDGE = '#c98a12';
-const COIN_SHINE = '#fff6c2';
-const SPARKLE_COLORS: readonly string[] = ['#ffffff', '#fff3a6', '#ffd1f0', '#bfe9ff'];
-
-/** Gravidade por tipo (px/s²). */
-const GRAVITY: Readonly<Record<PK, number>> = { [PK.Popcorn]: 260, [PK.Confetti]: 150, [PK.Rain]: 0, [PK.Coin]: 240, [PK.Sparkle]: -14 };
-/** Arrasto horizontal por tipo (fração perdida por segundo): confete plana, pipoca não. */
-const DRAG: Readonly<Record<PK, number>> = { [PK.Popcorn]: 0, [PK.Confetti]: 2.2, [PK.Rain]: 0, [PK.Coin]: 0, [PK.Sparkle]: 3 };
-
+/** Fixed-capacity particle pool with its own physics and painting. */
 export class Particles {
   readonly cap: number;
-  private n = 0;
-  private readonly x: Float32Array;
-  private readonly y: Float32Array;
-  private readonly vx: Float32Array;
-  private readonly vy: Float32Array;
-  private readonly age: Float32Array;
-  private readonly life: Float32Array;
-  /** Fase própria (oscilação do confete). */
-  private readonly ph: Float32Array;
-  private readonly kind: Uint8Array;
-  private readonly color: Uint8Array;
+  private size = 0;
+  private readonly xs: Float32Array;
+  private readonly ys: Float32Array;
+  private readonly velocitiesX: Float32Array;
+  private readonly velocitiesY: Float32Array;
+  private readonly ages: Float32Array;
+  private readonly lives: Float32Array;
+  /** Each particle's own phase (confetti sway, coin spin). */
+  private readonly phases: Float32Array;
+  private readonly kinds: Uint8Array;
+  private readonly colors: Uint8Array;
+  /** Every column of the pool, to move a particle between slots in one loop. */
+  private readonly columns: (Float32Array | Uint8Array)[];
 
-  constructor(cap = 600) {
+  constructor(cap = DEFAULT_CAPACITY) {
     this.cap = cap;
-    this.x = new Float32Array(cap);
-    this.y = new Float32Array(cap);
-    this.vx = new Float32Array(cap);
-    this.vy = new Float32Array(cap);
-    this.age = new Float32Array(cap);
-    this.life = new Float32Array(cap);
-    this.ph = new Float32Array(cap);
-    this.kind = new Uint8Array(cap);
-    this.color = new Uint8Array(cap);
+    this.xs = new Float32Array(cap);
+    this.ys = new Float32Array(cap);
+    this.velocitiesX = new Float32Array(cap);
+    this.velocitiesY = new Float32Array(cap);
+    this.ages = new Float32Array(cap);
+    this.lives = new Float32Array(cap);
+    this.phases = new Float32Array(cap);
+    this.kinds = new Uint8Array(cap);
+    this.colors = new Uint8Array(cap);
+    this.columns = [this.xs, this.ys, this.velocitiesX, this.velocitiesY, this.ages, this.lives, this.phases, this.kinds, this.colors];
   }
 
+  /** How many particles are alive. */
   get count(): number {
-    return this.n;
+    return this.size;
   }
 
-  /** Adiciona uma partícula (ignorada se o pool estiver cheio). `life` em segundos. */
-  private spawn(kind: PK, x: number, y: number, vx: number, vy: number, life: number, color = 0): void {
-    if (this.n >= this.cap) return;
-    const i = this.n++;
-    this.kind[i] = kind;
-    this.x[i] = x;
-    this.y[i] = y;
-    this.vx[i] = vx;
-    this.vy[i] = vy;
-    this.age[i] = 0;
-    this.life[i] = Math.max(0.01, life);
-    this.ph[i] = Math.random() * 6.283;
-    this.color[i] = color;
+  /** Adds a particle (ignored if the pool is full). */
+  private spawn(seed: ParticleSeed): void {
+    if (this.size >= this.cap) return;
+    const slot = this.size++;
+    this.kinds[slot] = seed.kind;
+    this.xs[slot] = seed.x;
+    this.ys[slot] = seed.y;
+    this.velocitiesX[slot] = seed.velocityX;
+    this.velocitiesY[slot] = seed.velocityY;
+    this.ages[slot] = 0;
+    this.lives[slot] = Math.max(0.01, seed.life);
+    this.phases[slot] = Math.random() * PHASE_RANGE;
+    this.colors[slot] = seed.color ?? 0;
   }
 
-  /** Uma pipoca pula do balde: arco curto para cima e cai de volta. */
+  /** A kernel of popcorn jumps out of the bucket: a short arc up, then it falls back. */
   popcorn(x: number, y: number): void {
-    const vy = -(62 + Math.random() * 26);
-    this.spawn(PK.Popcorn, x + (Math.random() * 4 - 2), y, Math.random() * 28 - 14, vy, (-2 * vy) / GRAVITY[PK.Popcorn] + 0.05);
+    const velocityY = -(62 + Math.random() * 26);
+    this.spawn({
+      kind: ParticleKind.Popcorn,
+      x: x + (Math.random() * 4 - 2),
+      y,
+      velocityX: Math.random() * 28 - 14,
+      velocityY,
+      life: (-2 * velocityY) / GRAVITY[ParticleKind.Popcorn] + 0.05,
+    });
   }
 
-  /** Explosão de confete colorido a partir de (x, y). */
+  /** Burst of colored confetti from (x, y). */
   confetti(x: number, y: number, count = 42): void {
     for (let i = 0; i < count; i++) {
-      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
-      const sp = 55 + Math.random() * 70;
-      this.spawn(PK.Confetti, x + (Math.random() * 6 - 3), y, Math.cos(a) * sp, Math.sin(a) * sp, 1.3 + Math.random() * 0.9, Math.floor(Math.random() * CONFETTI_COLORS.length));
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const speed = 55 + Math.random() * 70;
+      this.spawn({
+        kind: ParticleKind.Confetti,
+        x: x + (Math.random() * 6 - 3),
+        y,
+        velocityX: Math.cos(angle) * speed,
+        velocityY: Math.sin(angle) * speed,
+        life: 1.3 + Math.random() * 0.9,
+        color: Math.floor(Math.random() * CONFETTI_COLORS.length),
+      });
     }
   }
 
-  /** Um confete caindo do alto (festa da sala): balança no ar e some depois de cair ~`fall` px. */
+  /** A confetti piece falling from above (room party): sways in the air and vanishes after falling about `fall` px. */
   confettiFall(x: number, y: number, fall: number): void {
-    this.spawn(PK.Confetti, x, y, Math.random() * 24 - 12, 8 + Math.random() * 16, Math.max(0.3, fall / 34) * (0.85 + Math.random() * 0.3), Math.floor(Math.random() * CONFETTI_COLORS.length));
+    this.spawn({
+      kind: ParticleKind.Confetti,
+      x,
+      y,
+      velocityX: Math.random() * 24 - 12,
+      velocityY: 8 + Math.random() * 16,
+      life: Math.max(0.3, fall / 34) * (0.85 + Math.random() * 0.3),
+      color: Math.floor(Math.random() * CONFETTI_COLORS.length),
+    });
   }
 
-  /** Um pingo de chuva caindo `fall` px a partir de (x, y). */
+  /** A raindrop falling `fall` px from (x, y). */
   rain(x: number, y: number, fall: number): void {
-    const v = 32;
-    this.spawn(PK.Rain, x, y, 0, v, Math.max(0.05, fall / v));
+    const speed = 32;
+    this.spawn({ kind: ParticleKind.Rain, x, y, velocityX: 0, velocityY: speed, life: Math.max(0.05, fall / speed) });
   }
 
   /**
-   * Moedinhas em arco de (x0, y0) até (x1, y1): cada uma é um lançamento balístico que chega ao
-   * destino no fim da vida (umas antes, outras depois, como um punhado jogado).
+   * Coins in an arc from (fromX, fromY) to (toX, toY): each one is a ballistic throw that reaches the target at the end of its
+   * life (some sooner, some later, like a handful thrown).
    */
-  coins(x0: number, y0: number, x1: number, y1: number, count = 7): void {
-    const g = GRAVITY[PK.Coin];
+  // quality-allow: positional signature called by renderer.component.ts (converted by another agent)
+  coins(fromX: number, fromY: number, toX: number, toY: number, count = 7): void {
+    const gravity = GRAVITY[ParticleKind.Coin];
     for (let i = 0; i < count; i++) {
-      const t = 0.55 + i * 0.07 + Math.random() * 0.06;
-      const tx = x1 + (Math.random() * 6 - 3);
-      const ty = y1 + (Math.random() * 3 - 1);
-      const sx = x0 + (Math.random() * 4 - 2);
-      this.spawn(PK.Coin, sx, y0, (tx - sx) / t, (ty - y0) / t - 0.5 * g * t, t);
+      const flight = 0.55 + i * 0.07 + Math.random() * 0.06;
+      const targetX = toX + (Math.random() * 6 - 3);
+      const targetY = toY + (Math.random() * 3 - 1);
+      const startX = fromX + (Math.random() * 4 - 2);
+      this.spawn({
+        kind: ParticleKind.Coin,
+        x: startX,
+        y: fromY,
+        velocityX: (targetX - startX) / flight,
+        velocityY: (targetY - fromY) / flight - 0.5 * gravity * flight,
+        life: flight,
+      });
     }
   }
 
-  /** Brilhos subindo em volta de (x, y). */
+  /** Sparkles rising around (x, y). */
   sparkle(x: number, y: number, count = 9): void {
     for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + Math.random() * 0.5;
-      const r = 5 + Math.random() * 6;
-      this.spawn(PK.Sparkle, x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8 - 6, Math.cos(a) * 6, -10 - Math.random() * 8, 0.8 + Math.random() * 0.6, Math.floor(Math.random() * SPARKLE_COLORS.length));
+      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+      const radius = 5 + Math.random() * 6;
+      this.spawn({
+        kind: ParticleKind.Sparkle,
+        x: x + Math.cos(angle) * radius,
+        y: y + Math.sin(angle) * radius * 0.8 - 6,
+        velocityX: Math.cos(angle) * 6,
+        velocityY: -10 - Math.random() * 8,
+        life: 0.8 + Math.random() * 0.6,
+        color: Math.floor(Math.random() * SPARKLE_COLORS.length),
+      });
     }
   }
 
-  update(dt: number): void {
-    const d = Math.min(0.1, Math.max(0, dt));
-    let i = 0;
-    while (i < this.n) {
-      this.age[i] += d;
-      if (this.age[i] >= this.life[i]) {
-        this.remove(i);
+  /** Advances the simulation by `seconds` (clamped to a sane step) and drops the particles that lived out their life. */
+  update(seconds: number): void {
+    const step = Math.min(MAX_STEP_SECONDS, Math.max(0, seconds));
+    let slot = 0;
+    while (slot < this.size) {
+      this.ages[slot] += step;
+      if (this.ages[slot] >= this.lives[slot]) {
+        this.remove(slot);
         continue;
       }
-      const k = this.kind[i] as PK;
-      this.vy[i] += GRAVITY[k] * d;
-      if (DRAG[k]) this.vx[i] *= Math.max(0, 1 - DRAG[k] * d);
-      // confete: queda limitada (plana balançando)
-      if (k === PK.Confetti && this.vy[i] > 38) this.vy[i] = 38;
-      this.x[i] += this.vx[i] * d;
-      this.y[i] += this.vy[i] * d;
-      i++;
+      this.integrate(slot, step);
+      slot++;
     }
   }
 
-  /** Desenha as partículas visíveis no retângulo (px de mundo). */
-  draw(ctx: CanvasRenderingContext2D, vx0: number, vy0: number, vx1: number, vy1: number, now: number): void {
-    if (!this.n) return;
-    for (let i = 0; i < this.n; i++) {
-      const x = Math.round(this.x[i]);
-      const y = Math.round(this.y[i]);
-      if (x < vx0 - 2 || x > vx1 + 2 || y < vy0 - 2 || y > vy1 + 2) continue;
-      const k = this.kind[i] as PK;
-      const left = 1 - this.age[i] / this.life[i];
-      if (k === PK.Popcorn) {
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = POPCORN_BODY;
-        ctx.fillRect(x, y, 2, 2);
-        ctx.fillStyle = POPCORN_SHADE;
-        ctx.fillRect(x + 1, y + 1, 1, 1);
-      } else if (k === PK.Confetti) {
-        ctx.globalAlpha = Math.min(1, left * 3.5);
-        ctx.fillStyle = CONFETTI_COLORS[this.color[i] % CONFETTI_COLORS.length];
-        // gira no ar: alterna entre 2x1 e 1x2
-        const flip = Math.sin(now / 90 + this.ph[i]) > 0;
-        ctx.fillRect(x, y, flip ? 2 : 1, flip ? 1 : 2);
-      } else if (k === PK.Coin) {
-        // moeda girando: alterna entre a face (3x3 com brilho) e o perfil (1x3)
-        ctx.globalAlpha = 1;
-        const face = Math.sin(now / 70 + this.ph[i]) > -0.3;
-        if (face) {
-          ctx.fillStyle = COIN_EDGE;
-          ctx.fillRect(x - 1, y - 1, 3, 3);
-          ctx.fillStyle = COIN_BODY;
-          ctx.fillRect(x - 1, y - 1, 2, 2);
-          ctx.fillStyle = COIN_SHINE;
-          ctx.fillRect(x - 1, y - 1, 1, 1);
-        } else {
-          ctx.fillStyle = COIN_BODY;
-          ctx.fillRect(x, y - 1, 1, 3);
-        }
-      } else if (k === PK.Sparkle) {
-        // estrelinha de 4 pontas piscando (cruz 3x3 ou ponto)
-        ctx.globalAlpha = Math.min(1, left * 2.5);
-        ctx.fillStyle = SPARKLE_COLORS[this.color[i] % SPARKLE_COLORS.length];
-        if (Math.sin(now / 90 + this.ph[i]) > 0) {
-          ctx.fillRect(x - 1, y, 3, 1);
-          ctx.fillRect(x, y - 1, 1, 3);
-        } else ctx.fillRect(x, y, 1, 1);
-      } else {
-        ctx.globalAlpha = 0.9;
-        ctx.fillStyle = RAIN_COLOR;
-        ctx.fillRect(x, y, 1, 2);
-      }
+  /** Moves one particle: gravity, drag, the confetti fall-speed cap, then position. */
+  private integrate(slot: number, step: number): void {
+    const kind = this.kinds[slot] as ParticleKind;
+    this.velocitiesY[slot] += GRAVITY[kind] * step;
+    if (DRAG[kind]) this.velocitiesX[slot] *= Math.max(0, 1 - DRAG[kind] * step);
+    // confetti: limited fall (floats down flat, swaying)
+    if (kind === ParticleKind.Confetti && this.velocitiesY[slot] > CONFETTI_TERMINAL_SPEED)
+      this.velocitiesY[slot] = CONFETTI_TERMINAL_SPEED;
+    this.xs[slot] += this.velocitiesX[slot] * step;
+    this.ys[slot] += this.velocitiesY[slot] * step;
+  }
+
+  /** Paints the particles visible inside the rectangle (world px). */
+  // quality-allow: positional signature called by renderer.component.ts (converted by another agent)
+  draw(ctx: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number, now: number): void {
+    if (!this.size) return;
+    for (let slot = 0; slot < this.size; slot++) {
+      const x = Math.round(this.xs[slot]);
+      const y = Math.round(this.ys[slot]);
+      if (x < left - CULL_MARGIN || x > right + CULL_MARGIN || y < top - CULL_MARGIN || y > bottom + CULL_MARGIN) continue;
+      const lifeLeft = 1 - this.ages[slot] / this.lives[slot];
+      PARTICLE_PAINTERS[this.kinds[slot] as ParticleKind]({
+        ctx,
+        x,
+        y,
+        lifeLeft,
+        now,
+        phase: this.phases[slot],
+        colorIndex: this.colors[slot],
+      });
     }
     ctx.globalAlpha = 1;
   }
 
+  /** Drops every particle. */
   clear(): void {
-    this.n = 0;
+    this.size = 0;
   }
 
-  /** Remove trocando pelo último (ordem não importa). */
-  private remove(i: number): void {
-    const j = --this.n;
-    if (i === j) return;
-    this.x[i] = this.x[j];
-    this.y[i] = this.y[j];
-    this.vx[i] = this.vx[j];
-    this.vy[i] = this.vy[j];
-    this.age[i] = this.age[j];
-    this.life[i] = this.life[j];
-    this.ph[i] = this.ph[j];
-    this.kind[i] = this.kind[j];
-    this.color[i] = this.color[j];
+  /** Removes a particle by swapping in the last one (order does not matter). */
+  private remove(slot: number): void {
+    const last = --this.size;
+    if (slot === last) return;
+    for (const column of this.columns) column[slot] = column[last];
   }
 }

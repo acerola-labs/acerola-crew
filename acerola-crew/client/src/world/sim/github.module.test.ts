@@ -75,8 +75,20 @@ function snap(rooms: RoomInfo[], agents: AgentInfo[], serverTime = T0, rev = 1):
   };
 }
 
-const party = (at: number, agentId?: string): RoomEffect => ({ kind: 'party', text: 'PR #12 mergeado!', at, until: at + 12_000, ...(agentId ? { agentId } : {}) });
-const alarm = (at: number, agentId?: string): RoomEffect => ({ kind: 'alarm', text: 'CI falhou (main)', at, until: at + 600_000, ...(agentId ? { agentId } : {}) });
+const party = (at: number, agentId?: string): RoomEffect => ({
+  kind: 'party',
+  text: 'PR #12 mergeado!',
+  at,
+  until: at + 12_000,
+  ...(agentId ? { agentId } : {}),
+});
+const alarm = (at: number, agentId?: string): RoomEffect => ({
+  kind: 'alarm',
+  text: 'CI falhou (main)',
+  at,
+  until: at + 600_000,
+  ...(agentId ? { agentId } : {}),
+});
 
 describe('efeitos das salas no mundo', () => {
   it('converte para o relógio do navegador (relógios divergentes não importam)', () => {
@@ -135,7 +147,12 @@ describe('festa: a sala comemora', () => {
   it('quem está na mesa levanta e dá pulinhos; o responsável ganha estrela e confete; quem precisa de você não', () => {
     const sim = new Sim(art, () => ({ ...DEFAULT_WORLD_OPTIONS, liveliness: 'calm' }));
     const clock = { now: T0 };
-    const agents = [agent('ana', '/a', 'working'), agent('bia', '/a', 'idle'), agent('caio', '/a', 'waiting'), agent('davi', '/b', 'working')];
+    const agents = [
+      agent('ana', '/a', 'working'),
+      agent('bia', '/a', 'idle'),
+      agent('caio', '/a', 'waiting'),
+      agent('davi', '/b', 'working'),
+    ];
     sim.applySnapshot(snap([room('/a', 0), room('/b', 1)], agents), clock.now);
     run(sim, clock, 0.5);
     sim.applySnapshot(snap([room('/a', 0, party(clock.now, 'ana')), room('/b', 1)], agents, clock.now, 2), clock.now);

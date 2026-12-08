@@ -94,7 +94,10 @@ describe('simulação do escritório', () => {
   it('carga inicial: quem trabalha já está sentado digitando, sala acesa', () => {
     const sim = newSim();
     const clock = { now: T0 };
-    sim.applySnapshot(snap([room('/a', 0)], [agent('ana', '/a', 'working'), agent('bia', '/a', 'waiting', { waitingFor: 'aprovar' })]), clock.now);
+    sim.applySnapshot(
+      snap([room('/a', 0)], [agent('ana', '/a', 'working'), agent('bia', '/a', 'waiting', { waitingFor: 'aprovar' })]),
+      clock.now,
+    );
     run(sim, clock, 0.5);
     const ana = sim.chars.get('ana')!;
     const bia = sim.chars.get('bia')!;
@@ -139,7 +142,10 @@ describe('simulação do escritório', () => {
     expect(b.lightOn).toBe(false);
     expect(b.switchClaim).toBe('caio');
     // ainda andando até o interruptor: o status muda duas vezes (o plano é refeito)
-    sim.applySnapshot(snap(rooms, [agent('ana', '/a', 'working'), agent('caio', '/b', 'waiting', { waitingFor: 'aprovar' })], 3), clock.now);
+    sim.applySnapshot(
+      snap(rooms, [agent('ana', '/a', 'working'), agent('caio', '/b', 'waiting', { waitingFor: 'aprovar' })], 3),
+      clock.now,
+    );
     run(sim, clock, 0.5);
     sim.applySnapshot(snap(rooms, [agent('ana', '/a', 'working'), agent('caio', '/b', 'working')], 4), clock.now);
     run(sim, clock, 60, () => b.lightOn && caio.atSpot === caio.homeSpot && !caio.step && !caio.queue.length);
@@ -314,7 +320,10 @@ describe('simulação do escritório', () => {
   it('snapshots com falhas não quebram o mundo', () => {
     const sim = newSim();
     const clock = { now: T0 };
-    sim.applySnapshot(snap([room('/a', 0)], [agent('ana', '/inexistente', 'working'), agent('bia', '/a', 'working', { parentId: 'ninguem', kind: 'sub' })]), clock.now);
+    sim.applySnapshot(
+      snap([room('/a', 0)], [agent('ana', '/inexistente', 'working'), agent('bia', '/a', 'working', { parentId: 'ninguem', kind: 'sub' })]),
+      clock.now,
+    );
     run(sim, clock, 5);
     expect(sim.chars.size).toBe(2);
     // sala some e volta durante a desmontagem: reconstrói
@@ -332,7 +341,8 @@ describe('simulação do escritório', () => {
       const sim = newSim();
       const clock = { now: T0 };
       const agents: AgentInfo[] = [];
-      for (let i = 0; i < 12; i++) agents.push(agent(`ocioso-${String.fromCharCode(97 + i)}${'x'.repeat(i)}`, i % 2 ? '/b' : '/a', 'idle', { statusSince: since }));
+      for (let i = 0; i < 12; i++)
+        agents.push(agent(`ocioso-${String.fromCharCode(97 + i)}${'x'.repeat(i)}`, i % 2 ? '/b' : '/a', 'idle', { statusSince: since }));
       sim.applySnapshot(snap([room('/a', 0), room('/b', 1)], agents), clock.now);
       for (const ch of sim.chars.values()) {
         const at = ch.atSpot ? sim.spots.get(ch.atSpot) : undefined;
@@ -375,7 +385,14 @@ describe('simulação do escritório', () => {
     expect(homeless.every((c) => c.pose === 'read' && c.held === 'laptop')).toBe(true);
     // vagou um lugar: alguém de pé senta
     const seated = [...sim.chars.values()].find((c) => c.homeSpot && c.atSpot === c.homeSpot)!;
-    sim.applySnapshot(snap([room('/a', 0)], agents.filter((a) => a.id !== seated.id), 2), clock.now);
+    sim.applySnapshot(
+      snap(
+        [room('/a', 0)],
+        agents.filter((a) => a.id !== seated.id),
+        2,
+      ),
+      clock.now,
+    );
     run(sim, clock, 40, () => homeless.some((c) => !!c.homeSpot && c.atSpot === c.homeSpot));
     expect(homeless.some((c) => !!c.homeSpot && c.atSpot === c.homeSpot)).toBe(true);
   });
@@ -386,7 +403,10 @@ describe('simulação do escritório', () => {
     const main = agent('ana', '/a', 'working', { activity: { id: 'a1', kind: 'edit', icon: '✏️', text: 'Editando', at: T0 } });
     sim.applySnapshot(snap([room('/a', 0)], [main]), clock.now);
     run(sim, clock, 0.5);
-    sim.applySnapshot(snap([room('/a', 0)], [{ ...main, activity: { id: 'a2', kind: 'delegate', icon: '👥', text: 'Delegando', at: T0 } }], 2), clock.now);
+    sim.applySnapshot(
+      snap([room('/a', 0)], [{ ...main, activity: { id: 'a2', kind: 'delegate', icon: '👥', text: 'Delegando', at: T0 } }], 2),
+      clock.now,
+    );
     const ana = sim.chars.get('ana')!;
     expect(ana.icon).toBe('chat');
     const poses = new Set<string>();
@@ -401,7 +421,9 @@ describe('simulação do escritório', () => {
   it('cada personagem tem ritmo e faixa próprios (quem sai junto não anda sobreposto)', () => {
     const sim = newSim();
     const clock = { now: T0 };
-    const agents = ['a', 'bb', 'ccc', 'dddd', 'eeeee', 'ffffff'].map((id) => agent(id, '/a', 'working', { seed: id.charCodeAt(0) * 7919 + id.length }));
+    const agents = ['a', 'bb', 'ccc', 'dddd', 'eeeee', 'ffffff'].map((id) =>
+      agent(id, '/a', 'working', { seed: id.charCodeAt(0) * 7919 + id.length }),
+    );
     sim.applySnapshot(snap([room('/a', 0)], agents), clock.now);
     const chars = [...sim.chars.values()];
     for (const c of chars) {
@@ -476,12 +498,21 @@ describe('simulação do escritório', () => {
 
 describe('salas sem buracos', () => {
   const inside = (r: { layout: { rect: { x: number; y: number; w: number; h: number } } }, c: { tx: number; ty: number }) =>
-    c.tx >= r.layout.rect.x && c.tx < r.layout.rect.x + r.layout.rect.w && c.ty >= r.layout.rect.y && c.ty < r.layout.rect.y + r.layout.rect.h;
+    c.tx >= r.layout.rect.x &&
+    c.tx < r.layout.rect.x + r.layout.rect.w &&
+    c.ty >= r.layout.rect.y &&
+    c.ty < r.layout.rect.y + r.layout.rect.h;
 
   it('carga inicial: as salas ocupam as vagas 0, 1, 2... na ordem do servidor, mesmo com buracos nos slots dele', () => {
     const sim = newSim();
     const clock = { now: T0 };
-    sim.applySnapshot(snap([room('/c', 8), room('/a', 0), room('/b', 3)], [agent('ana', '/a', 'working'), agent('bia', '/b', 'working'), agent('caio', '/c', 'working')]), clock.now);
+    sim.applySnapshot(
+      snap(
+        [room('/c', 8), room('/a', 0), room('/b', 3)],
+        [agent('ana', '/a', 'working'), agent('bia', '/b', 'working'), agent('caio', '/c', 'working')],
+      ),
+      clock.now,
+    );
     expect(['/a', '/b', '/c'].map((id) => sim.rooms.get(id)!.slot)).toEqual([0, 1, 2]);
     expect(sim.building.cols).toBe(4);
   });
@@ -490,7 +521,12 @@ describe('salas sem buracos', () => {
     const sim = newSim();
     const clock = { now: T0 };
     const rooms = [room('/a', 0), room('/b', 1), room('/c', 2)];
-    const agents = [agent('ana', '/a', 'working'), agent('bia', '/b', 'working'), agent('caio', '/c', 'working'), agent('davi', '/c', 'idle')];
+    const agents = [
+      agent('ana', '/a', 'working'),
+      agent('bia', '/b', 'working'),
+      agent('caio', '/c', 'working'),
+      agent('davi', '/c', 'idle'),
+    ];
     sim.applySnapshot(snap(rooms, agents), clock.now);
     run(sim, clock, 0.5);
     const c = sim.rooms.get('/c')!;
@@ -540,10 +576,16 @@ describe('salas sem buracos', () => {
     const sim = newSim();
     const clock = { now: T0 };
     const rooms = [room('/a', 0), room('/b', 1), room('/c', 2)];
-    sim.applySnapshot(snap(rooms, [agent('ana', '/a', 'working'), agent('bia', '/b', 'working'), agent('caio', '/c', 'working')]), clock.now);
+    sim.applySnapshot(
+      snap(rooms, [agent('ana', '/a', 'working'), agent('bia', '/b', 'working'), agent('caio', '/c', 'working')]),
+      clock.now,
+    );
     run(sim, clock, 0.5);
     const c = sim.rooms.get('/c')!;
-    sim.applySnapshot(snap([room('/a', 0)], [agent('ana', '/a', 'working'), agent('bia', '/b', 'offline'), agent('caio', '/c', 'offline')], 2), clock.now);
+    sim.applySnapshot(
+      snap([room('/a', 0)], [agent('ana', '/a', 'working'), agent('bia', '/b', 'offline'), agent('caio', '/c', 'offline')], 2),
+      clock.now,
+    );
     let moved = false;
     run(sim, clock, 240, () => {
       if (c.slot !== 2 || [...sim.rooms.values()].some((r) => r.ghost)) moved = true;
@@ -557,7 +599,7 @@ describe('salas sem buracos', () => {
 
   it('abre e fecha ao acaso (inclusive no meio de uma mudança): ninguém se teletransporta e no fim não sobra buraco', () => {
     let seed = 12345;
-    const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
+    const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32;
     const sim = newSim();
     const clock = { now: T0 };
     const ids = ['/a', '/b', '/c', '/d', '/e', '/f', '/g'];
@@ -565,7 +607,10 @@ describe('salas sem buracos', () => {
     ids.slice(0, 5).forEach((id, i) => open.set(id, i));
     let nextSlot = 5;
     let rev = 1;
-    const agentsOf = (id: string, status: AgentInfo['status']) => [agent(`${id}-1`, id, status), agent(`${id}-2`, id, status === 'offline' ? 'offline' : 'idle')];
+    const agentsOf = (id: string, status: AgentInfo['status']) => [
+      agent(`${id}-1`, id, status),
+      agent(`${id}-2`, id, status === 'offline' ? 'offline' : 'idle'),
+    ];
     const closed = new Set<string>();
     const push = () => {
       const rs = [...open].map(([id, slot]) => room(id, slot));
@@ -622,7 +667,14 @@ describe('salas sem buracos', () => {
     expect(sim.rooms.get('/c')!.slot).toBe(1);
     run(sim, clock, 0.5);
     // o servidor manda a sala nova num slot alto; no prédio ela vai para a vaga 2
-    sim.applySnapshot(snap([room('/a', 0), room('/c', 2), room('/d', 7)], [agent('ana', '/a', 'working'), agent('caio', '/c', 'working'), agent('duda', '/d', 'working')], 2), clock.now);
+    sim.applySnapshot(
+      snap(
+        [room('/a', 0), room('/c', 2), room('/d', 7)],
+        [agent('ana', '/a', 'working'), agent('caio', '/c', 'working'), agent('duda', '/d', 'working')],
+        2,
+      ),
+      clock.now,
+    );
     expect(sim.rooms.get('/d')!.slot).toBe(2);
     expect(sim.rooms.get('/d')!.phase).toBe('building');
   });
@@ -638,7 +690,15 @@ describe('espera de shell', () => {
     kind: 'shell',
     ...extra,
   });
-  const done = (id: string, error = false): AgentInfo['activity'] => ({ id, kind: 'run', icon: error ? '❌' : '✅', text: 'Shell concluído', tool: SHELL_DONE_TOOL, error, at: T0 });
+  const done = (id: string, error = false): AgentInfo['activity'] => ({
+    id,
+    kind: 'run',
+    icon: error ? '❌' : '✅',
+    text: 'Shell concluído',
+    tool: SHELL_DONE_TOOL,
+    error,
+    at: T0,
+  });
 
   it('status shell: fica na mesa com o balde de pipoca e não sai para passear', () => {
     const sim = newSim();
@@ -737,7 +797,10 @@ describe('espera de shell', () => {
     const sim = newSim();
     const clock = { now: T0 };
     const rooms = [room('/a', 0)];
-    const base = agent('ana', '/a', 'shell', { shells: [shell(2 * MIN)], activity: { id: 'a0', kind: 'run', icon: '💻', text: 'Rodando', at: T0 } });
+    const base = agent('ana', '/a', 'shell', {
+      shells: [shell(2 * MIN)],
+      activity: { id: 'a0', kind: 'run', icon: '💻', text: 'Rodando', at: T0 },
+    });
     sim.applySnapshot(snap(rooms, [base]), clock.now);
     run(sim, clock, 0.5);
     const ana = sim.chars.get('ana')!;
@@ -762,7 +825,10 @@ describe('espera de shell', () => {
     const clock = { now: T0 };
     const rooms = [room('/a', 0)];
     const old = done('old')!;
-    const base = agent('ana', '/a', 'working', { recent: [old], activity: { id: 'a0', kind: 'edit', icon: '✏️', text: 'Editando', at: T0 } });
+    const base = agent('ana', '/a', 'working', {
+      recent: [old],
+      activity: { id: 'a0', kind: 'edit', icon: '✏️', text: 'Editando', at: T0 },
+    });
     sim.applySnapshot(snap(rooms, [base]), clock.now);
     run(sim, clock, 0.5);
     const ana = sim.chars.get('ana')!;
@@ -782,7 +848,10 @@ describe('espera de shell', () => {
     const sim = newSim();
     const clock = { now: T0 };
     const rooms = [room('/a', 0)];
-    const base = agent('ana', '/a', 'shell', { shells: [shell(2 * MIN), shell(MIN)], activity: { id: 'a0', kind: 'run', icon: '💻', text: 'Rodando', at: T0 } });
+    const base = agent('ana', '/a', 'shell', {
+      shells: [shell(2 * MIN), shell(MIN)],
+      activity: { id: 'a0', kind: 'run', icon: '💻', text: 'Rodando', at: T0 },
+    });
     sim.applySnapshot(snap(rooms, [base]), clock.now);
     run(sim, clock, 0.5);
     const ana = sim.chars.get('ana')!;

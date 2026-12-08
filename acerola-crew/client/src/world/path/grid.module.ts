@@ -1,10 +1,31 @@
-// Grade de caminhabilidade do prédio (1 célula por tile).
-//   0 = bloqueado, 1 = livre, 2 = livre porém evitado (assentos: o A* só passa se precisar).
+// Walkability grid of the building (1 cell per tile).
+//   0 = blocked, 1 = free, 2 = free but avoided (seats: A* only goes through if it must).
 
+/** Cell value: cannot be walked. */
 export const BLOCKED = 0;
+/** Cell value: free to walk. */
 export const FREE = 1;
+/** Cell value: walkable but avoided (a seat). */
 export const SEAT = 2;
 
+/** Default search radius (tiles) of `nearestWalkable`. */
+const DEFAULT_SEARCH_RADIUS = 12;
+
+/** Offsets of the four neighbors (right, left, down, up). */
+const NEIGHBOR_OFFSETS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+
+/** A tile coordinate. */
+interface Tile {
+  x: number;
+  y: number;
+}
+
+/** Grid of cells (blocked / free / seat) the path finder walks over. */
 export class WalkGrid {
   readonly cells: Uint8Array;
 
@@ -16,49 +37,60 @@ export class WalkGrid {
     this.cells = new Uint8Array(w * h);
   }
 
+  /** Is the coordinate inside the grid? */
   inside(x: number, y: number): boolean {
     return x >= 0 && y >= 0 && x < this.w && y < this.h;
   }
 
+  /** Cell value at the coordinate (BLOCKED outside the grid). */
   get(x: number, y: number): number {
     return this.inside(x, y) ? this.cells[y * this.w + x] : BLOCKED;
   }
 
-  set(x: number, y: number, v: number): void {
-    if (this.inside(x, y)) this.cells[y * this.w + x] = v;
+  /** Sets the cell value at the coordinate (ignored outside the grid). */
+  set(x: number, y: number, value: number): void {
+    if (this.inside(x, y)) this.cells[y * this.w + x] = value;
   }
 
+  /** Can the cell be walked (anything but BLOCKED)? */
   walkable(x: number, y: number): boolean {
     return this.get(x, y) !== BLOCKED;
   }
 
-  fill(x: number, y: number, w: number, h: number, v: number): void {
-    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.set(xx, yy, v);
+  /** Fills a w x h rectangle starting at (x, y) with `value`. */
+  // quality-allow: public signature used by layout/building.util.ts, outside this file
+  fill(x: number, y: number, w: number, h: number, value: number): void {
+    for (let cellY = y; cellY < y + h; cellY++) for (let cellX = x; cellX < x + w; cellX++) this.set(cellX, cellY, value);
   }
 
-  /** Tile caminhável mais próximo (busca em anel), ou null. */
-  nearestWalkable(x: number, y: number, maxR = 12): { x: number; y: number } | null {
-    if (this.walkable(x, y)) return { x, y };
-    for (let r = 1; r <= maxR; r++) {
-      let best: { x: number; y: number } | null = null;
-      let bestD = Infinity;
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-          if (!this.walkable(x + dx, y + dy)) continue;
-          const d = dx * dx + dy * dy;
-          if (d < bestD) {
-            bestD = d;
-            best = { x: x + dx, y: y + dy };
-          }
+  /** The walkable tile on the ring at Chebyshev distance `radius` closest to (x, y), or null. */
+  private closestOnRing(x: number, y: number, radius: number): Tile | null {
+    let best: Tile | null = null;
+    let bestDistance = Infinity;
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius || !this.walkable(x + dx, y + dy)) continue;
+        const distance = dx * dx + dy * dy;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = { x: x + dx, y: y + dy };
         }
       }
-      if (best) return best;
+    }
+    return best;
+  }
+
+  /** Nearest walkable tile (ring search), or null. */
+  nearestWalkable(x: number, y: number, maxRadius = DEFAULT_SEARCH_RADIUS): Tile | null {
+    if (this.walkable(x, y)) return { x, y };
+    for (let radius = 1; radius <= maxRadius; radius++) {
+      const found = this.closestOnRing(x, y, radius);
+      if (found) return found;
     }
     return null;
   }
 
-  /** BFS: conjunto de índices alcançáveis a partir de (x, y). */
+  /** BFS: set of indices reachable from (x, y). */
   reachableFrom(x: number, y: number): Uint8Array {
     const seen = new Uint8Array(this.w * this.h);
     if (!this.walkable(x, y)) return seen;
@@ -68,17 +100,16 @@ export class WalkGrid {
     queue[tail++] = y * this.w + x;
     seen[y * this.w + x] = 1;
     while (head < tail) {
-      const i = queue[head++];
-      const cx = i % this.w;
-      const cy = (i - cx) / this.w;
-      for (let k = 0; k < 4; k++) {
-        const nx = cx + (k === 0 ? 1 : k === 1 ? -1 : 0);
-        const ny = cy + (k === 2 ? 1 : k === 3 ? -1 : 0);
-        if (!this.walkable(nx, ny)) continue;
-        const j = ny * this.w + nx;
-        if (seen[j]) continue;
-        seen[j] = 1;
-        queue[tail++] = j;
+      const index = queue[head++];
+      const cellX = index % this.w;
+      const cellY = (index - cellX) / this.w;
+      for (const [offsetX, offsetY] of NEIGHBOR_OFFSETS) {
+        const nextX = cellX + offsetX;
+        const nextY = cellY + offsetY;
+        const nextIndex = nextY * this.w + nextX;
+        if (!this.walkable(nextX, nextY) || seen[nextIndex]) continue;
+        seen[nextIndex] = 1;
+        queue[tail++] = nextIndex;
       }
     }
     return seen;
