@@ -13,14 +13,22 @@ const RISKY_DELETE_ZONES = new Set<Zone>(['secrets', 'system', 'home', 'unknown'
 
 const downloadAndRunRule: ExplainRule = ({ seg }) =>
   isDownloadAndRun(seg)
-    ? cmdView('alto', tr('baixar um programa da internet e executar na hora'), tr('Risco alto: roda código de fora sem ninguém conferir antes.'))
+    ? cmdView(
+        'alto',
+        tr('baixar um programa da internet e executar na hora'),
+        tr('Risco alto: roda código de fora sem ninguém conferir antes.'),
+      )
     : undefined;
 
 const powerRule: ExplainRule = ({ prog }) =>
-  POWER_PROGRAMS.test(prog) ? cmdView('alto', tr('desligar ou reiniciar o computador'), tr('Risco alto: fecha tudo que está aberto.')) : undefined;
+  POWER_PROGRAMS.test(prog)
+    ? cmdView('alto', tr('desligar ou reiniciar o computador'), tr('Risco alto: fecha tudo que está aberto.'))
+    : undefined;
 
 const diskRule: ExplainRule = ({ prog }) =>
-  DISK_PROGRAMS.test(prog) ? cmdView('alto', tr('mexer direto no disco ({0})', [prog]), tr('Risco alto: pode apagar dados do disco inteiro.')) : undefined;
+  DISK_PROGRAMS.test(prog)
+    ? cmdView('alto', tr('mexer direto no disco ({0})', [prog]), tr('Risco alto: pode apagar dados do disco inteiro.'))
+    : undefined;
 
 const emailRule: ExplainRule = ({ prog }) =>
   EMAIL_PROGRAMS.test(prog) ? cmdView('alto', tr('mandar um e-mail'), tr('Risco alto: sai uma mensagem em seu nome.')) : undefined;
@@ -38,7 +46,9 @@ const deleteRule: ExplainRule = ({ prog, words, args, ctx }) => {
   const what = hasFlag(words, '-r', '-R', '--recursive')
     ? tr('apagar {0} e tudo que há dentro, {1}', [filesPhrase(args, true), where])
     : tr('apagar {0} {1}', [filesPhrase(args), where]);
-  const why = outside ? tr('Risco alto: apaga fora do projeto, e não dá para desfazer.') : tr('Risco alto: apagar não dá para desfazer (fora do git).');
+  const why = outside
+    ? tr('Risco alto: apaga fora do projeto, e não dá para desfazer.')
+    : tr('Risco alto: apagar não dá para desfazer (fora do git).');
   return cmdView('alto', what, why);
 };
 

@@ -73,7 +73,9 @@ const isCode = (line: string): boolean => !!line.trim() && !line.trim().startsWi
 function describeLoopBody(segments: string[], mainIndex: number, laterLines: string[], depth: number): LineDescription {
   const rest = segments.slice(mainIndex + 1).join('; ');
   const body = /^(?:do|then)\b\s*(.*)$/s.exec(rest.replace(/^.*?;\s*(?=(do|then)\b)/s, ''))?.[1]?.trim();
-  const next = [body, ...laterLines].filter((candidate) => candidate && candidate.trim() && !CLOSING_KEYWORDS.test(candidate.trim())).join('\n');
+  const next = [body, ...laterLines]
+    .filter((candidate) => candidate && candidate.trim() && !CLOSING_KEYWORDS.test(candidate.trim()))
+    .join('\n');
   const inner = next ? describeLine(next, depth + 1) : {};
   return inner.desc ? inner : { desc: make('run', '🔁', tr('Repetindo um comando em lote')) };
 }

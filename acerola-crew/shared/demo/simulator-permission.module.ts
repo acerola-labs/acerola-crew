@@ -127,6 +127,13 @@ function decisionActivity({ request, decision, answers }: DecisionRecord): Agent
   return { kind: 'wait', icon: '🚫', text: tr('Recusado no Crew'), detail, tool: PERMISSION_TOOL };
 }
 
+/** Whether the decision fits the request: its channel accepts it and a question is only answered with valid answers. */
+function decisionFits(request: PermissionRequestInfo, decision: PermissionDecision, answers: PermissionAnswer[] | undefined): boolean {
+  if (!channelAccepts(request, decision)) return false;
+  if (decision.behavior === 'answer') return !!answers;
+  return !(decision.behavior === 'allow' && request.tool === ASK_TOOL);
+}
+
 /**
  * Answer to a fake request through the office: approving, refusing or answering the question resumes work at once;
  * "answer in the terminal" only takes the request out of the office (the agent keeps waiting a little). false = unknown
@@ -137,10 +144,9 @@ export function decidePermission(state: SimState, requestId: string, decision: P
   const agent = [...state.agents.values()].find((candidate) => candidate.info.permission?.id === requestId);
   if (!agent || agent.phase !== 'waiting') return false;
   const request = agent.info.permission!;
-  if (!channelAccepts(request, decision)) return false;
-  const ask = request.tool === ASK_TOOL;
-  const answers = decision.behavior === 'answer' && ask ? checkAnswers(request.questions ?? [], decision.answers) : undefined;
-  if ((decision.behavior === 'answer' && !answers) || (decision.behavior === 'allow' && ask)) return false;
+  const asking = decision.behavior === 'answer' && request.tool === ASK_TOOL;
+  const answers = asking ? checkAnswers(request.questions ?? [], decision.answers) : undefined;
+  if (!decisionFits(request, decision, answers)) return false;
   delete agent.info.permission;
   state.dirty = true;
   if (decision.behavior === 'terminal') {

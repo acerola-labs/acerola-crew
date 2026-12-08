@@ -17,9 +17,11 @@ const describeRead: ToolDescriber = ({ file }) => {
   return make('read', '📖', file ? tr('Lendo {0}', [basename(file)]) : tr('Lendo arquivo'), file);
 };
 
-const describeEdit: ToolDescriber = ({ file }) => make('edit', '✏️', file ? tr('Editando {0}', [basename(file)]) : tr('Editando arquivo'), file);
+const describeEdit: ToolDescriber = ({ file }) =>
+  make('edit', '✏️', file ? tr('Editando {0}', [basename(file)]) : tr('Editando arquivo'), file);
 
-const describeWrite: ToolDescriber = ({ file }) => make('write', '📝', file ? tr('Escrevendo {0}', [basename(file)]) : tr('Escrevendo arquivo'), file);
+const describeWrite: ToolDescriber = ({ file }) =>
+  make('write', '📝', file ? tr('Escrevendo {0}', [basename(file)]) : tr('Escrevendo arquivo'), file);
 
 const describeNotebookEdit: ToolDescriber = ({ file }) => make('edit', '📓', tr('Editando notebook {0}', [basename(file)]), file);
 

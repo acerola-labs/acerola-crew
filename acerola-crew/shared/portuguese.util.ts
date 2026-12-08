@@ -13,7 +13,8 @@ function countMatches(text: string, pattern: RegExp): number {
 
 /** Descriptions in Portuguese sometimes come ready in the Bash `description`; in English they are no use as text. */
 export function looksPortuguese(text: string): boolean {
-  const portuguese = countMatches(text, PORTUGUESE_WORDS) + countMatches(text, PORTUGUESE_GERUNDS) + countMatches(text, PORTUGUESE_ACCENTS) * 2;
+  const portuguese =
+    countMatches(text, PORTUGUESE_WORDS) + countMatches(text, PORTUGUESE_GERUNDS) + countMatches(text, PORTUGUESE_ACCENTS) * 2;
   return portuguese > countMatches(text, ENGLISH_WORDS);
 }
 

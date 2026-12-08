@@ -24,10 +24,14 @@ const networkRule: ExplainRule = ({ seg, prog, words, args, text }) => {
   if (!DOWNLOADERS.test(prog)) return undefined;
   const url = args.find((arg) => URL_LIKE.test(arg)) ?? '';
   const host = hostOfUrl(/^https?:\/\//i.test(url) ? url : `http://${url}`);
-  if (isLocalHost(host)) return cmdView('baixo', tr('testar o servidor que roda neste computador'), tr('Risco baixo: não sai do computador.'));
-  if (DELETE_REQUEST.test(text)) return cmdView('alto', tr('apagar algo no site {0} pela internet', [host]), tr('Risco alto: apaga em outro serviço.'));
-  if (SENDS_DATA.test(text)) return cmdView('medio', tr('mandar dados para o site {0}', [host]), tr('Risco médio: informações saem do computador pela internet.'));
-  if (seg.redirect || hasFlag(words, '-o', '-O', '--output')) return cmdView('medio', tr('baixar um arquivo do site {0}', [host]), tr('Risco médio: traz um arquivo da internet.'));
+  if (isLocalHost(host))
+    return cmdView('baixo', tr('testar o servidor que roda neste computador'), tr('Risco baixo: não sai do computador.'));
+  if (DELETE_REQUEST.test(text))
+    return cmdView('alto', tr('apagar algo no site {0} pela internet', [host]), tr('Risco alto: apaga em outro serviço.'));
+  if (SENDS_DATA.test(text))
+    return cmdView('medio', tr('mandar dados para o site {0}', [host]), tr('Risco médio: informações saem do computador pela internet.'));
+  if (seg.redirect || hasFlag(words, '-o', '-O', '--output'))
+    return cmdView('medio', tr('baixar um arquivo do site {0}', [host]), tr('Risco médio: traz um arquivo da internet.'));
   return cmdView('medio', tr('acessar o site {0} pela internet', [host]), tr('Risco médio: acessa a internet (só leitura).'));
 };
 
@@ -38,22 +42,34 @@ const remoteRule: ExplainRule = ({ prog, args }) =>
 
 const databaseRule: ExplainRule = ({ prog, whole }) => {
   if (!DATABASE_PROGRAMS.test(prog)) return undefined;
-  if (DESTROY_SQL.test(whole)) return cmdView('alto', tr('apagar dados ou tabelas do banco de dados'), tr('Risco alto: dados apagados não voltam.'));
-  if (WRITE_SQL.test(whole)) return cmdView('medio', tr('gravar ou alterar dados no banco de dados'), tr('Risco médio: muda dados guardados.'));
+  if (DESTROY_SQL.test(whole))
+    return cmdView('alto', tr('apagar dados ou tabelas do banco de dados'), tr('Risco alto: dados apagados não voltam.'));
+  if (WRITE_SQL.test(whole))
+    return cmdView('medio', tr('gravar ou alterar dados no banco de dados'), tr('Risco médio: muda dados guardados.'));
   return cmdView('baixo', tr('consultar o banco de dados'), tr('Risco baixo: só consulta.'));
 };
 
 const killRule: ExplainRule = ({ prog }) =>
-  /^(kill|pkill|killall)$/.test(prog) ? cmdView('medio', tr('encerrar um programa que está rodando'), tr('Risco médio: o programa fecha sem salvar.')) : undefined;
+  /^(kill|pkill|killall)$/.test(prog)
+    ? cmdView('medio', tr('encerrar um programa que está rodando'), tr('Risco médio: o programa fecha sem salvar.'))
+    : undefined;
 
 const serviceRule: ExplainRule = ({ prog }) =>
   SERVICE_PROGRAMS.test(prog)
-    ? cmdView('medio', tr('ligar, parar ou mudar um serviço do sistema ({0})', [prog]), tr('Risco médio: mexe em programas que rodam sozinhos no computador.'))
+    ? cmdView(
+        'medio',
+        tr('ligar, parar ou mudar um serviço do sistema ({0})', [prog]),
+        tr('Risco médio: mexe em programas que rodam sozinhos no computador.'),
+      )
     : undefined;
 
 const systemSettingsRule: ExplainRule = ({ prog }) =>
   SYSTEM_SETTING_PROGRAMS.has(prog)
-    ? cmdView('alto', tr('mudar configurações do computador ({0})', [prog]), tr('Risco alto: mexe nas configurações ou nas chaves do sistema.'))
+    ? cmdView(
+        'alto',
+        tr('mudar configurações do computador ({0})', [prog]),
+        tr('Risco alto: mexe nas configurações ou nas chaves do sistema.'),
+      )
     : undefined;
 
 const crontabRule: ExplainRule = ({ prog, words }) =>
@@ -68,8 +84,21 @@ const permissionRule: ExplainRule = ({ prog, words, args, ctx }) => {
   const recursiveOutsideProject = hasFlag(words, '-R') && targets.some((target) => describePlace(target, ctx).zone !== 'project');
   return touchesSystem || recursiveOutsideProject
     ? cmdView('alto', tr('mudar as permissões de pastas importantes do sistema'), tr('Risco alto: pode travar programas do computador.'))
-    : cmdView('medio', tr('mudar as permissões de {0}', [filesPhrase(targets)]), tr('Risco médio: muda quem pode abrir ou rodar o arquivo.'));
+    : cmdView(
+        'medio',
+        tr('mudar as permissões de {0}', [filesPhrase(targets)]),
+        tr('Risco médio: muda quem pode abrir ou rodar o arquivo.'),
+      );
 };
 
 /** The network, process, service and permission rules, in the order they are tried. */
-export const SYSTEM_RULES: readonly ExplainRule[] = [networkRule, remoteRule, databaseRule, killRule, serviceRule, systemSettingsRule, crontabRule, permissionRule];
+export const SYSTEM_RULES: readonly ExplainRule[] = [
+  networkRule,
+  remoteRule,
+  databaseRule,
+  killRule,
+  serviceRule,
+  systemSettingsRule,
+  crontabRule,
+  permissionRule,
+];

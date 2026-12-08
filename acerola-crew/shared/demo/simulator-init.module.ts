@@ -59,15 +59,18 @@ function initialCodexUsage(state: SimState, now: number): void {
   state.noQuotaUntil = state.noQuotaFrom + ((2 + state.codexRng() * 2) * MINUTE) / state.speed;
 }
 
+/** The fake GitHub events generator and its first schedule: soon (for the screenshots), then every 35–80 s. */
+function gitHubSchedule(seed: number, speed: number, now: number): Pick<SimState, 'ghRng' | 'nextGitHubAt' | 'prSeq'> {
+  const ghRng = mulberry32((seed ^ GITHUB_SEED_SALT) >>> 0);
+  const nextGitHubAt = now + (10_000 + ghRng() * 10_000) / speed;
+  return { ghRng, nextGitHubAt, prSeq: 12 + Math.floor(ghRng() * 80) };
+}
+
 /** Creates the state of a simulation (nothing is open yet; see `openOffice`). */
 export function createState(options: DemoOptions, now: number): SimState {
   const seed = options.seed ?? hash32(String(now));
   const speed = options.speed ?? 1;
   const prefix = options.idPrefix ?? '';
-  const ghRng = mulberry32((seed ^ GITHUB_SEED_SALT) >>> 0);
-  // The first GitHub event comes soon (for the screenshots), the others every 35–80 s.
-  const nextGitHubAt = now + (10_000 + ghRng() * 10_000) / speed;
-  const prSeq = 12 + Math.floor(ghRng() * 80);
   const state: SimState = {
     rng: mulberry32(seed),
     speed,
@@ -86,10 +89,8 @@ export function createState(options: DemoOptions, now: number): SimState {
     pendingFeed: [],
     pendingNotices: [],
     usage: new Map(),
-    ghRng,
+    ...gitHubSchedule(seed, speed, now),
     effects: new RoomEffects(),
-    nextGitHubAt,
-    prSeq,
     codexAccount: codexAccountFor(prefix),
     codexRng: mulberry32((seed ^ CODEX_SEED_SALT) >>> 0),
     codexFetchedAt: now,

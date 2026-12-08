@@ -27,7 +27,10 @@ function diffWhole<T>(previous: Map<string, T>, next: Map<string, T>): [string, 
 }
 
 /** The agents that changed: a new one comes complete, a changed one as a patch, one that left as `null`. */
-function diffAgents(previous: Map<string, TimelineAgent>, next: Map<string, TimelineAgent>): [string, TimelinePatch<TimelineAgent> | null][] {
+function diffAgents(
+  previous: Map<string, TimelineAgent>,
+  next: Map<string, TimelineAgent>,
+): [string, TimelinePatch<TimelineAgent> | null][] {
   const out: [string, TimelinePatch<TimelineAgent> | null][] = [];
   for (const [id, agent] of next) {
     const before = previous.get(id);
@@ -52,7 +55,11 @@ export function diffFrames(previous: TimelineFrame, next: TimelineFrame): Timeli
 
 /** Whether a patch carries every field an agent needs, so that it can stand for a new agent. */
 const isFullAgent = (patch: TimelinePatch<TimelineAgent>): patch is TimelineAgent =>
-  typeof patch.id === 'string' && typeof patch.roomId === 'string' && typeof patch.name === 'string' && typeof patch.status === 'string' && typeof patch.seed === 'number';
+  typeof patch.id === 'string' &&
+  typeof patch.roomId === 'string' &&
+  typeof patch.name === 'string' &&
+  typeof patch.status === 'string' &&
+  typeof patch.seed === 'number';
 
 /** The object without the fields that are `null`. */
 function withoutNulls<T extends object>(value: T): T {

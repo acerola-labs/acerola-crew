@@ -51,12 +51,16 @@ const gitRule: ShellRule = whenProg(/^git$/, ({ args }) => {
   return make('git', icon, text);
 });
 
-const githubCliRule: ShellRule = whenProg(/^gh$/, ({ args }) => make('git', '🐙', tr('GitHub CLI: gh {0}', [args.slice(0, 2).join(' ')]).trim()));
+const githubCliRule: ShellRule = whenProg(/^gh$/, ({ args }) =>
+  make('git', '🐙', tr('GitHub CLI: gh {0}', [args.slice(0, 2).join(' ')]).trim()),
+);
 
 const installRule: ShellRule = whenText(DEPENDENCY_INSTALLS, () => make('run', '📦', tr('Instalando dependências')));
 
 const typecheckRule: ShellRule = (command) =>
-  (command.prog === 'tsc' && command.args.includes('--noEmit')) || TYPECHECKS.test(command.text) ? make('run', '🔍', tr('Conferindo os tipos (TypeScript)')) : undefined;
+  (command.prog === 'tsc' && command.args.includes('--noEmit')) || TYPECHECKS.test(command.text)
+    ? make('run', '🔍', tr('Conferindo os tipos (TypeScript)'))
+    : undefined;
 
 const buildRule: ShellRule = whenText(BUILDS, () => make('run', '🏗️', tr('Compilando o projeto')));
 
@@ -71,7 +75,16 @@ const packageScriptRule: ShellRule = whenProg(/^(npm|pnpm|yarn|bun)$/, ({ args }
 );
 
 const dockerRule: ShellRule = whenProg(/^(docker|docker-compose)$/, ({ args }) =>
-  make('run', '🐳', tr('Docker: {0}', [args.filter((arg) => !arg.startsWith('-')).slice(0, 2).join(' ')]).trim()),
+  make(
+    'run',
+    '🐳',
+    tr('Docker: {0}', [
+      args
+        .filter((arg) => !arg.startsWith('-'))
+        .slice(0, 2)
+        .join(' '),
+    ]).trim(),
+  ),
 );
 
 const cloudRule: ShellRule = whenProg(/^(kubectl|helm|terraform|aws|gcloud|az|flyctl|fly|vercel|wrangler|netlify|railway)$/, ({ prog }) =>
@@ -80,7 +93,9 @@ const cloudRule: ShellRule = whenProg(/^(kubectl|helm|terraform|aws|gcloud|az|fl
 
 const httpRule: ShellRule = whenProg(/^(curl|wget|http|https|xh)$/, ({ args }) => make('web', '🌐', describeHttp(args)));
 
-const databaseRule: ShellRule = whenProg(/^(psql|mysql|sqlite3|redis-cli|mongosh|mongo|duckdb)$/, () => make('run', '🗄️', tr('Consultando o banco de dados')));
+const databaseRule: ShellRule = whenProg(/^(psql|mysql|sqlite3|redis-cli|mongosh|mongo|duckdb)$/, () =>
+  make('run', '🗄️', tr('Consultando o banco de dados')),
+);
 
 /** The developer-tooling rules, in the order they are tried. */
 export const DEV_RULES: readonly ShellRule[] = [

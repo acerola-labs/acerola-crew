@@ -60,9 +60,9 @@ interface SessionIdentity {
 
 /** Draws the ids of a new main session and whether it is a Codex one. */
 function drawIdentity(state: SimState, warm: boolean, hosted: boolean): SessionIdentity {
-  const n = ++state.seq;
-  const sessionId = `${state.prefix}sess-${state.tag}-${n}-${Math.floor(state.rng() * 1e9).toString(36)}`;
-  const id = `${state.prefix || 'demo:'}${state.tag}-${n}`;
+  const sequence = ++state.seq;
+  const sessionId = `${state.prefix}sess-${state.tag}-${sequence}-${Math.floor(state.rng() * 1e9).toString(36)}`;
+  const id = `${state.prefix || 'demo:'}${state.tag}-${sequence}`;
   // Codex: in the opening only the 2nd one; afterwards ~30% of the new sessions (by the hash of the id, without spending the draw).
   const codex = hosted || (!warm && hash32(`codex:${sessionId}`) % 100 < CODEX_SHARE);
   return { sessionId, id, codex, hosted };
@@ -169,15 +169,18 @@ export function spawnSession(state: SimState, now: number, warm: boolean): void 
   state.dirty = true;
 }
 
-/** Spawns a subagent of a main agent (it works for a while, then delivers). */
-export function spawnSub(state: SimState, parent: SimAgent, now: number): void {
-  const n = ++state.seq;
-  const agentId = `a${Math.floor(state.rng() * 1e12).toString(16)}`;
-  const id = `${parent.info.sessionId}:${agentId}`;
+/** What the construction of a subagent info works from. */
+interface SubDraft {
+  id: string;
+  now: number;
+  description: string;
+  rng: () => number;
+}
+
+/** The public info of a new subagent of `parent` (its name avoids the names already in use). */
+function buildSubInfo(state: SimState, parent: SimAgent, { id, now, description, rng }: SubDraft): AgentInfo {
   const person = pickName(id, usedNames(state));
-  const rng = mulberry32(hash32(id));
-  const description = pickWith(SUB_TASKS, rng);
-  const info: AgentInfo = {
+  return {
     id,
     kind: 'sub',
     parentId: parent.info.id,
@@ -200,6 +203,16 @@ export function spawnSub(state: SimState, parent: SimAgent, now: number): void {
     seed: hash32(id),
     background: rng() < SUBAGENT_BACKGROUND_CHANCE,
   };
+}
+
+/** Spawns a subagent of a main agent (it works for a while, then delivers). */
+export function spawnSub(state: SimState, parent: SimAgent, now: number): void {
+  const sequence = ++state.seq;
+  const agentId = `a${Math.floor(state.rng() * 1e12).toString(16)}`;
+  const id = `${parent.info.sessionId}:${agentId}`;
+  const rng = mulberry32(hash32(id));
+  const description = pickWith(SUB_TASKS, rng);
+  const info = buildSubInfo(state, parent, { id, now, description, rng });
   if (parent.info.provider === 'codex') info.provider = 'codex';
   const sub: SimAgent = {
     info,
@@ -211,7 +224,7 @@ export function spawnSub(state: SimState, parent: SimAgent, now: number): void {
     actionsLeft: 99,
     children: [],
     closeAt: Infinity,
-    taskCursor: n,
+    taskCursor: sequence,
     shellEnds: new Map(),
     shelledThisTurn: true,
     foregroundThisTurn: true,

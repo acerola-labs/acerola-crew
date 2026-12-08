@@ -37,28 +37,49 @@ function mcpParts(name: string): { server: string; tool: string } {
 
 const sendRule: McpRule = ({ shownServer, tool, lowerTool }) =>
   SEND_WORDS.test(lowerTool) && !READ_WORDS.test(lowerTool)
-    ? plain('alto', tr('O agente quer enviar uma mensagem ou publicar algo pelo serviço {0} ({1}).', [shownServer, tool]), tr('Risco alto: sai algo em seu nome para outras pessoas.'))
+    ? plain(
+        'alto',
+        tr('O agente quer enviar uma mensagem ou publicar algo pelo serviço {0} ({1}).', [shownServer, tool]),
+        tr('Risco alto: sai algo em seu nome para outras pessoas.'),
+      )
     : undefined;
 
 const moneyRule: McpRule = ({ shownServer, tool, lowerTool }) =>
   MONEY_WORDS.test(lowerTool)
-    ? plain('alto', tr('O agente quer fazer uma operação com dinheiro pelo serviço {0} ({1}).', [shownServer, tool]), tr('Risco alto: envolve dinheiro.'))
+    ? plain(
+        'alto',
+        tr('O agente quer fazer uma operação com dinheiro pelo serviço {0} ({1}).', [shownServer, tool]),
+        tr('Risco alto: envolve dinheiro.'),
+      )
     : undefined;
 
 const deleteRule: McpRule = ({ shownServer, tool, lowerTool, input }) =>
   DELETE_WORDS.test(lowerTool) || (/sql|query|execute/.test(lowerTool) && DESTROY_SQL.test(JSON.stringify(input)))
-    ? plain('alto', tr('O agente quer apagar algo no serviço {0} ({1}).', [shownServer, tool]), tr('Risco alto: apaga dados fora do computador.'))
+    ? plain(
+        'alto',
+        tr('O agente quer apagar algo no serviço {0} ({1}).', [shownServer, tool]),
+        tr('Risco alto: apaga dados fora do computador.'),
+      )
     : undefined;
 
 const browserRule: McpRule = ({ lowerServer, lowerTool, tool }) => {
   if (!BROWSER_SERVERS.test(lowerServer)) return undefined;
-  if (BROWSER_LOOKS.test(lowerTool)) return plain('baixo', tr('O agente quer olhar uma página no navegador ({0}).', [tool]), tr('Risco baixo: só olha a página.'));
-  return plain('medio', tr('O agente quer agir numa página do navegador ({0}): clicar, digitar ou preencher.', [tool]), tr('Risco médio: age num site em seu nome.'));
+  if (BROWSER_LOOKS.test(lowerTool))
+    return plain('baixo', tr('O agente quer olhar uma página no navegador ({0}).', [tool]), tr('Risco baixo: só olha a página.'));
+  return plain(
+    'medio',
+    tr('O agente quer agir numa página do navegador ({0}): clicar, digitar ou preencher.', [tool]),
+    tr('Risco médio: age num site em seu nome.'),
+  );
 };
 
 const queryRule: McpRule = ({ shownServer, tool, lowerTool }) =>
   QUERY_WORDS.test(lowerTool) && !CHANGE_WORDS.test(lowerTool)
-    ? plain('baixo', tr('O agente quer consultar o serviço {0} ({1}).', [shownServer, tool]), tr('Risco baixo: só leitura, não muda nada lá.'))
+    ? plain(
+        'baixo',
+        tr('O agente quer consultar o serviço {0} ({1}).', [shownServer, tool]),
+        tr('Risco baixo: só leitura, não muda nada lá.'),
+      )
     : undefined;
 
 /** In the order they are tried; whatever is left is a change of something outside the computer. */
@@ -67,10 +88,21 @@ const MCP_RULES: readonly McpRule[] = [sendRule, moneyRule, deleteRule, browserR
 /** Explains an MCP tool call from its name. */
 export function explainMcp(name: string, input: Record<string, unknown>): PlainExplanation {
   const { server, tool } = mcpParts(name);
-  const call: McpCall = { server, tool, shownServer: server || tr('um serviço externo'), lowerTool: tool.toLowerCase(), lowerServer: server.toLowerCase(), input };
+  const call: McpCall = {
+    server,
+    tool,
+    shownServer: server || tr('um serviço externo'),
+    lowerTool: tool.toLowerCase(),
+    lowerServer: server.toLowerCase(),
+    input,
+  };
   for (const rule of MCP_RULES) {
     const explanation = rule(call);
     if (explanation) return explanation;
   }
-  return plain('medio', tr('O agente quer criar ou alterar algo no serviço {0} ({1}).', [call.shownServer, tool]), tr('Risco médio: muda dados fora do computador.'));
+  return plain(
+    'medio',
+    tr('O agente quer criar ou alterar algo no serviço {0} ({1}).', [call.shownServer, tool]),
+    tr('Risco médio: muda dados fora do computador.'),
+  );
 }

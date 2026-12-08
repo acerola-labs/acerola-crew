@@ -49,6 +49,14 @@ export function askQuestions(raw: unknown): AskQuestion[] {
     const question = cleanText(entry.question, MAX_QUESTION_CHARS);
     if (!question) return [];
     const header = cleanText(entry.header, MAX_HEADER_CHARS);
-    return [{ index, question, ...(header ? { header } : {}), ...(entry.multiSelect === true ? { multiSelect: true } : {}), options: askOptions(entry.options) }];
+    return [
+      {
+        index,
+        question,
+        ...(header ? { header } : {}),
+        ...(entry.multiSelect === true ? { multiSelect: true } : {}),
+        options: askOptions(entry.options),
+      },
+    ];
   });
 }

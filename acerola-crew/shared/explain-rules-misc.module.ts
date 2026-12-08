@@ -18,21 +18,29 @@ const TRUSTED_SCRIPT_ZONES = new Set<Zone>(['project', 'temp', 'claude', 'crew']
 const MAX_SCRIPT_CHARS = 40;
 
 const openRule: ExplainRule = ({ prog }) =>
-  OPENERS.has(prog) ? cmdView('medio', tr('abrir algo no computador (programa, arquivo ou página)'), tr('Risco médio: abre uma janela fora do terminal.')) : undefined;
+  OPENERS.has(prog)
+    ? cmdView('medio', tr('abrir algo no computador (programa, arquivo ou página)'), tr('Risco médio: abre uma janela fora do terminal.'))
+    : undefined;
 
-const editorRule: ExplainRule = ({ prog }) => (EDITORS.test(prog) ? cmdView('baixo', tr('abrir um arquivo no editor'), tr('Risco baixo: só abre.')) : undefined);
+const editorRule: ExplainRule = ({ prog }) =>
+  EDITORS.test(prog) ? cmdView('baixo', tr('abrir um arquivo no editor'), tr('Risco baixo: só abre.')) : undefined;
 
 const clipboardRule: ExplainRule = ({ prog }) =>
   CLIPBOARD_PROGRAMS.test(prog) ? cmdView('baixo', tr('usar a área de transferência (copiar e colar)'), tr('Risco baixo.')) : undefined;
 
 const otherAgentRule: ExplainRule = ({ prog }) =>
   AGENT_PROGRAMS.has(prog)
-    ? cmdView('medio', tr('abrir outro agente ({0}) pelo terminal', [prog]), tr('Risco médio: o outro agente trabalha com as próprias permissões.'))
+    ? cmdView(
+        'medio',
+        tr('abrir outro agente ({0}) pelo terminal', [prog]),
+        tr('Risco médio: o outro agente trabalha com as próprias permissões.'),
+      )
     : undefined;
 
 const readOnlyRule: ExplainRule = ({ prog, text }) => {
   if (!READER_PROGRAMS.test(prog)) return undefined;
-  if (prog === 'xargs' && /\b(rm|mv)\b/.test(text)) return cmdView('alto', tr('apagar ou mover vários arquivos de uma vez'), tr('Risco alto: apaga ou move em lote.'));
+  if (prog === 'xargs' && /\b(rm|mv)\b/.test(text))
+    return cmdView('alto', tr('apagar ou mover vários arquivos de uma vez'), tr('Risco alto: apaga ou move em lote.'));
   return cmdView('baixo', tr('ler ou conferir arquivos e informações no terminal'), tr('Risco baixo: só leitura, não muda nada.'));
 };
 
@@ -40,7 +48,11 @@ const interpreterRule: ExplainRule = ({ prog, args, ctx }) => {
   if (!INTERPRETERS.test(prog) && !(prog === 'go' && args[0] === 'run')) return undefined;
   const script = args.find((arg) => /[./]/.test(arg) && !/^\d+(\.\d+)*$/.test(arg));
   if (!script) {
-    return cmdView('medio', tr('executar um trecho de código ({0}) no terminal', [prog]), tr('Risco médio: código escrito na hora; os detalhes técnicos mostram o que faz.'));
+    return cmdView(
+      'medio',
+      tr('executar um trecho de código ({0}) no terminal', [prog]),
+      tr('Risco médio: código escrito na hora; os detalhes técnicos mostram o que faz.'),
+    );
   }
   const place = describePlace(script, ctx);
   const trusted = TRUSTED_SCRIPT_ZONES.has(place.zone);
@@ -63,4 +75,12 @@ const scriptPathRule: ExplainRule = ({ prog, words, ctx }) => {
 };
 
 /** The remaining rules, in the order they are tried. */
-export const MISC_RULES: readonly ExplainRule[] = [openRule, editorRule, clipboardRule, otherAgentRule, readOnlyRule, interpreterRule, scriptPathRule];
+export const MISC_RULES: readonly ExplainRule[] = [
+  openRule,
+  editorRule,
+  clipboardRule,
+  otherAgentRule,
+  readOnlyRule,
+  interpreterRule,
+  scriptPathRule,
+];

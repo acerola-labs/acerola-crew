@@ -13,7 +13,12 @@ export function positional(words: string[]): string[] {
 
 /** Whether any of the flags is present, also inside a cluster of short flags (`-rf` has `-r`). */
 export function hasFlag(words: string[], ...flags: string[]): boolean {
-  return words.slice(1).some((word) => flags.includes(word) || (/^-[a-zA-Z]+$/.test(word) && flags.some((flag) => /^-[a-zA-Z]$/.test(flag) && word.includes(flag[1]))));
+  return words
+    .slice(1)
+    .some(
+      (word) =>
+        flags.includes(word) || (/^-[a-zA-Z]+$/.test(word) && flags.some((flag) => /^-[a-zA-Z]$/.test(flag) && word.includes(flag[1]))),
+    );
 }
 
 /** One value under each of the keys, as table entries. */

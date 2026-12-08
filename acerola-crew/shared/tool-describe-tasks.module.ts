@@ -15,7 +15,12 @@ const MAX_RECAP_CHARS = 300;
 function describeTaskList(raw: unknown): ActivityDescription {
   const items = Array.isArray(raw) ? raw.filter((task): task is Record<string, unknown> => !!task && typeof task === 'object') : [];
   const done = items.filter((task) => task.status === 'completed').length;
-  return make('plan', '🗒️', tr('Atualizando a lista de tarefas'), items.length ? tr('{0}/{1} concluídas', [done, items.length]) : undefined);
+  return make(
+    'plan',
+    '🗒️',
+    tr('Atualizando a lista de tarefas'),
+    items.length ? tr('{0}/{1} concluídas', [done, items.length]) : undefined,
+  );
 }
 
 const describeTodoWrite: ToolDescriber = ({ input }) => describeTaskList(input.todos);
@@ -41,7 +46,9 @@ const TASK_UPDATES: Record<string, (taskId: string) => [string, string]> = {
 const describeTaskUpdate: ToolDescriber = ({ input }) => {
   const status = stringOf(input.status);
   const taskId = stringOf(input.taskId);
-  const [icon, text] = Object.hasOwn(TASK_UPDATES, status) ? TASK_UPDATES[status](taskId) : ['🗒️', tr('Atualizando a tarefa #{0}', [taskId])];
+  const [icon, text] = Object.hasOwn(TASK_UPDATES, status)
+    ? TASK_UPDATES[status](taskId)
+    : ['🗒️', tr('Atualizando a tarefa #{0}', [taskId])];
   return make('plan', icon, text);
 };
 

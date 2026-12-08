@@ -66,12 +66,15 @@ function interrupted(byYou = true): ActivityDescription {
 export const SPECIAL = {
   think: (): ActivityDescription => make('think', '💭', tr('Pensando…')),
   respond: (text?: string): ActivityDescription => make('respond', '💬', tr('Escrevendo a resposta'), text),
-  turnDone: (durationMs?: number): ActivityDescription => make('done', '✅', durationMs ? tr('Concluiu em {0}', [formatDuration(durationMs)]) : tr('Concluiu')),
+  turnDone: (durationMs?: number): ActivityDescription =>
+    make('done', '✅', durationMs ? tr('Concluiu em {0}', [formatDuration(durationMs)]) : tr('Concluiu')),
   turnFailed,
-  error: (tool?: string, detail?: string): ActivityDescription => make('error', '⚠️', tool ? tr('Erro em {0}', [tool]) : tr('Algo deu errado'), detail),
+  error: (tool?: string, detail?: string): ActivityDescription =>
+    make('error', '⚠️', tool ? tr('Erro em {0}', [tool]) : tr('Algo deu errado'), detail),
   interrupted,
   compact: (): ActivityDescription => make('compact', '🧹', tr('Organizando a memória (compactando)')),
-  waiting: (reason?: string): ActivityDescription => make('wait', '✋', reason ? tr('Precisa de você: {0}', [reason]) : tr('Precisa de você')),
+  waiting: (reason?: string): ActivityDescription =>
+    make('wait', '✋', reason ? tr('Precisa de você: {0}', [reason]) : tr('Precisa de você')),
   backgroundResult: (summary?: string): ActivityDescription => make('other', '📬', tr('Recebeu resultado em segundo plano'), summary),
   apiRetry: (): ActivityDescription => make('wait', '🔁', tr('Instabilidade na API, tentando de novo')),
   rejected: (tool?: string): ActivityDescription => make('wait', '🚫', tool ? tr('Você recusou: {0}', [tool]) : tr('Você recusou a ação')),

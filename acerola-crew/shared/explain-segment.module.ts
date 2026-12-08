@@ -21,12 +21,20 @@ const MAX_PROGRAM_CHARS = 24;
 export function describeSeg(seg: Seg, ctx: ExplainContext, whole: string): CmdView {
   if (seg.sudo) {
     const inner = describeSeg({ ...seg, sudo: false }, ctx, whole);
-    return cmdView('alto', tr('{0}, como administrador do computador (sudo)', [inner.what]), tr('Risco alto: com sudo o comando pode mudar qualquer coisa do sistema.'));
+    return cmdView(
+      'alto',
+      tr('{0}, como administrador do computador (sudo)', [inner.what]),
+      tr('Risco alto: com sudo o comando pode mudar qualquer coisa do sistema.'),
+    );
   }
   const env = { seg, prog: seg.prog, words: seg.words, args: positional(seg.words), text: seg.words.join(' '), ctx, whole };
   for (const rule of RULES) {
     const view = rule(env);
     if (view) return view;
   }
-  return cmdView('medio', tr('rodar o programa {0} no terminal', [safe(seg.prog, MAX_PROGRAM_CHARS)]), tr('Risco médio: comando que o Crew não reconhece; veja os detalhes técnicos.'));
+  return cmdView(
+    'medio',
+    tr('rodar o programa {0} no terminal', [safe(seg.prog, MAX_PROGRAM_CHARS)]),
+    tr('Risco médio: comando que o Crew não reconhece; veja os detalhes técnicos.'),
+  );
 }

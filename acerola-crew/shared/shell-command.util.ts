@@ -65,7 +65,14 @@ const unwrapValuedWrapper: UnwrapRule = (words) => {
 };
 
 /** In the order they are tried; the last one always answers (a null ends the peeling). */
-const UNWRAP_RULES: readonly UnwrapRule[] = [unwrapAssignment, unwrapGroupOpener, stopAtCommandLookup, unwrapTimeout, unwrapPackageRunner, unwrapValuedWrapper];
+const UNWRAP_RULES: readonly UnwrapRule[] = [
+  unwrapAssignment,
+  unwrapGroupOpener,
+  stopAtCommandLookup,
+  unwrapTimeout,
+  unwrapPackageRunner,
+  unwrapValuedWrapper,
+];
 
 /** One peeling step, or null when nothing more comes off. */
 function unwrapOnce(words: string[]): string[] | null {
@@ -98,7 +105,8 @@ export function stdoutTarget(args: string[]): string | undefined {
 }
 
 /** Commands that only set the stage and say nothing about what the agent is doing. */
-const SETUP_COMMANDS = /^(cd|pushd|popd|set|shopt|source|\.|true|false|:|trap|ulimit|umask|clear|sleep|echo|printf|do|done|then|fi|else|esac)$/;
+const SETUP_COMMANDS =
+  /^(cd|pushd|popd|set|shopt|source|\.|true|false|:|trap|ulimit|umask|clear|sleep|echo|printf|do|done|then|fi|else|esac)$/;
 const DECLARATION_COMMANDS = new Set(['export', 'unset', 'local', 'readonly']);
 const ECHO_COMMANDS = new Set(['echo', 'printf']);
 

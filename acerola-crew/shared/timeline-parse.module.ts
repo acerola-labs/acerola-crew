@@ -3,7 +3,8 @@ import type { TimelineRecord } from './timeline.type';
 
 /** The shape check of each kind of record, by its `t`. */
 const RECORD_SHAPES: Record<string, (record: Record<string, unknown>) => boolean> = {
-  k: (record) => Array.isArray(record.rooms) && Array.isArray(record.agents) && Array.isArray(record.accounts) && typeof record.every === 'number',
+  k: (record) =>
+    Array.isArray(record.rooms) && Array.isArray(record.agents) && Array.isArray(record.accounts) && typeof record.every === 'number',
   d: (record) => ['rooms', 'agents', 'accounts'].every((key) => record[key] === undefined || Array.isArray(record[key])),
   end: () => true,
 };

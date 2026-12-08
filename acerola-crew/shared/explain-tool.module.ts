@@ -36,13 +36,18 @@ function theFile(fname: string): string {
 
 /** The context for the explanation: what the agent was doing right before. */
 function recentContext(ctx: ExplainContext): string | undefined {
-  const last = ctx.recent?.filter((activity) => activity.text && activity.kind !== 'wait' && activity.kind !== 'ask' && activity.kind !== 'think').slice(-1)[0];
+  const last = ctx.recent
+    ?.filter((activity) => activity.text && activity.kind !== 'wait' && activity.kind !== 'ask' && activity.kind !== 'think')
+    .slice(-1)[0];
   return last ? tr('Logo antes, o agente estava: {0}.', [last.text.replace(/[.…]+$/, '').toLowerCase()]) : undefined;
 }
 
 /** Files of an apply_patch (Codex) patch. */
 function patchFiles(patch: string): Array<{ op: string; path: string }> {
-  return [...patch.slice(0, 200_000).matchAll(/^\*\*\* (Add|Update|Delete) File: (.+)$/gm)].map((match) => ({ op: match[1], path: match[2].trim() }));
+  return [...patch.slice(0, 200_000).matchAll(/^\*\*\* (Add|Update|Delete) File: (.+)$/gm)].map((match) => ({
+    op: match[1],
+    path: match[2].trim(),
+  }));
 }
 
 const explainRead: ToolExplainer = ({ tool, place, fname }) => {
@@ -51,11 +56,17 @@ const explainRead: ToolExplainer = ({ tool, place, fname }) => {
     return plain(
       secret ? 'medio' : 'baixo',
       tr('O agente quer ler {0}, {1}.', [theFile(fname), place.label]),
-      secret ? tr('Risco médio: o arquivo pode ter senhas ou chaves; ler não muda nada, mas o agente passa a conhecê-las.') : tr('Risco baixo: só leitura, não muda nada.'),
+      secret
+        ? tr('Risco médio: o arquivo pode ter senhas ou chaves; ler não muda nada, mas o agente passa a conhecê-las.')
+        : tr('Risco baixo: só leitura, não muda nada.'),
     );
   }
   const where = place ? ` ${place.label}` : '';
-  return plain('baixo', tr('O agente quer procurar arquivos ou trechos de código{0}.', [where]), tr('Risco baixo: só leitura, não muda nada.'));
+  return plain(
+    'baixo',
+    tr('O agente quer procurar arquivos ou trechos de código{0}.', [where]),
+    tr('Risco baixo: só leitura, não muda nada.'),
+  );
 };
 
 const explainEdit: ToolExplainer = ({ place, fname }) => {
@@ -65,10 +76,15 @@ const explainEdit: ToolExplainer = ({ place, fname }) => {
 
 const explainWrite: ToolExplainer = ({ place, fname }) => {
   if (!place) return plain('medio', tr('O agente quer gravar um arquivo.'), tr('Risco médio: o Crew não sabe qual arquivo.'));
-  return plain(writeRisk(place), tr('O agente quer gravar {0} {1} (cria ou substitui o conteúdo).', [theFile(fname), place.label]), writeWhy(place, tr('gravar')));
+  return plain(
+    writeRisk(place),
+    tr('O agente quer gravar {0} {1} (cria ou substitui o conteúdo).', [theFile(fname), place.label]),
+    writeWhy(place, tr('gravar')),
+  );
 };
 
-const explainBash: ToolExplainer = ({ input, ctx }) => explainCommand(stringOf(input.command), stringOf(input.description) || undefined, ctx);
+const explainBash: ToolExplainer = ({ input, ctx }) =>
+  explainCommand(stringOf(input.command), stringOf(input.description) || undefined, ctx);
 
 const explainWebFetch: ToolExplainer = ({ input }) => {
   const host = hostOfUrl(stringOf(input.url));
@@ -80,13 +96,19 @@ const explainWebFetch: ToolExplainer = ({ input }) => {
 };
 
 const explainWebSearch: ToolExplainer = ({ input }) =>
-  plain('baixo', tr('O agente quer pesquisar na internet: “{0}”.', [safe(stringOf(input.query), MAX_QUERY_CHARS)]), tr('Risco baixo: só uma busca.'));
+  plain(
+    'baixo',
+    tr('O agente quer pesquisar na internet: “{0}”.', [safe(stringOf(input.query), MAX_QUERY_CHARS)]),
+    tr('Risco baixo: só uma busca.'),
+  );
 
 const explainDelegate: ToolExplainer = ({ input }) => {
   const description = safe(stringOf(input.description), MAX_TASK_CHARS);
   return plain(
     'baixo',
-    description ? tr('O agente quer chamar um ajudante (subagente) para: {0}.', [description]) : tr('O agente quer chamar um ajudante (subagente).'),
+    description
+      ? tr('O agente quer chamar um ajudante (subagente) para: {0}.', [description])
+      : tr('O agente quer chamar um ajudante (subagente).'),
     tr('Risco baixo: o que o ajudante fizer pede permissão por conta própria.'),
   );
 };
@@ -94,7 +116,9 @@ const explainDelegate: ToolExplainer = ({ input }) => {
 const explainSendMessage: ToolExplainer = ({ input }) =>
   plain(
     'medio',
-    tr('O agente quer mandar uma mensagem para outro agente ({0}) neste computador.', [safe(stringOf(input.to), MAX_NAME_CHARS) || tr('outro agente')]),
+    tr('O agente quer mandar uma mensagem para outro agente ({0}) neste computador.', [
+      safe(stringOf(input.to), MAX_NAME_CHARS) || tr('outro agente'),
+    ]),
     tr('Risco médio: nada sai do computador; o outro agente passa a agir com base nela.'),
   );
 
@@ -113,11 +137,16 @@ function patchVerb(files: Array<{ op: string }>): string {
 
 const explainApplyPatch: ToolExplainer = ({ input, ctx }) => {
   const files = patchFiles(stringOf(input.command) || stringOf(input.patch) || stringOf(input.input));
-  if (!files.length) return plain('medio', tr('O agente quer aplicar mudanças em arquivos (patch).'), tr('Risco médio: o Crew não sabe quais arquivos.'));
+  if (!files.length)
+    return plain('medio', tr('O agente quer aplicar mudanças em arquivos (patch).'), tr('Risco médio: o Crew não sabe quais arquivos.'));
   const places = files.map((file) => describePlace(file.path, ctx));
   const risk = worstRisk(...places.map(writeRisk), ...files.map((file) => (file.op === 'Delete' ? 'alto' : 'baixo') as PlainRisk));
   const what = tr('O agente quer {0} {1} {2}.', [patchVerb(files), filesPhrase(files.map((file) => file.path)), places[0].label]);
-  return plain(risk, what, files.some((file) => file.op === 'Delete') ? tr('Risco alto: apaga arquivos.') : writeWhy(places[0], tr('editar')));
+  return plain(
+    risk,
+    what,
+    files.some((file) => file.op === 'Delete') ? tr('Risco alto: apaga arquivos.') : writeWhy(places[0], tr('editar')),
+  );
 };
 
 /** The tools whose explanation depends on their input, by tool name. */
@@ -143,7 +172,11 @@ function explainOther(call: ExplainCall): PlainExplanation {
     return plain(fixed.risk, fixed.what(), fixed.why());
   }
   if (tool.startsWith('mcp__')) return explainMcp(tool, input);
-  return plain('medio', tr('O agente quer usar a ferramenta {0}.', [safe(tool, MAX_NAME_CHARS)]), tr('Risco médio: ferramenta que o Crew não conhece; veja os detalhes técnicos.'));
+  return plain(
+    'medio',
+    tr('O agente quer usar a ferramenta {0}.', [safe(tool, MAX_NAME_CHARS)]),
+    tr('Risco médio: ferramenta que o Crew não conhece; veja os detalhes técnicos.'),
+  );
 }
 
 function explain(tool: string, rawInput: unknown, ctx: ExplainContext): PlainExplanation | undefined {
@@ -165,6 +198,10 @@ export function explainForLayperson(tool: string, rawInput: unknown, ctx: Explai
   try {
     return explain(tool, rawInput, ctx);
   } catch {
-    return plain('medio', tr('O agente quer usar a ferramenta {0}.', [safe(tool, MAX_NAME_CHARS)]), tr('Risco médio: o Crew não conseguiu ler o pedido; veja os detalhes técnicos.'));
+    return plain(
+      'medio',
+      tr('O agente quer usar a ferramenta {0}.', [safe(tool, MAX_NAME_CHARS)]),
+      tr('Risco médio: o Crew não conseguiu ler o pedido; veja os detalhes técnicos.'),
+    );
   }
 }

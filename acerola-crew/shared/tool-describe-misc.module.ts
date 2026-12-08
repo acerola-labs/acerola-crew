@@ -21,7 +21,8 @@ const describeListAgents: ToolDescriber = () => make('communicate', '👥', tr('
 const describeSendMessage: ToolDescriber = ({ input }) =>
   make('communicate', '💬', tr('Mensagem para {0}', [stringOf(input.to) || tr('outro agente')]), stringOf(input.message));
 
-const describeSkill: ToolDescriber = ({ input }) => make('skill', '🧩', tr('Usando a skill {0}', [stringOf(input.skill) || stringOf(input.command)]));
+const describeSkill: ToolDescriber = ({ input }) =>
+  make('skill', '🧩', tr('Usando a skill {0}', [stringOf(input.skill) || stringOf(input.command)]));
 
 const describeSlashCommand: ToolDescriber = ({ input }) => make('skill', '⌨️', tr('Rodando {0}', [stringOf(input.command)]));
 

@@ -44,7 +44,9 @@ const portRule: ShellRule = whenProg(/^lsof$/, ({ args }) => {
 const processListRule: ShellRule = whenProg(/^(ps|pgrep|top|htop|jobs)$/, () => make('run', '🔍', tr('Conferindo processos')));
 
 const programLookupRule: ShellRule = ({ prog, args }) =>
-  /^(which|whereis|type)$/.test(prog) || (prog === 'command' && /^-[vV]$/.test(args[0] ?? '')) ? make('search', '🔎', tr('Procurando um programa')) : undefined;
+  /^(which|whereis|type)$/.test(prog) || (prog === 'command' && /^-[vV]$/.test(args[0] ?? ''))
+    ? make('search', '🔎', tr('Procurando um programa'))
+    : undefined;
 
 const compareRule: ShellRule = whenProg(/^(diff|cmp|comm|colordiff|delta)$/, () => make('read', '🔀', tr('Comparando arquivos')));
 
@@ -52,7 +54,9 @@ const dateRule: ShellRule = whenProg(/^date$/, () => make('run', '🕒', tr('Con
 
 const environmentRule: ShellRule = whenProg(/^(env|printenv)$/, () => make('run', '🔍', tr('Conferindo variáveis de ambiente')));
 
-const fileInfoRule: ShellRule = whenProg(/^(stat|file|md5|md5sum|shasum|sha256sum|realpath|readlink)$/, () => make('read', '🔍', tr('Conferindo um arquivo')));
+const fileInfoRule: ShellRule = whenProg(/^(stat|file|md5|md5sum|shasum|sha256sum|realpath|readlink)$/, () =>
+  make('read', '🔍', tr('Conferindo um arquivo')),
+);
 
 const claudeRule: ShellRule = whenProg(/^claude$/, () => make('run', '🤖', tr('Rodando o Claude Code')));
 
@@ -67,7 +71,9 @@ const shellRule: ShellRule = whenProg(/^(bash|sh|zsh|fish)$/, ({ args, depth, de
 
 /** The script an interpreter runs: the first path-like word that is not a flag value, a version or a redirect. */
 function findScript(list: string[]): string | undefined {
-  return list.find((word, i) => !word.startsWith('-') && !INLINE_CODE_FLAG.test(list[i - 1] ?? '') && /[./]/.test(word) && !/^\d+(\.\d+)*$/.test(word));
+  return list.find(
+    (word, i) => !word.startsWith('-') && !INLINE_CODE_FLAG.test(list[i - 1] ?? '') && /[./]/.test(word) && !/^\d+(\.\d+)*$/.test(word),
+  );
 }
 
 /** Whether the command runs code through an interpreter (`node a.js`, `go run`). */

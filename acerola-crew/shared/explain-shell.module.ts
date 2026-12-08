@@ -6,9 +6,51 @@ import { ASSIGNMENT } from './shell-command.util';
 import { shellWords, splitShell } from './shell-words.util';
 
 /** Prefixes that only modify how the command runs. */
-const WRAP = new Set(['env', 'time', 'nohup', 'exec', 'nice', 'caffeinate', 'stdbuf', 'unbuffer', 'command', 'builtin', 'timeout', 'gtimeout']);
+const WRAP = new Set([
+  'env',
+  'time',
+  'nohup',
+  'exec',
+  'nice',
+  'caffeinate',
+  'stdbuf',
+  'unbuffer',
+  'command',
+  'builtin',
+  'timeout',
+  'gtimeout',
+]);
 /** Segments that only set the stage and say nothing about what the agent is doing. */
-const NOISE = new Set(['cd', 'pushd', 'popd', 'set', 'shopt', 'source', '.', 'true', 'false', ':', 'trap', 'ulimit', 'umask', 'clear', 'sleep', 'export', 'unset', 'local', 'readonly', 'do', 'done', 'then', 'fi', 'else', 'esac', 'wait', 'echo', 'printf']);
+const NOISE = new Set([
+  'cd',
+  'pushd',
+  'popd',
+  'set',
+  'shopt',
+  'source',
+  '.',
+  'true',
+  'false',
+  ':',
+  'trap',
+  'ulimit',
+  'umask',
+  'clear',
+  'sleep',
+  'export',
+  'unset',
+  'local',
+  'readonly',
+  'do',
+  'done',
+  'then',
+  'fi',
+  'else',
+  'esac',
+  'wait',
+  'echo',
+  'printf',
+]);
 const TIMEOUT_PROGRAMS = new Set(['timeout', 'gtimeout']);
 const SUDO_PROGRAMS = new Set(['sudo', 'doas']);
 const NPX_PROGRAMS = new Set(['npx', 'bunx']);
@@ -128,7 +170,9 @@ function parseSeg(text: string): Seg | undefined {
 
 /** Whether the segment feeds a `curl … | sh` style download-and-run: the downloader feeds a shell or an interpreter. */
 export function isDownloadAndRun(seg: Seg): boolean {
-  return !!seg.pipedFrom && DOWNLOAD_PROGRAMS.test(seg.pipedFrom.prog) && (SHELL_PROGRAMS.has(seg.prog) || PIPE_INTERPRETERS.test(seg.prog));
+  return (
+    !!seg.pipedFrom && DOWNLOAD_PROGRAMS.test(seg.pipedFrom.prog) && (SHELL_PROGRAMS.has(seg.prog) || PIPE_INTERPRETERS.test(seg.prog))
+  );
 }
 
 /** Whether `segment` follows a `|` in the line: the operator is rebuilt from the original text, since splitShell drops it. */

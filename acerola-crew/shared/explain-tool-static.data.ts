@@ -40,7 +40,11 @@ export const STATIC_EXPLANATIONS: Record<string, StaticExplanation> = {
     what: () => tr('O agente quer rodar um fluxo com vários ajudantes ao mesmo tempo.'),
     why: () => tr('Risco médio: vários agentes trabalhando de uma vez gastam mais e pedem mais permissões.'),
   },
-  ListAgents: { risk: 'baixo', what: () => tr('O agente quer ver quais outros agentes estão rodando.'), why: () => tr('Risco baixo: só consulta.') },
+  ListAgents: {
+    risk: 'baixo',
+    what: () => tr('O agente quer ver quais outros agentes estão rodando.'),
+    why: () => tr('Risco baixo: só consulta.'),
+  },
   ...forKeys(['PushNotification', 'SendUserFile'], {
     risk: 'baixo',
     what: () => tr('O agente quer mandar algo para você (um aviso ou um arquivo).'),

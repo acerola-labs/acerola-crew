@@ -216,11 +216,6 @@ async function crewText(engine: EngineInterface): Promise<string> {
   return summaryText(asked.summary, url);
 }
 
-/** The definition of the /crew command (the description is translated when the session starts, after the language is read). */
-function crewCommand(): { name: string; description: string } {
-  return { name: 'crew', description: tr('Resumo do Crew: quantos agentes, quem trabalha e quem precisa de você') };
-}
-
 /**
  * The module entry point: registers the session hooks and the /crew command.
  * `session.measure` fires after each turn and when a limit moves a point; its event carries the same numbers as
@@ -230,7 +225,8 @@ export const register: Register = (subscribe) => {
   subscribe('session.start', async (engine, event, next) => {
     try {
       await readEnv(engine);
-      await engine.command.register(crewCommand());
+      const description = tr('Resumo do Crew: quantos agentes, quem trabalha e quem precisa de você');
+      await engine.command.register({ name: 'crew', description });
     } catch {
       // without the command, the rest goes on
     }

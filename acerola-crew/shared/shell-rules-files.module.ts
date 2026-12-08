@@ -9,7 +9,33 @@ import { whenProg } from './shell-rule.util';
 import { maskedCut } from './text-mask.util';
 
 /** Flags of grep and ripgrep that take a value as the next word. */
-const GREP_VALUED = new Set(['-e', '-f', '-A', '-B', '-C', '-m', '-d', '-D', '--regexp', '--file', '--max-count', '--context', '--include', '--exclude', '--exclude-dir', '-g', '-t', '-T', '--glob', '--type', '--type-not', '-j', '--threads', '-M', '--max-columns']);
+const GREP_VALUED = new Set([
+  '-e',
+  '-f',
+  '-A',
+  '-B',
+  '-C',
+  '-m',
+  '-d',
+  '-D',
+  '--regexp',
+  '--file',
+  '--max-count',
+  '--context',
+  '--include',
+  '--exclude',
+  '--exclude-dir',
+  '-g',
+  '-t',
+  '-T',
+  '--glob',
+  '--type',
+  '--type-not',
+  '-j',
+  '--threads',
+  '-M',
+  '--max-columns',
+]);
 
 /** Flags of the file readers that take a value as the next word. */
 const READER_VALUED: Record<string, ReadonlySet<string>> = {
@@ -69,21 +95,26 @@ interface ReaderView {
 
 /** The files a reader names: `jq --arg name value` takes two values, and sed/awk/jq take the program first. */
 function readerFiles(prog: string, args: string[]): string[] {
-  const kept = prog === 'jq' ? args.filter((_, i) => !JQ_NAMED_VALUE.test(args[i - 1] ?? '') && !JQ_NAMED_VALUE.test(args[i - 2] ?? '')) : args;
+  const kept =
+    prog === 'jq' ? args.filter((_, i) => !JQ_NAMED_VALUE.test(args[i - 1] ?? '') && !JQ_NAMED_VALUE.test(args[i - 2] ?? '')) : args;
   const files = positionals(kept, READER_VALUED[prog]);
   return PROGRAM_FIRST.test(prog) && !args.includes('-e') && !args.includes('-f') ? files.slice(1) : files;
 }
 
 const describeLineCount = ({ files, label }: ReaderView): ActivityDescription => {
   const count = files.filter(looksLikeFile).length;
-  const text = count > 2 ? tr('Contando linhas de {0} arquivos', [count]) : label ? tr('Contando linhas de {0}', [label]) : tr('Contando linhas');
+  const text =
+    count > 2 ? tr('Contando linhas de {0} arquivos', [count]) : label ? tr('Contando linhas de {0}', [label]) : tr('Contando linhas');
   return make('read', '🔢', text);
 };
 
 /** Readers that say something different from "reading X"; undefined falls back to the plain reading text. */
 const SPECIAL_READERS: Record<string, (view: ReaderView) => RuleVerdict> = {
   wc: describeLineCount,
-  tail: ({ args, label }) => (args.some((arg) => arg === '-f' || arg === '-F') ? make('read', '📜', label ? tr('Acompanhando {0}', [label]) : tr('Acompanhando um log')) : undefined),
+  tail: ({ args, label }) =>
+    args.some((arg) => arg === '-f' || arg === '-F')
+      ? make('read', '📜', label ? tr('Acompanhando {0}', [label]) : tr('Acompanhando um log'))
+      : undefined,
   jq: ({ label }) => (label ? undefined : make('read', '🔎', tr('Filtrando JSON'))),
   sort: ({ label }) => (label ? undefined : null),
   uniq: ({ label }) => (label ? undefined : null),
@@ -91,17 +122,28 @@ const SPECIAL_READERS: Record<string, (view: ReaderView) => RuleVerdict> = {
   column: ({ label }) => (label ? undefined : null),
 };
 
-const readerRule: ShellRule = whenProg(/^(cat|head|tail|less|more|bat|nl|sed|gsed|awk|gawk|jq|wc|strings|xxd|od|hexdump|column|sort|uniq|cut)$/, ({ prog, args }) => {
-  const files = readerFiles(prog, args);
-  const view: ReaderView = { args, files, label: filesLabel(files) };
-  const special = Object.hasOwn(SPECIAL_READERS, prog) ? SPECIAL_READERS[prog](view) : undefined;
-  if (special !== undefined) return special;
-  return make('read', '📖', view.label ? tr('Lendo {0}', [view.label]) : tr('Lendo arquivo'));
-});
+const readerRule: ShellRule = whenProg(
+  /^(cat|head|tail|less|more|bat|nl|sed|gsed|awk|gawk|jq|wc|strings|xxd|od|hexdump|column|sort|uniq|cut)$/,
+  ({ prog, args }) => {
+    const files = readerFiles(prog, args);
+    const view: ReaderView = { args, files, label: filesLabel(files) };
+    const special = Object.hasOwn(SPECIAL_READERS, prog) ? SPECIAL_READERS[prog](view) : undefined;
+    if (special !== undefined) return special;
+    return make('read', '📖', view.label ? tr('Lendo {0}', [view.label]) : tr('Lendo arquivo'));
+  },
+);
 
 const fileOperationRule: ShellRule = whenProg(/^(rm|mv|cp|mkdir|rmdir|touch|chmod|chown|ln|rsync|tar|zip|unzip|gzip|gunzip|xattr)$/, () =>
   make('run', '🗂️', tr('Organizando arquivos')),
 );
 
 /** The file rules, in the order they are tried. */
-export const FILE_RULES: readonly ShellRule[] = [grepRule, listRule, changeDirectoryRule, writerRule, inPlaceEditRule, readerRule, fileOperationRule];
+export const FILE_RULES: readonly ShellRule[] = [
+  grepRule,
+  listRule,
+  changeDirectoryRule,
+  writerRule,
+  inPlaceEditRule,
+  readerRule,
+  fileOperationRule,
+];

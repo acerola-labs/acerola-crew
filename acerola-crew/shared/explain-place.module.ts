@@ -8,8 +8,10 @@ import type { PlainRisk } from './types.type';
 const HOME_RE = /^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:\/Users\/[^/]+)(?=\/|$)/;
 const SECRETS_RE =
   /(^|\/)(\.ssh|\.aws|\.gnupg|\.gpg|\.kube|\.docker\/config\.json|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.env(\.[^/]+)?|credentials?(\.[^/]+)?|secrets?(\.[^/]+)?|id_(rsa|dsa|ecdsa|ed25519)[^/]*|[^/]*\.(pem|key|p12|pfx|keychain(-db)?))(\/|$)/i;
-const TEMP_RE = /^(\/tmp|\/private\/tmp|\/var\/tmp|\/var\/folders|\/private\/var\/folders|[A-Za-z]:\/Users\/[^/]+\/AppData\/Local\/Temp)(\/|$)/i;
-const SYSTEM_RE = /^(\/etc|\/usr|\/bin|\/sbin|\/opt|\/var|\/private|\/Library|\/System|\/Applications|\/boot|\/proc|\/dev|[A-Za-z]:\/(Windows|Program Files[^/]*))(\/|$)/i;
+const TEMP_RE =
+  /^(\/tmp|\/private\/tmp|\/var\/tmp|\/var\/folders|\/private\/var\/folders|[A-Za-z]:\/Users\/[^/]+\/AppData\/Local\/Temp)(\/|$)/i;
+const SYSTEM_RE =
+  /^(\/etc|\/usr|\/bin|\/sbin|\/opt|\/var|\/private|\/Library|\/System|\/Applications|\/boot|\/proc|\/dev|[A-Za-z]:\/(Windows|Program Files[^/]*))(\/|$)/i;
 const ABSOLUTE_PATH = /^(\/|[A-Za-z]:\/)/;
 
 /** Longest folder name shown in a sentence. */
@@ -96,18 +98,29 @@ interface PlaceScope {
 function inProject(relative: string, name: string): Place {
   const dir = relative.includes('/') ? relative.slice(0, relative.lastIndexOf('/')) : '';
   if (!name) return placeOf('project', tr('na pasta do projeto'), tr('a pasta do projeto'));
-  if (dir) return placeOf('project', tr('na pasta {0} do projeto {1}', [safe(dir, MAX_FOLDER_CHARS), name]), tr('a pasta {0} do projeto {1}', [safe(dir, MAX_FOLDER_CHARS), name]));
+  if (dir)
+    return placeOf(
+      'project',
+      tr('na pasta {0} do projeto {1}', [safe(dir, MAX_FOLDER_CHARS), name]),
+      tr('a pasta {0} do projeto {1}', [safe(dir, MAX_FOLDER_CHARS), name]),
+    );
   return placeOf('project', tr('na pasta do projeto {0}', [name]), tr('a pasta do projeto {0}', [name]));
 }
 
 /** What the first folder below the home folder says: the agents' own notebooks, the Crew notes, the known folders. */
 function inHome(top: string): Place {
-  if (/^\.claude/.test(top)) return placeOf('claude', tr('no caderno interno do Claude Code (~/{0})', [top]), tr('o caderno interno do Claude Code (~/{0})', [top]));
-  if (/^\.codex/.test(top)) return placeOf('codex', tr('no caderno interno do Codex (~/{0})', [top]), tr('o caderno interno do Codex (~/{0})', [top]));
+  if (/^\.claude/.test(top))
+    return placeOf('claude', tr('no caderno interno do Claude Code (~/{0})', [top]), tr('o caderno interno do Claude Code (~/{0})', [top]));
+  if (/^\.codex/.test(top))
+    return placeOf('codex', tr('no caderno interno do Codex (~/{0})', [top]), tr('o caderno interno do Codex (~/{0})', [top]));
   if (top === '.crew') return placeOf('crew', tr('nas anotações do Crew (~/.crew)'), tr('as anotações do Crew (~/.crew)'));
   if (!top) return placeOf('home', tr('na pasta pessoal da sua conta'), tr('a pasta pessoal da sua conta'));
   if (Object.hasOwn(HOME_FOLDERS, top)) return placeOf('home', ...HOME_FOLDERS[top]());
-  return placeOf('home', tr('na pasta {0} da sua conta, fora do projeto', [safe(top, MAX_FOLDER_CHARS)]), tr('a pasta {0} da sua conta, fora do projeto', [safe(top, MAX_FOLDER_CHARS)]));
+  return placeOf(
+    'home',
+    tr('na pasta {0} da sua conta, fora do projeto', [safe(top, MAX_FOLDER_CHARS)]),
+    tr('a pasta {0} da sua conta, fora do projeto', [safe(top, MAX_FOLDER_CHARS)]),
+  );
 }
 
 /** One step of deciding the place; undefined passes the path to the next step. */

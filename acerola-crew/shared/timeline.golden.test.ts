@@ -69,7 +69,16 @@ function agent(id: string, extra: Partial<AgentInfo> = {}): AgentInfo {
 }
 
 function account(id: string, extra: Partial<AccountInfo> = {}): AccountInfo {
-  return { id, short: id.slice(0, 2), name: `Account ${id}`, color: '#abc', configDir: `/home/${id}`, sessions: 2, usageStatus: 'ok', ...extra } as AccountInfo;
+  return {
+    id,
+    short: id.slice(0, 2),
+    name: `Account ${id}`,
+    color: '#abc',
+    configDir: `/home/${id}`,
+    sessions: 2,
+    usageStatus: 'ok',
+    ...extra,
+  } as AccountInfo;
 }
 
 const LONG = 'x'.repeat(400);
@@ -77,18 +86,56 @@ const ACTIVITY = { id: 'a1', kind: 'run', icon: '🧪', text: LONG, at: T0 + 5, 
 
 function snapshots(): OfficeSnapshot[] {
   const rooms = [room('/p/a'), room('/p/b', { slot: 2 }), room('demo:r', { slot: 3 })];
-  const usage = { source: 'statusline', fetchedAt: T0, fiveHour: { utilization: 0.5, resetsAt: T0 + 9 }, sevenDay: { utilization: 0.1, resetsAt: T0 + 99 }, noQuota: true, windows: [{ label: 'w', utilization: 0.2 }] };
-  const accounts = [account('acc1', { plan: 'pro', provider: 'codex', usage: usage as unknown as AccountInfo['usage'] }), account('acc2'), account('demo:acc')];
+  const usage = {
+    source: 'statusline',
+    fetchedAt: T0,
+    fiveHour: { utilization: 0.5, resetsAt: T0 + 9 },
+    sevenDay: { utilization: 0.1, resetsAt: T0 + 99 },
+    noQuota: true,
+    windows: [{ label: 'w', utilization: 0.2 }],
+  };
+  const accounts = [
+    account('acc1', { plan: 'pro', provider: 'codex', usage: usage as unknown as AccountInfo['usage'] }),
+    account('acc2'),
+    account('demo:acc'),
+  ];
   const agents = [
-    agent('a1', { activity: ACTIVITY as unknown as AgentInfo['activity'], title: LONG, waitingFor: 'x', parentId: 'a0', provider: 'codex', background: true, parts: { hair: 3 } as unknown as AgentInfo['parts'] }),
-    agent('a2', { shells: [{ id: 'j1', label: LONG, startedAt: T0, background: true, kind: 'shell', command: 'npm test' }] as unknown as AgentInfo['shells'], parts: {} as unknown as AgentInfo['parts'] }),
+    agent('a1', {
+      activity: ACTIVITY as unknown as AgentInfo['activity'],
+      title: LONG,
+      waitingFor: 'x',
+      parentId: 'a0',
+      provider: 'codex',
+      background: true,
+      parts: { hair: 3 } as unknown as AgentInfo['parts'],
+    }),
+    agent('a2', {
+      shells: [
+        { id: 'j1', label: LONG, startedAt: T0, background: true, kind: 'shell', command: 'npm test' },
+      ] as unknown as AgentInfo['shells'],
+      parts: {} as unknown as AgentInfo['parts'],
+    }),
     agent('demo:a3', { status: 'idle' }),
   ];
   const first: OfficeSnapshot = { rooms, agents, accounts } as unknown as OfficeSnapshot;
   const second: OfficeSnapshot = {
     rooms: [rooms[0], room('/p/b', { slot: 5, name: 'Renamed' })],
-    agents: [agent('a1', { activity: { ...ACTIVITY, text: 'short', at: T0 + 50 } as unknown as AgentInfo['activity'], status: 'waiting', statusSince: T0 + 20, parts: { hair: 4 } as unknown as AgentInfo['parts'] }), agent('a4')],
-    accounts: [account('acc1', { plan: 'max', usage: { ...usage, noQuota: undefined, fiveHour: { utilization: 0.7, resetsAt: T0 + 9 } } as unknown as AccountInfo['usage'] }), account('acc3')],
+    agents: [
+      agent('a1', {
+        activity: { ...ACTIVITY, text: 'short', at: T0 + 50 } as unknown as AgentInfo['activity'],
+        status: 'waiting',
+        statusSince: T0 + 20,
+        parts: { hair: 4 } as unknown as AgentInfo['parts'],
+      }),
+      agent('a4'),
+    ],
+    accounts: [
+      account('acc1', {
+        plan: 'max',
+        usage: { ...usage, noQuota: undefined, fiveHour: { utilization: 0.7, resetsAt: T0 + 9 } } as unknown as AccountInfo['usage'],
+      }),
+      account('acc3'),
+    ],
   } as unknown as OfficeSnapshot;
   const third: OfficeSnapshot = { rooms: [], agents: [], accounts: [] } as unknown as OfficeSnapshot;
   return [first, second, second, third];
@@ -120,10 +167,21 @@ function collect(): Record<string, unknown> {
   }
   out.replayed = replayed;
   const lonePatch = emptyFrame();
-  applyChanges(lonePatch, { agents: [['ghost', { status: 'idle' }], ['a1', { id: 'a1', roomId: 'r', name: 'n', status: 'idle', seed: 1, title: null }]] });
+  applyChanges(lonePatch, {
+    agents: [
+      ['ghost', { status: 'idle' }],
+      ['a1', { id: 'a1', roomId: 'r', name: 'n', status: 'idle', seed: 1, title: null }],
+    ],
+  });
   out.lonePatch = frameToObject(lonePatch);
   out.demo = ['demo:x', 'x', 'demo:', 'DEMO:x'].map(isDemoId);
-  out.compactBits = [compactActivity(ACTIVITY as never), compactShell({ id: 's', label: LONG, startedAt: 1, background: false, kind: 'monitor', command: 'c' } as never), compactRoom(room('r'), true), compactAccount(account('z', { usage: { source: 'cache', fetchedAt: 1 } as unknown as AccountInfo['usage'] }), true), compactAgent(agent('q'), true)];
+  out.compactBits = [
+    compactActivity(ACTIVITY as never),
+    compactShell({ id: 's', label: LONG, startedAt: 1, background: false, kind: 'monitor', command: 'c' } as never),
+    compactRoom(room('r'), true),
+    compactAccount(account('z', { usage: { source: 'cache', fetchedAt: 1 } as unknown as AccountInfo['usage'] }), true),
+    compactAgent(agent('q'), true),
+  ];
   const lines = [
     JSON.stringify(out.keyframes && (out.keyframes as unknown[])[0]),
     'not json',
@@ -139,17 +197,37 @@ function collect(): Record<string, unknown> {
   const parsed = parseTimeline(lines.join('\n'));
   out.parsed = parsed;
   const restored = frames[0];
-  out.restored = [...restored.agents.values()].map((a) => [toAgentInfo(a), toAgentInfo(a, [toActivity(a.id, { kind: 'run', icon: 'i', text: 't', at: 3 })])]);
+  out.restored = [...restored.agents.values()].map((a) => [
+    toAgentInfo(a),
+    toAgentInfo(a, [toActivity(a.id, { kind: 'run', icon: 'i', text: 't', at: 3 })]),
+  ]);
   out.restoredRooms = [...restored.rooms.values()].map(toRoomInfo);
   out.restoredAccounts = [...restored.accounts.values()].map((a) => toAccountInfo(a, T0 + 1));
   out.activityId = activityId('a', { at: 5, kind: 'run' });
-  out.days = [dayKey(T0), dayKey(0), dayKey(Date.UTC(2026, 11, 31, 23, 59)), isDayKey('2026-02-30'), isDayKey('2026-02-28'), isDayKey('1999-01-01'), isDayKey('2026-13-01'), isDayKey(5), isDayKey('2026-1-1'), dayStart('2026-10-07'), shiftDay('2026-03-01', -1), shiftDay('2026-12-31', 1), shiftDay('2024-02-28', 1)];
+  out.days = [
+    dayKey(T0),
+    dayKey(0),
+    dayKey(Date.UTC(2026, 11, 31, 23, 59)),
+    isDayKey('2026-02-30'),
+    isDayKey('2026-02-28'),
+    isDayKey('1999-01-01'),
+    isDayKey('2026-13-01'),
+    isDayKey(5),
+    isDayKey('2026-1-1'),
+    dayStart('2026-10-07'),
+    shiftDay('2026-03-01', -1),
+    shiftDay('2026-12-31', 1),
+    shiftDay('2024-02-28', 1),
+  ];
   return out;
 }
 
 describe('timeline: golden outputs', () => {
   it('has not changed', () => {
-    const current = JSON.parse(JSON.stringify(collect(), (_key, value) => (value === undefined ? '__undefined__' : value))) as Record<string, unknown>;
+    const current = JSON.parse(JSON.stringify(collect(), (_key, value) => (value === undefined ? '__undefined__' : value))) as Record<
+      string,
+      unknown
+    >;
     if (process.env.UPDATE_GOLDEN) {
       writeFileSync(GOLDEN_FILE, `${JSON.stringify(current)}\n`);
       return;

@@ -36,7 +36,9 @@ const copyRule: ExplainRule = ({ prog, args, ctx }) => {
     ...from.map((place) => (place.zone === 'secrets' ? 'alto' : 'baixo') as PlainRisk),
   );
   const verb = COPY_VERBS[prog]();
-  const what = sources.length ? tr('{0} {1} para {2}', [verb, filesPhrase(sources), destination.noun]) : tr('{0} arquivos para {1}', [verb, destination.noun]);
+  const what = sources.length
+    ? tr('{0} {1} para {2}', [verb, filesPhrase(sources), destination.noun])
+    : tr('{0} arquivos para {1}', [verb, destination.noun]);
   const why =
     prog === 'mv' && from.some((place) => place.zone !== 'project')
       ? tr('Risco médio: tira o arquivo de onde estava.')
@@ -86,7 +88,9 @@ const teeRule: ExplainRule = ({ prog, args, ctx }) => {
 };
 
 const archiveRule: ExplainRule = ({ prog }) =>
-  ARCHIVE_PROGRAMS.test(prog) ? cmdView('medio', tr('compactar ou descompactar arquivos ({0})', [prog]), tr('Risco médio: cria arquivos novos.')) : undefined;
+  ARCHIVE_PROGRAMS.test(prog)
+    ? cmdView('medio', tr('compactar ou descompactar arquivos ({0})', [prog]), tr('Risco médio: cria arquivos novos.'))
+    : undefined;
 
 /** The file-writing rules, in the order they are tried. */
 export const FILE_RULES: readonly ExplainRule[] = [copyRule, mkdirRule, touchRule, inPlaceEditRule, redirectRule, teeRule, archiveRule];

@@ -20,7 +20,9 @@ export function agentSays(description: string | undefined): string | undefined {
   if (looksPortugueseLite(text)) return tr('O agente descreve: “{0}”.', [shown]);
   const firstWord = /^[A-Za-z]+/.exec(text)?.[0].toLowerCase() ?? '';
   const verb = Object.hasOwn(VERBS_EN, firstWord) ? VERBS_EN[firstWord] : undefined;
-  return verb ? tr('O agente descreve (em inglês): “{0}” — ou seja, {1}…', [shown, verb]) : tr('O agente descreve (em inglês): “{0}”.', [shown]);
+  return verb
+    ? tr('O agente descreve (em inglês): “{0}” — ou seja, {1}…', [shown, verb])
+    : tr('O agente descreve (em inglês): “{0}”.', [shown]);
 }
 
 /** The segments of a command; a command the splitter cannot read has none. */
@@ -46,7 +48,11 @@ export function explainCommand(command: string, description: string | undefined,
   const says = agentSays(description);
   if (!segs.length) {
     const what = tr('O agente quer rodar um comando no terminal.');
-    return plain('medio', says ? `${what} ${says}` : what, tr('Risco médio: o Crew não conseguiu ler o comando; veja os detalhes técnicos.'));
+    return plain(
+      'medio',
+      says ? `${what} ${says}` : what,
+      tr('Risco médio: o Crew não conseguiu ler o comando; veja os detalhes técnicos.'),
+    );
   }
   // `curl … | sh`: the download is part of "download and run"; it does not count as another command.
   const feeders = new Set(segs.filter(isDownloadAndRun).map((seg) => seg.pipedFrom));
