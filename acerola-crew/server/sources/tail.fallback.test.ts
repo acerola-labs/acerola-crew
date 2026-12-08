@@ -4,8 +4,8 @@
 import { appendFileSync, rmSync, writeFileSync, type Stats } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { tempDir } from '../test/fixtures';
-import { FileTail } from './tail';
+import { tempDir } from '../test/fixtures.module';
+import { FileTail } from './tail.module';
 
 const sim = vi.hoisted(() => ({ birthIsCtime: false, sameIno: false }));
 

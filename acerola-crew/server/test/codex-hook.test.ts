@@ -14,10 +14,10 @@ import { createServer, type AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createProofChecker, keyProof, NONCE_HEADER, PROOF_HEADER } from '../codex/key';
-import { setQuiet } from '../log';
-import { tempDir } from './fixtures';
-import { CODEX_MAIN, CODEX_THREAD, hookJson, servePermissions, type PermissionServer } from './permission-server';
+import { createProofChecker, keyProof, NONCE_HEADER, PROOF_HEADER } from '../codex/key.module';
+import { setQuiet } from '../log.module';
+import { tempDir } from './fixtures.module';
+import { CODEX_MAIN, CODEX_THREAD, hookJson, servePermissions, type PermissionServer } from './permission-server.module';
 
 setQuiet(true);
 

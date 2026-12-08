@@ -6,10 +6,10 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import type { CodexDecision, PermissionRequestInfo } from '../../shared/types.type';
-import { log, setQuiet } from '../log';
-import { NameStore } from '../model/names';
-import { Office } from '../model/office';
-import { ORPHAN_MS, parseDecision, PermissionRegistry, RESOLVED_KEEP_MS, WAIT_MAX_MS, type ParallelRequestInput, type ParallelSink } from './registry';
+import { log, setQuiet } from '../log.module';
+import { NameStore } from '../model/names.module';
+import { Office } from '../model/office.module';
+import { ORPHAN_MS, parseDecision, PermissionRegistry, RESOLVED_KEEP_MS, WAIT_MAX_MS, type ParallelRequestInput, type ParallelSink } from './registry.module';
 
 setQuiet(true);
 

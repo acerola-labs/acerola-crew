@@ -1,7 +1,7 @@
 // GET /api/search: the question reaches the search function as typed (trimmed to a sane size), the answer is {hits}.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SearchHit } from '../db/repositories/search';
-import { closeAll, startApi } from '../test/api-harness';
+import type { SearchHit } from '../db/repositories/search.module';
+import { closeAll, startApi } from '../test/api-harness.util';
 
 afterEach(closeAll);
 

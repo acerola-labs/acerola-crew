@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PARTY_MS } from '../../shared/github.module';
 import type { Notice, RoomInfo } from '../../shared/types.type';
-import { AccountsService } from '../accounts/service';
-import { setQuiet } from '../log';
-import { NameStore } from '../model/names';
-import { Office } from '../model/office';
-import { appendLines, L, tempDir, writeLines } from '../test/fixtures';
-import { ClaudeWatcher, encodeCwd } from './watcher';
+import { AccountsService } from '../accounts/service.module';
+import { setQuiet } from '../log.module';
+import { NameStore } from '../model/names.module';
+import { Office } from '../model/office.module';
+import { appendLines, L, tempDir, writeLines } from '../test/fixtures.module';
+import { ClaudeWatcher, encodeCwd } from './watcher.module';
 
 setQuiet(true);
 

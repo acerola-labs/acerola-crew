@@ -6,8 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MAX_TIMEOUT_MS } from '../permissions/registry';
-import { posixShell } from './fixtures';
+import { MAX_TIMEOUT_MS } from '../permissions/registry.module';
+import { posixShell } from './fixtures.module';
 
 const ROOT = resolve(__dirname, '../..');
 /** A .claude/ do repositório: a raiz do marketplace. */

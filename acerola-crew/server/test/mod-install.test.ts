@@ -28,7 +28,7 @@ import {
   type PluginInfo,
   type RunOptions,
 } from '../../scripts/install/mod-install.module';
-import { tempDir } from './fixtures';
+import { tempDir } from './fixtures.module';
 
 const ROOT = '/repo/crew';
 const same = (a: string, b: string) => a === b;

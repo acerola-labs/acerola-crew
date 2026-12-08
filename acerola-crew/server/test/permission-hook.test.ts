@@ -8,8 +8,8 @@ import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { setQuiet } from '../log';
-import { hookJson, MAIN, servePermissions, type PermissionServer } from './permission-server';
+import { setQuiet } from '../log.module';
+import { hookJson, MAIN, servePermissions, type PermissionServer } from './permission-server.module';
 
 setQuiet(true);
 

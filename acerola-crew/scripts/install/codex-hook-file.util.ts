@@ -2,8 +2,8 @@
 // Codex folders to install into.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isClaudeDir } from '../../server/accounts/detect';
-import { discoverCodexDirs } from '../../server/sources/codex/accounts';
+import { isClaudeDir } from '../../server/accounts/detect.module';
+import { discoverCodexDirs } from '../../server/sources/codex/accounts.util';
 import { CONFIG_NAME } from './codex-hook.config';
 import { asRecord } from './json-record.util';
 

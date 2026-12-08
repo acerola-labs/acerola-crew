@@ -8,11 +8,11 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CodexDecision, OfficeSnapshot } from '../../shared/types.type';
-import { keyProof, NONCE_HEADER, PROOF_HEADER } from '../codex/key';
-import { setQuiet } from '../log';
-import { tempDir } from '../test/fixtures';
-import { CODEX_MAIN, CODEX_THREAD, request, servePermissions, type PermissionServer } from '../test/permission-server';
-import type { ParallelSink } from './registry';
+import { keyProof, NONCE_HEADER, PROOF_HEADER } from '../codex/key.module';
+import { setQuiet } from '../log.module';
+import { tempDir } from '../test/fixtures.module';
+import { CODEX_MAIN, CODEX_THREAD, request, servePermissions, type PermissionServer } from '../test/permission-server.module';
+import type { ParallelSink } from './registry.module';
 
 setQuiet(true);
 

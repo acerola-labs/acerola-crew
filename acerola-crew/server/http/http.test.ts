@@ -4,15 +4,15 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModSummary, OfficeSnapshot, PermissionRequestInfo } from '../../shared/types.type';
-import { AccountsService } from '../accounts/service';
-import { setQuiet } from '../log';
-import { NameStore } from '../model/names';
-import { Office, type OfficeDeps } from '../model/office';
-import { tempDir } from '../test/fixtures';
-import { createApiHandler, type ApiDeps } from './app';
-import { createRequestGuard, hostAllowed, hostnameOf, isLoopbackHost, originAllowed, parseAllowedHosts } from './guard';
-import { Hub } from './sse';
-import { createStaticHandler, IMMUTABLE, REVALIDATE } from './static';
+import { AccountsService } from '../accounts/service.module';
+import { setQuiet } from '../log.module';
+import { NameStore } from '../model/names.module';
+import { Office, type OfficeDeps } from '../model/office.module';
+import { tempDir } from '../test/fixtures.module';
+import { createApiHandler, type ApiDeps } from './app.module';
+import { createRequestGuard, hostAllowed, hostnameOf, isLoopbackHost, originAllowed, parseAllowedHosts } from './guard.util';
+import { Hub } from './sse.module';
+import { createStaticHandler, IMMUTABLE, REVALIDATE } from './static.module';
 
 setQuiet(true);
 

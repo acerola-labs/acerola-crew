@@ -1,8 +1,8 @@
 // Running the Claude Code CLI (injectable: the tests never call the real one).
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { tr } from '../../shared/i18n.module';
-import { isDefaultDir } from '../../server/accounts/detect';
-import { claudeBinFrom, claudeLaunch } from '../../server/claude-bin';
+import { isDefaultDir } from '../../server/accounts/detect.module';
+import { claudeBinFrom, claudeLaunch } from '../../server/claude-bin.util';
 import type { ClaudeResult } from './claude-output.util';
 import { CLI_TIMEOUT_MS } from './mod-plugins.config';
 

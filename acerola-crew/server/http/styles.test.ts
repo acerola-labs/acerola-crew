@@ -1,7 +1,7 @@
 // GET/POST /api/styles and DELETE /api/styles/:id: the local lock, validation, the limit and the round trip.
 import { afterEach, describe, expect, it } from 'vitest';
-import { StyleStore } from '../model/styles';
-import { closeAll, startApi } from '../test/api-harness';
+import { StyleStore } from '../model/styles.module';
+import { closeAll, startApi } from '../test/api-harness.util';
 
 afterEach(closeAll);
 

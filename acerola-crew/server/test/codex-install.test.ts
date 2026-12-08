@@ -28,7 +28,7 @@ import {
   type RunContext,
   type RunOptions,
 } from '../../scripts/install/codex-install.module';
-import { posixShell, tempDir } from './fixtures';
+import { posixShell, tempDir } from './fixtures.module';
 
 const CMD = hookCommand('/repo/crew/mod/crew-codex/hook.mjs');
 const SH = posixShell();

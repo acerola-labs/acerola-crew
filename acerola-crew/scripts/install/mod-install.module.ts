@@ -27,7 +27,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { discoverClaudeDirs, expandHome } from '../../server/accounts/detect';
+import { discoverClaudeDirs, expandHome } from '../../server/accounts/detect.module';
 import { tr } from '../../shared/i18n.module';
 import { tildify, usageDirOf } from './settings-file.util';
 import { FatalError, fetchHealth, portFromEnv } from './cli-args.util';

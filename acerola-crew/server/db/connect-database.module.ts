@@ -1,9 +1,9 @@
 // Entry point of the database layer: connect (waiting for Postgres to come up), migrate, hand the handle back.
-import { errMsg, log } from '../log';
-import { createDatabase, type Database } from './client';
-import { runMigrations } from './migrate';
+import { errMsg, log } from '../log.module';
+import { createDatabase, type Database } from './client.util';
+import { runMigrations } from './migrate.util';
 
-export type { Database, Db } from './client';
+export type { Database, Db } from './client.util';
 
 const WAIT_MS = 30_000;
 const RETRY_MS = 1_000;

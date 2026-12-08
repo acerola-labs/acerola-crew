@@ -2,15 +2,15 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { setQuiet } from '../log';
-import { EngineStore, MemoryEngineStorage } from '../model/engines';
-import { BrandStore } from '../storage/brand';
-import { EngineIcons } from '../storage/engine-icons';
-import { FileStore, MemoryFileRegistry } from '../storage/file-store';
-import { MemoryObjectStore } from '../storage/object-store';
-import { closeAll, startApi } from '../test/api-harness';
-import { fakePng, PNG_1X1, uploadBody } from '../test/png';
-import { createBrandHandler } from './brand';
+import { setQuiet } from '../log.module';
+import { EngineStore, MemoryEngineStorage } from '../model/engines.module';
+import { BrandStore } from '../storage/brand.module';
+import { EngineIcons } from '../storage/engine-icons.module';
+import { FileStore, MemoryFileRegistry } from '../storage/file-store.module';
+import { MemoryObjectStore } from '../storage/object-store.module';
+import { closeAll, startApi } from '../test/api-harness.util';
+import { fakePng, PNG_1X1, uploadBody } from '../test/png.module';
+import { createBrandHandler } from './brand.module';
 
 setQuiet(true);
 afterEach(closeAll);

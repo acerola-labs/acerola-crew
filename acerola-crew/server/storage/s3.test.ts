@@ -3,13 +3,13 @@
 // Every object the test writes goes under a prefix of its own and is deleted at the end.
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PgFileRegistry } from '../db/repositories/files';
-import { adminUrl, throwawayDatabase } from '../db/test-database';
-import { setQuiet } from '../log';
-import { fakePng, PNG_1X1 } from '../test/png';
-import { BrandStore } from './brand';
-import { FileStore } from './file-store';
-import { S3ObjectStore, type S3Config } from './object-store';
+import { PgFileRegistry } from '../db/repositories/files.module';
+import { adminUrl, throwawayDatabase } from '../db/test-database.module';
+import { setQuiet } from '../log.module';
+import { fakePng, PNG_1X1 } from '../test/png.module';
+import { BrandStore } from './brand.module';
+import { FileStore } from './file-store.module';
+import { S3ObjectStore, type S3Config } from './object-store.module';
 
 setQuiet(true);
 

@@ -5,12 +5,12 @@ import type { Activity } from '../../shared/types.type';
 import { nameKey } from '../../shared/appearance.module';
 import { hash32 } from '../../shared/hash.util';
 import { NAME_POOL } from '../../shared/names.module';
-import { setQuiet } from '../log';
-import { tempDir } from '../test/fixtures';
-import { fileStorage } from '../test/names-file-storage';
-import { NameStore } from './names';
-import { DONE_GRACE_MS, Office, OFFLINE_GRACE_MS, SNAPSHOT_RECENT, type OfficeDeps } from './office';
-import { normalizeCwd, roomDisplayNames, SlotAllocator } from './rooms';
+import { setQuiet } from '../log.module';
+import { tempDir } from '../test/fixtures.module';
+import { fileStorage } from '../test/names-file-storage.util';
+import { NameStore } from './names.module';
+import { DONE_GRACE_MS, Office, OFFLINE_GRACE_MS, SNAPSHOT_RECENT, type OfficeDeps } from './office.module';
+import { normalizeCwd, roomDisplayNames, SlotAllocator } from './rooms.module';
 
 setQuiet(true);
 
