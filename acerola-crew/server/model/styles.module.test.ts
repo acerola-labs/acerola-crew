@@ -10,7 +10,17 @@ describe('parseStyleInput', () => {
   });
 
   it('rejects what the editor would never send', () => {
-    for (const bad of [null, 'x', { ...ok, name: '   ' }, { ...ok, name: 'x'.repeat(25) }, { ...ok, look: 'x' }, { ...ok, seed: -1 }, { ...ok, seed: 2 ** 32 }, { ...ok, seed: 1.5 }, { ...ok, parts: { skin: 'red' } }]) {
+    for (const bad of [
+      null,
+      'x',
+      { ...ok, name: '   ' },
+      { ...ok, name: 'x'.repeat(25) },
+      { ...ok, look: 'x' },
+      { ...ok, seed: -1 },
+      { ...ok, seed: 2 ** 32 },
+      { ...ok, seed: 1.5 },
+      { ...ok, parts: { skin: 'red' } },
+    ]) {
       expect(() => parseStyleInput(bad), JSON.stringify(bad)).toThrow(RangeError);
     }
   });

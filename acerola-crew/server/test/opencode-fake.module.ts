@@ -103,29 +103,37 @@ export class FakeOpenCode {
       return this.json(res, 401, { _tag: 'UnauthorizedError', message: 'Unauthorized' });
     }
     if (req.method !== 'GET') return this.json(res, 405, { message: 'método não permitido nesta fixture' });
-    if (url.pathname === '/api/info')
-      return this.json(res, 200, { version: this.opts.version ?? '2.1.0', pid: 1, urls: [this.url], paths: { tmp: '/tmp' } });
-    if (url.pathname === '/api/event') return this.openStream(res);
-    if (url.pathname === '/api/session/active') {
+    const route = Object.hasOwn(this.routes, url.pathname) ? this.routes[url.pathname] : this.sessionRoute;
+    return route(url, res);
+  }
+
+  /** The endpoints with a fixed path. */
+  private readonly routes: Record<string, (url: URL, res: ServerResponse) => void> = {
+    '/api/info': (_url, res) =>
+      this.json(res, 200, { version: this.opts.version ?? '2.1.0', pid: 1, urls: [this.url], paths: { tmp: '/tmp' } }),
+    '/api/event': (_url, res) => this.openStream(res),
+    '/api/session/active': (_url, res) => {
       const data = Object.fromEntries([...this.active].map((id) => [id, { type: 'running' }]));
-      return this.json(res, 200, { data });
-    }
-    if (url.pathname === '/api/session') {
+      this.json(res, 200, { data });
+    },
+    '/api/session': (url, res) => {
       const limit = Number(url.searchParams.get('limit') ?? 50);
       const data = [...this.sessions.values()]
         .sort((left, right) => right.updated - left.updated)
         .slice(0, limit)
         .map((session) => this.info(session));
-      return this.json(res, 200, { data, cursor: { previous: null, next: null } });
-    }
+      this.json(res, 200, { data, cursor: { previous: null, next: null } });
+    },
+  };
+
+  /** GET /api/session/:id, or 404 for anything else. */
+  private readonly sessionRoute = (url: URL, res: ServerResponse): void => {
     const match = /^\/api\/session\/([^/]+)$/.exec(url.pathname);
-    if (match) {
-      const session = this.sessions.get(decodeURIComponent(match[1]));
-      if (!session) return this.json(res, 404, { _tag: 'SessionNotFoundError', sessionID: match[1], message: 'Session not found' });
-      return this.json(res, 200, { data: this.info(session) });
-    }
-    return this.json(res, 404, { message: 'não existe nesta fixture' });
-  }
+    if (!match) return this.json(res, 404, { message: 'não existe nesta fixture' });
+    const session = this.sessions.get(decodeURIComponent(match[1]));
+    if (!session) return this.json(res, 404, { _tag: 'SessionNotFoundError', sessionID: match[1], message: 'Session not found' });
+    this.json(res, 200, { data: this.info(session) });
+  };
 
   private expectedAuth(): string {
     return `Basic ${Buffer.from(`opencode:${this.opts.password ?? ''}`).toString('base64')}`;

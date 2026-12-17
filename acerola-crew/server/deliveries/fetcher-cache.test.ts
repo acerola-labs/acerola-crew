@@ -54,8 +54,7 @@ describe('FileFetcher: contabilidade do cache', () => {
   it('lembrar de novo o mesmo caminho troca o valor, sem somar duas vezes', () => {
     const f = new FileFetcher({ check: ok });
     const cache = (f as unknown as { cache: Map<string, Buffer> }).cache;
-    const remember = (path: string, data: Buffer) =>
-      (f as unknown as { remember(p: string, d: Buffer): void }).remember(path, data);
+    const remember = (path: string, data: Buffer) => (f as unknown as { remember(p: string, d: Buffer): void }).remember(path, data);
 
     remember('/a/x.png', Buffer.alloc(FIFTH));
     // um segundo valor para a mesma chave (outra leitura, mesmo arquivo)

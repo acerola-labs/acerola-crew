@@ -22,7 +22,12 @@ describe('ditado', () => {
   });
 
   it('modo Node: erro do Whisper vira falha legível', async () => {
-    const s = new DictationService({ transcriber: async () => { throw new Error('o Whisper falhou (x)'); }, newId: () => 'd2' });
+    const s = new DictationService({
+      transcriber: async () => {
+        throw new Error('o Whisper falhou (x)');
+      },
+      newId: () => 'd2',
+    });
     s.submit(audio());
     await new Promise((ok) => setTimeout(ok, 0));
     expect(s.get('d2')).toMatchObject({ status: 'failed', error: 'o Whisper falhou (x)' });

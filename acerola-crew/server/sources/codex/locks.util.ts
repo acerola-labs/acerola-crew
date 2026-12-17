@@ -113,7 +113,11 @@ function probeProcText(
     return isMissing(err) ? 'free' : 'unknown';
   }
   const text = procText();
-  if (text === undefined) return 'unknown';
+  return text === undefined ? 'unknown' : lockStateInProcLocks(text, stat);
+}
+
+/** Whether a FLOCK WRITE line of the /proc/locks text is for the file with this device and inode (held) or none is (free). */
+function lockStateInProcLocks(text: string, stat: { dev: bigint; ino: bigint }): LockState {
   const { major, minor } = decodeDev(stat.dev);
   let anonSameInode = false;
   for (const line of text.split('\n')) {

@@ -57,14 +57,42 @@ const SNIPPETS: Record<string, SnippetBuilder> = {
   ts: TS_SNIPPET,
   js: TS_SNIPPET,
   mjs: TS_SNIPPET,
-  py: () => ['import pandas as pd', '', 'def transformar(df: pd.DataFrame) -> pd.DataFrame:', '    df = df.drop_duplicates(subset=["evento_id"])', '    df["criado_em"] = pd.to_datetime(df["criado_em"], utc=True)', '    return df'],
-  sql: () => ['CREATE TABLE refunds (', '  id UUID PRIMARY KEY,', '  payment_id UUID NOT NULL REFERENCES payments(id),', '  amount NUMERIC(12, 2) NOT NULL,', '  created_at TIMESTAMPTZ NOT NULL DEFAULT now()', ');'],
+  py: () => [
+    'import pandas as pd',
+    '',
+    'def transformar(df: pd.DataFrame) -> pd.DataFrame:',
+    '    df = df.drop_duplicates(subset=["evento_id"])',
+    '    df["criado_em"] = pd.to_datetime(df["criado_em"], utc=True)',
+    '    return df',
+  ],
+  sql: () => [
+    'CREATE TABLE refunds (',
+    '  id UUID PRIMARY KEY,',
+    '  payment_id UUID NOT NULL REFERENCES payments(id),',
+    '  amount NUMERIC(12, 2) NOT NULL,',
+    '  created_at TIMESTAMPTZ NOT NULL DEFAULT now()',
+    ');',
+  ],
   css: () => [':root {', '  --cor-primaria: #1f5fa8;', '  --raio: 8px;', '}', '', '.botao { border-radius: var(--raio); }'],
-  json: () => ['{', `  "name": "projeto-demo",`, '  "version": "1.5.0",', '  "scripts": { "test": "vitest run", "build": "vite build" }', '}'],
+  json: () => [
+    '{',
+    `  "name": "projeto-demo",`,
+    '  "version": "1.5.0",',
+    '  "scripts": { "test": "vitest run", "build": "vite build" }',
+    '}',
+  ],
   md: () => ['---', tr('titulo: Lançamento'), '---', '', '# Novidades', '', tr('Agora o site carrega mais rápido.')],
   yml: YAML_SNIPPET,
   yaml: YAML_SNIPPET,
-  astro: () => ['---', `import Layout from '../layouts/Layout.astro';`, '---', '', '<Layout titulo="Início">', '  <h1>Bem-vindo</h1>', '</Layout>'],
+  astro: () => [
+    '---',
+    `import Layout from '../layouts/Layout.astro';`,
+    '---',
+    '',
+    '<Layout titulo="Início">',
+    '  <h1>Bem-vindo</h1>',
+    '</Layout>',
+  ],
 };
 
 const DEFAULT_SNIPPET: SnippetBuilder = () => ['User-agent: *', 'Allow: /', '', 'Sitemap: https://www.example.com/sitemap.xml'];
@@ -78,7 +106,10 @@ export function snippetFor(extension: string, name: string): string[] {
 function editPairsByKind(): Record<string, Array<[string, string]>> {
   return {
     tsx: [
-      ['  const total = items.reduce((soma, item) => soma + item.preco, 0);', '  const total = items.reduce((soma, item) => soma + item.preco * item.qtd, 0);'],
+      [
+        '  const total = items.reduce((soma, item) => soma + item.preco, 0);',
+        '  const total = items.reduce((soma, item) => soma + item.preco * item.qtd, 0);',
+      ],
       ['  return <Resumo total={total} />;', '  return <Resumo total={total} itens={items.length} />;'],
     ],
     ts: [

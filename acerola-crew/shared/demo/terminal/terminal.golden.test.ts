@@ -18,8 +18,28 @@ const START = 1_700_000_000_000;
 const ROOT = '/Users/dev/projetos';
 
 const KINDS: ActivityKind[] = [
-  'prompt', 'think', 'respond', 'read', 'search', 'edit', 'write', 'run', 'test', 'git', 'web', 'browser', 'plan',
-  'delegate', 'communicate', 'ask', 'mcp', 'skill', 'wait', 'error', 'compact', 'done',
+  'prompt',
+  'think',
+  'respond',
+  'read',
+  'search',
+  'edit',
+  'write',
+  'run',
+  'test',
+  'git',
+  'web',
+  'browser',
+  'plan',
+  'delegate',
+  'communicate',
+  'ask',
+  'mcp',
+  'skill',
+  'wait',
+  'error',
+  'compact',
+  'done',
 ];
 const DETAILS: Array<string | undefined> = [
   undefined,
@@ -83,13 +103,38 @@ function syntheticHistory(): Activity[] {
     DETAILS.forEach((detail, index) => {
       const text = TEXTS[(index + seq) % TEXTS.length];
       const tool = index % 5 === 0 ? 'SomeTool' : index % 7 === 0 ? 'ShellDone' : undefined;
-      history.push({ id: `syn-${++seq}`, kind, icon: '•', text, at: START + seq * 1_000, ...(detail ? { detail } : {}), ...(tool ? { tool } : {}), ...(seq % 11 === 0 ? { error: true } : {}) });
+      history.push({
+        id: `syn-${++seq}`,
+        kind,
+        icon: '•',
+        text,
+        at: START + seq * 1_000,
+        ...(detail ? { detail } : {}),
+        ...(tool ? { tool } : {}),
+        ...(seq % 11 === 0 ? { error: true } : {}),
+      });
     });
   }
   history.push({ id: 'syn-bg', kind: 'run', icon: '•', text: 'x', detail: 'npm test', at: START + 999_000 });
   history.push({ id: 'syn-bg-wait', kind: 'wait', icon: '•', text: 'Esperando shell', tool: 'ShellWait', at: START + 999_000 });
-  history.push({ id: 'syn-sd', kind: 'done', icon: '•', text: 'Shell terminou: x (3s)', detail: 'npm test', tool: 'ShellDone', at: START + 999_500 });
-  history.push({ id: 'syn-msg', kind: 'other', icon: '•', text: 'Mensagem pelo Crew', detail: 'oi', tool: 'Message', at: START + 999_600 } as Activity);
+  history.push({
+    id: 'syn-sd',
+    kind: 'done',
+    icon: '•',
+    text: 'Shell terminou: x (3s)',
+    detail: 'npm test',
+    tool: 'ShellDone',
+    at: START + 999_500,
+  });
+  history.push({
+    id: 'syn-msg',
+    kind: 'other',
+    icon: '•',
+    text: 'Mensagem pelo Crew',
+    detail: 'oi',
+    tool: 'Message',
+    at: START + 999_600,
+  } as Activity);
   return history;
 }
 
@@ -104,7 +149,8 @@ function simulatedConversations(seed: number, speed: number): string {
   const histories = new Map<string, Activity[]>();
   for (let step = 1; step <= 3000; step++) {
     const now = START + step * 250;
-    for (const item of sim.tick(now).feed) (histories.get(item.agentId) ?? histories.set(item.agentId, []).get(item.agentId)!).push(item.activity);
+    for (const item of sim.tick(now).feed)
+      (histories.get(item.agentId) ?? histories.set(item.agentId, []).get(item.agentId)!).push(item.activity);
     if (step % 25 === 0) for (const agent of sim.snapshot(now).agents) agents.set(agent.id, agent);
   }
   const hash = createHash('sha256');

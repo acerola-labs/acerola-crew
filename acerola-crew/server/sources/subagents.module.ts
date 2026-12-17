@@ -74,27 +74,26 @@ function str(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
+/** `{ [key]: value }` when the value is present, an empty object otherwise (to spread into an object literal). */
+function optionalField<K extends keyof SubagentMeta>(key: K, value: SubagentMeta[K] | undefined): Partial<SubagentMeta> {
+  return value ? { [key]: value } : {};
+}
+
 /** Parses the text of a subagent's .meta.json; undefined when it is not valid JSON. */
 export function parseSubagentMeta(raw: string): SubagentMeta | undefined {
   try {
     const j = JSON.parse(raw) as Record<string, unknown>;
     if (!j || typeof j !== 'object') return undefined;
-    const meta: SubagentMeta = {};
-    const agentType = str(j.agentType);
-    const description = str(j.description);
-    const toolUseId = str(j.toolUseId);
-    const requestShape = str(j.requestShape);
-    const workflowPhase = str(j.workflowPhase);
-    const taskKind = str(j.taskKind);
-    if (agentType) meta.agentType = agentType;
-    if (description) meta.description = description;
-    if (toolUseId) meta.toolUseId = toolUseId;
-    if (typeof j.spawnDepth === 'number') meta.spawnDepth = j.spawnDepth;
-    if (requestShape) meta.requestShape = requestShape;
-    if (workflowPhase) meta.workflowPhase = workflowPhase;
-    if (j.finished === true) meta.finished = true;
-    if (taskKind) meta.taskKind = taskKind;
-    return meta;
+    return {
+      ...optionalField('agentType', str(j.agentType)),
+      ...optionalField('description', str(j.description)),
+      ...optionalField('toolUseId', str(j.toolUseId)),
+      ...(typeof j.spawnDepth === 'number' ? { spawnDepth: j.spawnDepth } : {}),
+      ...optionalField('requestShape', str(j.requestShape)),
+      ...optionalField('workflowPhase', str(j.workflowPhase)),
+      ...(j.finished === true ? { finished: true } : {}),
+      ...optionalField('taskKind', str(j.taskKind)),
+    };
   } catch {
     return undefined;
   }

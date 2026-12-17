@@ -40,7 +40,12 @@ const buildShellDone: EntryBuilder = ({ activity, out, detail }) => {
 /** The "waiting for the shell" balloon: the agent says it left something running. */
 const buildShellWait: EntryBuilder = ({ activity, out, detail }) => {
   const what = detail ? `\`${detail.split('\n')[0]}\`` : `**${afterColon(activity.text)}**`;
-  out.push({ kind: 'assistant', id: `${activity.id}:a`, at: activity.at, text: tr('Deixei rodando em segundo plano: {0}. Volto assim que terminar.', [what]) });
+  out.push({
+    kind: 'assistant',
+    id: `${activity.id}:a`,
+    at: activity.at,
+    text: tr('Deixei rodando em segundo plano: {0}. Volto assim que terminar.', [what]),
+  });
   return true;
 };
 
@@ -85,7 +90,8 @@ export function demoTerminalEntries(agent: AgentInfo, history: Activity[]): Term
   const out: TerminalEntry[] = [];
   // With no activity yet, the title (the task) opens the conversation. After that, the prompts come from the activities
   // themselves: an id tied to the history would change when it slides and reappear at the end.
-  if (!history.length && agent.title) out.push({ kind: 'user', id: `${agent.id}:titulo:${hash32(agent.title).toString(36)}`, at: agent.startedAt, text: agent.title });
+  if (!history.length && agent.title)
+    out.push({ kind: 'user', id: `${agent.id}:titulo:${hash32(agent.title).toString(36)}`, at: agent.startedAt, text: agent.title });
   history.forEach((activity, index) => entriesFor(activity, index, ctx, out));
   return out;
 }

@@ -227,37 +227,50 @@ export class FileTail {
       throw err;
     }
     try {
-      const stat = fstatSync(descriptor);
-      let reset = false;
-      if (this.replaced(descriptor, stat) || stat.size < this.offset) {
-        this.offset = 0;
-        this.pending.reset();
-        this.head = null;
-        reset = true;
-      }
-      this.ino = stat.ino;
-      this.birthtimeMs = stat.birthtimeMs;
-      this.size = stat.size;
-      this.mtimeMs = stat.mtimeMs;
-      // The start is only reread while the file has not yet reached HEAD_BYTES.
-      const headLen = Math.min(stat.size, HEAD_BYTES);
-      if (!this.head || this.head.length < headLen) this.head = readHead(descriptor, headLen);
-      const avail = stat.size - this.offset;
-      if (avail <= 0) return { lines: [], reset, missing: false, more: false };
-      const len = Math.min(avail, this.maxChunk);
-      const chunk = Buffer.allocUnsafe(len);
-      const bytesRead = readSync(descriptor, chunk, 0, len, this.offset);
-      this.offset += bytesRead;
-      const fed = this.pending.push(chunk.subarray(0, bytesRead));
-      if (fed.discarded) warnOversizedLine(this.path);
-      const lines: string[] = [];
-      for (const buf of fed.lines) {
-        const line = buf.toString('utf8').replace(/\r$/, '');
-        if (line.trim()) lines.push(line);
-      }
-      return { lines, reset, missing: false, more: avail > len };
+      return this.readFrom(descriptor);
     } finally {
       closeSync(descriptor);
     }
   }
+
+  /** Reads what was appended since the last read from the open file (starting over when the file was replaced or shrank). */
+  private readFrom(descriptor: number): TailRead {
+    const stat = fstatSync(descriptor);
+    const reset = this.resetIfReplaced(descriptor, stat);
+    this.ino = stat.ino;
+    this.birthtimeMs = stat.birthtimeMs;
+    this.size = stat.size;
+    this.mtimeMs = stat.mtimeMs;
+    // The start is only reread while the file has not yet reached HEAD_BYTES.
+    const headLen = Math.min(stat.size, HEAD_BYTES);
+    if (!this.head || this.head.length < headLen) this.head = readHead(descriptor, headLen);
+    const avail = stat.size - this.offset;
+    if (avail <= 0) return { lines: [], reset, missing: false, more: false };
+    const len = Math.min(avail, this.maxChunk);
+    const chunk = Buffer.allocUnsafe(len);
+    const bytesRead = readSync(descriptor, chunk, 0, len, this.offset);
+    this.offset += bytesRead;
+    const fed = this.pending.push(chunk.subarray(0, bytesRead));
+    if (fed.discarded) warnOversizedLine(this.path);
+    return { lines: textLines(fed.lines), reset, missing: false, more: avail > len };
+  }
+
+  /** The file was swapped or shrank: forgets the position and what was half read. True = it started over. */
+  private resetIfReplaced(descriptor: number, stat: { ino: number; birthtimeMs: number; mtimeMs: number; size: number }): boolean {
+    if (!this.replaced(descriptor, stat) && stat.size >= this.offset) return false;
+    this.offset = 0;
+    this.pending.reset();
+    this.head = null;
+    return true;
+  }
+}
+
+/** The non-blank lines of the buffers, as text without the carriage return. */
+function textLines(buffers: readonly Buffer[]): string[] {
+  const lines: string[] = [];
+  for (const buf of buffers) {
+    const line = buf.toString('utf8').replace(/\r$/, '');
+    if (line.trim()) lines.push(line);
+  }
+  return lines;
 }

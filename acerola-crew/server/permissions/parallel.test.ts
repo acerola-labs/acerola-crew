@@ -9,12 +9,22 @@ import type { CodexDecision, PermissionRequestInfo } from '../../shared/types.ty
 import { log, setQuiet } from '../log.module';
 import { NameStore } from '../model/names.module';
 import { Office } from '../model/office.module';
-import { ORPHAN_MS, parseDecision, PermissionRegistry, RESOLVED_KEEP_MS, WAIT_MAX_MS, type ParallelRequestInput, type ParallelSink } from './registry.module';
+import {
+  ORPHAN_MS,
+  parseDecision,
+  PermissionRegistry,
+  RESOLVED_KEEP_MS,
+  WAIT_MAX_MS,
+  type ParallelRequestInput,
+  type ParallelSink,
+} from './registry.module';
 
 setQuiet(true);
 
 /** decisionOutput do hook do Codex (o que ele imprime para uma resposta da espera; undefined = sai sem decidir). */
-const hook = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/plugins/crew-codex/hook.mjs')).href)) as { decisionOutput(result: unknown): unknown };
+const hook = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/plugins/crew-codex/hook.mjs')).href)) as {
+  decisionOutput(result: unknown): unknown;
+};
 
 const THREAD = '0199b0c0-1234-7abc-8def-0123456789ab';
 const CHILD = '0199b0c0-5678-7abc-8def-0123456789ab';
@@ -39,7 +49,16 @@ function setup(opts: { viewers?: number } = {}) {
     permissions: () => permissions?.snapshot() ?? new Map(),
     now: clock.now,
   });
-  office.addMain({ id: MAIN, provider: 'codex', account: '.codex', sessionId: THREAD, cwd: '/p/loja', role: 'Agente principal', startedAt: 0, status: 'working' });
+  office.addMain({
+    id: MAIN,
+    provider: 'codex',
+    account: '.codex',
+    sessionId: THREAD,
+    cwd: '/p/loja',
+    role: 'Agente principal',
+    startedAt: 0,
+    status: 'working',
+  });
   permissions = new PermissionRegistry({ office, viewers: () => opts.viewers ?? 1, now: clock.now });
   const sent: Array<[string, CodexDecision]> = [];
   const owned = new Set<string>();
@@ -80,7 +99,17 @@ function opened(r: ReturnType<PermissionRegistry['registerParallel']>): string {
 
 /** JSON do hook PermissionRequest do Codex (mod/crew-codex/hook.mjs). */
 function codexHook(over: Record<string, unknown> = {}) {
-  return { provider: 'codex', account: '.codex', codexHome: '/u/.codex', session_id: THREAD, cwd: '/p/loja', tool_name: 'Bash', tool_input: { command: 'rm -rf build' }, timeout_ms: 25_000, ...over };
+  return {
+    provider: 'codex',
+    account: '.codex',
+    codexHome: '/u/.codex',
+    session_id: THREAD,
+    cwd: '/p/loja',
+    tool_name: 'Bash',
+    tool_input: { command: 'rm -rf build' },
+    timeout_ms: 25_000,
+    ...over,
+  };
 }
 
 function registered(r: ReturnType<PermissionRegistry['register']>): string {
@@ -103,7 +132,15 @@ describe('registerParallel: o pedido do canal do app-server', () => {
     const commit = office.commit();
     const a = commit.snapshot.agents.find((x) => x.id === MAIN)!;
     expect(a).toMatchObject({ status: 'waiting', waitingFor: 'aprovar um comando' });
-    expect(a.permission).toMatchObject({ id, provider: 'codex', mode: 'parallel', decisions: ALL, tool: 'exec_command', title: 'Bash(rm -rf build)', createdAt: clock.now() });
+    expect(a.permission).toMatchObject({
+      id,
+      provider: 'codex',
+      mode: 'parallel',
+      decisions: ALL,
+      tool: 'exec_command',
+      title: 'Bash(rm -rf build)',
+      createdAt: clock.now(),
+    });
     expect(a.permission!.input).toBeUndefined();
     expect(registry.detail(id)).toMatchObject({ input: 'rm -rf build', inputKind: 'command' });
     // A justificativa vai no detalhe da atividade, mascarada.
@@ -119,12 +156,23 @@ describe('registerParallel: o pedido do canal do app-server', () => {
     const id = opened(registry.registerParallel(req()));
     expect(registry.registerParallel(req({ input: { command: 'outro' } }))).toEqual({ id });
     expect(registry.size).toBe(1);
-    expect(registry.registerParallel(req({ key: '.codex:8', threadId: '0199b0c0-9999-7abc-8def-0123456789ab' }))).toEqual({ skip: 'unknown-session' });
+    expect(registry.registerParallel(req({ key: '.codex:8', threadId: '0199b0c0-9999-7abc-8def-0123456789ab' }))).toEqual({
+      skip: 'unknown-session',
+    });
   });
 
   it('agente certo pela conta + thread: a conta desempata o mesmo thread; a thread do subagente vai para ele', () => {
     const { office, registry } = setup();
-    office.addMain({ id: `.codex~2:${THREAD}`, provider: 'codex', account: '.codex~2', sessionId: THREAD, cwd: '/p/api', role: 'Agente principal', startedAt: 0, status: 'working' });
+    office.addMain({
+      id: `.codex~2:${THREAD}`,
+      provider: 'codex',
+      account: '.codex~2',
+      sessionId: THREAD,
+      cwd: '/p/api',
+      role: 'Agente principal',
+      startedAt: 0,
+      status: 'working',
+    });
     office.addSub({ id: SUB, parentId: MAIN, sessionId: CHILD, role: 'worker', background: false, startedAt: 0 });
     const two = opened(registry.registerParallel(req({ account: '.codex~2' })));
     const sub = opened(registry.registerParallel(req({ key: '.codex:9', threadId: CHILD })));
@@ -145,7 +193,12 @@ describe('registerParallel: o pedido do canal do app-server', () => {
     const { registry } = setup();
     const patch = ['*** Begin Patch', '*** Update File: /p/loja/src/app.ts', '@@', '-antes', '+depois', '*** End Patch'].join('\n');
     const id = opened(registry.registerParallel(req({ tool: 'apply_patch', input: { patch }, reason: undefined })));
-    expect(registry.detail(id)).toMatchObject({ tool: 'apply_patch', title: 'apply_patch(src/app.ts)', inputKind: 'diff', text: 'Editando app.ts' });
+    expect(registry.detail(id)).toMatchObject({
+      tool: 'apply_patch',
+      title: 'apply_patch(src/app.ts)',
+      inputKind: 'diff',
+      text: 'Editando app.ts',
+    });
   });
 
   it('não expira pelo prazo do hook nem vira órfão; sai com o agente que saiu', () => {
@@ -312,9 +365,25 @@ describe('decisão do escritório num pedido parallel', () => {
 
   it('pedido do demo em modo parallel: as mesmas regras antes de ir ao demoDecide', async () => {
     const { office } = setup();
-    const demo: PermissionRequestInfo = { id: 'demo:1', provider: 'codex', mode: 'parallel', decisions: ['accept', 'decline'], tool: 'exec_command', title: 'Bash(ls)', text: 'Listando', icon: '💻', createdAt: 0, expiresAt: 1 };
+    const demo: PermissionRequestInfo = {
+      id: 'demo:1',
+      provider: 'codex',
+      mode: 'parallel',
+      decisions: ['accept', 'decline'],
+      tool: 'exec_command',
+      title: 'Bash(ls)',
+      text: 'Listando',
+      icon: '💻',
+      createdAt: 0,
+      expiresAt: 1,
+    };
     const got: unknown[] = [];
-    const registry = new PermissionRegistry({ office, viewers: () => 1, demoDetail: (id) => (id === demo.id ? demo : undefined), demoDecide: (_id, d) => got.push(d) > 0 });
+    const registry = new PermissionRegistry({
+      office,
+      viewers: () => 1,
+      demoDetail: (id) => (id === demo.id ? demo : undefined),
+      demoDecide: (_id, d) => got.push(d) > 0,
+    });
     expect(await registry.decide(demo.id, { behavior: 'allow', forSession: true })).toBe('unsupported');
     expect(await registry.decide(demo.id, { behavior: 'allow' })).toBe('ok');
     expect(got).toEqual([{ behavior: 'allow' }]);
@@ -342,7 +411,11 @@ describe('hook do Codex × canal paralelo', () => {
 
   it('a conta conferida é a do Crew (codexAccount pela pasta CODEX_HOME)', () => {
     const { office, owned, asked, sink } = setup();
-    const registry = new PermissionRegistry({ office, viewers: () => 1, codexAccount: (_a, home) => (home === '/u/.codex-dois' ? '.codex~2' : undefined) });
+    const registry = new PermissionRegistry({
+      office,
+      viewers: () => 1,
+      codexAccount: (_a, home) => (home === '/u/.codex-dois' ? '.codex~2' : undefined),
+    });
     registry.setParallelSink(sink);
     owned.add(`.codex~2|${THREAD}`);
     expect(registry.register(codexHook({ account: '.codex-dois', codexHome: '/u/.codex-dois' }))).toEqual({ skip: 'parallel' });
@@ -408,7 +481,15 @@ describe('forSession fora do canal paralelo', () => {
     const { office, registry } = setup();
     const codex = registered(registry.register(codexHook()));
     expect(registry.decide(codex, { behavior: 'allow', forSession: true })).toBe('unsupported');
-    office.addMain({ id: 'acc:1', account: 'acc', sessionId: 'sess-1', cwd: '/p/loja', role: 'Agente principal', startedAt: 0, status: 'working' });
+    office.addMain({
+      id: 'acc:1',
+      account: 'acc',
+      sessionId: 'sess-1',
+      cwd: '/p/loja',
+      role: 'Agente principal',
+      startedAt: 0,
+      status: 'working',
+    });
     const claude = registered(registry.register({ session_id: 'sess-1', tool_name: 'Bash', tool_input: { command: 'ls' } }));
     expect(registry.detail(claude)!.mode).toBeUndefined();
     expect(registry.decide(claude, { behavior: 'allow', forSession: true })).toBe('invalid');

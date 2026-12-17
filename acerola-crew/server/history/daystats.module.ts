@@ -102,21 +102,29 @@ export class DayStatsService {
   /** Boot: reads the stored days, deletes what passed the retention and loads yesterday and today into the book. */
   async load(): Promise<void> {
     const today = this.today();
-    if (this.deps.storage) {
-      try {
-        for (const file of await this.deps.storage.loadAll()) {
-          const dayData = parseDayFile(file, file.day);
-          if (dayData) this.archive.set(dayData.key, dayData);
-          else log.warnOnce(`stats-corrupt:${file.day}`, `the stored stats of ${file.day} cannot be read; the day starts over.`);
-        }
-      } catch (err) {
-        log.warnOnce('stats-read', `could not read the stored stats (${errMsg(err)}); starting empty.`);
-      }
-    }
+    await this.loadArchive();
     this.cleanup(today);
     for (const [key, dayData] of this.archive) this.index.set(key, dayData.hoursWithData());
     this.book.day(addDays(today, -1));
     this.book.day(today);
+  }
+
+  /** Reads the stored days into the archive; a read error only becomes a warning (the day starts empty). */
+  private async loadArchive(): Promise<void> {
+    const storage = this.deps.storage;
+    if (!storage) return;
+    try {
+      for (const file of await storage.loadAll()) this.archiveDay(file);
+    } catch (err) {
+      log.warnOnce('stats-read', `could not read the stored stats (${errMsg(err)}); starting empty.`);
+    }
+  }
+
+  /** Puts a stored day in the archive; a file that cannot be read means the day starts over. */
+  private archiveDay(file: StatsDayFile): void {
+    const dayData = parseDayFile(file, file.day);
+    if (dayData) this.archive.set(dayData.key, dayData);
+    else log.warnOnce(`stats-corrupt:${file.day}`, `the stored stats of ${file.day} cannot be read; the day starts over.`);
   }
 
   start(): void {
@@ -235,15 +243,25 @@ export class DayStatsService {
     const today = this.today(timeZone);
     const src: StatsSource = source ?? (this.demo && day === today ? 'demo' : 'real');
     if (src === 'demo' && !this.demo) return null;
-    const known = src === 'demo' ? (this.days(timeZone).demoDays ?? []) : this.days(timeZone).days;
-    if (day !== today && !known.includes(day)) return null;
+    if (day !== today && !this.knownDays(src, timeZone).includes(day)) return null;
+    const datas = this.dayDatas(src, day, timeZone);
+    return { source: src, demoAvailable: this.demo !== null, today, serverTime: now, stats: queryDay(datas, day, timeZone, now) };
+  }
+
+  /** The days with data of the source (in the `timeZone` time zone). */
+  private knownDays(src: StatsSource, timeZone: string): string[] {
+    return src === 'demo' ? (this.days(timeZone).demoDays ?? []) : this.days(timeZone).days;
+  }
+
+  /** The data of the stored days that a query for `day` in `timeZone` reads, from the book of the source. */
+  private dayDatas(src: StatsSource, day: string, timeZone: string): DayData[] {
     const book = src === 'demo' ? this.demo!.book : this.book;
     const datas: DayData[] = [];
     for (const key of fileDaysForQuery(day, timeZone, this.tz)) {
       const dayData = book.peek(key) ?? (src === 'real' && this.index.has(key) ? this.archive.get(key) : null);
       if (dayData) datas.push(dayData);
     }
-    return { source: src, demoAvailable: this.demo !== null, today, serverTime: now, stats: queryDay(datas, day, timeZone, now) };
+    return datas;
   }
 
   // ---------------------------------------------------------------- storage

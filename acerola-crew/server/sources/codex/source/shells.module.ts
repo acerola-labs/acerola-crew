@@ -15,6 +15,7 @@ export const SHELL_EXPIRE_MS = 30 * 60_000;
 
 /** Background shells of each Codex thread tree: starts and ends them from the rollout and publishes them to the office. */
 export class CodexShells {
+  // quality-allow: positional constructor, called with these five arguments by codex/source/source.module.ts (outside this change)
   constructor(
     private readonly shellTrees: Map<string, ShellTracker>,
     private readonly threads: Map<string, ThreadTracker>,

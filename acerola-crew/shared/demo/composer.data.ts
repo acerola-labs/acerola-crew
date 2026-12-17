@@ -39,4 +39,3 @@ export const DEMO_FILES: readonly string[] = [
   'tests/pedidos.test.ts',
   'tests/pagamentos.test.ts',
 ];
-

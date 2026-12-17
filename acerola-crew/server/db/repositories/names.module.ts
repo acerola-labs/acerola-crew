@@ -11,6 +11,72 @@ import { PARTS_VERSION, readParts } from './parts.module';
 const asLook = (value: string): 'f' | 'm' => (value === 'm' ? 'm' : 'f');
 const hasParts = (parts: object): boolean => Object.keys(parts).length > 0;
 
+/** A Drizzle transaction on the application database. */
+type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/** Inserts the agent names, updating the ones whose session key already exists. */
+async function upsertAgentNames(transaction: Transaction, names: Array<[string, StoredName]>): Promise<void> {
+  await transaction
+    .insert(agentNames)
+    .values(
+      names.map(([sessionKey, value]) => ({
+        sessionKey,
+        name: value.name,
+        look: value.look,
+        seed: value.seed ?? null,
+        parts: value.parts ?? {},
+        partsVersion: PARTS_VERSION,
+        lastUsedAt: new Date(value.at),
+      })),
+    )
+    .onConflictDoUpdate({
+      target: agentNames.sessionKey,
+      set: {
+        name: sql`excluded.name`,
+        look: sql`excluded.look`,
+        seed: sql`excluded.seed`,
+        parts: sql`excluded.parts`,
+        partsVersion: sql`excluded.parts_version`,
+        lastUsedAt: sql`excluded.last_used_at`,
+      },
+    });
+}
+
+/** Removes the character of a room (the room row stays). */
+async function deleteRoomCharacter(transaction: Transaction, roomId: string): Promise<void> {
+  await transaction.delete(characters).where(
+    inArray(
+      characters.roomId,
+      transaction
+        .select({ id: rooms.id })
+        .from(rooms)
+        .where(eq(rooms.pathKey, pathKey(roomId))),
+    ),
+  );
+}
+
+/** Creates the room row if needed and inserts or updates the character of the room. */
+async function upsertRoomCharacter(transaction: Transaction, roomId: string, value: StoredCharacter): Promise<void> {
+  const [room] = await transaction
+    .insert(rooms)
+    .values({ pathKey: pathKey(roomId), path: roomId })
+    .onConflictDoUpdate({ target: rooms.pathKey, set: { path: roomId, updatedAt: sql`now()` } })
+    .returning({ id: rooms.id });
+  const row = {
+    name: value.name,
+    look: value.look,
+    seed: value.seed,
+    parts: value.parts ?? {},
+    partsVersion: PARTS_VERSION,
+    ownerSession: value.owner ?? null,
+    lastUsedAt: new Date(value.at),
+  };
+  await transaction
+    .insert(characters)
+    .values({ roomId: room.id, ...row })
+    .onConflictDoUpdate({ target: characters.roomId, set: row });
+}
+
 /** Postgres storage for the agent names and the characters of the rooms. */
 export class PgNamesStorage implements NamesStorage {
   private readonly db: Db;
@@ -54,63 +120,10 @@ export class PgNamesStorage implements NamesStorage {
       const gone = [...change.names].filter(([, value]) => value === null).map(([key]) => key);
       if (gone.length) await transaction.delete(agentNames).where(inArray(agentNames.sessionKey, gone));
       const names = [...change.names].filter((entry): entry is [string, StoredName] => entry[1] !== null);
-      if (names.length) {
-        await transaction
-          .insert(agentNames)
-          .values(
-            names.map(([sessionKey, value]) => ({
-              sessionKey,
-              name: value.name,
-              look: value.look,
-              seed: value.seed ?? null,
-              parts: value.parts ?? {},
-              partsVersion: PARTS_VERSION,
-              lastUsedAt: new Date(value.at),
-            })),
-          )
-          .onConflictDoUpdate({
-            target: agentNames.sessionKey,
-            set: {
-              name: sql`excluded.name`,
-              look: sql`excluded.look`,
-              seed: sql`excluded.seed`,
-              parts: sql`excluded.parts`,
-              partsVersion: sql`excluded.parts_version`,
-              lastUsedAt: sql`excluded.last_used_at`,
-            },
-          });
-      }
+      if (names.length) await upsertAgentNames(transaction, names);
       for (const [roomId, value] of change.rooms) {
-        if (value === null) {
-          await transaction.delete(characters).where(
-            inArray(
-              characters.roomId,
-              transaction
-                .select({ id: rooms.id })
-                .from(rooms)
-                .where(eq(rooms.pathKey, pathKey(roomId))),
-            ),
-          );
-          continue;
-        }
-        const [room] = await transaction
-          .insert(rooms)
-          .values({ pathKey: pathKey(roomId), path: roomId })
-          .onConflictDoUpdate({ target: rooms.pathKey, set: { path: roomId, updatedAt: sql`now()` } })
-          .returning({ id: rooms.id });
-        const row = {
-          name: value.name,
-          look: value.look,
-          seed: value.seed,
-          parts: value.parts ?? {},
-          partsVersion: PARTS_VERSION,
-          ownerSession: value.owner ?? null,
-          lastUsedAt: new Date(value.at),
-        };
-        await transaction
-          .insert(characters)
-          .values({ roomId: room.id, ...row })
-          .onConflictDoUpdate({ target: characters.roomId, set: row });
+        if (value === null) await deleteRoomCharacter(transaction, roomId);
+        else await upsertRoomCharacter(transaction, roomId, value);
       }
     });
   }

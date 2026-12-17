@@ -9,10 +9,17 @@ describe('textos', () => {
     expect(describeGitHubEvent({ kind: 'pr_opened', number: 12 }, 'Danilo', 'crew').notice).toBe('🎉 Danilo abriu o PR #12 em crew');
     expect(describeGitHubEvent({ kind: 'pr_merged', number: 12 }, 'Danilo', 'crew').notice).toBe('🎉 Danilo mergeou o PR #12 em crew');
     expect(describeGitHubEvent({ kind: 'pr_merged' }, 'Danilo', 'crew').notice).toBe('🎉 Danilo mergeou um PR em crew');
-    expect(describeGitHubEvent({ kind: 'ci_failed', branch: 'feat/x' }, 'Danilo', 'crew')).toMatchObject({ notice: '🚨 CI falhou em crew (feat/x)', level: 'warn' });
+    expect(describeGitHubEvent({ kind: 'ci_failed', branch: 'feat/x' }, 'Danilo', 'crew')).toMatchObject({
+      notice: '🚨 CI falhou em crew (feat/x)',
+      level: 'warn',
+    });
     expect(describeGitHubEvent({ kind: 'ci_passed', number: 4 }, 'Danilo', 'crew').notice).toBe('✅ CI passou em crew (PR #4)');
-    expect(describeGitHubEvent({ kind: 'push', branch: 'main' }, 'Danilo', 'crew').notice).toBe('🚀 Danilo enviou commits para main em crew');
-    expect(describeGitHubEvent({ kind: 'release', tag: 'v1.2.0' }, 'Danilo', 'crew').notice).toBe('🎉 Danilo publicou a release v1.2.0 em crew');
+    expect(describeGitHubEvent({ kind: 'push', branch: 'main' }, 'Danilo', 'crew').notice).toBe(
+      '🚀 Danilo enviou commits para main em crew',
+    );
+    expect(describeGitHubEvent({ kind: 'release', tag: 'v1.2.0' }, 'Danilo', 'crew').notice).toBe(
+      '🎉 Danilo publicou a release v1.2.0 em crew',
+    );
   });
 
   it('atividade com o marcador, curta e mascarada; CI vermelho com error', () => {
@@ -23,7 +30,11 @@ describe('textos', () => {
     expect(describeGitHubEvent({ kind: 'ci_passed', number: 3 }, 'A', 'b').activity.text).toBe('CI passou: PR #3');
     const long = describeGitHubEvent({ kind: 'push', branch: `feat/${'x'.repeat(80)}` }, 'A', 'b').activity;
     expect(long.text.length).toBeLessThanOrEqual(46);
-    const secret = describeGitHubEvent({ kind: 'pr_opened', number: 1, url: 'https://user:segredo123@github.com/a/b/pull/1' }, 'A', 'b').activity;
+    const secret = describeGitHubEvent(
+      { kind: 'pr_opened', number: 1, url: 'https://user:segredo123@github.com/a/b/pull/1' },
+      'A',
+      'b',
+    ).activity;
     expect(secret.detail).not.toContain('segredo123');
   });
 

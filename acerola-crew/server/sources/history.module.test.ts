@@ -7,7 +7,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentInfo } from '../../shared/types.type';
 import { setQuiet } from '../log.module';
 import { LineFixtures, symlinkOrSkip, tempDir, writeLines } from '../test/fixtures.module';
-import { HEAD_BYTES, HISTORY_MAX_AGE_MS, isSessionId, openMainAgent, SessionHistory, TAIL_BYTES, type HistoryAccount } from './history.module';
+import {
+  HEAD_BYTES,
+  HISTORY_MAX_AGE_MS,
+  isSessionId,
+  openMainAgent,
+  SessionHistory,
+  TAIL_BYTES,
+  type HistoryAccount,
+} from './history.module';
 import { encodeCwd } from './watcher.module';
 
 setQuiet(true);
@@ -49,12 +57,32 @@ describe('SessionHistory.list', () => {
     const { acc } = setup();
     const c = acc('.claude');
     const d = acc('.claude-b');
-    session(c, '/projetos/loja', sid(1), [withCwd(LineFixtures.prompt('Arruma o carrinho', { at: NOW - 3 * HOUR }), '/projetos/loja'), LineFixtures.raw('ai-title', { aiTitle: 'Carrinho de compras' })], NOW - 3 * HOUR);
-    session(d, '/projetos/api', sid(2), [withCwd(LineFixtures.prompt('Cria a rota de login', { at: NOW - 2 * HOUR }), '/projetos/api'), withCwd(LineFixtures.assistant([LineFixtures.text('Feito.')], { at: NOW - HOUR }), '/projetos/api')], NOW - HOUR);
+    session(
+      c,
+      '/projetos/loja',
+      sid(1),
+      [
+        withCwd(LineFixtures.prompt('Arruma o carrinho', { at: NOW - 3 * HOUR }), '/projetos/loja'),
+        LineFixtures.raw('ai-title', { aiTitle: 'Carrinho de compras' }),
+      ],
+      NOW - 3 * HOUR,
+    );
+    session(
+      d,
+      '/projetos/api',
+      sid(2),
+      [
+        withCwd(LineFixtures.prompt('Cria a rota de login', { at: NOW - 2 * HOUR }), '/projetos/api'),
+        withCwd(LineFixtures.assistant([LineFixtures.text('Feito.')], { at: NOW - HOUR }), '/projetos/api'),
+      ],
+      NOW - HOUR,
+    );
     // Fora da janela, nome que não é UUID e transcript de subagente: nada disso entra.
     session(c, '/projetos/velho', sid(3), [LineFixtures.prompt('antigo', { at: NOW - 8 * 24 * HOUR })], NOW - HISTORY_MAX_AGE_MS - HOUR);
     session(c, '/projetos/loja', 'anotacoes', [LineFixtures.prompt('x', { at: NOW - HOUR })], NOW - HOUR);
-    writeLines(join(c.dir, 'projects', encodeCwd('/projetos/loja'), sid(1), 'subagents', 'agent-a1.jsonl'), [LineFixtures.prompt('sub', { at: NOW - MIN })]);
+    writeLines(join(c.dir, 'projects', encodeCwd('/projetos/loja'), sid(1), 'subagents', 'agent-a1.jsonl'), [
+      LineFixtures.prompt('sub', { at: NOW - MIN }),
+    ]);
 
     const list = await history([c, d]).list();
     expect(list.map((s) => s.sessionId)).toEqual([sid(2), sid(1)]);
@@ -78,7 +106,10 @@ describe('SessionHistory.list', () => {
     const c = acc('.claude');
     const path = session(c, '/p', sid(1), [LineFixtures.raw('ai-title', { aiTitle: 'Automático' })], NOW - 2 * HOUR);
     // Uma linha com horário no começo (senão a sessão nem entra) e nada com horário no fim do arquivo.
-    writeFileSync(path, `${LineFixtures.prompt('oi', { at: NOW - 5 * HOUR })}\n${LineFixtures.raw('ai-title', { aiTitle: 'Automático' })}\n`);
+    writeFileSync(
+      path,
+      `${LineFixtures.prompt('oi', { at: NOW - 5 * HOUR })}\n${LineFixtures.raw('ai-title', { aiTitle: 'Automático' })}\n`,
+    );
     utimesSync(path, (NOW - 2 * HOUR) / 1000, (NOW - 2 * HOUR) / 1000);
     mkdirSync(path.replace(/\.jsonl$/, ''), { recursive: true });
     writeFileSync(join(path.replace(/\.jsonl$/, ''), 'custom-title.json'), JSON.stringify({ customTitle: 'Renomeada' }));
@@ -123,7 +154,10 @@ describe('SessionHistory.list', () => {
     // Só metadados, sem horário: a sessão recém-aberta entra; a encerrada sem conversa, não.
     session(c, '/c', sid(3), [LineFixtures.raw('permission-mode', { permissionMode: 'default' })], NOW - 2 * MIN);
     session(c, '/d', sid(4), [LineFixtures.raw('permission-mode', { permissionMode: 'default' })], NOW - 3 * MIN);
-    const open = new Map([[sid(1), '.claude:100'], [sid(3), '.claude:300']]);
+    const open = new Map([
+      [sid(1), '.claude:100'],
+      [sid(3), '.claude:300'],
+    ]);
     const list = await history([c], { openAgentOf: (account, id) => (account === '.claude' ? open.get(id) : undefined) }).list();
     expect(list.map((s) => [s.sessionId, s.open, s.agentId])).toEqual([
       [sid(1), true, '.claude:100'],
@@ -135,7 +169,10 @@ describe('SessionHistory.list', () => {
   it('arquivo grande: lê só o começo e o fim (o título do meio não é visto)', async () => {
     const { acc } = setup();
     const c = acc('.claude');
-    const filler = (n: number) => Array.from({ length: n }, (_, i) => LineFixtures.assistant([LineFixtures.text(`${'x'.repeat(900)} ${i}`)], { at: NOW - 3 * HOUR + i }));
+    const filler = (n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        LineFixtures.assistant([LineFixtures.text(`${'x'.repeat(900)} ${i}`)], { at: NOW - 3 * HOUR + i }),
+      );
     const lines = [
       withCwd(LineFixtures.prompt('Começo', { at: NOW - 4 * HOUR }), '/projetos/grande'),
       ...filler(200),
@@ -155,7 +192,9 @@ describe('SessionHistory.list', () => {
     const c = acc('.claude');
     const lines = [
       LineFixtures.prompt('Começo', { at: NOW - 4 * HOUR }),
-      ...Array.from({ length: 100 }, (_, i) => LineFixtures.assistant([LineFixtures.text(`${'y'.repeat(900)} ${i}`)], { at: NOW - 3 * HOUR + i })),
+      ...Array.from({ length: 100 }, (_, i) =>
+        LineFixtures.assistant([LineFixtures.text(`${'y'.repeat(900)} ${i}`)], { at: NOW - 3 * HOUR + i }),
+      ),
       LineFixtures.raw('ai-title', { aiTitle: 'Antes do resultado' }),
       LineFixtures.result('t1', 'z'.repeat(TAIL_BYTES + 10_000), { at: NOW - HOUR }),
     ];
@@ -221,8 +260,14 @@ describe('utilitários', () => {
   });
 
   it('openMainAgent: principal da conta e da sessão, ainda no escritório', () => {
-    const a = (p: Partial<AgentInfo>) => ({ id: 'x', kind: 'main', account: '.claude', sessionId: 's1', status: 'idle', ...p }) as AgentInfo;
-    const agents = [a({ id: '.claude:1' }), a({ id: 's1:sub', kind: 'sub' }), a({ id: '.claude:2', sessionId: 's2', status: 'offline' }), a({ id: '.b:3', account: '.b', sessionId: 's3' })];
+    const a = (p: Partial<AgentInfo>) =>
+      ({ id: 'x', kind: 'main', account: '.claude', sessionId: 's1', status: 'idle', ...p }) as AgentInfo;
+    const agents = [
+      a({ id: '.claude:1' }),
+      a({ id: 's1:sub', kind: 'sub' }),
+      a({ id: '.claude:2', sessionId: 's2', status: 'offline' }),
+      a({ id: '.b:3', account: '.b', sessionId: 's3' }),
+    ];
     expect(openMainAgent(agents, '.claude', 's1')).toBe('.claude:1');
     expect(openMainAgent(agents, '.claude', 's2')).toBeUndefined();
     expect(openMainAgent(agents, '.claude', 's3')).toBeUndefined();

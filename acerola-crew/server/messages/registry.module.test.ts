@@ -121,7 +121,8 @@ describe('MessageRegistry: mandar', () => {
   it('valida o corpo: agentId e texto, vazio e acima de 20.000 caracteres', () => {
     const { registry } = setup();
     registry.inbox({ session: SESSION });
-    for (const bad of [null, {}, { agentId: MAIN }, { text: 'oi' }, { agentId: MAIN, text: 3 }]) expect(() => registry.send(bad)).toThrow(/agentId/);
+    for (const bad of [null, {}, { agentId: MAIN }, { text: 'oi' }, { agentId: MAIN, text: 3 }])
+      expect(() => registry.send(bad)).toThrow(/agentId/);
     expect(() => registry.send({ agentId: MAIN, text: '  \n ' })).toThrow(/vazia/);
     expect(() => registry.send({ agentId: MAIN, text: 'x'.repeat(20_001) })).toThrow(/20\.000/);
     expect('message' in registry.send({ agentId: MAIN, text: 'x'.repeat(20_000) })).toBe(true);
@@ -154,7 +155,9 @@ describe('MessageRegistry: mandar', () => {
     const { registry, clock } = setup();
     registry.inbox({ session: SESSION });
     const r = registry.send({ agentId: MAIN, text: 'segredo do usuário' });
-    expect(r).toEqual({ message: { id: expect.stringMatching(/^m-/), agentId: MAIN, status: 'queued', createdAt: clock.now(), updatedAt: clock.now() } });
+    expect(r).toEqual({
+      message: { id: expect.stringMatching(/^m-/), agentId: MAIN, status: 'queued', createdAt: clock.now(), updatedAt: clock.now() },
+    });
     const id = sent(r);
     expect(JSON.stringify(registry.get(id))).not.toContain('segredo');
   });
@@ -164,9 +167,18 @@ describe('MessageRegistry: comandos de barra', () => {
   it('comando de painel não entra na fila (unavailable, com o motivo); os de texto e os com argumento passam', () => {
     const { registry } = setup();
     registry.inbox({ session: SESSION });
-    expect(registry.send({ agentId: MAIN, text: '/usage' })).toEqual({ error: 'unavailable', reason: expect.stringMatching(/\/usage abre um painel/) });
-    expect(registry.send({ agentId: MAIN, text: '/Config' })).toEqual({ error: 'unavailable', reason: expect.stringMatching(/\/config abre um painel/) });
-    expect(registry.send({ agentId: MAIN, text: '/model' })).toEqual({ error: 'unavailable', reason: expect.stringMatching(/\/model sem argumento/) });
+    expect(registry.send({ agentId: MAIN, text: '/usage' })).toEqual({
+      error: 'unavailable',
+      reason: expect.stringMatching(/\/usage abre um painel/),
+    });
+    expect(registry.send({ agentId: MAIN, text: '/Config' })).toEqual({
+      error: 'unavailable',
+      reason: expect.stringMatching(/\/config abre um painel/),
+    });
+    expect(registry.send({ agentId: MAIN, text: '/model' })).toEqual({
+      error: 'unavailable',
+      reason: expect.stringMatching(/\/model sem argumento/),
+    });
     expect(registry.size).toBe(0);
     expect('message' in registry.send({ agentId: MAIN, text: '/model opus' })).toBe(true);
     expect('message' in registry.send({ agentId: MAIN, text: '/compact' })).toBe(true);
@@ -205,7 +217,14 @@ describe('MessageRegistry: entrega pelo plugin', () => {
     registry.inbox({ session: SESSION });
     office.commit();
     clock.advance(1_000);
-    registry.ack({ session: SESSION, results: [{ id: a, ok: true }, { id: b, ok: false, error: 'a sessão recusou (drop)' }, { id: c, ok: false }] });
+    registry.ack({
+      session: SESSION,
+      results: [
+        { id: a, ok: true },
+        { id: b, ok: false, error: 'a sessão recusou (drop)' },
+        { id: c, ok: false },
+      ],
+    });
     expect(registry.get(a)).toEqual({ id: a, agentId: MAIN, status: 'delivered', createdAt: clock.now() - 1_000, updatedAt: clock.now() });
     expect(registry.get(b)).toMatchObject({ status: 'failed', error: 'a sessão recusou (drop)' });
     expect(registry.get(c)).toMatchObject({ status: 'failed', error: ERR_REFUSED });
@@ -228,7 +247,8 @@ describe('MessageRegistry: entrega pelo plugin', () => {
     const [m] = registry.inbox({ session: SESSION });
     registry.ack({ session: 'sess-2', results: [{ id: m.id, ok: true }] });
     expect(registry.get(m.id)?.status).toBe('sent');
-    for (const bad of [null, {}, { session: SESSION }, { session: SESSION, results: 'x' }]) expect(() => registry.ack(bad)).toThrow(/results/);
+    for (const bad of [null, {}, { session: SESSION }, { session: SESSION, results: 'x' }])
+      expect(() => registry.ack(bad)).toThrow(/results/);
   });
 });
 
@@ -386,9 +406,18 @@ describe('MessageRegistry: comando de painel e a origem dele na sessão', () => 
     registry.inbox(round);
     // Sem a lista: vale o nome.
     expect(registry.send({ agentId: MAIN, text: '/status' })).toMatchObject({ error: 'unavailable' });
-    registry.inbox({ ...round, commands: [{ name: 'status', description: 'Situação do deploy', source: 'plugin' }, { name: 'usage', description: 'Uso do plano', source: 'builtin' }] });
+    registry.inbox({
+      ...round,
+      commands: [
+        { name: 'status', description: 'Situação do deploy', source: 'plugin' },
+        { name: 'usage', description: 'Uso do plano', source: 'builtin' },
+      ],
+    });
     sent(registry.send({ agentId: MAIN, text: '/status' }));
-    expect(registry.send({ agentId: MAIN, text: '/usage' })).toMatchObject({ error: 'unavailable', reason: expect.stringMatching(/painel/) });
+    expect(registry.send({ agentId: MAIN, text: '/usage' })).toMatchObject({
+      error: 'unavailable',
+      reason: expect.stringMatching(/painel/),
+    });
   });
 });
 
@@ -427,7 +456,9 @@ describe('MessageRegistry: anexos', () => {
     expect(t.registry.inbox({ session: SESSION })).toEqual([]);
     t.settle(['/home/u/.crew/attachments/20261013-120000-m-abc/tela.png']);
     await flush();
-    expect(t.registry.inbox({ session: SESSION })).toEqual([{ id, text: 'olha esta tela\n\nAnexo enviado pelo Crew:\n- /home/u/.crew/attachments/20261013-120000-m-abc/tela.png' }]);
+    expect(t.registry.inbox({ session: SESSION })).toEqual([
+      { id, text: 'olha esta tela\n\nAnexo enviado pelo Crew:\n- /home/u/.crew/attachments/20261013-120000-m-abc/tela.png' },
+    ]);
   });
 
   it('só anexos, sem texto: vale; sem anexos, o texto vazio continua recusado', async () => {
@@ -459,11 +490,17 @@ describe('MessageRegistry: anexos', () => {
     expect(t.registry.send({ agentId: MAIN, text: 'oi', attachments: [a] })).toMatchObject({ error: 'unavailable' });
     t.registry.inbox({ session: SESSION });
     sent(t.registry.send({ agentId: MAIN, text: 'oi', attachments: [a] }));
-    expect(t.registry.send({ agentId: MAIN, text: 'de novo', attachments: [a] })).toMatchObject({ error: 'unavailable', reason: expect.stringMatching(/expirou/) });
+    expect(t.registry.send({ agentId: MAIN, text: 'de novo', attachments: [a] })).toMatchObject({
+      error: 'unavailable',
+      reason: expect.stringMatching(/expirou/),
+    });
     // Registro sem anexos ligados.
     const plain = setup();
     plain.registry.inbox({ session: SESSION });
-    expect(plain.registry.send({ agentId: MAIN, text: 'oi', attachments: ['x'] })).toEqual({ error: 'unavailable', reason: 'anexos desligados' });
+    expect(plain.registry.send({ agentId: MAIN, text: 'oi', attachments: ['x'] })).toEqual({
+      error: 'unavailable',
+      reason: 'anexos desligados',
+    });
   });
 
   it('o agente sai enquanto os anexos são gravados: a mensagem falha e o texto não volta', async () => {

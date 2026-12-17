@@ -63,35 +63,61 @@ interface DirEntry {
   isFile(): boolean;
 }
 
+/** Reads and sorts the entries of a folder by name; undefined when it cannot be read. */
+function readSortedEntries(readdir: (dir: string) => DirEntry[], dir: string): DirEntry[] | undefined {
+  let entries: DirEntry[];
+  try {
+    entries = readdir(dir);
+  } catch {
+    return undefined;
+  }
+  return entries.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+}
+
+/** Where a folder sits in the walk: its depth and whether the walk started in the personal folder. */
+interface WalkContext {
+  depth: number;
+  atHome: boolean;
+}
+
+/** Whether a folder entry is worth descending into (not hidden, not in SKIP_DIRS, not a protected folder at home). */
+function descendable(entry: DirEntry, context: WalkContext): boolean {
+  return (
+    entry.isDirectory() &&
+    !entry.name.startsWith('.') &&
+    !SKIP_DIRS.has(entry.name) &&
+    !(context.depth === 0 && context.atHome && HOME_SKIP_DIRS.has(entry.name))
+  );
+}
+
+/** Splits the entries of the folder `rel` into the file paths to list and the folder paths to visit next. */
+function splitEntries(entries: DirEntry[], rel: string, context: WalkContext): { files: string[]; dirs: string[] } {
+  const files: string[] = [];
+  const dirs: string[] = [];
+  for (const entry of entries) {
+    const path = rel ? `${rel}/${entry.name}` : entry.name;
+    // In the personal folder, hidden files are computer configuration, not the project's.
+    if (entry.isFile() && !(context.atHome && entry.name.startsWith('.'))) files.push(path);
+    else if (descendable(entry, context)) dirs.push(path);
+  }
+  return { files, dirs };
+}
+
 /** Breadth-first walk (the shallower files first), without hidden folders nor those in SKIP_DIRS, with limits. */
 function walkFiles(root: string, readdir: (dir: string) => DirEntry[], max: number, home: string): string[] {
   const out: string[] = [];
+  const atHome = samePath(root, home);
   let level = [''];
   let dirs = 0;
   for (let depth = 0; depth <= WALK_MAX_DEPTH && level.length; depth++) {
     const next: string[] = [];
     for (const rel of level) {
       if (out.length > max || ++dirs > WALK_MAX_DIRS) return out;
-      let entries: DirEntry[];
-      try {
-        entries = readdir(rel ? join(root, rel) : root);
-      } catch {
-        continue;
-      }
-      entries.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
-      for (const entry of entries) {
-        const path = rel ? `${rel}/${entry.name}` : entry.name;
-        // In the personal folder, hidden files are computer configuration, not the project's.
-        const atHome = samePath(root, home);
-        if (entry.isFile() && !(atHome && entry.name.startsWith('.'))) out.push(path);
-        else if (
-          entry.isDirectory() &&
-          !entry.name.startsWith('.') &&
-          !SKIP_DIRS.has(entry.name) &&
-          !(depth === 0 && atHome && HOME_SKIP_DIRS.has(entry.name))
-        )
-          next.push(path);
-      }
+      const entries = readSortedEntries(readdir, rel ? join(root, rel) : root);
+      if (!entries) continue;
+      const found = splitEntries(entries, rel, { depth, atHome });
+      for (const file of found.files) out.push(file);
+      for (const dir of found.dirs) next.push(dir);
     }
     level = next;
   }
@@ -121,19 +147,17 @@ function validProjectRoot(root: string): boolean {
   return norm.startsWith('/') || /^[A-Za-z]:\//.test(norm);
 }
 
-/** The files that can be cited in the project at `root` (absolute path of a folder), or the reason for not listing. */
-export function listProjectFiles(root: string, opts: ListOptions = {}): ProjectFiles | { error: string } {
-  if (!validProjectRoot(root)) return { error: tr('caminho inválido') };
-  const isDirectory = opts.isDirectory ?? ((target: string) => statSync(target).isDirectory());
+/** Whether the project folder exists (a failing check counts as missing). */
+function folderExists(root: string, isDirectory: (path: string) => boolean): boolean {
   try {
-    if (!isDirectory(root)) return { error: tr('pasta do projeto não encontrada') };
+    return isDirectory(root);
   } catch {
-    return { error: tr('pasta do projeto não encontrada') };
+    return false;
   }
-  const max = opts.max ?? PROJECT_FILES_MAX;
-  const home = (opts.home ?? homedir()).replace(/[/\\]+$/, '');
-  const listed =
-    (opts.git ?? gitFiles)(root) ?? walkFiles(root, opts.readdir ?? ((dir) => readdirSync(dir, { withFileTypes: true })), max, home);
+}
+
+/** Normalizes the listed paths, dropping empty, absolute and secret-looking ones, and cuts the list at `max`. */
+function citablePaths(listed: string[], max: number): ProjectFiles {
   const files: string[] = [];
   let truncated = false;
   for (const raw of listed) {
@@ -146,4 +170,16 @@ export function listProjectFiles(root: string, opts: ListOptions = {}): ProjectF
     files.push(path);
   }
   return { files, truncated };
+}
+
+/** The files that can be cited in the project at `root` (absolute path of a folder), or the reason for not listing. */
+export function listProjectFiles(root: string, opts: ListOptions = {}): ProjectFiles | { error: string } {
+  if (!validProjectRoot(root)) return { error: tr('caminho inválido') };
+  const isDirectory = opts.isDirectory ?? ((target: string) => statSync(target).isDirectory());
+  if (!folderExists(root, isDirectory)) return { error: tr('pasta do projeto não encontrada') };
+  const max = opts.max ?? PROJECT_FILES_MAX;
+  const home = (opts.home ?? homedir()).replace(/[/\\]+$/, '');
+  const listed =
+    (opts.git ?? gitFiles)(root) ?? walkFiles(root, opts.readdir ?? ((dir) => readdirSync(dir, { withFileTypes: true })), max, home);
+  return citablePaths(listed, max);
 }

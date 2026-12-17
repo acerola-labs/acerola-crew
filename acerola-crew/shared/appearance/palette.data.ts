@@ -29,8 +29,24 @@ export const EYES = ['#2b2236', '#2b2236', '#4a2f22', '#5a3b22', '#2f5f9e', '#3c
 
 /** General top colors. */
 export const TOP_COLORS = [
-  '#e2604f', '#4a86d8', '#4bab72', '#efb54a', '#8d66cf', '#36b0b0', '#e47aa8', '#3d4352', '#f1efe9',
-  '#8a96a3', '#2f4c7d', '#c9713f', '#76913f', '#e3d3b2', '#f29b72', '#5bc0de', '#b04a5a', '#f2d16b',
+  '#e2604f',
+  '#4a86d8',
+  '#4bab72',
+  '#efb54a',
+  '#8d66cf',
+  '#36b0b0',
+  '#e47aa8',
+  '#3d4352',
+  '#f1efe9',
+  '#8a96a3',
+  '#2f4c7d',
+  '#c9713f',
+  '#76913f',
+  '#e3d3b2',
+  '#f29b72',
+  '#5bc0de',
+  '#b04a5a',
+  '#f2d16b',
 ] as const;
 /** Shirt colors (for the shirt-and-tie top). */
 export const SHIRT_COLORS = ['#f4f4f0', '#d3e3f4', '#f3d6de', '#dfe3e8', '#e9f1dc', '#fbf0d6'] as const;
@@ -42,12 +58,27 @@ export const JACKET_COLORS = ['#2f3b55', '#3d4352', '#6b4a35', '#55613b', '#262a
 export const LIGHT_ACCENTS = ['#f4f4f0', '#e8e3d6', '#dfe7ef', '#f6e7c8', '#c9ced6'] as const;
 /** Bottom colors with their draw weight. */
 export const BOTTOMS = [
-  ['#3f5f8c', 5], ['#2e3e5e', 4], ['#2c2c35', 4], ['#b49c72', 2], ['#6d7480', 2], ['#6e4c38', 1.5],
-  ['#5f6845', 1.2], ['#2c3655', 2], ['#7f9cc4', 1.5], ['#e2ded5', 0.5], ['#9b3b3b', 0.4],
+  ['#3f5f8c', 5],
+  ['#2e3e5e', 4],
+  ['#2c2c35', 4],
+  ['#b49c72', 2],
+  ['#6d7480', 2],
+  ['#6e4c38', 1.5],
+  ['#5f6845', 1.2],
+  ['#2c3655', 2],
+  ['#7f9cc4', 1.5],
+  ['#e2ded5', 0.5],
+  ['#9b3b3b', 0.4],
 ] as const;
 /** Shoe colors with their draw weight. */
 export const SHOES = [
-  ['#2b2b33', 5], ['#6b4630', 3], ['#ececec', 3], ['#d04848', 1], ['#3f63a8', 1], ['#b88752', 1.5], ['#7d8592', 1],
+  ['#2b2b33', 5],
+  ['#6b4630', 3],
+  ['#ececec', 3],
+  ['#d04848', 1],
+  ['#3f63a8', 1],
+  ['#b88752', 1.5],
+  ['#7d8592', 1],
 ] as const;
 /** The colors each accessory can have. */
 export const ACC_COLORS: Record<Accessory, readonly string[]> = {
@@ -66,12 +97,36 @@ export const LANYARDS = ['#f2b33d', '#e2604f', '#4a86d8', '#4bab72', '#8d66cf', 
 /** Hair style weights by look. */
 export const HAIR_WEIGHTS: Record<Look, Weights<HairStyle>> = {
   m: {
-    short: 16, buzz: 9, spiky: 9, side_part: 12, curly: 9, afro: 6, bob: 2, long: 4, ponytail: 3, bun: 4,
-    pigtails: 0.4, mohawk: 4, bald: 5, wavy: 9,
+    short: 16,
+    buzz: 9,
+    spiky: 9,
+    side_part: 12,
+    curly: 9,
+    afro: 6,
+    bob: 2,
+    long: 4,
+    ponytail: 3,
+    bun: 4,
+    pigtails: 0.4,
+    mohawk: 4,
+    bald: 5,
+    wavy: 9,
   },
   f: {
-    short: 4, buzz: 1.2, spiky: 2, side_part: 4, curly: 9, afro: 7, bob: 13, long: 16, ponytail: 13, bun: 10,
-    pigtails: 6, mohawk: 1, bald: 0.4, wavy: 13,
+    short: 4,
+    buzz: 1.2,
+    spiky: 2,
+    side_part: 4,
+    curly: 9,
+    afro: 7,
+    bob: 13,
+    long: 16,
+    ponytail: 13,
+    bun: 10,
+    pigtails: 6,
+    mohawk: 1,
+    bald: 0.4,
+    wavy: 13,
   },
 };
 

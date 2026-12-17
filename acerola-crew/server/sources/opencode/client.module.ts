@@ -92,11 +92,8 @@ export class OpenCodeClient {
   ): Promise<Response> {
     const url = new URL(path, this.opts.url);
     for (const [k, value] of Object.entries(query ?? {})) url.searchParams.set(k, value);
-    const headers: Record<string, string> = { Accept: options.accept ?? 'application/json' };
-    if (this.opts.password !== undefined)
-      headers.Authorization = `Basic ${Buffer.from(`opencode:${this.opts.password}`).toString('base64')}`;
-    const timeout = options.timeout === false ? undefined : AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-    const signal = options.signal && timeout ? AbortSignal.any([options.signal, timeout]) : (options.signal ?? timeout);
+    const headers = requestHeaders(options.accept, this.opts.password);
+    const signal = requestSignal(options);
     const res = await this.fetchImpl(url, { headers, ...(signal ? { signal } : {}) });
     if (!res.ok) {
       await res.body?.cancel().catch(() => undefined);
@@ -119,29 +116,56 @@ export async function readSse(body: ReadableStream<Uint8Array>, onEvent: (data: 
       const chunk = await readWithStall(reader, stallMs);
       if (chunk.done) return;
       buf += decoder.decode(chunk.value, { stream: true }).replace(/\r\n?/g, '\n');
-      let end: number;
-      while ((end = buf.indexOf('\n\n')) >= 0) {
-        const block = buf.slice(0, end);
-        buf = buf.slice(end + 2);
-        const data = block
-          .split('\n')
-          .filter((line) => line.startsWith('data:'))
-          .map((line) => line.slice(5).replace(/^ /, ''))
-          .join('\n');
-        if (!data) continue;
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(data);
-        } catch {
-          continue;
-        }
-        onEvent(parsed);
-      }
+      buf = dispatchBlocks(buf, onEvent);
       if (buf.length > MAX_EVENT_CHARS) throw new Error(tr('evento grande demais'));
     }
   } finally {
     reader.cancel().catch(() => undefined);
   }
+}
+
+/** The `data:` lines of one SSE block joined by newlines (empty when the block has none, such as a heartbeat comment). */
+function blockData(block: string): string {
+  return block
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).replace(/^ /, ''))
+    .join('\n');
+}
+
+/** The JSON in the text wrapped in an object (so any value is distinguishable), or undefined when it is not valid JSON. */
+function parseJson(text: string): { value: unknown } | undefined {
+  try {
+    return { value: JSON.parse(text) };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Calls `onEvent` for each complete block (ended by a blank line) in the buffer; returns what is left of the buffer. */
+function dispatchBlocks(buffer: string, onEvent: (data: unknown) => void): string {
+  let rest = buffer;
+  let end: number;
+  while ((end = rest.indexOf('\n\n')) >= 0) {
+    const data = blockData(rest.slice(0, end));
+    rest = rest.slice(end + 2);
+    const parsed = data ? parseJson(data) : undefined;
+    if (parsed) onEvent(parsed.value);
+  }
+  return rest;
+}
+
+/** The request headers: the accepted type and, when the server has a password, Basic auth. */
+function requestHeaders(accept: string | undefined, password: string | undefined): Record<string, string> {
+  const headers: Record<string, string> = { Accept: accept ?? 'application/json' };
+  if (password !== undefined) headers.Authorization = `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`;
+  return headers;
+}
+
+/** The abort signal of a request: the caller's, the default timeout, or both combined (undefined when neither applies). */
+function requestSignal(options: { signal?: AbortSignal; timeout?: boolean }): AbortSignal | undefined {
+  const timeout = options.timeout === false ? undefined : AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  return options.signal && timeout ? AbortSignal.any([options.signal, timeout]) : (options.signal ?? timeout);
 }
 
 async function readWithStall(

@@ -59,7 +59,15 @@ describe('parseS3Config', () => {
     expect(parseS3Config({ CREW_S3_ENDPOINT: 'http://garage:3900', CREW_S3_ACCESS_KEY: 'GKx', CREW_S3_SECRET_KEY: 's' })).toEqual({
       config: { endpoint: 'http://garage:3900', region: 'garage', bucket: 'crew', accessKey: 'GKx', secretKey: 's' },
     });
-    expect(parseS3Config({ CREW_S3_ENDPOINT: 'https://s3.example.org', CREW_S3_ACCESS_KEY: 'a', CREW_S3_SECRET_KEY: 'b', CREW_S3_REGION: 'eu-1', CREW_S3_BUCKET: 'meu' }).config).toMatchObject({ region: 'eu-1', bucket: 'meu' });
+    expect(
+      parseS3Config({
+        CREW_S3_ENDPOINT: 'https://s3.example.org',
+        CREW_S3_ACCESS_KEY: 'a',
+        CREW_S3_SECRET_KEY: 'b',
+        CREW_S3_REGION: 'eu-1',
+        CREW_S3_BUCKET: 'meu',
+      }).config,
+    ).toMatchObject({ region: 'eu-1', bucket: 'meu' });
   });
 
   it('a half-filled or malformed configuration stays off and says why', () => {

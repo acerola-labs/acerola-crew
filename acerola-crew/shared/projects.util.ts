@@ -34,7 +34,12 @@ export function districtOf(path: string): string {
 }
 
 function basename(path: string): string {
-  return path.split(/[\\/]+/).filter(Boolean).pop() ?? path;
+  return (
+    path
+      .split(/[\\/]+/)
+      .filter(Boolean)
+      .pop() ?? path
+  );
 }
 
 /** The office buildings, in order of arrival of each project's first room. */

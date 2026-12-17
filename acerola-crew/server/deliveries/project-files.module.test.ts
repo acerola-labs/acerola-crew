@@ -24,7 +24,10 @@ const dir = { isDirectory: () => true };
 
 describe('listProjectFiles', () => {
   it('num repositório git, a lista é a do git, sem o que tem cara de segredo', () => {
-    const r = listProjectFiles('/p', { ...dir, git: () => ['src/app.ts', '.env', '.env.local', 'README.md', 'certs/server.pem', 'src/tokens.css', 'deploy/id_rsa'] });
+    const r = listProjectFiles('/p', {
+      ...dir,
+      git: () => ['src/app.ts', '.env', '.env.local', 'README.md', 'certs/server.pem', 'src/tokens.css', 'deploy/id_rsa'],
+    });
     expect(r).toEqual({ files: ['src/app.ts', 'README.md', 'src/tokens.css'], truncated: false });
   });
 
@@ -42,9 +45,18 @@ describe('listProjectFiles', () => {
   });
 
   it('sessão aberta na pasta pessoal: não entra nas pastas que o sistema protege (num projeto, um nome igual é só uma pasta)', () => {
-    const tree: Tree = { 'notas.txt': null, '.zsh_history': null, Documents: { 'extrato.pdf': null }, Downloads: { 'x.zip': null }, dev: { Documents: { 'spec.md': null } } };
+    const tree: Tree = {
+      'notas.txt': null,
+      '.zsh_history': null,
+      Documents: { 'extrato.pdf': null },
+      Downloads: { 'x.zip': null },
+      dev: { Documents: { 'spec.md': null } },
+    };
     const readdir = fakeDir(tree);
-    expect(listProjectFiles('/p', { ...dir, git: () => undefined, readdir, home: '/p' })).toEqual({ files: ['notas.txt', 'dev/Documents/spec.md'], truncated: false });
+    expect(listProjectFiles('/p', { ...dir, git: () => undefined, readdir, home: '/p' })).toEqual({
+      files: ['notas.txt', 'dev/Documents/spec.md'],
+      truncated: false,
+    });
     expect(listProjectFiles('/p', { ...dir, git: () => undefined, readdir, home: '/outra' })).toEqual({
       files: ['.zsh_history', 'notas.txt', 'Documents/extrato.pdf', 'Downloads/x.zip', 'dev/Documents/spec.md'],
       truncated: false,
@@ -69,7 +81,8 @@ describe('listProjectFiles', () => {
     const git = () => {
       throw new Error('não deveria listar');
     };
-    for (const root of ['', 'relativo/x', '/p/../etc', '/p\0x', 'C:\\loja\\..\\etc', 'C:relativo']) expect(listProjectFiles(root, { ...dir, git })).toHaveProperty('error');
+    for (const root of ['', 'relativo/x', '/p/../etc', '/p\0x', 'C:\\loja\\..\\etc', 'C:relativo'])
+      expect(listProjectFiles(root, { ...dir, git })).toHaveProperty('error');
     expect(listProjectFiles('C:\\loja', { ...dir, git: () => ['src/app.ts'] })).toEqual({ files: ['src/app.ts'], truncated: false });
     expect(listProjectFiles('/p', { isDirectory: () => false, git })).toHaveProperty('error');
     expect(
@@ -83,7 +96,8 @@ describe('listProjectFiles', () => {
   });
 
   it('looksSecret: arquivos de ambiente, chaves e pastas de credenciais; código com "token" no nome não', () => {
-    for (const p of ['.env', 'api/.env.production', '.ssh/config', 'x/.aws/credentials', 'id_ed25519.pub', 'tls/site.key', '.npmrc']) expect(looksSecret(p)).toBe(true);
+    for (const p of ['.env', 'api/.env.production', '.ssh/config', 'x/.aws/credentials', 'id_ed25519.pub', 'tls/site.key', '.npmrc'])
+      expect(looksSecret(p)).toBe(true);
     for (const p of ['src/tokenizer.ts', 'docs/senha.md', 'env.ts', 'keys.ts', 'src/environment.ts']) expect(looksSecret(p)).toBe(false);
   });
 });

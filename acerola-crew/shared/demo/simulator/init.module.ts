@@ -3,14 +3,7 @@
 import { hash32, mulberry32 } from '../../hash.util';
 import { RoomEffects } from '../../github.module';
 import { tr } from '../../i18n.module';
-import {
-  DEMO_ACCOUNTS,
-  DEMO_CODEX_ACCOUNT,
-  HOUR,
-  MERGED_ACCOUNTS,
-  MERGED_CODEX_ACCOUNT,
-  MINUTE,
-} from './config.data';
+import { DEMO_ACCOUNTS, DEMO_CODEX_ACCOUNT, HOUR, MERGED_ACCOUNTS, MERGED_CODEX_ACCOUNT, MINUTE } from './config.data';
 import { randomMs } from './core.util';
 import { startBackgroundShells } from './shells.module';
 import { spawnSession } from './spawn.module';
@@ -24,7 +17,12 @@ const CODEX_SEED_SALT = 0x3c6ef372;
 /** The Claude Code accounts of the demo; with a prefix (mixed with real data) they get their own look and ids. */
 function claudeAccounts(prefix: string): DemoAccount[] {
   if (!prefix) return DEMO_ACCOUNTS;
-  return DEMO_ACCOUNTS.map((account, i) => ({ ...account, ...MERGED_ACCOUNTS[i], id: `${prefix}${account.id}`, configDir: tr('(demonstração)') }));
+  return DEMO_ACCOUNTS.map((account, i) => ({
+    ...account,
+    ...MERGED_ACCOUNTS[i],
+    id: `${prefix}${account.id}`,
+    configDir: tr('(demonstração)'),
+  }));
 }
 
 /** The Codex account of the demo; with a prefix it gets its own look and id. */

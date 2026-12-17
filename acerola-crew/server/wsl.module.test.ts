@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { isWindowsPidDomain, isWsl, parseTasklistPids, WindowsPids, windowsPathToWsl } from './wsl.module';
 
-const TASKLIST = ['"System Idle Process","0","Services","0","8 K"', '"claude.exe","15644","Console","2","350.468 K"', '"node.exe","12640","Console","2","90.112 K"', ''].join('\r\n');
+const TASKLIST = [
+  '"System Idle Process","0","Services","0","8 K"',
+  '"claude.exe","15644","Console","2","350.468 K"',
+  '"node.exe","12640","Console","2","90.112 K"',
+  '',
+].join('\r\n');
 
 describe('WSL', () => {
   it('reconhece o WSL pela variável do distro', () => {

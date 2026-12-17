@@ -162,15 +162,20 @@ const isFile = (filePath: string): boolean => {
   }
 };
 
+/** The bash.exe next to a git.exe directory (git in <Git>cmd or <Git>mingw64/bin), or undefined. */
+function bashBesideGit(dir: string): string | undefined {
+  if (!dir || !isAbsolute(dir) || !isFile(join(dir, 'git.exe'))) return undefined;
+  // git.exe in <Git>cmd (the Windows PATH) or in <Git>mingw64in (the Git Bash PATH).
+  return [resolve(dir, '..', 'bin', 'bash.exe'), resolve(dir, '..', '..', 'bin', 'bash.exe')].find(isFile);
+}
+
 /** Git Bash on Windows (the shell where Claude Code runs the hook commands): CLAUDE_CODE_GIT_BASH_PATH or the one from git on the PATH. */
 function originalShell(env = process.env): string | true {
   if (process.platform !== 'win32') return true;
   const explicit = (env.CLAUDE_CODE_GIT_BASH_PATH ?? '').trim();
   if (explicit && isFile(explicit)) return explicit;
   for (const dir of (env.PATH ?? '').split(delimiter)) {
-    if (!dir || !isAbsolute(dir) || !isFile(join(dir, 'git.exe'))) continue;
-    // git.exe in <Git>cmd (the Windows PATH) or in <Git>mingw64in (the Git Bash PATH).
-    const bash = [resolve(dir, '..', 'bin', 'bash.exe'), resolve(dir, '..', '..', 'bin', 'bash.exe')].find(isFile);
+    const bash = bashBesideGit(dir);
     if (bash) return bash;
   }
   return true;

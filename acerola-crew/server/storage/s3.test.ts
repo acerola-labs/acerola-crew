@@ -16,7 +16,10 @@ setQuiet(true);
 const endpoint = process.env.CREW_TEST_S3_ENDPOINT;
 const accessKey = process.env.CREW_TEST_S3_ACCESS_KEY;
 const secretKey = process.env.CREW_TEST_S3_SECRET_KEY;
-const config: S3Config | null = endpoint && accessKey && secretKey ? { endpoint, region: 'garage', bucket: process.env.CREW_TEST_S3_BUCKET || 'crew', accessKey, secretKey } : null;
+const config: S3Config | null =
+  endpoint && accessKey && secretKey
+    ? { endpoint, region: 'garage', bucket: process.env.CREW_TEST_S3_BUCKET || 'crew', accessKey, secretKey }
+    : null;
 const prefix = `test-${randomBytes(4).toString('hex')}`;
 
 describe.skipIf(!config)('S3ObjectStore against a real store', () => {
@@ -96,7 +99,9 @@ describe.skipIf(!config || !adminUrl)('the brand through the real store and Post
     await b.load();
     expect(b.get('logo')?.body).toEqual(PNG_1X1);
     expect(b.get('signage')?.body).toEqual(fakePng(2, 2, 10));
-    const { rows } = await database.pool.query('select object_key, purpose, content_type, size_bytes::int as n from storage.files order by object_key');
+    const { rows } = await database.pool.query(
+      'select object_key, purpose, content_type, size_bytes::int as n from storage.files order by object_key',
+    );
     expect(rows).toEqual([
       { object_key: 'brand/logo.png', purpose: 'brand', content_type: 'image/png', n: PNG_1X1.length },
       { object_key: 'brand/signage.png', purpose: 'brand', content_type: 'image/png', n: fakePng(2, 2, 10).length },

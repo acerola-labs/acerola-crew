@@ -37,7 +37,13 @@ const DECISIONS: PermissionDecision[] = [
   { behavior: 'allow', forSession: true },
   { behavior: 'deny', message: 'no' },
   { behavior: 'terminal' },
-  { behavior: 'answer', answers: [{ question: 0, options: [0] }, { question: 1, options: [0, 1] }] },
+  {
+    behavior: 'answer',
+    answers: [
+      { question: 0, options: [0] },
+      { question: 1, options: [0, 1] },
+    ],
+  },
   { behavior: 'allow', suggestion: 0 },
 ];
 

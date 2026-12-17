@@ -90,10 +90,14 @@ describe('OpenCodeClient', () => {
     const ac = new AbortController();
     const body = await client.openEvents(ac.signal);
     const got: unknown[] = [];
-    const reading = readSse(body, (d) => {
-      got.push(d);
-      ac.abort();
-    }, 1000).catch(() => undefined);
+    const reading = readSse(
+      body,
+      (d) => {
+        got.push(d);
+        ac.abort();
+      },
+      1000,
+    ).catch(() => undefined);
     await reading;
     expect(got).toEqual([expect.objectContaining({ type: 'server.connected' })]);
   });

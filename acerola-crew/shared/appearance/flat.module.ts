@@ -152,7 +152,21 @@ export function appearanceFromSeed(seed: number, opts: AppearanceFromSeedOptions
   // A bald female look is rare and odd: a buzz cut instead.
   if (look === 'f' && hairStyle === 'bald') hairStyle = 'buzz';
   const lanyard = opts.sub ? LANYARDS[Math.floor(lanyardRoll * LANYARDS.length) % LANYARDS.length] : null;
-  const drawn: SeedAppearance = { skin, hair, hairStyle, eyes, ...topPart, bottom, shoes, accessory, accessoryColor, lanyard, look, facialHair, bottomStyle };
+  const drawn: SeedAppearance = {
+    skin,
+    hair,
+    hairStyle,
+    eyes,
+    ...topPart,
+    bottom,
+    shoes,
+    accessory,
+    accessoryColor,
+    lanyard,
+    look,
+    facialHair,
+    bottomStyle,
+  };
   return opts.parts ? { ...drawn, ...definedParts(opts.parts) } : drawn;
 }
 

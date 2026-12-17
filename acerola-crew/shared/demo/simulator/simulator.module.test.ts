@@ -27,10 +27,11 @@ describe('DemoSimulator', () => {
     const ids = new Set<string>();
     for (const start of [1_000, 2_000]) {
       const sim = new DemoSimulator({ seed: 7, idPrefix: 'demo:', speed: 20 }, start);
-      for (let t = start; t < start + 60_000; t += 250) for (const f of sim.tick(t).feed) {
-        expect(ids.has(f.id)).toBe(false);
-        ids.add(f.id);
-      }
+      for (let t = start; t < start + 60_000; t += 250)
+        for (const f of sim.tick(t).feed) {
+          expect(ids.has(f.id)).toBe(false);
+          ids.add(f.id);
+        }
     }
     expect(ids.size).toBeGreaterThan(10);
   });
@@ -187,7 +188,12 @@ describe('DemoSimulator: Codex', () => {
     const codex = sim.snapshot(start).agents.find((a) => a.provider === 'codex')!;
     expect(sim.receiveMessage(codex.id, 'roda o lint também', start)).toBe(true);
     // Na hora, nada aparece (está na fila).
-    expect(sim.snapshot(start).agents.find((a) => a.id === codex.id)!.recent.some((r) => r.text === 'Mensagem pelo Crew')).toBe(false);
+    expect(
+      sim
+        .snapshot(start)
+        .agents.find((a) => a.id === codex.id)!
+        .recent.some((r) => r.text === 'Mensagem pelo Crew'),
+    ).toBe(false);
     let t = start;
     let deliveredAt = 0;
     let statusAtDelivery = '';

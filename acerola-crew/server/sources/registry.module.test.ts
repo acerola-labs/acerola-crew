@@ -55,7 +55,12 @@ describe('registro de sessões', () => {
     const reader = new RegistryReader(tmp.dir, { checkPid: true, isAlive: (pid) => alive.has(pid) });
     expect(reader.poll().entries.map((e) => e.pid)).toEqual([10]);
     const docker = new RegistryReader(tmp.dir, { checkPid: false });
-    expect(docker.poll().entries.map((e) => e.pid).sort()).toEqual([10, 11]);
+    expect(
+      docker
+        .poll()
+        .entries.map((e) => e.pid)
+        .sort(),
+    ).toEqual([10, 11]);
   });
 
   it('ignora registro que sobrou com o PID reaproveitado por outro processo', async () => {
@@ -67,7 +72,12 @@ describe('registro de sessões', () => {
       31: { startMs: 0, name: 'svchost', fileTime: '999' },
     };
     const reader = new RegistryReader(tmp.dir, { checkPid: true, isAlive: (pid) => alive.has(pid), readProc: async (pid) => procs[pid] });
-    expect(reader.poll().entries.map((e) => e.pid).sort()).toEqual([30, 31]); // até a conferência responder
+    expect(
+      reader
+        .poll()
+        .entries.map((e) => e.pid)
+        .sort(),
+    ).toEqual([30, 31]); // até a conferência responder
     await Promise.resolve();
     expect(reader.poll().entries.map((e) => e.pid)).toEqual([30]);
     // Morreu e o PID voltou com outro processo: o registro não volta.
@@ -83,8 +93,18 @@ describe('registro de sessões', () => {
     writeFileSync(join(sessions, '32.json'), entry(32, { pidDomain: 'linux:abc:pid:[1]' }));
     const windows = new Set([30]);
     // O cenário é o Crew no WSL (linux) olhando o PID do Windows. No runner Windows esse PID é local, então o teste declara a plataforma.
-    const reader = new RegistryReader(tmp.dir, { checkPid: true, platform: 'linux', isAlive: (pid) => pid === 32, isWindowsAlive: (pid) => windows.has(pid) });
-    expect(reader.poll().entries.map((e) => e.pid).sort()).toEqual([30, 32]);
+    const reader = new RegistryReader(tmp.dir, {
+      checkPid: true,
+      platform: 'linux',
+      isAlive: (pid) => pid === 32,
+      isWindowsAlive: (pid) => windows.has(pid),
+    });
+    expect(
+      reader
+        .poll()
+        .entries.map((e) => e.pid)
+        .sort(),
+    ).toEqual([30, 32]);
   });
 
   it('JSON inválido (gravação em andamento) mantém a última versão boa', () => {

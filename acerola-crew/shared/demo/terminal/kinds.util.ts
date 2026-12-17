@@ -6,7 +6,18 @@ import { tr } from '../../i18n.module';
 import { editPairsFor, snippetFor, SUMMARIES, THOUGHTS } from './content.data';
 import type { EntryBuilder, EntryInput } from './context.type';
 import { pushPatchCall, pushShellCall, pushToolCall } from './calls.util';
-import { afterColon, baseNameOf, extensionOf, numberBetween, pascalCase, pickBySeed, pickFiles, quoted, relativeTo, startsWithText } from './seed.util';
+import {
+  afterColon,
+  baseNameOf,
+  extensionOf,
+  numberBetween,
+  pascalCase,
+  pickBySeed,
+  pickFiles,
+  quoted,
+  relativeTo,
+  startsWithText,
+} from './seed.util';
 
 /** The made-up code of a file, by its extension and name. */
 function snippetOf(file: string): string[] {
@@ -50,7 +61,13 @@ const buildRead: EntryBuilder = ({ activity, index, ctx, out, seed, detail }) =>
     pushShellCall({ out, activity, index, command: `sed -n '1,${lines.length + 40}p' ${file}`, seed, ctx, output: lines.join('\n') });
     return true;
   }
-  pushToolCall({ out, activity, tool: 'Read', title: `Read(${file})`, result: lines.map((line, lineIndex) => `${String(lineIndex + 1).padStart(6)}\t${line}`).join('\n') });
+  pushToolCall({
+    out,
+    activity,
+    tool: 'Read',
+    title: `Read(${file})`,
+    result: lines.map((line, lineIndex) => `${String(lineIndex + 1).padStart(6)}\t${line}`).join('\n'),
+  });
   return true;
 };
 
@@ -61,7 +78,15 @@ const buildEdit: EntryBuilder = ({ activity, ctx, out, seed, detail }) => {
   const [before, after] = pairs[seed % pairs.length];
   const lines = [...before.split('\n').map((line) => `- ${line}`), ...after.split('\n').map((line) => `+ ${line}`)];
   if (ctx.codex) pushPatchCall({ out, activity, file, lines, add: false });
-  else pushToolCall({ out, activity, tool: 'Edit', title: `Edit(${file})`, result: tr('Arquivo atualizado: {0}', [file]), input: { input: lines.join('\n'), inputKind: 'diff' } });
+  else
+    pushToolCall({
+      out,
+      activity,
+      tool: 'Edit',
+      title: `Edit(${file})`,
+      result: tr('Arquivo atualizado: {0}', [file]),
+      input: { input: lines.join('\n'), inputKind: 'diff' },
+    });
   return true;
 };
 
@@ -74,7 +99,14 @@ const buildWrite: EntryBuilder = ({ activity, ctx, out, detail }) => {
     return true;
   }
   const result = tr('Arquivo criado: {0} ({1} linhas)', [file, lines.length]);
-  pushToolCall({ out, activity, tool: 'Write', title: `Write(${file})`, result, input: { input: lines.map((line) => `+ ${line}`).join('\n'), inputKind: 'diff' } });
+  pushToolCall({
+    out,
+    activity,
+    tool: 'Write',
+    title: `Write(${file})`,
+    result,
+    input: { input: lines.map((line) => `+ ${line}`).join('\n'), inputKind: 'diff' },
+  });
   return true;
 };
 
@@ -92,8 +124,17 @@ function buildGrepSearch({ activity, index, ctx, out, seed }: EntryInput, patter
   const files = pickFiles(ctx.pool, seed, 1 + (seed % 3));
   const shown = /^\w+$/.test(pattern) ? `const resultado = ${pattern}(dados);` : pattern;
   const matches = files.map((file, k) => `${file}:${numberBetween(hash32(`${activity.id}:${k}`), 3, 180)}:  ${shown}`);
-  if (ctx.codex) pushShellCall({ out, activity, index, command: `rg -n ${JSON.stringify(pattern)}`, seed, ctx, output: matches.join('\n') });
-  else pushToolCall({ out, activity, tool: 'Grep', title: `Grep(${pattern})`, result: matches.join('\n'), input: { input: '{\n  "output_mode": "content"\n}', inputKind: 'json' } });
+  if (ctx.codex)
+    pushShellCall({ out, activity, index, command: `rg -n ${JSON.stringify(pattern)}`, seed, ctx, output: matches.join('\n') });
+  else
+    pushToolCall({
+      out,
+      activity,
+      tool: 'Grep',
+      title: `Grep(${pattern})`,
+      result: matches.join('\n'),
+      input: { input: '{\n  "output_mode": "content"\n}', inputKind: 'json' },
+    });
 }
 
 const buildSearch: EntryBuilder = (input) => {
@@ -122,17 +163,38 @@ function buildWebSearch({ activity, ctx, out }: EntryInput, query: string): void
   const results = [tr('{0} — guia completo', [query]), tr('Documentação oficial: {0}', [query]), tr('Discussão no fórum: {0}', [query])];
   const urls = [`https://blog.example.com/${slug}`, `https://docs.example.com/${slug}`, `https://forum.example.com/t/${slug}`];
   const tool = ctx.codex ? 'web_search' : 'WebSearch';
-  pushToolCall({ out, activity, tool, title: `${tool}(${query})`, result: results.map((result, k) => `${k + 1}. ${result}\n   ${urls[k]}`).join('\n') });
+  pushToolCall({
+    out,
+    activity,
+    tool,
+    title: `${tool}(${query})`,
+    result: results.map((result, k) => `${k + 1}. ${result}\n   ${urls[k]}`).join('\n'),
+  });
 }
 
 /** A page fetch (WebFetch; `curl` for Codex). */
 function buildWebFetch({ activity, index, ctx, out, seed }: EntryInput, url: string): void {
   if (ctx.codex) {
-    pushShellCall({ out, activity, index, command: `curl -sL ${url} | head -n 40`, seed, ctx, output: '<!doctype html>\n<title>Fetch API</title>\n…' });
+    pushShellCall({
+      out,
+      activity,
+      index,
+      command: `curl -sL ${url} | head -n 40`,
+      seed,
+      ctx,
+      output: '<!doctype html>\n<title>Fetch API</title>\n…',
+    });
     return;
   }
   const result = tr('A página explica a API com exemplos; o trecho relevante confirma o formato esperado.');
-  pushToolCall({ out, activity, tool: 'WebFetch', title: `WebFetch(${url})`, result, input: { input: tr('Resuma o que importa para a nossa implementação'), inputKind: 'text' } });
+  pushToolCall({
+    out,
+    activity,
+    tool: 'WebFetch',
+    title: `WebFetch(${url})`,
+    result,
+    input: { input: tr('Resuma o que importa para a nossa implementação'), inputKind: 'text' },
+  });
 }
 
 const buildWeb: EntryBuilder = (input) => {
@@ -160,13 +222,21 @@ const buildDelegate: EntryBuilder = ({ activity, ctx, out, detail }) => {
   const tool = ctx.codex ? 'spawn_agent' : 'Agent';
   const result = tr('Subagentes trabalhando em paralelo; os resultados chegam quando terminarem.');
   const input = tr('{0}. Investigue o código de {1} e devolva um resumo curto com os arquivos envolvidos.', [description, ctx.project]);
-  pushToolCall({ out, activity, tool, title: `${tool}(${type ? `${type}: ` : ''}${description})`, result, input: { input, inputKind: 'text' } });
+  pushToolCall({
+    out,
+    activity,
+    tool,
+    title: `${tool}(${type ? `${type}: ` : ''}${description})`,
+    result,
+    input: { input, inputKind: 'text' },
+  });
   return true;
 };
 
 /** The text of a "waiting" entry: waiting for the user, interrupted by the user, or the activity text itself. */
 function waitText(text: string): string {
-  if (startsWithText(text, tr('Precisa de você'))) return tr('Aguardando você: {0}', [text.includes(':') ? afterColon(text) : tr('responder no terminal')]);
+  if (startsWithText(text, tr('Precisa de você')))
+    return tr('Aguardando você: {0}', [text.includes(':') ? afterColon(text) : tr('responder no terminal')]);
   return startsWithText(text, tr('Interrompido por você')) ? tr('Interrompido pelo usuário') : text;
 }
 
@@ -177,7 +247,12 @@ const buildWait: EntryBuilder = ({ activity, out }) => {
 
 const buildDone: EntryBuilder = ({ activity, ctx, out, seed }) => {
   const delivered = ctx.agent.kind === 'sub' && ctx.agent.title;
-  out.push(assistantEntry(activity, delivered ? tr('Entrega: {0}. Resumo enviado ao agente principal.', [ctx.agent.title]) : pickBySeed(SUMMARIES, seed)));
+  out.push(
+    assistantEntry(
+      activity,
+      delivered ? tr('Entrega: {0}. Resumo enviado ao agente principal.', [ctx.agent.title]) : pickBySeed(SUMMARIES, seed),
+    ),
+  );
   const took = /Concluiu em (.+)$/.exec(activity.text)?.[1];
   if (took) out.push(systemEntry(activity, tr('Turno concluído em {0}', [took]), 'info'));
   return true;

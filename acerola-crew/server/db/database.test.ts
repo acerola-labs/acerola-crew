@@ -11,13 +11,17 @@ describe.skipIf(!adminUrl)('database', () => {
   const rows = async (sql: string): Promise<string[]> => (await database.pool.query<{ item: string }>(sql)).rows.map((r) => r.item);
 
   it('runs on the Postgres major version the project targets', async () => {
-    const { rows: version } = await database.pool.query<{ n: number }>('select current_setting(\'server_version_num\')::int as n');
+    const { rows: version } = await database.pool.query<{ n: number }>("select current_setting('server_version_num')::int as n");
     expect(Math.floor(version[0].n / 10000)).toBeGreaterThanOrEqual(19);
   });
 
   it('applies the migrations again without changing anything', async () => {
     await expect(runMigrations(database.pool)).resolves.toBeUndefined();
-    expect(await rows('select schema_name as item from information_schema.schemata where schema_name in (\'app\', \'history\', \'storage\') order by 1')).toEqual(['app', 'history', 'storage']);
+    expect(
+      await rows(
+        "select schema_name as item from information_schema.schemata where schema_name in ('app', 'history', 'storage') order by 1",
+      ),
+    ).toEqual(['app', 'history', 'storage']);
   });
 
   it('documents the database', async () => {

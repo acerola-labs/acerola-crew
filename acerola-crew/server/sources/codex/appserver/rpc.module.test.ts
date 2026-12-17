@@ -25,7 +25,10 @@ describe('RpcPeer', () => {
     // Assert
     await expect(a).resolves.toEqual({ data: [] });
     await expect(b).resolves.toBe('b');
-    expect(sent).toEqual([{ id: 1, method: 'thread/loaded/list', params: {} }, { id: 2, method: 'initialized-sem-params' }]);
+    expect(sent).toEqual([
+      { id: 1, method: 'thread/loaded/list', params: {} },
+      { id: 2, method: 'initialized-sem-params' },
+    ]);
   });
 
   it('erro do servidor vira RpcError com code e message (as duas -32600 do resume se distinguem pela mensagem)', async () => {
@@ -54,7 +57,11 @@ describe('RpcPeer', () => {
     rpc.respond(0, { decision: 'accept' });
     rpc.respond('abc', { decision: 'decline' });
     rpc.notify('initialized');
-    expect(sent).toEqual([{ id: 0, result: { decision: 'accept' } }, { id: 'abc', result: { decision: 'decline' } }, { method: 'initialized' }]);
+    expect(sent).toEqual([
+      { id: 0, result: { decision: 'accept' } },
+      { id: 'abc', result: { decision: 'decline' } },
+      { method: 'initialized' },
+    ]);
   });
 
   it('lixo, resposta de id desconhecido ou com id string: ignorados', () => {

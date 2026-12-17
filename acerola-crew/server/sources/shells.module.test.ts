@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { isLongRunningCommand, notificationOutcome, reportShellDone, SHELL_MAX_AGE_MS, shellsByOwner, ShellTracker, toShellJob, type ShellStart, type TrackedShell } from './shells.module';
+import {
+  isLongRunningCommand,
+  notificationOutcome,
+  reportShellDone,
+  SHELL_MAX_AGE_MS,
+  shellsByOwner,
+  ShellTracker,
+  toShellJob,
+  type ShellStart,
+  type TrackedShell,
+} from './shells.module';
 
 const T0 = Date.parse('2026-10-07T08:50:00Z');
 
@@ -123,10 +133,35 @@ describe('ShellTracker', () => {
 
 describe('isLongRunningCommand', () => {
   it('servidores de dev e watchers sim; builds, testes e compose -d não', () => {
-    for (const cmd of ['pnpm dev', 'npm run dev', 'npm run dev:client', 'yarn start', 'bun run preview', 'npx vite', 'next dev -p 3000', 'cd app && nodemon server.js', 'tsx watch src/index.ts', 'vitest --watch', 'docker compose up', 'python -m http.server 8000', 'php artisan serve', 'tail -f log.txt']) {
+    for (const cmd of [
+      'pnpm dev',
+      'npm run dev',
+      'npm run dev:client',
+      'yarn start',
+      'bun run preview',
+      'npx vite',
+      'next dev -p 3000',
+      'cd app && nodemon server.js',
+      'tsx watch src/index.ts',
+      'vitest --watch',
+      'docker compose up',
+      'python -m http.server 8000',
+      'php artisan serve',
+      'tail -f log.txt',
+    ]) {
       expect(isLongRunningCommand(cmd), cmd).toBe(true);
     }
-    for (const cmd of [undefined, '', 'pnpm build', 'npm test', 'vite build', 'vendor/bin/phpunit --group cms', 'docker compose up -d', 'php artisan migrate', 'npm run devtools-check']) {
+    for (const cmd of [
+      undefined,
+      '',
+      'pnpm build',
+      'npm test',
+      'vite build',
+      'vendor/bin/phpunit --group cms',
+      'docker compose up -d',
+      'php artisan migrate',
+      'npm run devtools-check',
+    ]) {
       expect(isLongRunningCommand(cmd), String(cmd)).toBe(false);
     }
   });
@@ -135,12 +170,24 @@ describe('isLongRunningCommand', () => {
 describe('shellsByOwner e reportShellDone (os mesmos para o Claude Code e o Codex)', () => {
   /** Escritório de mentira: agentes presentes (ativo ou já entregue) e os ShellDone recebidos. */
   function fakeOffice(present: Record<string, 'active' | 'done'>) {
-    const done: Array<{ id: string; job: { id: string; label: string; startedAt: number; command?: string }; outcome: string; at: number; opts?: { live?: boolean; summary?: string } }> = [];
+    const done: Array<{
+      id: string;
+      job: { id: string; label: string; startedAt: number; command?: string };
+      outcome: string;
+      at: number;
+      opts?: { live?: boolean; summary?: string };
+    }> = [];
     return {
       done,
       has: (id: string) => id in present,
       isSubDone: (id: string) => present[id] === 'done',
-      shellDone(id: string, job: { id: string; label: string; startedAt: number; command?: string }, outcome: string, at: number, opts?: { live?: boolean; summary?: string }) {
+      shellDone(
+        id: string,
+        job: { id: string; label: string; startedAt: number; command?: string },
+        outcome: string,
+        at: number,
+        opts?: { live?: boolean; summary?: string },
+      ) {
         done.push({ id, job, outcome, at, opts });
       },
     };
@@ -174,14 +221,42 @@ describe('shellsByOwner e reportShellDone (os mesmos para o Claude Code e o Code
 
   it('ShellDone no dono ativo, ou no principal se o dono saiu ou entregou, com "Código de saída N — comando"', () => {
     const office = fakeOffice({ main: 'active', ativo: 'active', entregou: 'done' });
-    reportShellDone(office, 'main', { job: job('ativo', 'a1', { taskId: 'ba1' }), outcome: 'failed', at: T0 + 5, summary: 'Background command completed (exit code 2)' }, true);
+    reportShellDone(
+      office,
+      'main',
+      { job: job('ativo', 'a1', { taskId: 'ba1' }), outcome: 'failed', at: T0 + 5, summary: 'Background command completed (exit code 2)' },
+      true,
+    );
     reportShellDone(office, 'main', { job: job('entregou', 'e1'), outcome: 'ok', at: T0 + 6, summary: 'exit code 0' }, false);
-    reportShellDone(office, 'main', { job: job('saiu', 's1', { command: undefined }), outcome: 'killed', at: T0 + 7, summary: 'parado pelo usuário' }, true);
+    reportShellDone(
+      office,
+      'main',
+      { job: job('saiu', 's1', { command: undefined }), outcome: 'killed', at: T0 + 7, summary: 'parado pelo usuário' },
+      true,
+    );
     reportShellDone(office, 'main', { job: job('main', 'm1', { command: undefined }), outcome: 'ok', at: T0 + 8 }, true);
     expect(office.done).toEqual([
-      { id: 'ativo', job: { id: 'ba1', label: 'Rodar a suíte completa', startedAt: T0, command: 'vendor/bin/phpunit' }, outcome: 'failed', at: T0 + 5, opts: { live: true, summary: 'Código de saída 2 — vendor/bin/phpunit' } },
-      { id: 'main', job: { id: 'e1', label: 'Rodar a suíte completa', startedAt: T0, command: 'vendor/bin/phpunit' }, outcome: 'ok', at: T0 + 6, opts: { live: false, summary: 'Código de saída 0 — vendor/bin/phpunit' } },
-      { id: 'main', job: { id: 's1', label: 'Rodar a suíte completa', startedAt: T0 }, outcome: 'killed', at: T0 + 7, opts: { live: true, summary: 'parado pelo usuário' } },
+      {
+        id: 'ativo',
+        job: { id: 'ba1', label: 'Rodar a suíte completa', startedAt: T0, command: 'vendor/bin/phpunit' },
+        outcome: 'failed',
+        at: T0 + 5,
+        opts: { live: true, summary: 'Código de saída 2 — vendor/bin/phpunit' },
+      },
+      {
+        id: 'main',
+        job: { id: 'e1', label: 'Rodar a suíte completa', startedAt: T0, command: 'vendor/bin/phpunit' },
+        outcome: 'ok',
+        at: T0 + 6,
+        opts: { live: false, summary: 'Código de saída 0 — vendor/bin/phpunit' },
+      },
+      {
+        id: 'main',
+        job: { id: 's1', label: 'Rodar a suíte completa', startedAt: T0 },
+        outcome: 'killed',
+        at: T0 + 7,
+        opts: { live: true, summary: 'parado pelo usuário' },
+      },
       { id: 'main', job: { id: 'm1', label: 'Rodar a suíte completa', startedAt: T0 }, outcome: 'ok', at: T0 + 8, opts: { live: true } },
     ]);
   });

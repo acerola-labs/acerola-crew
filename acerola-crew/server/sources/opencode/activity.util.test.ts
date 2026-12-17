@@ -10,8 +10,14 @@ describe('describeOpenCodeTool', () => {
   });
 
   it('read e edit usam filePath (camelCase do OpenCode) como caminho', () => {
-    expect(describeOpenCodeTool('read', { filePath: '/projetos/alfa/README.md' })).toMatchObject({ tool: 'Read', desc: { text: 'Lendo README.md' } });
-    expect(describeOpenCodeTool('edit', { filePath: '/projetos/alfa/a.ts' })).toMatchObject({ tool: 'Edit', desc: { text: 'Editando a.ts' } });
+    expect(describeOpenCodeTool('read', { filePath: '/projetos/alfa/README.md' })).toMatchObject({
+      tool: 'Read',
+      desc: { text: 'Lendo README.md' },
+    });
+    expect(describeOpenCodeTool('edit', { filePath: '/projetos/alfa/a.ts' })).toMatchObject({
+      tool: 'Edit',
+      desc: { text: 'Editando a.ts' },
+    });
   });
 
   it('task é um subagente (Agent) com a descrição', () => {
@@ -22,6 +28,9 @@ describe('describeOpenCodeTool', () => {
   });
 
   it('ferramenta desconhecida mantém o nome bruto', () => {
-    expect(describeOpenCodeTool('frobnicate', { a: 1 })).toEqual({ desc: { kind: 'other', icon: '🛠️', text: 'Usando frobnicate' }, tool: 'frobnicate' });
+    expect(describeOpenCodeTool('frobnicate', { a: 1 })).toEqual({
+      desc: { kind: 'other', icon: '🛠️', text: 'Usando frobnicate' },
+      tool: 'frobnicate',
+    });
   });
 });

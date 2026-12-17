@@ -24,8 +24,22 @@ setQuiet(true);
 
 describe('trava do terminal (config)', () => {
   it('isLoopbackBind: 127.0.0.0/8, ::1 e localhost', () => {
-    for (const v of ['127.0.0.1', '127.1.2.3', ' 127.0.0.1 ', '::1', '[::1]', '0:0:0:0:0:0:0:1', 'localhost', 'LocalHost']) expect(isLoopbackBind(v)).toBe(true);
-    for (const v of [undefined, '', '0.0.0.0', '::', '[::]', '192.168.0.10', '10.0.0.5', 'fe80::1', '128.0.0.1', 'meu-mac.local', 'app.localhost', '127.0.0.1.nip.io']) {
+    for (const v of ['127.0.0.1', '127.1.2.3', ' 127.0.0.1 ', '::1', '[::1]', '0:0:0:0:0:0:0:1', 'localhost', 'LocalHost'])
+      expect(isLoopbackBind(v)).toBe(true);
+    for (const v of [
+      undefined,
+      '',
+      '0.0.0.0',
+      '::',
+      '[::]',
+      '192.168.0.10',
+      '10.0.0.5',
+      'fe80::1',
+      '128.0.0.1',
+      'meu-mac.local',
+      'app.localhost',
+      '127.0.0.1.nip.io',
+    ]) {
       expect(isLoopbackBind(v)).toBe(false);
     }
   });
@@ -137,7 +151,14 @@ async function serve(opts: { terminal?: boolean; streams?: Partial<TerminalOptio
   const hub = new Hub(office, { throttleMs: 10 });
   const accounts = new AccountsService({ dirs: [], home: tmp.dir, env: {}, onChange: () => {} });
   const paths = new Map<string, string>();
-  const terminals = new TerminalStreams({ office, transcriptPathOf: (id) => paths.get(id), createParser: fakeParser, pollMs: 20, demoPollMs: 20, ...opts.streams });
+  const terminals = new TerminalStreams({
+    office,
+    transcriptPathOf: (id) => paths.get(id),
+    createParser: fakeParser,
+    pollMs: 20,
+    demoPollMs: 20,
+    ...opts.streams,
+  });
   const api = createApiHandler({ office, hub, accounts, sources: () => [], version: 't', inDocker: false, terminal, terminals });
   const guard = createRequestGuard({ allowedHosts: new Set(['crew.lan']) });
   const server = http.createServer((req, res) => {
@@ -146,7 +167,15 @@ async function serve(opts: { terminal?: boolean; streams?: Partial<TerminalOptio
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
   const port = String((server.address() as AddressInfo).port);
-  office.addMain({ id: MAIN, account: 'acc', sessionId: 's1', cwd: '/p/loja', role: 'Agente principal', startedAt: Date.now(), status: 'working' });
+  office.addMain({
+    id: MAIN,
+    account: 'acc',
+    sessionId: 's1',
+    cwd: '/p/loja',
+    role: 'Agente principal',
+    startedAt: Date.now(),
+    status: 'working',
+  });
   return {
     base: `http://127.0.0.1:${port}`,
     port,
@@ -391,7 +420,10 @@ describe('terminal: transporte', () => {
 
       // Arquivo inteiro dentro da janela (48 bytes), mas com mais entradas do que o limite de 3.
       const small = join(env.dir, 'small.jsonl');
-      writeLines(small, ['c1', 'c2', 'c3', 'c4'].map((id) => JSON.stringify({ id })));
+      writeLines(
+        small,
+        ['c1', 'c2', 'c3', 'c4'].map((id) => JSON.stringify({ id })),
+      );
       env.paths.set(MAIN, small);
       const t = await open(env.base, route(MAIN));
       await waitFor(() => expect(inits(t)).toHaveLength(1));
@@ -470,7 +502,16 @@ describe('terminal: transporte', () => {
     const parserFor = (id: string) => (asked.push(id), id === OTHER ? codexParser() : undefined);
     const env = await serve({ streams: { parserFor } });
     try {
-      env.office.addMain({ id: OTHER, provider: 'codex', account: '.codex', sessionId: 'thr', cwd: '/p/loja', role: 'Agente principal', startedAt: Date.now(), status: 'working' });
+      env.office.addMain({
+        id: OTHER,
+        provider: 'codex',
+        account: '.codex',
+        sessionId: 'thr',
+        cwd: '/p/loja',
+        role: 'Agente principal',
+        startedAt: Date.now(),
+        status: 'working',
+      });
       const a = join(env.dir, 'a.jsonl');
       const b = join(env.dir, 'b.jsonl');
       writeLines(a, [line('a1')]);
@@ -565,9 +606,15 @@ describe('ClaudeWatcher.transcriptPathOf', () => {
     );
     const subDir = join(dir, 'projects', encodeCwd(cwd), 'sess-a', 'subagents');
     mkdirSync(subDir, { recursive: true });
-    writeFileSync(join(subDir, 'agent-b1.meta.json'), JSON.stringify({ agentType: 'Explore', description: 'Mapear', requestShape: 'foreground' }));
+    writeFileSync(
+      join(subDir, 'agent-b1.meta.json'),
+      JSON.stringify({ agentType: 'Explore', description: 'Mapear', requestShape: 'foreground' }),
+    );
     const subPath = join(subDir, 'agent-b1.jsonl');
-    writeLines(subPath, [LineFixtures.prompt('Mapeie', { agentId: 'b1' }), LineFixtures.assistant([LineFixtures.tool('r1', 'Read', { file_path: `${cwd}/a.ts` })], { agentId: 'b1' })]);
+    writeLines(subPath, [
+      LineFixtures.prompt('Mapeie', { agentId: 'b1' }),
+      LineFixtures.assistant([LineFixtures.tool('r1', 'Read', { file_path: `${cwd}/a.ts` })], { agentId: 'b1' }),
+    ]);
     const accounts = new AccountsService({ dirs: [dir], home: tmp.dir, env: {}, onChange: () => {} });
     const office = new Office({
       names: new NameStore(null),

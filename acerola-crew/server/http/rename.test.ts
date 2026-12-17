@@ -23,7 +23,11 @@ async function start(opts: { terminal?: boolean } = {}) {
       },
     }),
   });
-  return { post: (path: string, body: unknown) => harness.send('POST', path, body), snapshot: harness.snapshot, accountId: harness.accountId };
+  return {
+    post: (path: string, body: unknown) => harness.send('POST', path, body),
+    snapshot: harness.snapshot,
+    accountId: harness.accountId,
+  };
 }
 
 describe('POST /api/accounts/rename', () => {
@@ -64,7 +68,12 @@ describe('POST /api/engines/update', () => {
 
   it('rejects an empty name, a long name and a color that is not #rrggbb, changing nothing', async () => {
     const { post, snapshot } = await start();
-    for (const body of [{ id: 'claude', name: '   ' }, { id: 'claude', name: 'x'.repeat(25) }, { id: 'claude', color: 'red' }, { id: 'claude', color: '#fff' }]) {
+    for (const body of [
+      { id: 'claude', name: '   ' },
+      { id: 'claude', name: 'x'.repeat(25) },
+      { id: 'claude', color: 'red' },
+      { id: 'claude', color: '#fff' },
+    ]) {
       expect((await post('/api/engines/update', body)).status, JSON.stringify(body)).toBe(400);
     }
     expect((await post('/api/engines/update', { id: 'claude' })).status).toBe(400);

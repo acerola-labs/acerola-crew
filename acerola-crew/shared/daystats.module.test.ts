@@ -74,7 +74,18 @@ describe('fusos e dias', () => {
   it('valida AAAA-MM-DD com rigor', () => {
     expect(parseDayKey('2026-10-08')).toEqual({ y: 2026, m: 10, d: 8 });
     expect(parseDayKey('2024-02-29')).not.toBeNull();
-    for (const bad of ['2026-02-30', '2025-02-29', '2026-13-01', '2026-1-08', ' 2026-10-08', '2026-10-08 ', '2026/10/08', '20261008', '', '1969-12-31']) {
+    for (const bad of [
+      '2026-02-30',
+      '2025-02-29',
+      '2026-13-01',
+      '2026-1-08',
+      ' 2026-10-08',
+      '2026-10-08 ',
+      '2026/10/08',
+      '20261008',
+      '',
+      '1969-12-31',
+    ]) {
       expect(parseDayKey(bad), bad).toBeNull();
     }
     expect(addDays('2026-10-31', 1)).toBe('2026-11-01');
@@ -94,7 +105,8 @@ describe('fusos e dias', () => {
   it('fusos aceitos', () => {
     expect(isValidTimeZone('America/Sao_Paulo')).toBe(true);
     expect(isValidTimeZone('UTC')).toBe(true);
-    for (const bad of ['', 'Marte/Olimpo', '../etc/passwd', 'America/Sao_Paulo; rm', 'a'.repeat(80)]) expect(isValidTimeZone(bad), bad).toBe(false);
+    for (const bad of ['', 'Marte/Olimpo', '../etc/passwd', 'America/Sao_Paulo; rm', 'a'.repeat(80)])
+      expect(isValidTimeZone(bad), bad).toBe(false);
   });
 
   it('une intervalos sobrepostos', () => {
@@ -118,7 +130,10 @@ describe('StatsTracker: tempo por status', () => {
     const { tracker, day } = setup();
     tracker.observe(view(agent({ id: 'a' })), T0); // primeira vez: só a referência
     tracker.observe(view(agent({ id: 'a' })), T0 + 60 * S);
-    tracker.observe(view(agent({ id: 'a', status: 'waiting', statusSince: T0 + 90 * S, waitingFor: 'aprovar uma permissão' })), T0 + 120 * S);
+    tracker.observe(
+      view(agent({ id: 'a', status: 'waiting', statusSince: T0 + 90 * S, waitingFor: 'aprovar uma permissão' })),
+      T0 + 120 * S,
+    );
     tracker.observe(view(agent({ id: 'a', status: 'waiting', statusSince: T0 + 90 * S })), T0 + 180 * S);
     tracker.observe(view(agent({ id: 'a', status: 'idle', statusSince: T0 + 200 * S })), T0 + 240 * S);
     tracker.observe(view(agent({ id: 'a', status: 'shell', statusSince: T0 + 250 * S })), T0 + 260 * S);
@@ -127,7 +142,14 @@ describe('StatsTracker: tempo por status', () => {
     expect(d.totals.waitWallMs).toBe(110 * S);
     expect(d.totals.waits).toBe(1);
     expect(d.totals.longestWaitMs).toBe(110 * S);
-    expect(d.waits[0]).toMatchObject({ agentId: 'a', agentName: 'Ana', roomName: 'loja', start: T0 + 90 * S, end: T0 + 200 * S, reason: 'aprovar uma permissão' });
+    expect(d.waits[0]).toMatchObject({
+      agentId: 'a',
+      agentName: 'Ana',
+      roomName: 'loja',
+      start: T0 + 90 * S,
+      end: T0 + 200 * S,
+      reason: 'aprovar uma permissão',
+    });
     expect(d.totals.sessions).toBe(1);
     expect(d.hours).toHaveLength(24);
     expect(d.hours[10]).toMatchObject({ hour: 10, ms: { working: 90 * S, waiting: 110 * S } });
@@ -146,7 +168,11 @@ describe('StatsTracker: tempo por status', () => {
 
   it('tempo de relógio com alguém esperando não soma agentes', () => {
     const { tracker, day } = setup();
-    const v = (st: 'waiting' | 'working') => view(agent({ id: 'a', status: st, statusSince: T0 }), agent({ id: 'b', roomId: '/p/api', account: '.claude-conta2', status: 'waiting', statusSince: T0 }));
+    const v = (st: 'waiting' | 'working') =>
+      view(
+        agent({ id: 'a', status: st, statusSince: T0 }),
+        agent({ id: 'b', roomId: '/p/api', account: '.claude-conta2', status: 'waiting', statusSince: T0 }),
+      );
     tracker.observe(v('waiting'), T0);
     tracker.observe(v('waiting'), T0 + 60 * S);
     tracker.observe(v('waiting'), T0 + 120 * S);
@@ -211,7 +237,12 @@ describe('StatsTracker: tempo por status', () => {
     const midnight = Date.UTC(2026, 9, 9);
     tracker.observe(view(agent({ id: 'a', status: 'waiting', statusSince: midnight - 5 * MIN })), midnight - 30 * S);
     tracker.observe(view(agent({ id: 'a', status: 'waiting', statusSince: midnight - 5 * MIN })), midnight + 30 * S);
-    expect(book.list().map((d) => d.key).sort()).toEqual(['2026-10-08', '2026-10-09']);
+    expect(
+      book
+        .list()
+        .map((d) => d.key)
+        .sort(),
+    ).toEqual(['2026-10-08', '2026-10-09']);
     const d1 = queryDay(book.list(), '2026-10-08', 'UTC', midnight + 30 * S);
     const d2 = queryDay(book.list(), '2026-10-09', 'UTC', midnight + 30 * S);
     expect(d1.totals.ms.waiting).toBe(30 * S);
@@ -242,7 +273,10 @@ describe('StatsTracker: contagens a partir dos números cumulativos', () => {
   it('agente antigo: linha de base, releitura absorvida, deltas depois', () => {
     const { tracker, day } = setup('UTC', T0 - H);
     const a = (sec: number, toolCalls: number, tokensIn: number, extra: Partial<AgentInfo> = {}) =>
-      tracker.observe(view(agent({ id: 'a', stats: { toolCalls, tokensIn, tokensOut: tokensIn / 100, subagents: 0 }, ...extra })), T0 + sec * S);
+      tracker.observe(
+        view(agent({ id: 'a', stats: { toolCalls, tokensIn, tokensOut: tokensIn / 100, subagents: 0 }, ...extra })),
+        T0 + sec * S,
+      );
     a(0, 100, 1_000_000); // já existia: nada conta
     a(10, 150, 1_500_000); // começo do transcript lido em segundo plano (dentro da janela de base)
     a(SETTLE_MS / S + 10, 152, 1_550_000); // +2 ferramentas, +50 mil tokens
@@ -259,9 +293,19 @@ describe('StatsTracker: contagens a partir dos números cumulativos', () => {
 
   it('custo que aparece num agente antigo é linha de base; tarefas só contam o que sobe', () => {
     const { tracker, day } = setup('UTC', T0 - H);
-    const tasks = (done: number, total = 3): TaskItem[] => Array.from({ length: total }, (_, i) => ({ id: String(i), title: `t${i}`, status: i < done ? 'completed' : 'pending' }));
+    const tasks = (done: number, total = 3): TaskItem[] =>
+      Array.from({ length: total }, (_, i) => ({ id: String(i), title: `t${i}`, status: i < done ? 'completed' : 'pending' }));
     const obs = (sec: number, cost: number | undefined, done: number, total = 3) =>
-      tracker.observe(view(agent({ id: 'a', tasks: tasks(done, total), stats: { toolCalls: 0, tokensIn: 0, tokensOut: 0, subagents: 0, ...(cost === undefined ? {} : { costUSD: cost }) } })), T0 + sec * S);
+      tracker.observe(
+        view(
+          agent({
+            id: 'a',
+            tasks: tasks(done, total),
+            stats: { toolCalls: 0, tokensIn: 0, tokensOut: 0, subagents: 0, ...(cost === undefined ? {} : { costUSD: cost }) },
+          }),
+        ),
+        T0 + sec * S,
+      );
     obs(0, undefined, 1);
     obs(SETTLE_MS / S + 1, 5, 1); // custo da sessão inteira apareceu: não é gasto de hoje
     obs(SETTLE_MS / S + 2, 5.5, 2); // +0,50 e +1 tarefa
@@ -278,12 +322,21 @@ describe('StatsTracker: contagens a partir dos números cumulativos', () => {
     tracker.observe(
       view(
         agent({ id: 'main' }),
-        agent({ id: 'sub', kind: 'sub', parentId: 'main', startedAt: T0 + 5 * S, stats: { toolCalls: 3, tokensIn: 20_000, tokensOut: 300, subagents: 0 } }),
+        agent({
+          id: 'sub',
+          kind: 'sub',
+          parentId: 'main',
+          startedAt: T0 + 5 * S,
+          stats: { toolCalls: 3, tokensIn: 20_000, tokensOut: 300, subagents: 0 },
+        }),
         agent({ id: 'novo', startedAt: T0 + 4 * S }),
       ),
       T0 + 6 * S,
     );
-    tracker.observe(view(agent({ id: 'novo', startedAt: T0 + 4 * S, stats: { toolCalls: 2, tokensIn: 9_000, tokensOut: 100, subagents: 0 } })), T0 + 7 * S);
+    tracker.observe(
+      view(agent({ id: 'novo', startedAt: T0 + 4 * S, stats: { toolCalls: 2, tokensIn: 9_000, tokensOut: 100, subagents: 0 } })),
+      T0 + 7 * S,
+    );
     const d = day();
     expect(d.totals.counts.toolCalls).toBe(5);
     expect(d.totals.counts.tokensIn).toBe(29_000);
@@ -301,7 +354,7 @@ describe('StatsTracker: contagens a partir dos números cumulativos', () => {
     obs(SETTLE_MS / S + 3, 's2', 4); // +4
     obs(SETTLE_MS / S + 4, 's3', 40); // /resume de uma sessão antiga: nada conta
     obs(SETTLE_MS / S + 5, 's3', 41); // dentro da janela de base
-    obs(2 * SETTLE_MS / S + 10, 's3', 43); // +2 (desde o maior valor visto)
+    obs((2 * SETTLE_MS) / S + 10, 's3', 43); // +2 (desde o maior valor visto)
     const d = day();
     expect(d.totals.counts.toolCalls).toBe(8);
     expect(d.totals.sessions).toBe(3);
@@ -319,7 +372,15 @@ describe('StatsTracker: contagens a partir dos números cumulativos', () => {
 });
 
 describe('limite de esperas por dia', () => {
-  const wait = (i: number, over: Partial<WaitRecord> = {}): WaitRecord => ({ agentId: `a${i}`, agentName: 'A', roomId: '/p/x', account: 'c', start: T0 + i, end: T0 + i + 1_000 + i, ...over });
+  const wait = (i: number, over: Partial<WaitRecord> = {}): WaitRecord => ({
+    agentId: `a${i}`,
+    agentName: 'A',
+    roomId: '/p/x',
+    account: 'c',
+    start: T0 + i,
+    end: T0 + i + 1_000 + i,
+    ...over,
+  });
 
   it('esperas fechadas: sai a mais curta e o total fica no limite', () => {
     const book = new StatsBook((t) => dayKeyOf(t, 'UTC'));
@@ -359,7 +420,10 @@ describe('arquivo do dia', () => {
     const back = book.list().map((d) => parseDayFile(JSON.parse(JSON.stringify(d.toFile())), d.key)!);
     const after = queryDay(back, DAY, 'UTC', T0 + H);
     // A espera continua aberta no arquivo (o servidor pode ter parado no meio dela).
-    expect({ ...after, waits: after.waits.map((w) => ({ ...w, ongoing: undefined })) }).toEqual({ ...before, waits: before.waits.map((w) => ({ ...w, ongoing: undefined })) });
+    expect({ ...after, waits: after.waits.map((w) => ({ ...w, ongoing: undefined })) }).toEqual({
+      ...before,
+      waits: before.waits.map((w) => ({ ...w, ongoing: undefined })),
+    });
     expect(back[0].waits[0].open).toBe(true);
   });
 
@@ -371,12 +435,24 @@ describe('arquivo do dia', () => {
       JSON.stringify({
         version: 1,
         hours: [
-          { t: T0, ms: { working: -5, waiting: 'x', idle: 1e400, shell: 7 }, counts: { prompts: 2 }, rooms: [['__proto__', { ms: { working: 3 } }], 'lixo'], agents: [['m:s', '/p', '.c'], 5] },
+          {
+            t: T0,
+            ms: { working: -5, waiting: 'x', idle: 1e400, shell: 7 },
+            counts: { prompts: 2 },
+            rooms: [['__proto__', { ms: { working: 3 } }], 'lixo'],
+            agents: [['m:s', '/p', '.c'], 5],
+          },
           { t: T0 + 123, ms: { working: 1 } },
         ],
-        rooms: [['__proto__', 'x'], [1, 2]],
+        rooms: [
+          ['__proto__', 'x'],
+          [1, 2],
+        ],
         accounts: [['.c', { name: 'C', short: 'CCCC', color: 'javascript:alert(1)' }]],
-        waits: [{ agentId: 'a', start: T0, end: T0 - 1 }, { agentId: 'b', agentName: 'B', start: T0, end: T0 + 10 * S, open: true }],
+        waits: [
+          { agentId: 'a', start: T0, end: T0 - 1 },
+          { agentId: 'b', agentName: 'B', start: T0, end: T0 + 10 * S, open: true },
+        ],
       }),
     );
     const d = parseDayFile(raw, DAY)!;

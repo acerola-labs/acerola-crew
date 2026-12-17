@@ -43,6 +43,30 @@ function segments(path: string): string[] {
   return path.split(/[\\/]+/).filter(Boolean);
 }
 
+/** The room ids grouped by the name they have now. */
+function groupByName(ids: readonly string[], nameOf: (id: string) => string): Map<string, string[]> {
+  const groups = new Map<string, string[]>();
+  for (const id of ids) {
+    const name = nameOf(id);
+    groups.set(name, [...(groups.get(name) ?? []), id]);
+  }
+  return groups;
+}
+
+/** Shows one more parent directory in each room of a group with the same name, when it has one; true = anything grew. */
+function deepenCollisions(groups: ReadonlyMap<string, string[]>, depth: Map<string, number>, segs: ReadonlyMap<string, string[]>): boolean {
+  let grew = false;
+  for (const ids of groups.values()) {
+    if (ids.length < 2) continue;
+    for (const id of ids) {
+      if (depth.get(id)! >= segs.get(id)!.length) continue;
+      depth.set(id, depth.get(id)! + 1);
+      grew = true;
+    }
+  }
+  return grew;
+}
+
 /**
  * Name of each room: the basename of the path; rooms with the same basename get the parent directory(ies) until they are
  * distinct (e.g. "applications/app" and "other/app").
@@ -55,22 +79,7 @@ export function roomDisplayNames(rooms: ReadonlyMap<string, string>): Map<string
     return pathSegments.length ? pathSegments.slice(-depth.get(id)!).join('/') : rooms.get(id) || '/';
   };
   for (let guard = 0; guard < 16; guard++) {
-    const groups = new Map<string, string[]>();
-    for (const id of rooms.keys()) {
-      const name = nameOf(id);
-      groups.set(name, [...(groups.get(name) ?? []), id]);
-    }
-    let grew = false;
-    for (const ids of groups.values()) {
-      if (ids.length < 2) continue;
-      for (const id of ids) {
-        if (depth.get(id)! < segs.get(id)!.length) {
-          depth.set(id, depth.get(id)! + 1);
-          grew = true;
-        }
-      }
-    }
-    if (!grew) break;
+    if (!deepenCollisions(groupByName([...rooms.keys()], nameOf), depth, segs)) break;
   }
   return new Map([...rooms.keys()].map((id) => [id, nameOf(id)]));
 }

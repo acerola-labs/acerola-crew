@@ -97,7 +97,13 @@ describe('SpawnService com anexos', () => {
 
   it('host: o pedido leva os anexos em base64 uma vez só, e o depósito não os entrega de novo', async () => {
     const { AttachmentStore } = await import('./attachments.module');
-    const store = new AttachmentStore(Date.now, (() => { let n = 0; return () => `f${++n}`; })());
+    const store = new AttachmentStore(
+      Date.now,
+      (() => {
+        let n = 0;
+        return () => `f${++n}`;
+      })(),
+    );
     store.put(att('a.png'));
     const s = new SpawnService({ attachments: store, newId: () => 's1' });
     s.poll();
@@ -127,7 +133,9 @@ describe('SpawnService com anexos', () => {
     s.submit({ folder: '/p', prompt: 'conserte', attachments: ['f1'] });
     await new Promise((ok) => setTimeout(ok, 0));
     expect(written).toEqual(['s2:print.png']);
-    expect(new URL(opened[0]).searchParams.get('q')).toBe('conserte\n\nAnexo enviado pelo Crew (leia antes de começar):\n- /h/att/print.png');
+    expect(new URL(opened[0]).searchParams.get('q')).toBe(
+      'conserte\n\nAnexo enviado pelo Crew (leia antes de começar):\n- /h/att/print.png',
+    );
     expect(s.get('s2')?.status).toBe('opened');
   });
 
@@ -187,7 +195,10 @@ console.log('backgrounded · 7eacc670 · nome');
       return args;
     };
     expect(await ran(bin)).toEqual(['--bg', '-n', sessionName(prompt), '--', prompt]);
-    expect(await createCliRunner(bin)({ folder: tmpdir(), prompt: 'oi' })).toEqual({ ok: false, error: 'Workspace not trusted. Run claude once' });
+    expect(await createCliRunner(bin)({ folder: tmpdir(), prompt: 'oi' })).toEqual({
+      ok: false,
+      error: 'Workspace not trusted. Run claude once',
+    });
     if (win) {
       // Um .bat que não dá para desvendar roda pelo cmd.exe: tudo chega como texto, mas numa linha só.
       const bat = join(dir, 'claude.bat');
@@ -201,18 +212,32 @@ console.log('backgrounded · 7eacc670 · nome');
     const open: Opener = async (url) => (opened.push(url), { ok: true });
     expect(await launch({ folder: '/p', prompt: 'oi' }, open, async () => ({ ok: true, id: 'a' }))).toEqual({ ok: true, how: 'cli' });
     expect(opened).toEqual([]);
-    const r = await launch({ folder: '/p', prompt: 'oi' }, open, async () => ({ ok: false, error: 'Workspace not trusted. Run `claude` in /p once' }));
+    const r = await launch({ folder: '/p', prompt: 'oi' }, open, async () => ({
+      ok: false,
+      error: 'Workspace not trusted. Run `claude` in /p once',
+    }));
     expect(r).toMatchObject({ ok: true, how: 'app', note: expect.stringMatching(/ainda não é confiável/) });
     expect(opened).toEqual([spawnUrl({ folder: '/p', prompt: 'oi' })]);
     expect(await launch({ folder: '/p', prompt: 'oi' }, open)).toEqual({ ok: true, how: 'app' });
-    expect(await launch({ folder: '/p', prompt: 'oi' }, async () => ({ ok: false, error: 'open: x' }), async () => ({ ok: false, error: 'sem login' }))).toEqual({
+    expect(
+      await launch(
+        { folder: '/p', prompt: 'oi' },
+        async () => ({ ok: false, error: 'open: x' }),
+        async () => ({ ok: false, error: 'sem login' }),
+      ),
+    ).toEqual({
       ok: false,
       error: 'sem login; e o app não abriu (open: x)',
     });
   });
 
   it('SpawnService: modo direto com o claude e confirmação do auxiliar com how/note', async () => {
-    const s = new SpawnService({ opener: async () => ({ ok: true }), cli: async () => ({ ok: true, id: 'x' }), folderProblem: () => undefined, newId: () => 'c1' });
+    const s = new SpawnService({
+      opener: async () => ({ ok: true }),
+      cli: async () => ({ ok: true, id: 'x' }),
+      folderProblem: () => undefined,
+      newId: () => 'c1',
+    });
     s.submit({ folder: '/p', prompt: 'oi' });
     await new Promise((ok) => setTimeout(ok, 0));
     expect(s.get('c1')).toEqual({ id: 'c1', folder: '/p', status: 'opened', how: 'cli' });
@@ -223,7 +248,13 @@ console.log('backgrounded · 7eacc670 · nome');
     d.submit({ folder: '/p', prompt: 'b' });
     d.submit({ folder: '/p', prompt: 'c' });
     d.poll();
-    d.ack({ results: [{ id: 'd1', ok: true, how: 'cli' }, { id: 'd2', ok: true, how: 'app', note: 'pasta nova' }, { id: 'd3', ok: true }] });
+    d.ack({
+      results: [
+        { id: 'd1', ok: true, how: 'cli' },
+        { id: 'd2', ok: true, how: 'app', note: 'pasta nova' },
+        { id: 'd3', ok: true },
+      ],
+    });
     expect(d.get('d1')).toMatchObject({ status: 'opened', how: 'cli' });
     expect(d.get('d2')).toMatchObject({ status: 'opened', how: 'app', note: 'pasta nova' });
     expect(d.get('d3')).toMatchObject({ status: 'opened', how: 'app' });

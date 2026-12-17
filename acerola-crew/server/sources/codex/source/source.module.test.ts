@@ -14,11 +14,26 @@ import { codexHome, RolloutFixtures, SOURCES, threadId } from '../../../test/cod
 import { appendRaw, bigTurn, fakeLockProber } from '../../../test/codex/fixtures/source.util';
 import { LIMIT_MESSAGE, taskCompleteError } from '../../../test/codex/fixtures/fim.module';
 import { envelope, spawnEncrypted } from '../../../test/codex/fixtures/live.util';
-import { BashFixtures, commandParsed, forkRollout, grandchildSource, QuestionFixtures, SpawnFixtures } from '../../../test/codex/fixtures/source-ii.module';
+import {
+  BashFixtures,
+  commandParsed,
+  forkRollout,
+  grandchildSource,
+  QuestionFixtures,
+  SpawnFixtures,
+} from '../../../test/codex/fixtures/source-ii.module';
 import { writeLines } from '../../../test/fixtures.module';
 import { MAX_LINE_BYTES } from '../../tail.module';
 import { readLocks, RolloutIndex } from '../files.module';
-import { CodexSource, LOCK_SETTLE_MS, MAIN_GONE_GRACE_MS, scanPrefix, SHELL_EXPIRE_MS, SUB_FOLLOWUP_GRACE_MS, USAGE_RESCAN_MS } from './source.module';
+import {
+  CodexSource,
+  LOCK_SETTLE_MS,
+  MAIN_GONE_GRACE_MS,
+  scanPrefix,
+  SHELL_EXPIRE_MS,
+  SUB_FOLLOWUP_GRACE_MS,
+  USAGE_RESCAN_MS,
+} from './source.module';
 
 setQuiet(true);
 
@@ -150,7 +165,10 @@ describe('fonte do Codex: presença pelos locks', () => {
 
     // Turno concluído: ociosa.
     ctx.advance(1_000);
-    ctx.home.append(path, [RolloutFixtures.agent(T, 'turn1', 'a1', 'Todos passaram.', ctx.now()), RolloutFixtures.taskComplete('turn1', ctx.now() + 1)]);
+    ctx.home.append(path, [
+      RolloutFixtures.agent(T, 'turn1', 'a1', 'Todos passaram.', ctx.now()),
+      RolloutFixtures.taskComplete('turn1', ctx.now() + 1),
+    ]);
     ctx.poll();
     expect(ctx.agent()?.status).toBe('idle');
     expect(ctx.agent()?.activity?.kind).toBe('done');
@@ -171,22 +189,29 @@ describe('fonte do Codex: presença pelos locks', () => {
   it('hook de thread revertido troca o rollout aberto e o caminho do terminal na hora', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    const old = ctx.home.rollout(T, [
-      RolloutFixtures.meta(T, { at }),
-      RolloutFixtures.taskStarted('t1', at),
-      RolloutFixtures.user(T, 't1', 'u1', 'Turno antigo', at + 1),
-      RolloutFixtures.command(T, 't1', 'c1', 'npm test', { at: at + 2 }),
-      RolloutFixtures.taskComplete('t1', at + 3),
-    ], { mtime: at + 3 });
+    const old = ctx.home.rollout(
+      T,
+      [
+        RolloutFixtures.meta(T, { at }),
+        RolloutFixtures.taskStarted('t1', at),
+        RolloutFixtures.user(T, 't1', 'u1', 'Turno antigo', at + 1),
+        RolloutFixtures.command(T, 't1', 'c1', 'npm test', { at: at + 2 }),
+        RolloutFixtures.taskComplete('t1', at + 3),
+      ],
+      { mtime: at + 3 },
+    );
     ctx.home.lock(T, at);
     ctx.source.boot();
     expect(ctx.agent()).toMatchObject({ status: 'idle', title: 'Turno antigo', stats: { toolCalls: 1 } });
     const path = old.replace('.jsonl', `_${C}.jsonl`);
-    writeFileSync(path, [
-      RolloutFixtures.meta(T, { at }),
-      RolloutFixtures.taskStarted('t2', ctx.now()),
-      RolloutFixtures.user(T, 't2', 'u2', 'Turno revertido', ctx.now() + 1),
-    ].join('\n') + '\n');
+    writeFileSync(
+      path,
+      [
+        RolloutFixtures.meta(T, { at }),
+        RolloutFixtures.taskStarted('t2', ctx.now()),
+        RolloutFixtures.user(T, 't2', 'u2', 'Turno revertido', ctx.now() + 1),
+      ].join('\n') + '\n',
+    );
     ctx.home.touch(path, ctx.now());
     expect(ctx.hook({ hook_event_name: 'SessionStart', session_id: T, transcript_path: path })).toBe(true);
     expect(ctx.source.transcriptPathOf(KEY)).toBe(realpathSync(path));
@@ -203,7 +228,11 @@ describe('fonte do Codex: presença pelos locks', () => {
   it('rollout aberto pelo hook não é recarregado à toa (caminho com symlink, varredura e hook repetido)', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t1', at), RolloutFixtures.user(T, 't1', 'u1', 'Turno', at + 1)], { mtime: at + 1 });
+    const path = ctx.home.rollout(
+      T,
+      [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t1', at), RolloutFixtures.user(T, 't1', 'u1', 'Turno', at + 1)],
+      { mtime: at + 1 },
+    );
     ctx.home.lock(T, at);
     ctx.source.boot();
     // O tmpdir do macOS passa por symlink (/var -> /private/var): o índice guarda um caminho e o hook manda o outro.
@@ -224,7 +253,15 @@ describe('fonte do Codex: presença pelos locks', () => {
   ])('sem hook, revalida o rollout de thread revertido em $date sem perder as leituras entre varreduras', ({ date, wait }) => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    const old = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.user(T, 't1', 'u1', 'Turno antigo', at + 1), RolloutFixtures.taskComplete('t1', at + 2)], { date, mtime: at + 2 });
+    const old = ctx.home.rollout(
+      T,
+      [
+        RolloutFixtures.meta(T, { at }),
+        RolloutFixtures.user(T, 't1', 'u1', 'Turno antigo', at + 1),
+        RolloutFixtures.taskComplete('t1', at + 2),
+      ],
+      { date, mtime: at + 2 },
+    );
     // A pasta antiga fica fora da varredura dos dois dias mais recentes.
     ctx.home.rollout(threadId(3), [], { date: '2026/10/10' });
     ctx.home.rollout(threadId(4), [], { date: '2026/10/09' });
@@ -233,7 +270,14 @@ describe('fonte do Codex: presença pelos locks', () => {
     expect(ctx.source.transcriptPathOf(KEY)).toBe(old);
     expect(ctx.agent()).toMatchObject({ status: 'idle', title: 'Turno antigo' });
     const path = old.replace('.jsonl', `_${C}.jsonl`);
-    writeFileSync(path, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t2', ctx.now()), RolloutFixtures.user(T, 't2', 'u2', 'Turno revertido', ctx.now() + 1)].join('\n') + '\n');
+    writeFileSync(
+      path,
+      [
+        RolloutFixtures.meta(T, { at }),
+        RolloutFixtures.taskStarted('t2', ctx.now()),
+        RolloutFixtures.user(T, 't2', 'u2', 'Turno revertido', ctx.now() + 1),
+      ].join('\n') + '\n',
+    );
     ctx.home.touch(path, ctx.now());
     // Antes da próxima varredura, o tail atual ainda recebe linhas normalmente.
     ctx.home.append(old, [RolloutFixtures.command(T, 't1', 'c1', 'npm test', { at: at + 3 })]);
@@ -250,11 +294,26 @@ describe('fonte do Codex: presença pelos locks', () => {
   it('mantém o rollout em leitura quando seu mtime atual é mais novo que o de outro arquivo do thread', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.user(T, 't1', 'u1', 'Turno atual', at + 1), RolloutFixtures.taskComplete('t1', at + 2)], { mtime: at + 2 });
+    const path = ctx.home.rollout(
+      T,
+      [
+        RolloutFixtures.meta(T, { at }),
+        RolloutFixtures.user(T, 't1', 'u1', 'Turno atual', at + 1),
+        RolloutFixtures.taskComplete('t1', at + 2),
+      ],
+      { mtime: at + 2 },
+    );
     ctx.home.lock(T, at);
     ctx.source.boot();
     const other = path.replace('.jsonl', `_${C}.jsonl`);
-    writeFileSync(other, [RolloutFixtures.meta(T, { at }), RolloutFixtures.user(T, 't2', 'u2', 'Outro rollout', at + 3), RolloutFixtures.taskComplete('t2', at + 4)].join('\n') + '\n');
+    writeFileSync(
+      other,
+      [
+        RolloutFixtures.meta(T, { at }),
+        RolloutFixtures.user(T, 't2', 'u2', 'Outro rollout', at + 3),
+        RolloutFixtures.taskComplete('t2', at + 4),
+      ].join('\n') + '\n',
+    );
     ctx.home.touch(other, at + 4);
     ctx.home.append(path, [RolloutFixtures.taskStarted('t3', ctx.now())]);
     ctx.home.touch(path, ctx.now());
@@ -266,7 +325,11 @@ describe('fonte do Codex: presença pelos locks', () => {
 
   it('lock rápido (manutenção) não vira sessão; o que persiste uns segundos, vira', () => {
     const ctx = setup();
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: ctx.now() - 3_600_000 }), RolloutFixtures.user(T, 't', 'u', 'antiga', ctx.now() - 3_600_000)], { mtime: ctx.now() - 3_600_000 });
+    ctx.home.rollout(
+      T,
+      [RolloutFixtures.meta(T, { at: ctx.now() - 3_600_000 }), RolloutFixtures.user(T, 't', 'u', 'antiga', ctx.now() - 3_600_000)],
+      { mtime: ctx.now() - 3_600_000 },
+    );
     ctx.source.boot();
     ctx.home.lock(T, ctx.now());
     ctx.poll();
@@ -289,7 +352,11 @@ describe('fonte do Codex: presença pelos locks', () => {
   it('só existência (macOS/Docker): lock velho de crash (última linha há mais de 12 h, sem hook) fica fora; escrita nova reabre', () => {
     const ctx = setup({ locks: 'exists' });
     const old = ctx.now() - 13 * 3600_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: old }), RolloutFixtures.taskStarted('t', old), RolloutFixtures.user(T, 't', 'u', 'oi', old)], { mtime: old });
+    const path = ctx.home.rollout(
+      T,
+      [RolloutFixtures.meta(T, { at: old }), RolloutFixtures.taskStarted('t', old), RolloutFixtures.user(T, 't', 'u', 'oi', old)],
+      { mtime: old },
+    );
     ctx.home.lock(T, old);
     ctx.source.boot();
     expect(ctx.agent()).toBeUndefined();
@@ -302,7 +369,15 @@ describe('fonte do Codex: presença pelos locks', () => {
   it('só existência (macOS/Docker): thread antigo retomado agora (lock novo, rollout parado há dias) aparece', () => {
     const ctx = setup({ locks: 'exists' });
     const old = ctx.now() - 3 * 86_400_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: old, cwd: '/projetos/velho' }), RolloutFixtures.user(T, 't', 'u', 'antigo', old), RolloutFixtures.taskComplete('t', old + 10)], { mtime: old });
+    ctx.home.rollout(
+      T,
+      [
+        RolloutFixtures.meta(T, { at: old, cwd: '/projetos/velho' }),
+        RolloutFixtures.user(T, 't', 'u', 'antigo', old),
+        RolloutFixtures.taskComplete('t', old + 10),
+      ],
+      { mtime: old },
+    );
     ctx.home.lock(T, ctx.now() - 30_000);
     ctx.source.boot();
     expect(ctx.agent()).toMatchObject({ roomId: '/projetos/velho', status: 'idle', title: 'antigo' });
@@ -319,7 +394,11 @@ describe('fonte do Codex: presença pelos locks', () => {
     // O lock não diz a pasta: sem projeto, sem sala (nada de sala provisória).
     expect(ctx.agent()).toBeUndefined();
     expect(ctx.office.commit().snapshot.rooms).toEqual([]);
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: ctx.now(), cwd: '/projetos/api' }), RolloutFixtures.taskStarted('t1', ctx.now()), RolloutFixtures.user(T, 't1', 'u1', 'Comece', ctx.now())]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: ctx.now(), cwd: '/projetos/api' }),
+      RolloutFixtures.taskStarted('t1', ctx.now()),
+      RolloutFixtures.user(T, 't1', 'u1', 'Comece', ctx.now()),
+    ]);
     ctx.advance(3_100);
     ctx.poll();
     expect(ctx.agent()).toMatchObject({ roomId: '/projetos/api', status: 'working', title: 'Comece' });
@@ -333,7 +412,16 @@ describe('fonte do Codex: presença pelos locks', () => {
     ctx.home.lock(T, ctx.now() - 60_000);
     ctx.poll();
     expect(ctx.agent()).toBeUndefined();
-    expect(ctx.hook({ hook_event_name: 'SessionStart', session_id: T, cwd: '/projetos/api', transcript_path: null, model: 'gpt-teste-codex', source: 'startup' })).toBe(true);
+    expect(
+      ctx.hook({
+        hook_event_name: 'SessionStart',
+        session_id: T,
+        cwd: '/projetos/api',
+        transcript_path: null,
+        model: 'gpt-teste-codex',
+        source: 'startup',
+      }),
+    ).toBe(true);
     expect(ctx.agent()).toMatchObject({ roomId: '/projetos/api', status: 'idle', provider: 'codex' });
   });
 
@@ -351,7 +439,10 @@ describe('fonte do Codex: presença pelos locks', () => {
   it('sem thread-writer-locks/: presença pelo rollout modificado nos últimos 30 min', () => {
     const ctx = setup({ noLocks: true });
     const old = ctx.now() - 2 * 3600_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: ctx.now() - 60_000 }), RolloutFixtures.user(T, 't', 'u', 'recente', ctx.now() - 60_000)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: ctx.now() - 60_000 }),
+      RolloutFixtures.user(T, 't', 'u', 'recente', ctx.now() - 60_000),
+    ]);
     ctx.home.rollout(C, [RolloutFixtures.meta(C, { at: old }), RolloutFixtures.user(C, 't', 'u', 'velha', old)], { mtime: old });
     ctx.source.boot();
     expect(ctx.agents().map((a) => a.id)).toEqual([KEY]);
@@ -360,8 +451,16 @@ describe('fonte do Codex: presença pelos locks', () => {
   it('título como no histórico: o nome da thread no session_index.jsonl (mascarado, a última linha vence) e, sem ele, a 1ª instrução', () => {
     const ctx = setup();
     const t0 = ctx.now() - 50_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: t0, cwd: '/projetos/loja' }), RolloutFixtures.taskStarted('turn1', t0), RolloutFixtures.user(T, 'turn1', 'u1', 'Rode os testes da loja', t0 + 1_000)]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at: t0, cwd: '/projetos/api' }), RolloutFixtures.taskStarted('turn1', t0), RolloutFixtures.user(C, 'turn1', 'u1', 'Crie a rota de login', t0 + 1_000)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: t0, cwd: '/projetos/loja' }),
+      RolloutFixtures.taskStarted('turn1', t0),
+      RolloutFixtures.user(T, 'turn1', 'u1', 'Rode os testes da loja', t0 + 1_000),
+    ]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at: t0, cwd: '/projetos/api' }),
+      RolloutFixtures.taskStarted('turn1', t0),
+      RolloutFixtures.user(C, 'turn1', 'u1', 'Crie a rota de login', t0 + 1_000),
+    ]);
     const index = join(ctx.home.dir, 'session_index.jsonl');
     const entry = (id: string, name: string) => `${JSON.stringify({ id, thread_name: name, updated_at: '2026-10-09T12:00:00.000Z' })}\n`;
     writeFileSync(index, entry(T, 'Nome antigo') + entry(T, 'Checkout com sk-abcdefghijklmnop'));
@@ -395,7 +494,16 @@ describe('fonte do Codex: sondagem da trava, leitura até a fronteira e mtime fo
   it('trava segura (held): sessão aberta há mais de 12 h, com o rollout e o mtime parados há 13 h, continua presente', () => {
     const ctx = setup();
     const old = ctx.now() - 13 * 3600_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: old, cwd: '/projetos/desktop' }), RolloutFixtures.taskStarted('t', old), RolloutFixtures.user(T, 't', 'u', 'oi', old), RolloutFixtures.taskComplete('t', old + 1_000)], { mtime: old + 1_000 });
+    ctx.home.rollout(
+      T,
+      [
+        RolloutFixtures.meta(T, { at: old, cwd: '/projetos/desktop' }),
+        RolloutFixtures.taskStarted('t', old),
+        RolloutFixtures.user(T, 't', 'u', 'oi', old),
+        RolloutFixtures.taskComplete('t', old + 1_000),
+      ],
+      { mtime: old + 1_000 },
+    );
     ctx.home.lock(T, old);
     ctx.source.boot();
     expect(ctx.agent()).toMatchObject({ roomId: '/projetos/desktop', status: 'idle' });
@@ -407,7 +515,11 @@ describe('fonte do Codex: sondagem da trava, leitura até a fronteira e mtime fo
   it('trava órfã (free: o arquivo existe e ninguém segura) sai como lock sumido, depois da graça de 5 s do principal', () => {
     const ctx = setup();
     const at = ctx.now() - 60_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t', at), RolloutFixtures.user(T, 't', 'u', 'oi', at)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('t', at),
+      RolloutFixtures.user(T, 't', 'u', 'oi', at),
+    ]);
     ctx.home.rollout(C, [RolloutFixtures.meta(C, { at }), RolloutFixtures.user(C, 't', 'u', 'órfã desde o boot', at)]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
@@ -431,7 +543,11 @@ describe('fonte do Codex: sondagem da trava, leitura até a fronteira e mtime fo
     // Arrange: sessão no escritório com a trava segura.
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t', at), RolloutFixtures.user(T, 't', 'u', 'rode os testes', at)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('t', at),
+      RolloutFixtures.user(T, 't', 'u', 'rode os testes', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.source.boot();
     expect(ctx.agent()?.status).toBe('working');
@@ -457,13 +573,24 @@ describe('fonte do Codex: sondagem da trava, leitura até a fronteira e mtime fo
     // Arrange
     const ctx = setup();
     const at = ctx.now() - 120_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t', at), RolloutFixtures.user(T, 't', 'u', 'rode os testes', at)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('t', at),
+      RolloutFixtures.user(T, 't', 'u', 'rode os testes', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.source.boot();
     ctx.locks.set(T, 'free');
 
     // Act
-    ctx.hook({ hook_event_name: 'PreToolUse', session_id: T, transcript_path: path, tool_name: 'Bash', tool_use_id: 'call_1', tool_input: { command: 'npm test' } });
+    ctx.hook({
+      hook_event_name: 'PreToolUse',
+      session_id: T,
+      transcript_path: path,
+      tool_name: 'Bash',
+      tool_use_id: 'call_1',
+      tool_input: { command: 'npm test' },
+    });
     ctx.advance(30_000);
     ctx.poll();
 
@@ -474,7 +601,11 @@ describe('fonte do Codex: sondagem da trava, leitura até a fronteira e mtime fo
   it('trava segura e turno aberto: 31 min sem escrever continua trabalhando (sem o "concluiu" falso)', () => {
     const ctx = setup();
     const at = ctx.now() - 60_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t', at), RolloutFixtures.user(T, 't', 'u', 'rode a migração longa', at)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('t', at),
+      RolloutFixtures.user(T, 't', 'u', 'rode a migração longa', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.source.boot();
     expect(ctx.agent()?.status).toBe('working');
@@ -487,7 +618,11 @@ describe('fonte do Codex: sondagem da trava, leitura até a fronteira e mtime fo
   it('trava segura: boot com o turno aberto e a última linha de 40 min atrás sai trabalhando', () => {
     const ctx = setup();
     const at = ctx.now() - 40 * 60_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t', at), RolloutFixtures.user(T, 't', 'u', 'compile tudo', at)], { mtime: at });
+    ctx.home.rollout(
+      T,
+      [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t', at), RolloutFixtures.user(T, 't', 'u', 'compile tudo', at)],
+      { mtime: at },
+    );
     ctx.home.lock(T, at);
     ctx.source.boot();
     expect(ctx.agent()?.status).toBe('working');
@@ -497,8 +632,16 @@ describe('fonte do Codex: sondagem da trava, leitura até a fronteira e mtime fo
     const ctx = setup({ locks: 'exists' });
     const old = ctx.now() - 40 * 60_000;
     const at = ctx.now() - 60_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: old }), RolloutFixtures.taskStarted('t', old), RolloutFixtures.user(T, 't', 'u', 'compile tudo', old)], { mtime: old });
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at }), RolloutFixtures.taskStarted('t', at), RolloutFixtures.user(C, 't', 'u', 'rode a migração', at)]);
+    ctx.home.rollout(
+      T,
+      [RolloutFixtures.meta(T, { at: old }), RolloutFixtures.taskStarted('t', old), RolloutFixtures.user(T, 't', 'u', 'compile tudo', old)],
+      { mtime: old },
+    );
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at }),
+      RolloutFixtures.taskStarted('t', at),
+      RolloutFixtures.user(C, 't', 'u', 'rode a migração', at),
+    ]);
     ctx.home.lock(T, old);
     ctx.home.lock(C, at);
     ctx.source.boot();
@@ -513,7 +656,11 @@ describe('fonte do Codex: sondagem da trava, leitura até a fronteira e mtime fo
     const ctx = setup({ locks: 'exists' });
     const old = ctx.now() - 13 * 3600_000;
     // O mtime é o de agora (o arquivo acabou de ser gravado): não pode segurar o órfão.
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: old }), RolloutFixtures.taskStarted('t', old), RolloutFixtures.user(T, 't', 'u', 'oi', old + 1_000)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: old }),
+      RolloutFixtures.taskStarted('t', old),
+      RolloutFixtures.user(T, 't', 'u', 'oi', old + 1_000),
+    ]);
     ctx.home.lock(T, old);
     ctx.source.boot();
     expect(ctx.agent()).toBeUndefined();
@@ -548,7 +695,12 @@ describe('fonte do Codex: sondagem da trava, leitura até a fronteira e mtime fo
     const start = ctx.now() - 20 * 60_000;
     // Última linha uns 17 min atrás: a regra do legacy (escreveu há menos de 90 s) não salvaria.
     const parent = bigTurn(T, 'p1', 1_200_000, start + 2_000);
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: start, cwd: '/projetos/loja' }), RolloutFixtures.taskStarted('p1', start), RolloutFixtures.user(T, 'p1', 'u', 'Refatore o módulo de pedidos', start + 1_000), ...parent]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: start, cwd: '/projetos/loja' }),
+      RolloutFixtures.taskStarted('p1', start),
+      RolloutFixtures.user(T, 'p1', 'u', 'Refatore o módulo de pedidos', start + 1_000),
+      ...parent,
+    ]);
     const sub = bigTurn(C, 's1', 1_100_000, start + 5_000);
     ctx.home.rollout(C, [
       RolloutFixtures.meta(C, { at: start + 3_000, sessionId: T, source: SOURCES.sub(T, 'worker') }),
@@ -572,7 +724,12 @@ describe('fonte do Codex: sondagem da trava, leitura até a fronteira e mtime fo
     const start = ctx.now() - 20 * 60_000;
     // Última linha uns 17 min atrás: a regra do legacy (escreveu há menos de 90 s) não salvaria.
     const parent = bigTurn(T, 'p1', 1_200_000, start + 2_000);
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: start, cwd: '/projetos/loja' }), RolloutFixtures.taskStarted('p1', start), RolloutFixtures.user(T, 'p1', 'u', 'Refatore o módulo de pedidos', start + 1_000), ...parent]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: start, cwd: '/projetos/loja' }),
+      RolloutFixtures.taskStarted('p1', start),
+      RolloutFixtures.user(T, 'p1', 'u', 'Refatore o módulo de pedidos', start + 1_000),
+      ...parent,
+    ]);
     ctx.home.lock(T, start);
     ctx.source.boot();
     await ctx.source.idle();
@@ -585,7 +742,13 @@ describe('fonte do Codex: sondagem da trava, leitura até a fronteira e mtime fo
     const ctx = setup({ scan: { tailBytes: 100_000, maxBytes: 300_000 } });
     const start = ctx.now() - 20 * 60_000;
     const turn = bigTurn(T, 't1', 600_000, start + 2_000);
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: start, cwd: '/projetos/loja' }), RolloutFixtures.taskStarted('t1', start), RolloutFixtures.user(T, 't1', 'u', 'Revise', start + 1_000), ...turn, RolloutFixtures.taskComplete('t1', ctx.now() - 60_000)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: start, cwd: '/projetos/loja' }),
+      RolloutFixtures.taskStarted('t1', start),
+      RolloutFixtures.user(T, 't1', 'u', 'Revise', start + 1_000),
+      ...turn,
+      RolloutFixtures.taskComplete('t1', ctx.now() - 60_000),
+    ]);
     ctx.home.lock(T, start);
     ctx.source.boot();
     await ctx.source.idle();
@@ -660,7 +823,11 @@ describe('fonte do Codex: subagentes', () => {
   it('subagente entra como sub do pai enquanto trabalha e entrega ao concluir o turno', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.user(T, 'p1', 'u', 'Investigue com ajuda', at)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      RolloutFixtures.user(T, 'p1', 'u', 'Investigue com ajuda', at),
+    ]);
     const sub = ctx.home.rollout(C, [
       RolloutFixtures.meta(C, { at: at + 1_000, sessionId: T, source: SOURCES.sub(T, 'explorer') }),
       RolloutFixtures.taskStarted('s1', at + 1_000),
@@ -680,7 +847,10 @@ describe('fonte do Codex: subagentes', () => {
       roomId: '/projetos/loja',
     });
     ctx.advance(1_000);
-    ctx.home.append(sub, [RolloutFixtures.agent(C, 's1', 'sa', 'Está em auth.ts', ctx.now()), RolloutFixtures.taskComplete('s1', ctx.now() + 1)]);
+    ctx.home.append(sub, [
+      RolloutFixtures.agent(C, 's1', 'sa', 'Está em auth.ts', ctx.now()),
+      RolloutFixtures.taskComplete('s1', ctx.now() + 1),
+    ]);
     ctx.poll();
     expect(ctx.agent(`.codex:${C}`)?.status).toBe('done');
     expect(ctx.notices.some((n) => n.text.includes('entregou'))).toBe(true);
@@ -706,7 +876,11 @@ describe('fonte do Codex: subagentes', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
     ctx.home.rollout(T, [RolloutFixtures.meta(T, { at })]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s', at), RolloutFixtures.taskComplete('s', at + 10)]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }),
+      RolloutFixtures.taskStarted('s', at),
+      RolloutFixtures.taskComplete('s', at + 10),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
@@ -718,15 +892,33 @@ describe('fonte do Codex: uso do plano', () => {
   it('o rate_limits mais recente entre as sessões vai para a conta, com o plano; sem cota', () => {
     const ctx = setup();
     const at = ctx.now() - 60_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.tokens({ input: 1, output: 1, at, rateLimits: { primary: { used: 30 }, plan: 'pro' } })]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at: at - 1_000 }), RolloutFixtures.tokens({ input: 1, output: 1, at: at - 1_000, rateLimits: { primary: { used: 99 } } })]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.tokens({ input: 1, output: 1, at, rateLimits: { primary: { used: 30 }, plan: 'pro' } }),
+    ]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at: at - 1_000 }),
+      RolloutFixtures.tokens({ input: 1, output: 1, at: at - 1_000, rateLimits: { primary: { used: 99 } } }),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
     const acc = ctx.accounts.list(new Map())[0];
-    expect(acc).toMatchObject({ id: '.codex', plan: 'Pro', usageStatus: 'ok', usage: { source: 'codex', fetchedAt: at, fiveHour: { utilization: 30 } } });
+    expect(acc).toMatchObject({
+      id: '.codex',
+      plan: 'Pro',
+      usageStatus: 'ok',
+      usage: { source: 'codex', fetchedAt: at, fiveHour: { utilization: 30 } },
+    });
     const path = ctx.home.rollout(T, []);
-    ctx.home.append(path, [RolloutFixtures.tokens({ input: 1, output: 1, at: ctx.now(), rateLimits: { primary: null, secondary: null, reached: 'workspace_owner_credits_depleted' } })]);
+    ctx.home.append(path, [
+      RolloutFixtures.tokens({
+        input: 1,
+        output: 1,
+        at: ctx.now(),
+        rateLimits: { primary: null, secondary: null, reached: 'workspace_owner_credits_depleted' },
+      }),
+    ]);
     ctx.poll();
     expect(ctx.accounts.list(new Map())[0].usage).toEqual({ source: 'codex', fetchedAt: ctx.now(), noQuota: true });
   });
@@ -734,7 +926,11 @@ describe('fonte do Codex: uso do plano', () => {
   it('conta sem sessão aberta: o uso do último rollout (com a idade dele)', () => {
     const ctx = setup();
     const at = ctx.now() - 2 * 3600_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.tokens({ input: 1, output: 1, at, rateLimits: { plan: 'plus' } })], { mtime: at });
+    ctx.home.rollout(
+      T,
+      [RolloutFixtures.meta(T, { at }), RolloutFixtures.tokens({ input: 1, output: 1, at, rateLimits: { plan: 'plus' } })],
+      { mtime: at },
+    );
     ctx.source.boot();
     expect(ctx.agents()).toEqual([]);
     expect(ctx.accounts.list(new Map())[0]).toMatchObject({ plan: 'Plus', usageStatus: 'stale', usage: { fetchedAt: at } });
@@ -744,25 +940,47 @@ describe('fonte do Codex: uso do plano', () => {
     const ctx = setup();
     const at = ctx.now() - 5 * 3600_000;
     // Sessão retomada: o arquivo fica na pasta da criação (antiga), mas foi mexido há pouco.
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.tokens({ input: 1, output: 1, at, rateLimits: { plan: 'team' } })], { date: '2026/01/02', mtime: at });
+    ctx.home.rollout(
+      T,
+      [RolloutFixtures.meta(T, { at }), RolloutFixtures.tokens({ input: 1, output: 1, at, rateLimits: { plan: 'team' } })],
+      { date: '2026/01/02', mtime: at },
+    );
     // Arquivada depois, sem nenhum token_count: é a mais recente, mas não diz nada do uso.
     const T3 = threadId(3);
     ctx.home.rollout(T3, [RolloutFixtures.meta(T3, { at: at + 60_000 })], { archived: true, mtime: at + 60_000 });
     ctx.source.boot();
-    expect(ctx.accounts.list(new Map())[0]).toMatchObject({ plan: 'Team', usageStatus: 'stale', usage: { source: 'codex', fetchedAt: at } });
+    expect(ctx.accounts.list(new Map())[0]).toMatchObject({
+      plan: 'Team',
+      usageStatus: 'stale',
+      usage: { source: 'codex', fetchedAt: at },
+    });
   });
 
   it('conta sem sessão aberta: relê o uso a cada 60 s (uma sessão que rodou e já foi arquivada conta), e o mais novo vence pelo horário da linha, nunca pelo mtime', () => {
     const ctx = setup();
     const old = ctx.now() - 2 * 3600_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: old }), RolloutFixtures.tokens({ input: 1, output: 1, at: old, rateLimits: { primary: { used: 10 }, plan: 'plus' } })], { mtime: old });
+    ctx.home.rollout(
+      T,
+      [
+        RolloutFixtures.meta(T, { at: old }),
+        RolloutFixtures.tokens({ input: 1, output: 1, at: old, rateLimits: { primary: { used: 10 }, plan: 'plus' } }),
+      ],
+      { mtime: old },
+    );
     ctx.source.boot();
     const usage = () => ctx.accounts.list(new Map())[0].usage;
     expect(usage()).toMatchObject({ fetchedAt: old, fiveHour: { utilization: 10 } });
     // Um `codex exec` curto rodou e foi arquivado entre dois ciclos: só aparece na releitura de 60 s.
     const recent = ctx.now() - 60_000;
     const T3 = threadId(3);
-    ctx.home.rollout(T3, [RolloutFixtures.meta(T3, { at: recent }), RolloutFixtures.tokens({ input: 1, output: 1, at: recent, rateLimits: { primary: { used: 55 }, plan: 'plus' } })], { archived: true, mtime: recent });
+    ctx.home.rollout(
+      T3,
+      [
+        RolloutFixtures.meta(T3, { at: recent }),
+        RolloutFixtures.tokens({ input: 1, output: 1, at: recent, rateLimits: { primary: { used: 55 }, plan: 'plus' } }),
+      ],
+      { archived: true, mtime: recent },
+    );
     ctx.advance(USAGE_RESCAN_MS - 1_000);
     ctx.poll();
     expect(usage()?.fetchedAt).toBe(old);
@@ -771,7 +989,14 @@ describe('fonte do Codex: uso do plano', () => {
     expect(usage()).toMatchObject({ fetchedAt: recent, fiveHour: { utilization: 55 } });
     // Um rollout mexido agora (mtime mais novo) com números mais velhos não volta o uso.
     const T4 = threadId(4);
-    ctx.home.rollout(T4, [RolloutFixtures.meta(T4, { at: old }), RolloutFixtures.tokens({ input: 1, output: 1, at: old - 60_000, rateLimits: { primary: { used: 99 }, plan: 'plus' } })], { date: '2026/01/02', mtime: ctx.now() + 60_000 });
+    ctx.home.rollout(
+      T4,
+      [
+        RolloutFixtures.meta(T4, { at: old }),
+        RolloutFixtures.tokens({ input: 1, output: 1, at: old - 60_000, rateLimits: { primary: { used: 99 }, plan: 'plus' } }),
+      ],
+      { date: '2026/01/02', mtime: ctx.now() + 60_000 },
+    );
     ctx.advance(USAGE_RESCAN_MS);
     ctx.poll();
     expect(usage()).toMatchObject({ fetchedAt: recent, fiveHour: { utilization: 55 } });
@@ -780,34 +1005,68 @@ describe('fonte do Codex: uso do plano', () => {
   it.each([
     ['mais velha que o uso atual', -60_000],
     ['entre o uso atual e o mais novo', 30 * 60_000],
-  ])('conta sem sessão aberta: na mesma releitura, um rollout de mtime mais novo com a linha %s não esconde o uso mais novo de outro', (_, offset) => {
-    const ctx = setup();
-    const old = ctx.now() - 2 * 3600_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: old }), RolloutFixtures.tokens({ input: 1, output: 1, at: old, rateLimits: { primary: { used: 10 }, plan: 'plus' } })], { mtime: old });
-    ctx.source.boot();
-    const usage = () => ctx.accounts.list(new Map())[0].usage;
-    expect(usage()).toMatchObject({ fetchedAt: old, fiveHour: { utilization: 10 } });
-    // Entre dois ciclos: uma sessão curta arquivada (uso mais novo) e um rollout mexido agora (mtime mais novo) com uma
-    // linha de uso mais velha. O mtime só ordena o que abrir: vence o horário da linha.
-    const recent = ctx.now() - 60_000;
-    const T3 = threadId(3);
-    ctx.home.rollout(T3, [RolloutFixtures.meta(T3, { at: recent }), RolloutFixtures.tokens({ input: 1, output: 1, at: recent, rateLimits: { primary: { used: 55 }, plan: 'plus' } })], { archived: true, mtime: recent });
-    const T4 = threadId(4);
-    ctx.home.rollout(T4, [RolloutFixtures.meta(T4, { at: old }), RolloutFixtures.tokens({ input: 1, output: 1, at: old + offset, rateLimits: { primary: { used: 99 }, plan: 'plus' } })], { date: '2026/01/02', mtime: ctx.now() + 60_000 });
-    ctx.advance(USAGE_RESCAN_MS);
-    ctx.poll();
-    expect(usage()).toMatchObject({ fetchedAt: recent, fiveHour: { utilization: 55 } });
-  });
+  ])(
+    'conta sem sessão aberta: na mesma releitura, um rollout de mtime mais novo com a linha %s não esconde o uso mais novo de outro',
+    (_, offset) => {
+      const ctx = setup();
+      const old = ctx.now() - 2 * 3600_000;
+      ctx.home.rollout(
+        T,
+        [
+          RolloutFixtures.meta(T, { at: old }),
+          RolloutFixtures.tokens({ input: 1, output: 1, at: old, rateLimits: { primary: { used: 10 }, plan: 'plus' } }),
+        ],
+        { mtime: old },
+      );
+      ctx.source.boot();
+      const usage = () => ctx.accounts.list(new Map())[0].usage;
+      expect(usage()).toMatchObject({ fetchedAt: old, fiveHour: { utilization: 10 } });
+      // Entre dois ciclos: uma sessão curta arquivada (uso mais novo) e um rollout mexido agora (mtime mais novo) com uma
+      // linha de uso mais velha. O mtime só ordena o que abrir: vence o horário da linha.
+      const recent = ctx.now() - 60_000;
+      const T3 = threadId(3);
+      ctx.home.rollout(
+        T3,
+        [
+          RolloutFixtures.meta(T3, { at: recent }),
+          RolloutFixtures.tokens({ input: 1, output: 1, at: recent, rateLimits: { primary: { used: 55 }, plan: 'plus' } }),
+        ],
+        { archived: true, mtime: recent },
+      );
+      const T4 = threadId(4);
+      ctx.home.rollout(
+        T4,
+        [
+          RolloutFixtures.meta(T4, { at: old }),
+          RolloutFixtures.tokens({ input: 1, output: 1, at: old + offset, rateLimits: { primary: { used: 99 }, plan: 'plus' } }),
+        ],
+        { date: '2026/01/02', mtime: ctx.now() + 60_000 },
+      );
+      ctx.advance(USAGE_RESCAN_MS);
+      ctx.poll();
+      expect(usage()).toMatchObject({ fetchedAt: recent, fiveHour: { utilization: 55 } });
+    },
+  );
 
   it('conta com sessão aberta: a releitura de 60 s fica de fora (o uso vem da própria sessão)', () => {
     const ctx = setup();
     const at = ctx.now() - 60_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.tokens({ input: 1, output: 1, at, rateLimits: { primary: { used: 20 } } })]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.tokens({ input: 1, output: 1, at, rateLimits: { primary: { used: 20 } } }),
+    ]);
     ctx.home.lock(T, at);
     ctx.source.boot();
     expect(ctx.agent()).toBeDefined();
     const T3 = threadId(3);
-    ctx.home.rollout(T3, [RolloutFixtures.meta(T3, { at: at + 30_000 }), RolloutFixtures.tokens({ input: 1, output: 1, at: at + 30_000, rateLimits: { primary: { used: 70 } } })], { archived: true });
+    ctx.home.rollout(
+      T3,
+      [
+        RolloutFixtures.meta(T3, { at: at + 30_000 }),
+        RolloutFixtures.tokens({ input: 1, output: 1, at: at + 30_000, rateLimits: { primary: { used: 70 } } }),
+      ],
+      { archived: true },
+    );
     ctx.advance(USAGE_RESCAN_MS);
     ctx.poll();
     expect(ctx.accounts.list(new Map())[0].usage).toMatchObject({ fetchedAt: at, fiveHour: { utilization: 20 } });
@@ -844,7 +1103,10 @@ describe('fonte do Codex: eventos de hook', () => {
     expect(ctx.agent()).toMatchObject({ status: 'waiting', waitingFor: 'aprovar um comando' });
     // O rollout aparece com a linha antiga do turno: não desfaz a espera.
     ctx.advance(10);
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: ctx.now() - 5_000, cwd: '/projetos/api' }), RolloutFixtures.taskStarted('turn1', ctx.now() - 4_000)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: ctx.now() - 5_000, cwd: '/projetos/api' }),
+      RolloutFixtures.taskStarted('turn1', ctx.now() - 4_000),
+    ]);
     ctx.home.lock(T, ctx.now() - 5_000);
     ctx.advance(3_100);
     ctx.poll();
@@ -863,7 +1125,13 @@ describe('fonte do Codex: eventos de hook', () => {
   it('apply_patch e MCP: as mesmas atividades do Claude Code', () => {
     const ctx = setup();
     ctx.source.boot();
-    ctx.hook(ev('PreToolUse', { tool_name: 'apply_patch', tool_use_id: 'c1', tool_input: { command: '*** Begin Patch\n*** Update File: src/app.ts\n@@\n-a\n+b\n*** End Patch' } }));
+    ctx.hook(
+      ev('PreToolUse', {
+        tool_name: 'apply_patch',
+        tool_use_id: 'c1',
+        tool_input: { command: '*** Begin Patch\n*** Update File: src/app.ts\n@@\n-a\n+b\n*** End Patch' },
+      }),
+    );
     expect(ctx.agent()?.activity).toMatchObject({ text: 'Editando app.ts', tool: 'Edit' });
     ctx.hook(ev('PreToolUse', { tool_name: 'mcp__github__merge_pull_request', tool_use_id: 'c2', tool_input: { pullNumber: 3 } }));
     expect(ctx.agent()?.activity).toMatchObject({ text: 'GitHub: merge pull request', tool: 'mcp__github__merge_pull_request' });
@@ -871,8 +1139,14 @@ describe('fonte do Codex: eventos de hook', () => {
 
   it('aprovação pelo hook diz o tipo do pedido: edição de arquivo, acesso à rede e o resto não viram "comando"', () => {
     const cases: Array<[Record<string, unknown>, string]> = [
-      [{ tool_name: 'apply_patch', tool_input: { command: '*** Begin Patch\n*** Update File: src/app.ts\n-a\n+b\n*** End Patch' } }, 'aprovar uma edição'],
-      [{ tool_name: 'Bash', tool_input: { command: 'curl https://api.exemplo.dev', description: 'network-access api.exemplo.dev:443' } }, 'aprovar uma permissão'],
+      [
+        { tool_name: 'apply_patch', tool_input: { command: '*** Begin Patch\n*** Update File: src/app.ts\n-a\n+b\n*** End Patch' } },
+        'aprovar uma edição',
+      ],
+      [
+        { tool_name: 'Bash', tool_input: { command: 'curl https://api.exemplo.dev', description: 'network-access api.exemplo.dev:443' } },
+        'aprovar uma permissão',
+      ],
       [{ tool_name: 'mcp__github__merge_pull_request', tool_input: { pullNumber: 3 } }, 'aprovar uma permissão'],
       [{ tool_name: 'Bash', tool_input: { command: 'npm test', description: 'Run the tests' } }, 'aprovar um comando'],
     ];
@@ -891,13 +1165,19 @@ describe('fonte do Codex: eventos de hook', () => {
     ctx.hook(ev('SessionStart'));
     expect(ctx.hook(ev('SubagentStart', { agent_id: C, agent_type: 'worker' }))).toBe(true);
     expect(ctx.agent(`.codex:${C}`)).toMatchObject({ kind: 'sub', parentId: KEY, role: 'Worker', status: 'working' });
-    expect(ctx.hook(ev('PreToolUse', { agent_id: C, agent_type: 'worker', tool_name: 'Bash', tool_use_id: 'c9', tool_input: { command: 'ls' } }))).toBe(true);
+    expect(
+      ctx.hook(
+        ev('PreToolUse', { agent_id: C, agent_type: 'worker', tool_name: 'Bash', tool_use_id: 'c9', tool_input: { command: 'ls' } }),
+      ),
+    ).toBe(true);
     expect(ctx.agent(`.codex:${C}`)?.activity?.id).toBe(`.codex:${C}#c9`);
     expect(ctx.agent()?.activity?.id).not.toBe(`${KEY}#c9`);
     expect(ctx.hook(ev('PermissionRequest', { agent_id: C, tool_name: 'Bash', tool_input: { command: 'rm x' } }))).toBe(true);
     expect(ctx.agent(`.codex:${C}`)?.status).toBe('waiting');
     expect(ctx.agent()?.status).not.toBe('waiting');
-    expect(ctx.hook(ev('SubagentStop', { agent_id: C, agent_type: 'worker', stop_hook_active: false, agent_transcript_path: null }))).toBe(true);
+    expect(ctx.hook(ev('SubagentStop', { agent_id: C, agent_type: 'worker', stop_hook_active: false, agent_transcript_path: null }))).toBe(
+      true,
+    );
     expect(ctx.agent(`.codex:${C}`)?.status).toBe('done');
   });
 
@@ -925,7 +1205,9 @@ describe('fonte do Codex: eventos de hook', () => {
     const ctx = setup();
     ctx.source.boot();
     ctx.hook(ev('SessionStart'));
-    expect(ctx.hook(ev('PermissionRequest', { agent_id: C, agent_type: 'worker', tool_name: 'Bash', tool_input: { command: 'rm -rf build' } }))).toBe(true);
+    expect(
+      ctx.hook(ev('PermissionRequest', { agent_id: C, agent_type: 'worker', tool_name: 'Bash', tool_input: { command: 'rm -rf build' } })),
+    ).toBe(true);
     expect(ctx.agent(`.codex:${C}`)).toMatchObject({ kind: 'sub', parentId: KEY, status: 'waiting', waitingFor: 'aprovar um comando' });
   });
 
@@ -934,8 +1216,24 @@ describe('fonte do Codex: eventos de hook', () => {
       names: ['.codex', '.codex-b'],
       env: (dirs) => ({
         CREW_ACCOUNTS: JSON.stringify([
-          { id: '.codex', provider: 'codex', configDir: '/Users/host/.codex', mountDir: dirs[0], short: 'CX', name: 'Codex CX', color: '#111111' },
-          { id: '.codex-b', provider: 'codex', configDir: '/Users/host/.codex-b', mountDir: dirs[1], short: 'CB', name: 'Codex CB', color: '#222222' },
+          {
+            id: '.codex',
+            provider: 'codex',
+            configDir: '/Users/host/.codex',
+            mountDir: dirs[0],
+            short: 'CX',
+            name: 'Codex CX',
+            color: '#111111',
+          },
+          {
+            id: '.codex-b',
+            provider: 'codex',
+            configDir: '/Users/host/.codex-b',
+            mountDir: dirs[1],
+            short: 'CB',
+            name: 'Codex CB',
+            color: '#222222',
+          },
         ]),
       }),
     });
@@ -1006,10 +1304,15 @@ describe('fonte do Codex: parsed_cmd reclassifica o comando que já estava no es
   it('ao vivo: function_call exec_command e depois o CommandExecution de mesmo id viram uma leitura, sem duplicar', () => {
     const ctx = setup();
     const t0 = ctx.now();
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: t0 - 5_000, cwd: '/projetos/loja' }), RolloutFixtures.taskStarted('turn1', t0 - 4_000)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: t0 - 5_000, cwd: '/projetos/loja' }),
+      RolloutFixtures.taskStarted('turn1', t0 - 4_000),
+    ]);
     ctx.home.lock(T, t0 - 5_000);
     ctx.source.boot();
-    ctx.home.append(path, [RolloutFixtures.functionCall('call_9', 'exec_command', { cmd: 'Get-Content src/soma.ts', workdir: '/projetos/loja' }, ctx.now())]);
+    ctx.home.append(path, [
+      RolloutFixtures.functionCall('call_9', 'exec_command', { cmd: 'Get-Content src/soma.ts', workdir: '/projetos/loja' }, ctx.now()),
+    ]);
     ctx.poll();
     expect(ctx.agent()?.activity).toMatchObject({ id: `${KEY}#call_9`, kind: 'run' });
     ctx.advance(1_000);
@@ -1039,15 +1342,37 @@ describe('fonte do Codex: parsed_cmd reclassifica o comando que já estava no es
   it('com o hook: PreToolUse chega antes do rollout e o item concluído ainda reclassifica', () => {
     const ctx = setup();
     ctx.source.boot();
-    ctx.hook({ hook_event_name: 'SessionStart', session_id: T, cwd: '/projetos/loja', transcript_path: null, model: 'gpt-teste-codex', source: 'startup' });
-    ctx.hook({ hook_event_name: 'PreToolUse', session_id: T, cwd: '/projetos/loja', transcript_path: null, turn_id: 'turn1', tool_name: 'Bash', tool_use_id: 'call_9', tool_input: { command: 'Get-Content src/soma.ts' } });
+    ctx.hook({
+      hook_event_name: 'SessionStart',
+      session_id: T,
+      cwd: '/projetos/loja',
+      transcript_path: null,
+      model: 'gpt-teste-codex',
+      source: 'startup',
+    });
+    ctx.hook({
+      hook_event_name: 'PreToolUse',
+      session_id: T,
+      cwd: '/projetos/loja',
+      transcript_path: null,
+      turn_id: 'turn1',
+      tool_name: 'Bash',
+      tool_use_id: 'call_9',
+      tool_input: { command: 'Get-Content src/soma.ts' },
+    });
     expect(ctx.agent()?.activity).toMatchObject({ id: `${KEY}#call_9`, kind: 'run' });
     ctx.advance(10);
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: ctx.now() - 5_000, cwd: '/projetos/loja' }), RolloutFixtures.taskStarted('turn1', ctx.now() - 4_000)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: ctx.now() - 5_000, cwd: '/projetos/loja' }),
+      RolloutFixtures.taskStarted('turn1', ctx.now() - 4_000),
+    ]);
     ctx.home.lock(T, ctx.now() - 5_000);
     ctx.advance(3_100);
     ctx.poll();
-    ctx.home.append(path, [RolloutFixtures.functionCall('call_9', 'exec_command', { cmd: 'Get-Content src/soma.ts' }, ctx.now()), execParsed('call_9', 'Get-Content src/soma.ts', read, ctx.now() + 1)]);
+    ctx.home.append(path, [
+      RolloutFixtures.functionCall('call_9', 'exec_command', { cmd: 'Get-Content src/soma.ts' }, ctx.now()),
+      execParsed('call_9', 'Get-Content src/soma.ts', read, ctx.now() + 1),
+    ]);
     ctx.poll();
     expect(ctx.agent()?.activity).toMatchObject({ id: `${KEY}#call_9`, kind: 'read', text: 'Lendo soma.ts' });
     expect(ofCall(ctx)).toHaveLength(1);
@@ -1056,7 +1381,10 @@ describe('fonte do Codex: parsed_cmd reclassifica o comando que já estava no es
   it('comando sem reclassificação (parsed unknown) continua com a atividade que chegou primeiro', () => {
     const ctx = setup();
     const t0 = ctx.now();
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: t0 - 5_000, cwd: '/projetos/loja' }), RolloutFixtures.taskStarted('turn1', t0 - 4_000)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: t0 - 5_000, cwd: '/projetos/loja' }),
+      RolloutFixtures.taskStarted('turn1', t0 - 4_000),
+    ]);
     ctx.home.lock(T, t0 - 5_000);
     ctx.source.boot();
     ctx.home.append(path, [RolloutFixtures.functionCall('call_9', 'exec_command', { cmd: 'npm test' }, ctx.now())]);
@@ -1106,11 +1434,18 @@ describe('fonte do Codex: parsed_cmd reclassifica o comando que já estava no es
       RolloutFixtures.meta(T, { at: t0, cwd: '/projetos/loja' }),
       RolloutFixtures.taskStarted('turn0', t0),
       RolloutFixtures.functionCall('call_7', 'exec_command', { cmd: 'Get-Content src/a.ts' }, t0 + 1_000),
-      commandParsed(T, 'turn0', 'call_7', 'Get-Content src/a.ts', [{ type: 'read', cmd: 'Get-Content src/a.ts', name: 'a.ts', path: 'src/a.ts' }], t0 + 2_000),
+      commandParsed(
+        T,
+        'turn0',
+        'call_7',
+        'Get-Content src/a.ts',
+        [{ type: 'read', cmd: 'Get-Content src/a.ts', name: 'a.ts', path: 'src/a.ts' }],
+        t0 + 2_000,
+      ),
       RolloutFixtures.functionCall('call_9', 'exec_command', { cmd: 'Get-Content src/soma.ts' }, t0 + 3_000),
       commandParsed(T, 'turn0', 'call_9', 'Get-Content src/soma.ts', read, t0 + 4_000),
     ]);
-    const { activities } = await scanPrefix(path, statSync(path).size, KEY, 2, ctx.now());
+    const { activities } = await scanPrefix({ path, end: statSync(path).size, idPrefix: KEY, keep: 2, now: ctx.now() });
     expect(activities.map((a) => a.id)).toEqual([`${KEY}#call_7`, `${KEY}#call_9`]);
     expect(activities.map((a) => a.kind)).toEqual(['read', 'read']);
   });
@@ -1124,8 +1459,12 @@ describe('fonte do Codex: parsed_cmd reclassifica o comando que já estava no es
       delete j.timestamp;
       return JSON.stringify(j);
     };
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: t0, cwd: '/projetos/loja' }), RolloutFixtures.taskStarted('turn0', t0), untimed(RolloutFixtures.functionCall('call_1', 'exec_command', { cmd: 'npm test' }, t0))]);
-    const { activities } = await scanPrefix(path, statSync(path).size, KEY, 4, ctx.now());
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at: t0, cwd: '/projetos/loja' }),
+      RolloutFixtures.taskStarted('turn0', t0),
+      untimed(RolloutFixtures.functionCall('call_1', 'exec_command', { cmd: 'npm test' }, t0)),
+    ]);
+    const { activities } = await scanPrefix({ path, end: statSync(path).size, idPrefix: KEY, keep: 4, now: ctx.now() });
     expect(activities.find((a) => a.id === `${KEY}#call_1`)?.at).toBe(ctx.now());
   });
 });
@@ -1171,7 +1510,11 @@ describe('fonte do Codex: pergunta do request_user_input (P9)', () => {
   it('pergunta sem output: o principal espera você ("responder uma pergunta"); a resposta volta a trabalhar', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('turn1', at), RolloutFixtures.user(T, 'turn1', 'u1', 'Arrume o build', at + 100)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('turn1', at),
+      RolloutFixtures.user(T, 'turn1', 'u1', 'Arrume o build', at + 100),
+    ]);
     ctx.home.lock(T, at);
     ctx.source.boot();
     expect(ctx.agent()?.status).toBe('working');
@@ -1190,7 +1533,12 @@ describe('fonte do Codex: pergunta do request_user_input (P9)', () => {
   it('duas perguntas abertas: responder uma não tira a espera (a outra segue sem resposta); responder a outra volta a trabalhar', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('turn1', at), QuestionFixtures.ask('call_a', 'Qual banco usar?', at + 1_000), QuestionFixtures.ask('call_b', 'Posso migrar?', at + 1_100)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('turn1', at),
+      QuestionFixtures.ask('call_a', 'Qual banco usar?', at + 1_000),
+      QuestionFixtures.ask('call_b', 'Posso migrar?', at + 1_100),
+    ]);
     ctx.home.lock(T, at);
     ctx.source.boot();
     expect(ctx.agent()).toMatchObject({ status: 'waiting', waitingFor: QUESTION });
@@ -1208,8 +1556,16 @@ describe('fonte do Codex: pergunta do request_user_input (P9)', () => {
   it('boot no meio de uma pergunta: o principal e o subagente que pergunta já saem esperando', () => {
     const ctx = setup();
     const at = ctx.now() - 60_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), QuestionFixtures.ask('call_p', 'Qual banco usar?', at + 1_000)]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s1', at), QuestionFixtures.ask('call_s', 'Sigo com o Postgres?', at + 2_000)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      QuestionFixtures.ask('call_p', 'Qual banco usar?', at + 1_000),
+    ]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }),
+      RolloutFixtures.taskStarted('s1', at),
+      QuestionFixtures.ask('call_s', 'Sigo com o Postgres?', at + 2_000),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
@@ -1242,7 +1598,12 @@ describe('fonte do Codex: pergunta do request_user_input (P9)', () => {
   it('com a pergunta aberta, um pedido de aprovação vale por cima; a resposta da pergunta não tira essa espera, e o comando andar volta à pergunta se ela seguir aberta', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('turn1', at), QuestionFixtures.ask('call_a', 'Qual banco usar?', at + 1_000), QuestionFixtures.ask('call_b', 'Posso migrar?', at + 1_100)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('turn1', at),
+      QuestionFixtures.ask('call_a', 'Qual banco usar?', at + 1_000),
+      QuestionFixtures.ask('call_b', 'Posso migrar?', at + 1_100),
+    ]);
     ctx.home.lock(T, at);
     ctx.source.boot();
     expect(ctx.agent()).toMatchObject({ status: 'waiting', waitingFor: QUESTION });
@@ -1268,7 +1629,15 @@ describe('fonte do Codex: pergunta do request_user_input (P9)', () => {
     const late: { registry?: PermissionRegistry } = {};
     const ctx = setup({ permissions: () => late.registry?.snapshot() ?? new Map() });
     const registry = (late.registry = new PermissionRegistry({ office: ctx.office, viewers: () => 1, now: ctx.now }));
-    const parallel = (key: string) => registry.registerParallel({ key, account: '.codex', threadId: T, tool: 'exec_command', input: { command: 'rm -rf dist' }, decisions: [] });
+    const parallel = (key: string) =>
+      registry.registerParallel({
+        key,
+        account: '.codex',
+        threadId: T,
+        tool: 'exec_command',
+        input: { command: 'rm -rf dist' },
+        decisions: [],
+      });
     const at = ctx.now() - 10_000;
     const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('turn1', at)]);
     ctx.home.lock(T, at);
@@ -1304,7 +1673,11 @@ describe('fonte do Codex: título do filho pelo spawn_agent (P11)', () => {
     ctx.source.boot();
     expect(ctx.agent(SUB)).toBeUndefined();
     // O filho aparece (lock e rollout dele): o 1º texto dele é outro, mas vale a tarefa que o pai deu.
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at: at + 1_200, sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s1', at + 1_200), RolloutFixtures.user(C, 's1', 'su', 'Texto do próprio filho', at + 1_300)]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at: at + 1_200, sessionId: T, source: SOURCES.sub(T) }),
+      RolloutFixtures.taskStarted('s1', at + 1_200),
+      RolloutFixtures.user(C, 's1', 'su', 'Texto do próprio filho', at + 1_300),
+    ]);
     ctx.home.lock(C, at + 1_200);
     ctx.advance(3_100);
     ctx.poll();
@@ -1315,9 +1688,22 @@ describe('fonte do Codex: título do filho pelo spawn_agent (P11)', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
     const C3 = threadId(3);
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), SpawnFixtures.spawnAgent('call_sp', 'Documente o módulo de soma', at + 1_000), SpawnFixtures.started(T, 'p1', 'call_sp', C, at + 1_100)]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at: at + 1_200, sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s1', at + 1_200), RolloutFixtures.user(C, 's1', 'su', 'Outro texto', at + 1_300)]);
-    ctx.home.rollout(C3, [RolloutFixtures.meta(C3, { at: at + 1_200, sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s3', at + 1_200), RolloutFixtures.user(C3, 's3', 'su3', 'Liste os arquivos de src', at + 1_300)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      SpawnFixtures.spawnAgent('call_sp', 'Documente o módulo de soma', at + 1_000),
+      SpawnFixtures.started(T, 'p1', 'call_sp', C, at + 1_100),
+    ]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at: at + 1_200, sessionId: T, source: SOURCES.sub(T) }),
+      RolloutFixtures.taskStarted('s1', at + 1_200),
+      RolloutFixtures.user(C, 's1', 'su', 'Outro texto', at + 1_300),
+    ]);
+    ctx.home.rollout(C3, [
+      RolloutFixtures.meta(C3, { at: at + 1_200, sessionId: T, source: SOURCES.sub(T) }),
+      RolloutFixtures.taskStarted('s3', at + 1_200),
+      RolloutFixtures.user(C3, 's3', 'su3', 'Liste os arquivos de src', at + 1_300),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.home.lock(C3, at);
@@ -1330,10 +1716,23 @@ describe('fonte do Codex: título do filho pelo spawn_agent (P11)', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
     const C3 = threadId(3);
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), spawnEncrypted('call_sp', 'listar_arquivos', at + 1_000), SpawnFixtures.started(T, 'p1', 'call_sp', C, at + 1_100, 'listar_arquivos')]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at: at + 1_200, sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s1', at + 1_200), envelope({ recipient: '/root/listar_arquivos', sender: '/root', at: at + 1_300 })]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      spawnEncrypted('call_sp', 'listar_arquivos', at + 1_000),
+      SpawnFixtures.started(T, 'p1', 'call_sp', C, at + 1_100, 'listar_arquivos'),
+    ]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at: at + 1_200, sessionId: T, source: SOURCES.sub(T) }),
+      RolloutFixtures.taskStarted('s1', at + 1_200),
+      envelope({ recipient: '/root/listar_arquivos', sender: '/root', at: at + 1_300 }),
+    ]);
     // Filho sem o spawn visto: o título vem do envelope dele.
-    ctx.home.rollout(C3, [RolloutFixtures.meta(C3, { at: at + 1_200, sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s3', at + 1_200), envelope({ recipient: '/root/revisar_readme', sender: '/root', at: at + 1_300 })]);
+    ctx.home.rollout(C3, [
+      RolloutFixtures.meta(C3, { at: at + 1_200, sessionId: T, source: SOURCES.sub(T) }),
+      RolloutFixtures.taskStarted('s3', at + 1_200),
+      envelope({ recipient: '/root/revisar_readme', sender: '/root', at: at + 1_300 }),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.home.lock(C3, at);
@@ -1370,8 +1769,16 @@ describe('fonte do Codex: neto (P13)', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
     ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at)]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s1', at), RolloutFixtures.taskComplete('s1', at + 500)]);
-    ctx.home.rollout(G, [RolloutFixtures.meta(G, { at: at + 100, sessionId: T, source: grandchildSource(C) }), RolloutFixtures.taskStarted('g1', at + 100), RolloutFixtures.user(G, 'g1', 'gu', 'Conte as linhas de src', at + 200)]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }),
+      RolloutFixtures.taskStarted('s1', at),
+      RolloutFixtures.taskComplete('s1', at + 500),
+    ]);
+    ctx.home.rollout(G, [
+      RolloutFixtures.meta(G, { at: at + 100, sessionId: T, source: grandchildSource(C) }),
+      RolloutFixtures.taskStarted('g1', at + 100),
+      RolloutFixtures.user(G, 'g1', 'gu', 'Conte as linhas de src', at + 200),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.home.lock(G, at);
@@ -1380,55 +1787,73 @@ describe('fonte do Codex: neto (P13)', () => {
     expect(ctx.agent(NETO)).toMatchObject({ kind: 'sub', parentId: MAIN, status: 'working', title: 'Conte as linhas de src' });
   });
 
-  it.each(ORDERS)('pai e neto que aparecem juntos com o principal aberto: o neto entra ligado ao pai que trabalha (nomes %s)', (_, t, c, g) => {
-    const { T, C, G, MAIN, SUB, NETO } = tree(t, c, g);
-    const ctx = setup();
-    const at = ctx.now() - 10_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at)]);
-    ctx.home.lock(T, at);
-    ctx.source.boot();
-    expect(ctx.agent(MAIN)?.status).toBe('working');
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at: ctx.now(), sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s1', ctx.now())]);
-    ctx.home.rollout(G, [RolloutFixtures.meta(G, { at: ctx.now() + 100, sessionId: T, source: grandchildSource(C) }), RolloutFixtures.taskStarted('g1', ctx.now() + 100)]);
-    ctx.home.lock(C, ctx.now());
-    ctx.home.lock(G, ctx.now());
-    ctx.advance(LOCK_SETTLE_MS + 100);
-    ctx.poll();
-    expect(ctx.agent(SUB)).toMatchObject({ kind: 'sub', parentId: MAIN, status: 'working' });
-    expect(ctx.agent(NETO)).toMatchObject({ kind: 'sub', parentId: SUB, status: 'working' });
-  });
+  it.each(ORDERS)(
+    'pai e neto que aparecem juntos com o principal aberto: o neto entra ligado ao pai que trabalha (nomes %s)',
+    (_, t, c, g) => {
+      const { T, C, G, MAIN, SUB, NETO } = tree(t, c, g);
+      const ctx = setup();
+      const at = ctx.now() - 10_000;
+      ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at)]);
+      ctx.home.lock(T, at);
+      ctx.source.boot();
+      expect(ctx.agent(MAIN)?.status).toBe('working');
+      ctx.home.rollout(C, [
+        RolloutFixtures.meta(C, { at: ctx.now(), sessionId: T, source: SOURCES.sub(T) }),
+        RolloutFixtures.taskStarted('s1', ctx.now()),
+      ]);
+      ctx.home.rollout(G, [
+        RolloutFixtures.meta(G, { at: ctx.now() + 100, sessionId: T, source: grandchildSource(C) }),
+        RolloutFixtures.taskStarted('g1', ctx.now() + 100),
+      ]);
+      ctx.home.lock(C, ctx.now());
+      ctx.home.lock(G, ctx.now());
+      ctx.advance(LOCK_SETTLE_MS + 100);
+      ctx.poll();
+      expect(ctx.agent(SUB)).toMatchObject({ kind: 'sub', parentId: MAIN, status: 'working' });
+      expect(ctx.agent(NETO)).toMatchObject({ kind: 'sub', parentId: SUB, status: 'working' });
+    },
+  );
 
-  it.each(ORDERS)('neto presente não vira done quando o pai conclui, segue depois que o pai sai do escritório e sai quando o principal fecha (nomes %s)', (_, t, c, g) => {
-    const { T, C, G, MAIN, SUB, NETO } = tree(t, c, g);
-    const ctx = setup();
-    const at = ctx.now() - 10_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at)]);
-    const child = ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s1', at)]);
-    ctx.home.rollout(G, [RolloutFixtures.meta(G, { at: at + 100, sessionId: T, source: grandchildSource(C) }), RolloutFixtures.taskStarted('g1', at + 100)]);
-    ctx.home.lock(T, at);
-    ctx.home.lock(C, at);
-    ctx.home.lock(G, at);
-    ctx.source.boot();
-    expect(ctx.agent(NETO)).toMatchObject({ parentId: SUB, status: 'working' });
-    // O pai conclui o turno: entrega; o neto continua trabalhando.
-    ctx.advance(1_000);
-    ctx.home.append(child, [RolloutFixtures.taskComplete('s1', ctx.now())]);
-    ctx.poll();
-    expect(ctx.agent(SUB)?.status).toBe('done');
-    expect(ctx.agent(NETO)?.status).toBe('working');
-    // O pai sai do escritório (fim da graça de quem entregou): o neto fica.
-    ctx.advance(DONE_GRACE_MS + 1_000);
-    ctx.poll();
-    expect(ctx.agent(SUB)).toBeUndefined();
-    expect(ctx.agent(NETO)?.status).toBe('working');
-    // O principal fecha: o neto sai junto.
-    ctx.home.unlock(T);
-    ctx.poll();
-    ctx.advance(MAIN_GONE_GRACE_MS);
-    ctx.poll();
-    expect(ctx.agent(MAIN)?.status).toBe('offline');
-    expect(ctx.agent(NETO)?.status).toBe('done');
-  });
+  it.each(ORDERS)(
+    'neto presente não vira done quando o pai conclui, segue depois que o pai sai do escritório e sai quando o principal fecha (nomes %s)',
+    (_, t, c, g) => {
+      const { T, C, G, MAIN, SUB, NETO } = tree(t, c, g);
+      const ctx = setup();
+      const at = ctx.now() - 10_000;
+      ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at)]);
+      const child = ctx.home.rollout(C, [
+        RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }),
+        RolloutFixtures.taskStarted('s1', at),
+      ]);
+      ctx.home.rollout(G, [
+        RolloutFixtures.meta(G, { at: at + 100, sessionId: T, source: grandchildSource(C) }),
+        RolloutFixtures.taskStarted('g1', at + 100),
+      ]);
+      ctx.home.lock(T, at);
+      ctx.home.lock(C, at);
+      ctx.home.lock(G, at);
+      ctx.source.boot();
+      expect(ctx.agent(NETO)).toMatchObject({ parentId: SUB, status: 'working' });
+      // O pai conclui o turno: entrega; o neto continua trabalhando.
+      ctx.advance(1_000);
+      ctx.home.append(child, [RolloutFixtures.taskComplete('s1', ctx.now())]);
+      ctx.poll();
+      expect(ctx.agent(SUB)?.status).toBe('done');
+      expect(ctx.agent(NETO)?.status).toBe('working');
+      // O pai sai do escritório (fim da graça de quem entregou): o neto fica.
+      ctx.advance(DONE_GRACE_MS + 1_000);
+      ctx.poll();
+      expect(ctx.agent(SUB)).toBeUndefined();
+      expect(ctx.agent(NETO)?.status).toBe('working');
+      // O principal fecha: o neto sai junto.
+      ctx.home.unlock(T);
+      ctx.poll();
+      ctx.advance(MAIN_GONE_GRACE_MS);
+      ctx.poll();
+      expect(ctx.agent(MAIN)?.status).toBe('offline');
+      expect(ctx.agent(NETO)?.status).toBe('done');
+    },
+  );
 });
 
 describe('fonte do Codex: comandos em segundo plano (status shell)', () => {
@@ -1440,7 +1865,11 @@ describe('fonte do Codex: comandos em segundo plano (status shell)', () => {
   function devServer() {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('turn1', at), RolloutFixtures.user(T, 'turn1', 'u1', 'Suba o servidor', at + 100)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('turn1', at),
+      RolloutFixtures.user(T, 'turn1', 'u1', 'Suba o servidor', at + 100),
+    ]);
     ctx.home.lock(T, at);
     ctx.source.boot();
     ctx.advance(1_000);
@@ -1451,9 +1880,15 @@ describe('fonte do Codex: comandos em segundo plano (status shell)', () => {
 
   it('o turno acaba com o dev server rodando: "shell" (aviso de espera, sem "concluiu"); o fim dele depois do turno dá ShellDone e volta a idle', () => {
     const { ctx, path } = devServer();
-    expect(ctx.agent()).toMatchObject({ status: 'working', shells: [{ id: 'call_dev', label: DEV, command: 'npm run dev', background: true, kind: 'shell' }] });
+    expect(ctx.agent()).toMatchObject({
+      status: 'working',
+      shells: [{ id: 'call_dev', label: DEV, command: 'npm run dev', background: true, kind: 'shell' }],
+    });
     ctx.advance(1_000);
-    ctx.home.append(path, [RolloutFixtures.agent(T, 'turn1', 'a1', 'Servidor no ar', ctx.now()), RolloutFixtures.taskComplete('turn1', ctx.now() + 1)]);
+    ctx.home.append(path, [
+      RolloutFixtures.agent(T, 'turn1', 'a1', 'Servidor no ar', ctx.now()),
+      RolloutFixtures.taskComplete('turn1', ctx.now() + 1),
+    ]);
     ctx.poll();
     expect(ctx.agent()?.status).toBe('shell');
     expect(ctx.agent()?.activity?.text).toBe(`Esperando o shell: ${DEV}`);
@@ -1537,8 +1972,20 @@ describe('fonte do Codex: comandos em segundo plano (status shell)', () => {
     const C3 = threadId(3);
     const at = ctx.now() - 5 * 60_000;
     const old = ctx.now() - SHELL_EXPIRE_MS - 5 * 60_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('turn1', at), BashFixtures.exec('call_dev', 'npm run dev', at + 1_000), BashFixtures.running('call_dev', 7, at + 2_000), RolloutFixtures.taskComplete('turn1', at + 3_000)]);
-    ctx.home.rollout(C3, [RolloutFixtures.meta(C3, { at: old }), RolloutFixtures.taskStarted('turn1', old), BashFixtures.exec('call_dev', 'npm run dev', old + 1_000), BashFixtures.running('call_dev', 9, old + 2_000), RolloutFixtures.taskComplete('turn1', old + 3_000)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('turn1', at),
+      BashFixtures.exec('call_dev', 'npm run dev', at + 1_000),
+      BashFixtures.running('call_dev', 7, at + 2_000),
+      RolloutFixtures.taskComplete('turn1', at + 3_000),
+    ]);
+    ctx.home.rollout(C3, [
+      RolloutFixtures.meta(C3, { at: old }),
+      RolloutFixtures.taskStarted('turn1', old),
+      BashFixtures.exec('call_dev', 'npm run dev', old + 1_000),
+      BashFixtures.running('call_dev', 9, old + 2_000),
+      RolloutFixtures.taskComplete('turn1', old + 3_000),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C3, old);
     ctx.source.boot();
@@ -1550,8 +1997,15 @@ describe('fonte do Codex: comandos em segundo plano (status shell)', () => {
   it('o shell de um subagente que entregou passa para o principal ocioso ("shell"); o subagente fechar encerra a espera', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.taskComplete('p1', at + 500)]);
-    const sub = ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s1', at + 600)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      RolloutFixtures.taskComplete('p1', at + 500),
+    ]);
+    const sub = ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }),
+      RolloutFixtures.taskStarted('s1', at + 600),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
@@ -1580,7 +2034,10 @@ describe('fonte do Codex: comandos em segundo plano (status shell)', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
     const main = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at)]);
-    const sub = ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }), RolloutFixtures.taskStarted('s1', at)]);
+    const sub = ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T) }),
+      RolloutFixtures.taskStarted('s1', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
@@ -1618,10 +2075,23 @@ describe('fonte do Codex: thread revertido com dois rollouts (G7)', () => {
   function twoRollouts(ctx: ReturnType<typeof setup>, o: { revertedLastAt?: number } = {}) {
     const now = ctx.now();
     const born = now - 5 * 3600_000;
-    const original = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at: born }), RolloutFixtures.taskStarted('t1', now - 11 * 60_000), RolloutFixtures.user(T, 't1', 'u1', 'Versão original', now - 10 * 60_000)], { mtime: now - 86_400_000 });
+    const original = ctx.home.rollout(
+      T,
+      [
+        RolloutFixtures.meta(T, { at: born }),
+        RolloutFixtures.taskStarted('t1', now - 11 * 60_000),
+        RolloutFixtures.user(T, 't1', 'u1', 'Versão original', now - 10 * 60_000),
+      ],
+      { mtime: now - 86_400_000 },
+    );
     const last = o.revertedLastAt ?? now - 2 * 3600_000;
     const reverted = join(ctx.home.dir, 'sessions', '2026', '10', '09', `rollout-2026-10-09T10-00-00-${T}_${threadId(99)}.jsonl`);
-    writeLines(reverted, [RolloutFixtures.meta(T, { at: born }), RolloutFixtures.taskStarted('t1', last - 2_000), RolloutFixtures.user(T, 't1', 'u1', 'Versão revertida', last - 1_000), RolloutFixtures.taskComplete('t1', last)]);
+    writeLines(reverted, [
+      RolloutFixtures.meta(T, { at: born }),
+      RolloutFixtures.taskStarted('t1', last - 2_000),
+      RolloutFixtures.user(T, 't1', 'u1', 'Versão revertida', last - 1_000),
+      RolloutFixtures.taskComplete('t1', last),
+    ]);
     ctx.home.touch(reverted, now);
     return { original, reverted };
   }
@@ -1656,7 +2126,11 @@ describe('fonte do Codex: terminal com o session_meta do cabeçalho (C2)', () =>
   it('subagente com fork e o cabeçalho fora da janela do fim: nenhuma entrada herdada do pai, caminhos pelo cwd do filho', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at, cwd: '/projetos/pai' }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.user(T, 'p1', 'u', 'Delegue os testes', at)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at, cwd: '/projetos/pai' }),
+      RolloutFixtures.taskStarted('p1', at),
+      RolloutFixtures.user(T, 'p1', 'u', 'Delegue os testes', at),
+    ]);
     const fork = forkRollout(C, T, at + 1_000);
     ctx.home.rollout(C, [fork.header, ...fork.rest]);
     ctx.home.lock(T, at);
@@ -1673,7 +2147,11 @@ describe('fonte do Codex: corte de inatividade (C3)', () => {
   it('só existência: 31 min sem escrita → idle → linha nova do turno ainda aberto → working (com pergunta aberta, waiting)', () => {
     const ctx = setup({ locks: 'exists' });
     const at = ctx.now() - 60_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t', at), RolloutFixtures.user(T, 't', 'u', 'rode a migração longa', at)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('t', at),
+      RolloutFixtures.user(T, 't', 'u', 'rode a migração longa', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.source.boot();
     expect(ctx.agent()?.status).toBe('working');
@@ -1701,7 +2179,11 @@ describe('fonte do Codex: corte de inatividade (C3)', () => {
   it('Stop do hook e depois a resposta final e o task_complete, lidos no mesmo ciclo: termina idle, com um "concluiu" só', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t', at), RolloutFixtures.user(T, 't', 'u', 'oi', at)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('t', at),
+      RolloutFixtures.user(T, 't', 'u', 'oi', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.source.boot();
     expect(ctx.agent()?.status).toBe('working');
@@ -1719,8 +2201,16 @@ describe('fonte do Codex: corte de inatividade (C3)', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
     const SUB = `.codex:${C}`;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.user(T, 'p1', 'u', 'Delegue', at)]);
-    const sub = ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }), RolloutFixtures.taskStarted('s1', at), RolloutFixtures.user(C, 's1', 'su', 'Revise', at)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      RolloutFixtures.user(T, 'p1', 'u', 'Delegue', at),
+    ]);
+    const sub = ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }),
+      RolloutFixtures.taskStarted('s1', at),
+      RolloutFixtures.user(C, 's1', 'su', 'Revise', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
@@ -1741,8 +2231,16 @@ describe('fonte do Codex: corte de inatividade (C3)', () => {
     const ctx = setup();
     const at = ctx.now() - 10_000;
     const SUB = `.codex:${C}`;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.user(T, 'p1', 'u', 'Delegue', at)]);
-    const sub = ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }), RolloutFixtures.taskStarted('s1', at), RolloutFixtures.user(C, 's1', 'su', 'Revise', at)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      RolloutFixtures.user(T, 'p1', 'u', 'Delegue', at),
+    ]);
+    const sub = ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }),
+      RolloutFixtures.taskStarted('s1', at),
+      RolloutFixtures.user(C, 's1', 'su', 'Revise', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
@@ -1752,7 +2250,10 @@ describe('fonte do Codex: corte de inatividade (C3)', () => {
     expect(ctx.agent(SUB)?.status).toBe('done');
     expect(ctx.agent(SUB)?.recent.filter((a) => a.kind === 'done')).toHaveLength(1);
     ctx.advance(10);
-    ctx.home.append(sub, [RolloutFixtures.agent(C, 's1', 'sa', 'Revisado.', ctx.now()), RolloutFixtures.taskComplete('s1', ctx.now() + 1, 61_000)]);
+    ctx.home.append(sub, [
+      RolloutFixtures.agent(C, 's1', 'sa', 'Revisado.', ctx.now()),
+      RolloutFixtures.taskComplete('s1', ctx.now() + 1, 61_000),
+    ]);
     ctx.poll();
     const done = ctx.agent(SUB)!.recent.filter((a) => a.kind === 'done');
     expect(done.map((a) => a.text)).toEqual(['Concluiu em 1min 1s']);
@@ -1764,8 +2265,16 @@ describe('fonte do Codex: corte de inatividade (C3)', () => {
     const ctx = setup({ locks: 'exists' });
     const at = ctx.now() - 60_000;
     const SUB = `.codex:${C}`;
-    const parent = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.user(T, 'p1', 'u', 'Delegue a suíte', at)]);
-    const sub = ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }), RolloutFixtures.taskStarted('s1', at), RolloutFixtures.user(C, 's1', 'su', 'Rode a suíte longa', at)]);
+    const parent = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      RolloutFixtures.user(T, 'p1', 'u', 'Delegue a suíte', at),
+    ]);
+    const sub = ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }),
+      RolloutFixtures.taskStarted('s1', at),
+      RolloutFixtures.user(C, 's1', 'su', 'Rode a suíte longa', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
@@ -1786,8 +2295,16 @@ describe('fonte do Codex: corte de inatividade (C3)', () => {
     const ctx = setup({ noLocks: true });
     const at = ctx.now() - 60_000;
     const SUB = `.codex:${C}`;
-    const parent = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.user(T, 'p1', 'u', 'Delegue a dúvida', at)]);
-    const sub = ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }), RolloutFixtures.taskStarted('s1', at), QuestionFixtures.ask('call_q', 'Qual banco?', at + 1_000)]);
+    const parent = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      RolloutFixtures.user(T, 'p1', 'u', 'Delegue a dúvida', at),
+    ]);
+    const sub = ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }),
+      RolloutFixtures.taskStarted('s1', at),
+      QuestionFixtures.ask('call_q', 'Qual banco?', at + 1_000),
+    ]);
     ctx.source.boot();
     expect(ctx.agent(SUB)).toMatchObject({ status: 'waiting', waitingFor: 'responder uma pergunta' });
     // Os dois arquivos tocados agora (mtime novo, sem conteúdo novo no subagente); o principal escreve.
@@ -1804,8 +2321,16 @@ describe('fonte do Codex: corte de inatividade (C3)', () => {
     const ctx = setup({ locks: 'exists' });
     const at = ctx.now() - 60_000;
     const SUB = `.codex:${C}`;
-    const parent = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.user(T, 'p1', 'u', 'Delegue a dúvida', at)]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }), RolloutFixtures.taskStarted('s1', at), QuestionFixtures.ask('call_q', 'Qual banco?', at + 1_000)]);
+    const parent = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      RolloutFixtures.user(T, 'p1', 'u', 'Delegue a dúvida', at),
+    ]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }),
+      RolloutFixtures.taskStarted('s1', at),
+      QuestionFixtures.ask('call_q', 'Qual banco?', at + 1_000),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
@@ -1824,8 +2349,16 @@ describe('fonte do Codex: subagente que volta em followup_task (G1)', () => {
   /** Principal e subagente trabalhando (travas seguras); devolve o rollout do subagente. */
   function bootWithSub(ctx: ReturnType<typeof setup>): string {
     const at = ctx.now() - 10_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.user(T, 'p1', 'u', 'Delegue a revisão', at)]);
-    const sub = ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }), RolloutFixtures.taskStarted('s1', at), RolloutFixtures.user(C, 's1', 'su', 'Revise o módulo', at)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      RolloutFixtures.user(T, 'p1', 'u', 'Delegue a revisão', at),
+    ]);
+    const sub = ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }),
+      RolloutFixtures.taskStarted('s1', at),
+      RolloutFixtures.user(C, 's1', 'su', 'Revise o módulo', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
@@ -1878,7 +2411,10 @@ describe('fonte do Codex: subagente que volta em followup_task (G1)', () => {
       const ctx = setup();
       const sub = bootWithSub(ctx);
       ctx.advance(1_000);
-      ctx.home.append(sub, [RolloutFixtures.agent(C, 's1', 'sa', 'Revisado.', ctx.now()), RolloutFixtures.taskComplete('s1', ctx.now() + 1, 61_000)]);
+      ctx.home.append(sub, [
+        RolloutFixtures.agent(C, 's1', 'sa', 'Revisado.', ctx.now()),
+        RolloutFixtures.taskComplete('s1', ctx.now() + 1, 61_000),
+      ]);
       if (unlockFirst) ctx.home.unlock(C);
       ctx.poll();
       ctx.home.unlock(C);
@@ -1892,7 +2428,10 @@ describe('fonte do Codex: subagente que volta em followup_task (G1)', () => {
     const ctx = setup();
     const sub = bootWithSub(ctx);
     ctx.advance(1_000);
-    ctx.home.append(sub, [RolloutFixtures.agent(C, 's1', 'sa', 'Revisão entregue.', ctx.now()), RolloutFixtures.taskComplete('s1', ctx.now() + 1)]);
+    ctx.home.append(sub, [
+      RolloutFixtures.agent(C, 's1', 'sa', 'Revisão entregue.', ctx.now()),
+      RolloutFixtures.taskComplete('s1', ctx.now() + 1),
+    ]);
     ctx.home.unlock(C);
     ctx.poll();
     expect(ctx.agent(SUB)?.status).toBe('done');
@@ -1914,12 +2453,26 @@ describe('fonte do Codex: turno aberto e fechado para o canal paralelo (onTurn, 
     const rec = recorder();
     const ctx = setup({ onTurn: rec.onTurn });
     const at = ctx.now() - 60_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t1', at), RolloutFixtures.user(T, 't1', 'u', 'oi', at), RolloutFixtures.taskComplete('t1', at + 1_000)]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }), RolloutFixtures.taskStarted('s1', at), RolloutFixtures.user(C, 's1', 'su', 'Revise o módulo', at)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('t1', at),
+      RolloutFixtures.user(T, 't1', 'u', 'oi', at),
+      RolloutFixtures.taskComplete('t1', at + 1_000),
+    ]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }),
+      RolloutFixtures.taskStarted('s1', at),
+      RolloutFixtures.user(C, 's1', 'su', 'Revise o módulo', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
-    expect(rec.calls).toEqual(expect.arrayContaining([['.codex', T, false], ['.codex', C, true]]));
+    expect(rec.calls).toEqual(
+      expect.arrayContaining([
+        ['.codex', T, false],
+        ['.codex', C, true],
+      ]),
+    );
     expect(rec.calls).toHaveLength(2);
     rec.calls.length = 0;
     // Abre, anda (sem repetir), fecha (o turn_aborted logo depois não repete), abre e é interrompido.
@@ -1948,13 +2501,27 @@ describe('fonte do Codex: turno aberto e fechado para o canal paralelo (onTurn, 
     const ctx = setup({ onTurn: rec.onTurn });
     const at = ctx.now() - 60_000;
     const E = threadId(5);
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t1', at), RolloutFixtures.user(T, 't1', 'u', 'oi', at)]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, cwd: '/projetos/api' }), RolloutFixtures.taskStarted('c1', at), RolloutFixtures.user(C, 'c1', 'u', 'outra sessão', at)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('t1', at),
+      RolloutFixtures.user(T, 't1', 'u', 'oi', at),
+    ]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, cwd: '/projetos/api' }),
+      RolloutFixtures.taskStarted('c1', at),
+      RolloutFixtures.user(C, 'c1', 'u', 'outra sessão', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.home.lock(E, at);
     ctx.source.boot();
-    expect(rec.calls).toEqual(expect.arrayContaining([['.codex', T, true], ['.codex', C, true], ['.codex', E, false]]));
+    expect(rec.calls).toEqual(
+      expect.arrayContaining([
+        ['.codex', T, true],
+        ['.codex', C, true],
+        ['.codex', E, false],
+      ]),
+    );
     expect(rec.calls).toHaveLength(3);
     rec.calls.length = 0;
     // SessionEnd: fecha na hora, com o lock ainda lá.
@@ -1971,7 +2538,11 @@ describe('fonte do Codex: turno aberto e fechado para o canal paralelo (onTurn, 
       ['.codex', C, false],
     ]);
     // E: o primeiro prompt cria o rollout, com o turno aberto.
-    ctx.home.rollout(E, [RolloutFixtures.meta(E, { at: ctx.now(), cwd: '/projetos/web' }), RolloutFixtures.taskStarted('e1', ctx.now()), RolloutFixtures.user(E, 'e1', 'u', 'Comece', ctx.now())]);
+    ctx.home.rollout(E, [
+      RolloutFixtures.meta(E, { at: ctx.now(), cwd: '/projetos/web' }),
+      RolloutFixtures.taskStarted('e1', ctx.now()),
+      RolloutFixtures.user(E, 'e1', 'u', 'Comece', ctx.now()),
+    ]);
     ctx.advance(3_100);
     ctx.poll();
     expect(rec.calls.at(-1)).toEqual(['.codex', E, true]);
@@ -1982,8 +2553,16 @@ describe('fonte do Codex: turno aberto e fechado para o canal paralelo (onTurn, 
     const rec = recorder();
     const ctx = setup({ onTurn: rec.onTurn });
     const at = ctx.now() - 10_000;
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.user(T, 'p1', 'u', 'Delegue', at)]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }), RolloutFixtures.taskStarted('s1', at), RolloutFixtures.user(C, 's1', 'su', 'Revise', at)]);
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      RolloutFixtures.user(T, 'p1', 'u', 'Delegue', at),
+    ]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }),
+      RolloutFixtures.taskStarted('s1', at),
+      RolloutFixtures.user(C, 's1', 'su', 'Revise', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.home.lock(C, at);
     ctx.source.boot();
@@ -2003,7 +2582,11 @@ describe('fonte do Codex: turno aberto e fechado para o canal paralelo (onTurn, 
     const ctx = setup({ onTurn: rec.onTurn });
     const U = '0199B0C0-0000-7000-8000-0000000000AB';
     const at = ctx.now() - 60_000;
-    ctx.home.rollout(U, [RolloutFixtures.meta(U, { at }), RolloutFixtures.taskStarted('t1', at), RolloutFixtures.user(U, 't1', 'u', 'oi', at)]);
+    ctx.home.rollout(U, [
+      RolloutFixtures.meta(U, { at }),
+      RolloutFixtures.taskStarted('t1', at),
+      RolloutFixtures.user(U, 't1', 'u', 'oi', at),
+    ]);
     ctx.home.lock(U, at);
     ctx.source.boot();
     expect(ctx.agent(`.codex:${U.toLowerCase()}`)?.status).toBe('working');
@@ -2018,7 +2601,11 @@ describe('fonte do Codex: turno que termina com erro (task_complete com error, e
   /** Principal trabalhando (trava segura), com o rollout devolvido. */
   function working(ctx: ReturnType<typeof setup>): string {
     const at = ctx.now() - 10_000;
-    const path = ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('t1', at), RolloutFixtures.user(T, 't1', 'u', 'Rode a suíte', at)]);
+    const path = ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('t1', at),
+      RolloutFixtures.user(T, 't1', 'u', 'Rode a suíte', at),
+    ]);
     ctx.home.lock(T, at);
     ctx.source.boot();
     expect(ctx.agent()?.status).toBe('working');
@@ -2072,14 +2659,29 @@ describe('fonte do Codex: turno que termina com erro (task_complete com error, e
     for (const hook of [false, true]) {
       const ctx = setup();
       const at = ctx.now() - 10_000;
-      ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.user(T, 'p1', 'u', 'Delegue', at)]);
-      const sub = ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }), RolloutFixtures.taskStarted('s1', at), RolloutFixtures.user(C, 's1', 'su', 'Revise', at)]);
+      ctx.home.rollout(T, [
+        RolloutFixtures.meta(T, { at }),
+        RolloutFixtures.taskStarted('p1', at),
+        RolloutFixtures.user(T, 'p1', 'u', 'Delegue', at),
+      ]);
+      const sub = ctx.home.rollout(C, [
+        RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }),
+        RolloutFixtures.taskStarted('s1', at),
+        RolloutFixtures.user(C, 's1', 'su', 'Revise', at),
+      ]);
       ctx.home.lock(T, at);
       ctx.home.lock(C, at);
       ctx.source.boot();
       ctx.advance(1_000);
       if (hook) {
-        ctx.hook({ hook_event_name: 'SubagentStop', session_id: T, agent_id: C, agent_type: 'worker', cwd: '/projetos/loja', turn_id: 's1' });
+        ctx.hook({
+          hook_event_name: 'SubagentStop',
+          session_id: T,
+          agent_id: C,
+          agent_type: 'worker',
+          cwd: '/projetos/loja',
+          turn_id: 's1',
+        });
         ctx.poll();
         ctx.advance(10);
       }
@@ -2100,14 +2702,45 @@ describe('fonte do Codex: rótulo do send_message pelo destino', () => {
     const at = ctx.now() - 10_000;
     const N = threadId(3);
     const NETO = `.codex:${N}`;
-    const netoSource = { subagent: { thread_spawn: { parent_thread_id: C, depth: 2, agent_path: '/root/tarefa_filho/tarefa_neto', agent_nickname: 'Hubble', agent_role: 'worker' } } };
-    ctx.home.rollout(T, [RolloutFixtures.meta(T, { at }), RolloutFixtures.taskStarted('p1', at), RolloutFixtures.user(T, 'p1', 'u', 'Delegue', at)]);
-    ctx.home.rollout(C, [RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }), RolloutFixtures.taskStarted('s1', at), RolloutFixtures.user(C, 's1', 'su', 'Delegue ao neto', at)]);
-    ctx.home.rollout(N, [RolloutFixtures.meta(N, { at, sessionId: T, source: netoSource }), RolloutFixtures.taskStarted('n1', at), RolloutFixtures.user(N, 'n1', 'nu', 'Revise', at)]);
+    const netoSource = {
+      subagent: {
+        thread_spawn: {
+          parent_thread_id: C,
+          depth: 2,
+          agent_path: '/root/tarefa_filho/tarefa_neto',
+          agent_nickname: 'Hubble',
+          agent_role: 'worker',
+        },
+      },
+    };
+    ctx.home.rollout(T, [
+      RolloutFixtures.meta(T, { at }),
+      RolloutFixtures.taskStarted('p1', at),
+      RolloutFixtures.user(T, 'p1', 'u', 'Delegue', at),
+    ]);
+    ctx.home.rollout(C, [
+      RolloutFixtures.meta(C, { at, sessionId: T, source: SOURCES.sub(T, 'worker') }),
+      RolloutFixtures.taskStarted('s1', at),
+      RolloutFixtures.user(C, 's1', 'su', 'Delegue ao neto', at),
+    ]);
+    ctx.home.rollout(N, [
+      RolloutFixtures.meta(N, { at, sessionId: T, source: netoSource }),
+      RolloutFixtures.taskStarted('n1', at),
+      RolloutFixtures.user(N, 'n1', 'nu', 'Revise', at),
+    ]);
     for (const id of [T, C, N]) ctx.home.lock(id, at);
     ctx.source.boot();
     const send = (agent: string | undefined, id: string, target: string) =>
-      ctx.hook({ hook_event_name: 'PreToolUse', session_id: T, ...(agent ? { agent_id: agent } : {}), cwd: '/projetos/loja', turn_id: 'x', tool_name: 'send_message', tool_use_id: id, tool_input: { target, message: 'x' } });
+      ctx.hook({
+        hook_event_name: 'PreToolUse',
+        session_id: T,
+        ...(agent ? { agent_id: agent } : {}),
+        cwd: '/projetos/loja',
+        turn_id: 'x',
+        tool_name: 'send_message',
+        tool_use_id: id,
+        tool_input: { target, message: 'x' },
+      });
     send(undefined, 'call_r', '/root/tarefa_filho');
     send(N, 'call_n', '/root/tarefa_filho');
     expect(ctx.agent()?.activity).toMatchObject({ id: `${KEY}#call_r`, text: 'Mensagem para um subagente' });
@@ -2130,7 +2763,7 @@ describe('scanPrefix do Codex', () => {
         Buffer.from(`${RolloutFixtures.taskStarted('t1')}\n`),
       ]);
       writeFileSync(file, body);
-      const { state } = await scanPrefix(file, body.length, 'codex:teste', 0, Date.now());
+      const { state } = await scanPrefix({ path: file, end: body.length, idPrefix: 'codex:teste', keep: 0, now: Date.now() });
       // Booleano de propósito: o valor errado seria a linha gigante, e o diff não pode imprimi-la.
       expect(state.model === 'antes').toBe(true);
       expect(state.turnOpen).toBe(true);

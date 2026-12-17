@@ -99,11 +99,36 @@ export const SHELL_FAIL_CHANCE = 0.15;
 // the server (idPrefix), the demo uses its own accounts, unmistakable from the real ones.
 /** The Claude Code accounts of the demo. */
 export const DEMO_ACCOUNTS: DemoAccount[] = [
-  { id: '.claude', short: 'C', name: 'Conta C', email: 'dev@empresa.example', organization: tr('Empresa'), plan: 'Max', color: '#f08a3c', configDir: '~/.claude' },
-  { id: '.claude-conta2', short: 'D', name: 'Conta D', email: 'dev@pessoal.example', plan: 'Max', color: '#4aa8e8', configDir: '~/.claude-conta2' },
+  {
+    id: '.claude',
+    short: 'C',
+    name: 'Conta C',
+    email: 'dev@empresa.example',
+    organization: tr('Empresa'),
+    plan: 'Max',
+    color: '#f08a3c',
+    configDir: '~/.claude',
+  },
+  {
+    id: '.claude-conta2',
+    short: 'D',
+    name: 'Conta D',
+    email: 'dev@pessoal.example',
+    plan: 'Max',
+    color: '#4aa8e8',
+    configDir: '~/.claude-conta2',
+  },
 ];
 /** The Codex account (one CODEX_HOME): no email (Crew does not read credentials), with the plan from the `rate_limits`. */
-export const DEMO_CODEX_ACCOUNT: DemoAccount = { id: '.codex', provider: 'codex', short: 'X', name: 'Codex', plan: 'Team', color: '#a77bf3', configDir: '~/.codex' };
+export const DEMO_CODEX_ACCOUNT: DemoAccount = {
+  id: '.codex',
+  provider: 'codex',
+  short: 'X',
+  name: 'Codex',
+  plan: 'Team',
+  color: '#a77bf3',
+  configDir: '~/.codex',
+};
 /** The look of the Claude Code accounts when the demo is mixed with real data. */
 export const MERGED_ACCOUNTS: Array<Pick<DemoAccount, 'short' | 'name' | 'color'>> = [
   { short: 'X', name: 'Demo X', color: '#5cc97b' },

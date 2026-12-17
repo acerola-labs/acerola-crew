@@ -21,18 +21,20 @@ export interface ApiOptions {
   accounts?: Partial<AccountsServiceOptions>;
 }
 
-/** Starts the API on a real loopback server, with the office and accounts built by the harness; returns the address and helpers. */
-export async function startApi(opts: ApiOptions = {}) {
-  const tmp = tempDir();
-  const late: { office?: Office } = {};
-  const accounts = new AccountsService({
-    dirs: [`${tmp.dir}/.claude-conta`],
-    home: tmp.dir,
+/** The accounts service of the harness, in a temp folder; a change marks the office dirty once the office exists. */
+function buildAccounts(dir: string, late: { office?: Office }, opts: ApiOptions): AccountsService {
+  return new AccountsService({
+    dirs: [`${dir}/.claude-conta`],
+    home: dir,
     env: {},
     onChange: () => late.office?.markDirty(),
     ...opts.accounts,
   });
-  const office = new Office({
+}
+
+/** An office with no agents and no sources. */
+function buildOffice(accounts: AccountsService, opts: ApiOptions): Office {
+  return new Office({
     names: new NameStore(null),
     version: 't',
     startedAt: Date.now(),
@@ -41,6 +43,29 @@ export async function startApi(opts: ApiOptions = {}) {
     accountName: (id) => accounts.displayName(id),
     ...opts.office,
   });
+}
+
+/** Serves the API handler on a loopback server (random port): its base URL and how to stop it. */
+async function listen(api: ReturnType<typeof createApiHandler>): Promise<{ base: string; stop: () => Promise<void> }> {
+  const server = http.createServer((req, res) => {
+    if (!api(req, res, new URL(req.url ?? '/', 'http://x'))) res.writeHead(404).end();
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const stop = () =>
+    new Promise<void>((resolve) => {
+      server.closeAllConnections();
+      server.close(() => resolve());
+    });
+  return { base, stop };
+}
+
+/** Starts the API on a real loopback server, with the office and accounts built by the harness; returns the address and helpers. */
+export async function startApi(opts: ApiOptions = {}) {
+  const tmp = tempDir();
+  const late: { office?: Office } = {};
+  const accounts = buildAccounts(tmp.dir, late, opts);
+  const office = buildOffice(accounts, opts);
   late.office = office;
   const hub = new Hub(office, { throttleMs: 10 });
   hub.start();
@@ -54,20 +79,11 @@ export async function startApi(opts: ApiOptions = {}) {
     terminal: true,
     ...(typeof opts.api === 'function' ? opts.api({ office, accounts }) : opts.api),
   });
-  const server = http.createServer((req, res) => {
-    if (!api(req, res, new URL(req.url ?? '/', 'http://x'))) res.writeHead(404).end();
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  cleanups.push(
-    () =>
-      new Promise<void>((resolve) => {
-        hub.stop();
-        server.closeAllConnections();
-        server.close(() => resolve());
-      }),
-    tmp.cleanup,
-  );
+  const { base, stop } = await listen(api);
+  cleanups.push(() => {
+    hub.stop();
+    return stop();
+  }, tmp.cleanup);
   return {
     base,
     office,

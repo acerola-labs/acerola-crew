@@ -35,7 +35,9 @@ describe('RoomAliases', () => {
   });
 
   it('rooms.json antigo: lê os apelidos e descarta o que não presta', () => {
-    const aliases = parseAliasesFile(JSON.stringify({ version: 1, aliases: { [DASH]: ' Painel ', '/x': 5, '/y': '   ', '/longo': 'a'.repeat(60) } }));
+    const aliases = parseAliasesFile(
+      JSON.stringify({ version: 1, aliases: { [DASH]: ' Painel ', '/x': 5, '/y': '   ', '/longo': 'a'.repeat(60) } }),
+    );
     expect([...aliases.keys()].sort()).toEqual(['/longo', 'c:/repos/dash']);
     expect(aliases.get('c:/repos/dash')).toBe('Painel');
     expect(aliases.get('/longo')).toHaveLength(40);

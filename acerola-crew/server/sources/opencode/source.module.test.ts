@@ -14,7 +14,14 @@ import { OpenCodeSource, type OpenCodeTiming } from './source.module';
 
 setQuiet(true);
 
-const SERVER_DEFAULTS: OpenCodeTiming = { recentMs: 60 * 60_000, graceMs: 150, sweepMs: 60_000, retryMinMs: 20, retryMaxMs: 80, stallMs: 5_000 };
+const SERVER_DEFAULTS: OpenCodeTiming = {
+  recentMs: 60 * 60_000,
+  graceMs: 150,
+  sweepMs: 60_000,
+  retryMinMs: 20,
+  retryMaxMs: 80,
+  stallMs: 5_000,
+};
 const AGENT = 'opencode:ses_alfa';
 
 let cleanups: Array<() => void> = [];
@@ -81,7 +88,10 @@ function harness(opts: { password?: string; configPassword?: string; timing?: Pa
       source = new OpenCodeSource({
         accounts,
         office,
-        config: { url: fake.url, ...((opts.configPassword ?? opts.password) !== undefined ? { password: opts.configPassword ?? opts.password } : {}) },
+        config: {
+          url: fake.url,
+          ...((opts.configPassword ?? opts.password) !== undefined ? { password: opts.configPassword ?? opts.password } : {}),
+        },
         timing: { ...SERVER_DEFAULTS, ...opts.timing },
       });
       await source.start();
@@ -94,7 +104,13 @@ describe('boot', () => {
   it('sessão rodando vira principal na sala da pasta, com título; recente parada fica ociosa; antiga fica de fora', async () => {
     const h = harness();
     const now = Date.now();
-    h.fake.sessions.set('ses_alfa', { id: 'ses_alfa', directory: '/projetos/alfa', title: 'Refatorar parser', created: now - 300_000, updated: now - 60_000 });
+    h.fake.sessions.set('ses_alfa', {
+      id: 'ses_alfa',
+      directory: '/projetos/alfa',
+      title: 'Refatorar parser',
+      created: now - 300_000,
+      updated: now - 60_000,
+    });
     h.fake.active.add('ses_alfa');
     h.fake.sessions.set('ses_beta', { id: 'ses_beta', directory: '/projetos/beta', created: now - 600_000, updated: now - 120_000 });
     h.fake.sessions.set('ses_velha', { id: 'ses_velha', directory: '/projetos/velha', created: now - 9_000_000, updated: now - 7_200_000 });
@@ -106,7 +122,13 @@ describe('boot', () => {
     expect(begin).toHaveBeenCalledTimes(1);
     expect(end).toHaveBeenCalledTimes(1);
     expect(h.office.isBooting()).toBe(false);
-    expect(h.agent(AGENT)).toMatchObject({ kind: 'main', provider: 'opencode', status: 'working', title: 'Refatorar parser', roomId: '/projetos/alfa' });
+    expect(h.agent(AGENT)).toMatchObject({
+      kind: 'main',
+      provider: 'opencode',
+      status: 'working',
+      title: 'Refatorar parser',
+      roomId: '/projetos/alfa',
+    });
     expect(h.agent('opencode:ses_beta')).toMatchObject({ kind: 'main', status: 'idle' });
     expect(h.agent('opencode:ses_velha')).toBeUndefined();
     expect(h.source.sources()).toEqual([expect.objectContaining({ label: 'opencode', provider: 'opencode', ok: true, sessions: 2 })]);
@@ -203,8 +225,16 @@ describe('ao vivo (SSE)', () => {
     });
 
     // Como o servidor real: o metadata vai no session.created.
-    h.fake.emit('session.created', { sessionID: 'ses_vinculada', title: 'Ajuda', metadata: { ocgo: { thread: 'claude-thread-teste-1' } } }, { directory: '/projetos/gama' });
-    h.fake.emit('session.created', { sessionID: 'ses_solta', title: 'Sozinha', metadata: { ocgo: { thread: 'claude-thread-ausente' } } }, { directory: '/projetos/delta' });
+    h.fake.emit(
+      'session.created',
+      { sessionID: 'ses_vinculada', title: 'Ajuda', metadata: { ocgo: { thread: 'claude-thread-teste-1' } } },
+      { directory: '/projetos/gama' },
+    );
+    h.fake.emit(
+      'session.created',
+      { sessionID: 'ses_solta', title: 'Sozinha', metadata: { ocgo: { thread: 'claude-thread-ausente' } } },
+      { directory: '/projetos/delta' },
+    );
     h.fake.emit('session.execution.started', { sessionID: 'ses_vinculada' });
     h.fake.emit('session.execution.started', { sessionID: 'ses_solta' });
 
@@ -231,7 +261,11 @@ describe('ao vivo (SSE)', () => {
       startedAt: Date.now(),
       status: 'working',
     });
-    h.fake.emit('session.created', { sessionID: 'ses_trabalho', title: 'Trabalho', metadata: { ocgo: { thread: 'claude-thread-dono' } } }, { directory: '/projetos/gama' });
+    h.fake.emit(
+      'session.created',
+      { sessionID: 'ses_trabalho', title: 'Trabalho', metadata: { ocgo: { thread: 'claude-thread-dono' } } },
+      { directory: '/projetos/gama' },
+    );
     h.fake.emit('session.execution.started', { sessionID: 'ses_trabalho' });
     await until(() => h.agent('opencode:ses_trabalho')?.status === 'working', 'subagente entrou sob o dono');
     h.fake.emit('session.execution.succeeded', { sessionID: 'ses_trabalho' });
@@ -265,7 +299,11 @@ describe('ao vivo (SSE)', () => {
       startedAt: Date.now(),
       status: 'working',
     });
-    h.fake.emit('session.created', { sessionID: 'ses_conta', title: 'Conta', metadata: { ocgo: { thread: 'claude-thread-conta' } } }, { directory: '/projetos/gama' });
+    h.fake.emit(
+      'session.created',
+      { sessionID: 'ses_conta', title: 'Conta', metadata: { ocgo: { thread: 'claude-thread-conta' } } },
+      { directory: '/projetos/gama' },
+    );
     h.fake.emit('session.execution.started', { sessionID: 'ses_conta' });
     await until(() => h.agent('opencode:ses_conta')?.status === 'working', 'subagente entrou sob o dono');
     const contaOpenCode = h.source.sources()[0]?.label;

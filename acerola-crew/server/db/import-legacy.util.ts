@@ -56,58 +56,65 @@ export async function importLegacyFiles(database: Db, dirs: string | readonly st
   return total;
 }
 
-async function importFrom(database: Db, dataDir: string): Promise<ImportResult> {
-  const result: ImportResult = { names: 0, characters: 0, aliases: 0, statsDays: 0, timelineDays: 0 };
-
-  await importFile(join(dataDir, 'names.json'), async (text) => {
+/** names.json: the names and the characters of the rooms. */
+async function importNames(database: Db, file: string): Promise<{ names: number; characters: number }> {
+  const counts = { names: 0, characters: 0 };
+  await importFile(file, async (text) => {
     const snap = parseNamesFile(text);
     await new PgNamesStorage(database).save({ names: snap.names, rooms: snap.rooms });
-    result.names = snap.names.size;
-    result.characters = snap.rooms.size;
+    counts.names = snap.names.size;
+    counts.characters = snap.rooms.size;
   });
+  return counts;
+}
 
-  await importFile(join(dataDir, 'rooms.json'), async (text) => {
+/** rooms.json: the names the user gave to rooms. */
+async function importAliases(database: Db, file: string): Promise<number> {
+  let count = 0;
+  await importFile(file, async (text) => {
     const aliases = parseAliasesFile(text);
     const storage = new PgRoomAliasStorage(database);
     // The file only kept the comparable key, so that is what becomes the room path until the room is seen again.
     for (const [key, name] of aliases) await storage.save(key, name);
-    result.aliases = aliases.size;
+    count = aliases.size;
   });
+  return count;
+}
 
-  // One file per day. A day already in the database (a previous partial import) is replaced by the file's.
-  const statsDir = join(dataDir, 'stats');
-  let names: string[] = [];
+/** The names of the files of a folder that pass the filter, sorted; a folder that does not exist has none. */
+function listFiles(dir: string, accept: (fileName: string) => boolean): string[] {
   try {
-    names = readdirSync(statsDir).filter((fileName) => /^\d{4}-\d{2}-\d{2}\.json$/.test(fileName));
+    return readdirSync(dir).filter(accept).sort();
   } catch {
-    // no stats/ folder: nothing to import
+    return [];
   }
+}
+
+// One file per day. A day already in the database (a previous partial import) is replaced by the file's.
+async function importStats(database: Db, statsDir: string): Promise<number> {
   const stats = new PgDayStatsStorage(database);
-  for (const name of names.sort()) {
+  let imported = 0;
+  for (const name of listFiles(statsDir, (fileName) => /^\d{4}-\d{2}-\d{2}\.json$/.test(fileName))) {
     const key = name.slice(0, 10);
-    const imported = await importFile(join(statsDir, name), async (text) => {
+    const done = await importFile(join(statsDir, name), async (text) => {
       const day = parseDayFile(JSON.parse(text), key);
       if (!day) throw new Error('not a stats day file');
       await stats.saveDay(day.toFile());
     });
-    if (imported) result.statsDays++;
+    if (done) imported++;
   }
+  return imported;
+}
 
-  // The timeline: one JSONL file per day. A day already in the database is skipped (the file stays), so records are never
-  // doubled; the player only needs the day's records in order, which the file already has.
-  const timelineDir = join(dataDir, 'timeline');
-  let timelineFiles: string[] = [];
-  try {
-    timelineFiles = readdirSync(timelineDir).filter(
-      (fileName) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(fileName) && isDayKey(fileName.slice(0, 10)),
-    );
-  } catch {
-    // no timeline/ folder: nothing to import
-  }
+// The timeline: one JSONL file per day. A day already in the database is skipped (the file stays), so records are never
+// doubled; the player only needs the day's records in order, which the file already has.
+async function importTimeline(database: Db, timelineDir: string): Promise<number> {
   const timeline = new PgTimelineStorage(database);
-  for (const name of timelineFiles.sort()) {
+  const files = listFiles(timelineDir, (fileName) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(fileName) && isDayKey(fileName.slice(0, 10)));
+  let imported = 0;
+  for (const name of files) {
     const day = name.slice(0, 10);
-    const imported = await importFile(join(timelineDir, name), async (text) => {
+    const done = await importFile(join(timelineDir, name), async (text) => {
       if ((await timeline.dayBytes(day)) > 0) throw new Error(`the database already has a timeline for ${day}`);
       const records = parseTimeline(text);
       if (!records.length) throw new Error('no readable record');
@@ -115,8 +122,15 @@ async function importFrom(database: Db, dataDir: string): Promise<ImportResult> 
         records.map((record) => ({ day, at: record.at, record, bytes: Buffer.byteLength(JSON.stringify(record)) + 1 })),
       );
     });
-    if (imported) result.timelineDays++;
+    if (done) imported++;
   }
+  return imported;
+}
 
-  return result;
+async function importFrom(database: Db, dataDir: string): Promise<ImportResult> {
+  const { names, characters } = await importNames(database, join(dataDir, 'names.json'));
+  const aliases = await importAliases(database, join(dataDir, 'rooms.json'));
+  const statsDays = await importStats(database, join(dataDir, 'stats'));
+  const timelineDays = await importTimeline(database, join(dataDir, 'timeline'));
+  return { names, characters, aliases, statsDays, timelineDays };
 }

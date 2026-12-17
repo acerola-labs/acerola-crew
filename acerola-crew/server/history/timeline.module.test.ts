@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AgentInfo, OfficeSnapshot } from '../../shared/types.type';
-import { applyChanges, frameOf, type TimelineDelta, type TimelineKeyframe, type TimelineRecord } from '../../shared/timeline/timeline.module';
+import {
+  applyChanges,
+  frameOf,
+  type TimelineDelta,
+  type TimelineKeyframe,
+  type TimelineRecord,
+} from '../../shared/timeline/timeline.module';
 import { setQuiet } from '../log.module';
 import { MemoryTimelineStorage, TimelineRecorder, type TimelineRecorderOptions, type TimelineStorage } from './timeline.module';
 
@@ -51,7 +57,8 @@ beforeEach(() => {
   last = null;
 });
 
-const recorder = (opts: Partial<TimelineRecorderOptions> = {}, on: TimelineStorage = storage) => (last = new TimelineRecorder({ storage: on, now: () => now, ...opts }));
+const recorder = (opts: Partial<TimelineRecorderOptions> = {}, on: TimelineStorage = storage) =>
+  (last = new TimelineRecorder({ storage: on, now: () => now, ...opts }));
 /** What reached the storage (the last recorder is flushed first, as the server does every second). */
 const read = async (day = '2026-10-07'): Promise<TimelineRecord[]> => {
   await last?.flush();
@@ -77,11 +84,25 @@ describe('gravador da linha do tempo', () => {
     rec.tick();
     recs = await read();
     expect(recs).toHaveLength(2);
-    expect(recs[1]).toEqual({ t: 'd', at: now, agents: [['.claude:1', { status: 'waiting', statusSince: T0 + 500, waitingFor: 'responder' }]] });
+    expect(recs[1]).toEqual({
+      t: 'd',
+      at: now,
+      agents: [['.claude:1', { status: 'waiting', statusSince: T0 + 500, waitingFor: 'responder' }]],
+    });
 
     // Mudança só no que o player não desenha (números, rev): nada.
     now += 5_000;
-    rec.ingest({ ...snap([agent('.claude:1', { status: 'waiting', statusSince: T0 + 500, waitingFor: 'responder', stats: { toolCalls: 9, tokensIn: 1, tokensOut: 1, subagents: 0 } })]), rev: 99 });
+    rec.ingest({
+      ...snap([
+        agent('.claude:1', {
+          status: 'waiting',
+          statusSince: T0 + 500,
+          waitingFor: 'responder',
+          stats: { toolCalls: 9, tokensIn: 1, tokensOut: 1, subagents: 0 },
+        }),
+      ]),
+      rev: 99,
+    });
     rec.tick();
     expect(await read()).toHaveLength(2);
 
@@ -103,7 +124,10 @@ describe('gravador da linha do tempo', () => {
     const states = [
       [agent('.claude:1')],
       [agent('.claude:1', { activity: { id: 'a', kind: 'read', icon: '📖', text: 'Lendo App.tsx', at: T0 + 1 } })],
-      [agent('.claude:1', { status: 'shell', shells: [{ id: 'j', label: 'Build', startedAt: T0, background: true, kind: 'shell' }] }), agent('s:x', { kind: 'sub', parentId: '.claude:1' })],
+      [
+        agent('.claude:1', { status: 'shell', shells: [{ id: 'j', label: 'Build', startedAt: T0, background: true, kind: 'shell' }] }),
+        agent('s:x', { kind: 'sub', parentId: '.claude:1' }),
+      ],
       [agent('.claude:1', { status: 'idle', activity: { id: 'b', kind: 'done', icon: '✅', text: 'Concluiu', at: T0 + 2 } })],
     ];
     for (const s of states) {
@@ -179,7 +203,9 @@ describe('gravador da linha do tempo', () => {
     let i = 0;
     const step = (ms: number) => {
       now += ms;
-      rec.ingest(snap([agent('.claude:1', { activity: { id: String(i), kind: 'read', icon: '📖', text: `Lendo arquivo-${i++}.ts`, at: now } })]));
+      rec.ingest(
+        snap([agent('.claude:1', { activity: { id: String(i), kind: 'read', icon: '📖', text: `Lendo arquivo-${i++}.ts`, at: now } })]),
+      );
     };
     step(0);
     while (!rec.state.slow) step(1_000);

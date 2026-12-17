@@ -27,18 +27,21 @@ export function lastLineAt(lines: string[]): number | undefined {
   return undefined;
 }
 
+/** What to read of a rollout: the bytes [0, end) of `path`, the id prefix of the activities, how many to keep and the source clock. */
+export interface PrefixScan {
+  path: string;
+  end: number;
+  idPrefix: string;
+  keep: number;
+  now: number;
+}
+
 /**
  * Streams (without blocking the event loop) the bytes [0, end) of a rollout: the numbers, the title and the last `keep`
  * distinct activities before the scan done when the session is opened. `now` = the source clock (the time of the lines
  * without `timestamp`).
  */
-export async function scanPrefix(
-  path: string,
-  end: number,
-  idPrefix: string,
-  keep: number,
-  now: number,
-): Promise<{ state: CodexState; activities: Activity[] }> {
+export async function scanPrefix({ path, end, idPrefix, keep, now }: PrefixScan): Promise<{ state: CodexState; activities: Activity[] }> {
   const state = createCodexState();
   if (end <= 0) return { state, activities: [] };
   const ctx = { idPrefix, now, activities: keep > 0 };

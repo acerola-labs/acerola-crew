@@ -34,7 +34,22 @@ export function fakeLockProber(mode: 'win32' | 'exists' = 'win32') {
  * Commands of a turn that never ends, with large output, until it passes `bytes`; one every `stepMs` starting at `from`.
  * Each line is about 8 KB (synthetic 'x' output).
  */
+// quality-allow: positional signature used by the tests of other agents
 export function bigTurn(thread: string, turn: string, bytes: number, from: number, stepMs = 1_000): string[] {
+  return buildBigTurn({ thread, turn, bytes, from, stepMs });
+}
+
+/** Parameters of a synthetic big turn. */
+interface BigTurnSpec {
+  thread: string;
+  turn: string;
+  bytes: number;
+  from: number;
+  stepMs: number;
+}
+
+/** The lines of a synthetic big turn described by `spec`. */
+function buildBigTurn({ thread, turn, bytes, from, stepMs }: BigTurnSpec): string[] {
   const output = 'x'.repeat(8 * 1024);
   const out: string[] = [];
   let size = 0;

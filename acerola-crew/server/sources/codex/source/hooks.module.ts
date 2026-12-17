@@ -3,12 +3,13 @@
 // files. The edges (decide, reconcile, turnTo), the rollout read (pump) and the next cycle (schedule) belong to the source.
 import { realpathSync } from 'node:fs';
 import { basename, resolve, sep } from 'node:path';
-import { codexApprovalReason } from '../../../../shared/activity/activity.module';
-import type { Activity, AgentStatus } from '../../../../shared/types.type';
-import { networkTarget } from '../../../permissions/codex.util';
 import { parseRolloutName, samePath } from '../files.module';
-import { codexAgentPath, describeCodexTool, isThreadId } from '../rollout/rollout.util';
-import { newTracker, type CodexAccount, type CodexSourceOptions, type ThreadTracker } from './types.util';
+import { isThreadId } from '../rollout/rollout.util';
+import { str } from './hooks/fields.util';
+import { HOOK_HANDLERS, type HookHost } from './hooks/handlers.module';
+import { newTracker, type CodexAccount, type ThreadTracker } from './types.util';
+
+export type { HookHost } from './hooks/handlers.module';
 
 const HOOK_EVENTS = new Set([
   'SessionStart',
@@ -25,26 +26,83 @@ const HOOK_EVENTS = new Set([
   'Interrupt',
 ]);
 
-function str(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+/** What `touch` needs: the account, the thread, when, and what the hook says about its folder, parent and role. */
+interface TouchRequest {
+  acc: CodexAccount;
+  threadId: string;
+  now: number;
+  cwd: string | undefined;
+  parent?: string;
+  agentType?: string;
 }
 
-function rec(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+/** What an event says about who it is for: the root thread, the target and the subagent (if it is a subagent event). */
+interface HookTarget {
+  event: string;
+  root: string;
+  agent: string | undefined;
+  target: string;
+  agentType: string | undefined;
 }
 
-/** The part of the Codex source that the hook handlers use: the accounts (read at the time of the call), the threads and the state machine. */
-export interface HookHost {
-  readonly opts: Pick<CodexSourceOptions, 'office'>;
-  readonly threads: Map<string, ThreadTracker>;
-  now(): number;
-  accs(): CodexAccount[];
-  schedule(): void;
-  pump(tracker: ThreadTracker, boot: boolean): void;
-  load(tracker: ThreadTracker, path: string): void;
-  turnTo(tracker: ThreadTracker, open: boolean): void;
-  reconcile(tracker: ThreadTracker, now: number, via?: 'lock' | 'recent' | 'hook'): void;
-  decide(tracker: ThreadTracker, status: AgentStatus, at: number, waitingFor: string | undefined, live: boolean): void;
+/** A hook event with everything `applyToThreads` needs to give presence and apply it. */
+interface HookRequest {
+  acc: CodexAccount;
+  hook: HookTarget;
+  input: Record<string, unknown>;
+  now: number;
+}
+
+/** The subagent thread an event is about: the `agent_id` of a subagent event, or the target when it differs from the root. */
+function subagentOf({ event, agent, target, root }: HookTarget): string | undefined {
+  if (event === 'SubagentStart' || event === 'SubagentStop') return agent && isThreadId(agent) ? agent : undefined;
+  return target !== root ? target : undefined;
+}
+
+/** The transcript the event points to: the subagent's for its stop, the root's for a root event, none for other subagent events. */
+function transcriptHintOf(event: string, subId: string | undefined, input: Record<string, unknown>): string | undefined {
+  if (event === 'SubagentStop') return str(input.agent_transcript_path);
+  return subId ? undefined : str(input.transcript_path);
+}
+
+/** Who the event is about, or undefined when it is not a hook event we handle (unknown event, no thread, guardian). */
+function readHookTarget(input: Record<string, unknown>): HookTarget | undefined {
+  const event = str(input.hook_event_name);
+  if (!event || !HOOK_EVENTS.has(event)) return undefined;
+  const root = str(input.session_id)?.toLowerCase();
+  const agent = str(input.agent_id)?.toLowerCase();
+  if (!isThreadId(root)) return undefined;
+  const target = agent && isThreadId(agent) ? agent : root;
+  const agentType = str(input.agent_type);
+  if (agentType && /guardian/i.test(agentType)) return undefined;
+  return { event, root, agent, target, agentType };
+}
+
+/** The path resolved, or as it came when it cannot be resolved. */
+function normalizedPath(filePath: string): string {
+  try {
+    return resolve(filePath);
+  } catch {
+    return filePath;
+  }
+}
+
+/** Whether the path is inside the account's folder (or its config folder). */
+function insideAccount(normalized: string, candidate: CodexAccount): boolean {
+  return normalized.startsWith(normalizedPath(candidate.dir) + sep) || normalized.startsWith(normalizedPath(candidate.configDir) + sep);
+}
+
+/** Records on the tracker what the hook says: when it was seen, its folder, its parent and its role. */
+function markHookPresence(tracker: ThreadTracker, { now, cwd, parent, agentType }: TouchRequest): void {
+  tracker.lastHookAt = now;
+  delete tracker.missingSince;
+  if (tracker.endedAt !== undefined && now > tracker.endedAt) delete tracker.endedAt;
+  if (cwd) tracker.hookCwd ??= cwd;
+  if (parent && !tracker.meta && tracker.kind === 'main') {
+    tracker.kind = 'sub';
+    tracker.parentThreadId = parent;
+  }
+  if (agentType) tracker.hookRole ??= agentType;
 }
 
 /** Applies the Codex hook events to the source: account, thread, presence and status. */
@@ -52,112 +110,53 @@ export class CodexHooks {
   constructor(private readonly src: HookHost) {}
 
   hookEvent(account: string | undefined, input: Record<string, unknown>): boolean {
-    const event = str(input.hook_event_name);
-    if (!event || !HOOK_EVENTS.has(event)) return false;
-    const root = str(input.session_id)?.toLowerCase();
-    const agent = str(input.agent_id)?.toLowerCase();
-    if (!isThreadId(root)) return false;
-    const target = agent && isThreadId(agent) ? agent : root;
-    const agentType = str(input.agent_type);
-    if (agentType && /guardian/i.test(agentType)) return false;
-    const acc = this.accountFor(account, input, target);
+    const hook = readHookTarget(input);
+    if (!hook) return false;
+    const acc = this.accountFor(account, input, hook.target);
     if (!acc) return false;
     const now = this.src.now();
+    if (hook.event === 'SessionEnd') return this.endSession(acc, hook.root, now);
+    return this.applyToThreads({ acc, hook, input, now });
+  }
+
+  /** SessionEnd: marks the root thread as ended and moves it to idle; false if the thread is not known. */
+  private endSession(acc: CodexAccount, root: string, now: number): boolean {
+    const endedThread = this.src.threads.get(`${acc.id}:${root}`);
+    if (!endedThread) return false;
+    endedThread.endedAt = now;
+    delete endedThread.lastHookAt;
+    this.src.turnTo(endedThread, false);
+    this.src.reconcile(endedThread, now);
+    this.src.schedule();
+    return true;
+  }
+
+  /** Gives presence to the root thread and the subagent of the event, and applies what the event does to the thread. */
+  private applyToThreads({ acc, hook, input, now }: HookRequest): boolean {
+    const { event, root, agentType } = hook;
     const cwd = str(input.cwd);
-    const office = this.src.opts.office;
-
-    if (event === 'SessionEnd') {
-      const endedThread = this.src.threads.get(`${acc.id}:${root}`);
-      if (!endedThread) return false;
-      endedThread.endedAt = now;
-      delete endedThread.lastHookAt;
-      this.src.turnTo(endedThread, false);
-      this.src.reconcile(endedThread, now);
-      this.src.schedule();
-      return true;
-    }
-
     // Subagent: the child thread comes in agent_id (the parent, until we know it from session_meta, is the root).
-    const isSubEvent = target !== root || event === 'SubagentStart' || event === 'SubagentStop';
-    const subId =
-      event === 'SubagentStart' || event === 'SubagentStop'
-        ? agent && isThreadId(agent)
-          ? agent
-          : undefined
-        : target !== root
-          ? target
-          : undefined;
+    const subId = subagentOf(hook);
+    const isSubEvent = hook.target !== root || event === 'SubagentStart' || event === 'SubagentStop';
     if (isSubEvent && !subId) return false;
-    const rootT = this.touch(acc, root, now, cwd);
-    const thread = subId ? this.touch(acc, subId, now, cwd, root, agentType) : rootT;
-    this.hintTranscript(
-      acc,
-      subId ?? root,
-      event === 'SubagentStop' ? str(input.agent_transcript_path) : subId ? undefined : str(input.transcript_path),
-    );
+    const rootT = this.touch({ acc, threadId: root, now, cwd });
+    const thread = subId ? this.touch({ acc, threadId: subId, now, cwd, parent: root, agentType }) : rootT;
+    this.hintTranscript(acc, subId ?? root, transcriptHintOf(event, subId, input));
     this.src.reconcile(rootT, now, 'hook');
-
-    switch (event) {
-      case 'SubagentStart':
-        thread.hookSpawned = true;
-        this.src.decide(thread, 'working', now, undefined, true);
-        break;
-      case 'SubagentStop':
-        this.src.decide(thread, 'idle', now, undefined, true);
-        break;
-      case 'UserPromptSubmit':
-      case 'PostToolUse':
-      case 'PreCompact':
-      case 'PostCompact':
-        this.src.decide(thread, 'working', now, undefined, true);
-        break;
-      case 'PreToolUse': {
-        this.src.decide(thread, 'working', now, undefined, true);
-        if (thread !== rootT) this.src.reconcile(thread, now, 'hook');
-        const toolName = str(input.tool_name) ?? 'ferramenta';
-        const toolInput = rec(input.tool_input) ?? {};
-        // Caller (the destination of send_message): the root thread is "/root"; the subagent, its path from session_meta.
-        const { desc, tool } = describeCodexTool(toolName, toolInput, undefined, {
-          agentPath: thread === rootT ? '/root' : codexAgentPath(thread.meta),
-        });
-        const id = str(input.tool_use_id);
-        const act: Activity = { id: `${thread.key}#${id ?? `hook${now.toString(36)}`}`, at: now, ...desc, tool };
-        if (thread.inOffice) office.addActivity(thread.key, act, true);
-        break;
-      }
-      case 'PermissionRequest': {
-        const toolName = str(input.tool_name) ?? 'ferramenta';
-        this.src.decide(thread, 'waiting', now, codexApprovalReason(toolName, !!networkTarget(rec(input.tool_input) ?? {})), true);
-        break;
-      }
-      case 'Stop':
-      case 'Interrupt':
-        this.src.decide(thread, 'idle', now, undefined, true);
-        break;
-      default:
-        break;
-    }
+    HOOK_HANDLERS[event]?.(this.src, { input, now, thread, rootT });
     if (thread !== rootT) this.src.reconcile(thread, now, 'hook');
     return true;
   }
 
   /** Tracker of the thread (created if needed), with the presence given by the hook. */
-  touch(acc: CodexAccount, threadId: string, now: number, cwd: string | undefined, parent?: string, agentType?: string): ThreadTracker {
-    const key = `${acc.id}:${threadId}`;
+  touch(request: TouchRequest): ThreadTracker {
+    const key = `${request.acc.id}:${request.threadId}`;
     let tracker = this.src.threads.get(key);
     if (!tracker) {
-      tracker = newTracker(acc, threadId);
+      tracker = newTracker(request.acc, request.threadId);
       this.src.threads.set(key, tracker);
     }
-    tracker.lastHookAt = now;
-    delete tracker.missingSince;
-    if (tracker.endedAt !== undefined && now > tracker.endedAt) delete tracker.endedAt;
-    if (cwd) tracker.hookCwd ??= cwd;
-    if (parent && !tracker.meta && tracker.kind === 'main') {
-      tracker.kind = 'sub';
-      tracker.parentThreadId = parent;
-    }
-    if (agentType) tracker.hookRole ??= agentType;
+    markHookPresence(tracker, request);
     if (tracker.inOffice && !this.src.opts.office.has(tracker.key)) tracker.inOffice = false;
     this.src.pump(tracker, false);
     return tracker;
@@ -181,40 +180,42 @@ export class CodexHooks {
     }
   }
 
+  /** The account named by the event: by id, by folder (absolute path) or, last, by the folder's name. */
+  private accountByName(account: string): CodexAccount | undefined {
+    const accounts = this.src.accs();
+    const byId = accounts.find((candidate) => candidate.id === account);
+    if (byId) return byId;
+    const abs = normalizedPath(account);
+    return accounts.find((candidate) => normalizedPath(candidate.dir) === abs || normalizedPath(candidate.configDir) === abs);
+  }
+
+  /** The account whose folder holds the `transcript_path` or the `agent_transcript_path` of the event. */
+  private accountByTranscript(input: Record<string, unknown>): CodexAccount | undefined {
+    for (const raw of [str(input.transcript_path), str(input.agent_transcript_path)]) {
+      if (!raw) continue;
+      const normalized = normalizedPath(raw);
+      const byPath = this.src.accs().find((candidate) => insideAccount(normalized, candidate));
+      if (byPath) return byPath;
+    }
+    return undefined;
+  }
+
   /**
    * Account of an event: `account` (id or folder), otherwise the one of the `transcript_path`, otherwise the one that already
    * knows the thread; with a single account, that one.
    */
   accountFor(account: string | undefined, input: Record<string, unknown>, threadId: string): CodexAccount | undefined {
-    const norm = (filePath: string) => {
-      try {
-        return resolve(filePath);
-      } catch {
-        return filePath;
-      }
-    };
-    if (account) {
-      const byId = this.src.accs().find((candidate) => candidate.id === account);
-      if (byId) return byId;
-      const abs = norm(account);
-      const byDir = this.src.accs().find((candidate) => norm(candidate.dir) === abs || norm(candidate.configDir) === abs);
-      if (byDir) return byDir;
-    }
-    for (const raw of [str(input.transcript_path), str(input.agent_transcript_path)]) {
-      if (!raw) continue;
-      const normalized = norm(raw);
-      const byPath = this.src
-        .accs()
-        .find((candidate) => normalized.startsWith(norm(candidate.dir) + sep) || normalized.startsWith(norm(candidate.configDir) + sep));
-      if (byPath) return byPath;
-    }
+    const named = account ? this.accountByName(account) : undefined;
+    if (named) return named;
+    const byTranscript = this.accountByTranscript(input);
+    if (byTranscript) return byTranscript;
     const known = this.src.accs().filter((candidate) => this.src.threads.has(`${candidate.id}:${threadId}`));
     if (known.length === 1) return known[0];
     if (account) {
-      const byName = this.src
+      const byFolderName = this.src
         .accs()
         .find((candidate) => basename(candidate.dir) === basename(account) || basename(candidate.configDir) === basename(account));
-      if (byName) return byName;
+      if (byFolderName) return byFolderName;
     }
     return this.src.accs().length === 1 ? this.src.accs()[0] : undefined;
   }

@@ -228,23 +228,42 @@ function parseAnswers(raw: unknown): PermissionAnswer[] | undefined {
   if (!Array.isArray(raw) || !raw.length || raw.length > MAX_ANSWERS) return undefined;
   const out: PermissionAnswer[] = [];
   for (const item of raw) {
-    const record = rec(item);
-    if (!record || !isIndex(record.question)) return undefined;
-    const answer: PermissionAnswer = { question: record.question };
-    if (record.options !== undefined) {
-      if (!Array.isArray(record.options) || !record.options.every(isIndex) || new Set(record.options).size !== record.options.length)
-        return undefined;
-      if (record.options.length) answer.options = (record.options as number[]).slice().sort((x, y) => x - y);
-    }
-    if (record.other !== undefined) {
-      if (typeof record.other !== 'string') return undefined;
-      const other = record.other.trim();
-      if (other.length > ANSWER_OTHER_MAX) return undefined;
-      if (other) answer.other = other;
-    }
+    const answer = parseAnswer(item);
+    if (!answer) return undefined;
     out.push(answer);
   }
   return out;
+}
+
+/** One answer: the question position plus the optional option positions and free text; undefined when malformed. */
+function parseAnswer(item: unknown): PermissionAnswer | undefined {
+  const record = rec(item);
+  if (!record || !isIndex(record.question)) return undefined;
+  const answer: PermissionAnswer = { question: record.question };
+  if (record.options !== undefined) {
+    const options = parseOptionIndexes(record.options);
+    if (!options) return undefined;
+    if (options.length) answer.options = options.slice().sort((x, y) => x - y);
+  }
+  if (record.other !== undefined) {
+    const other = parseOtherText(record.other);
+    if (other === undefined) return undefined;
+    if (other) answer.other = other;
+  }
+  return answer;
+}
+
+/** Distinct option positions, or undefined when the value is not a list of distinct indexes. */
+function parseOptionIndexes(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw) || !raw.every(isIndex) || new Set(raw).size !== raw.length) return undefined;
+  return raw as number[];
+}
+
+/** Trimmed free text of an answer, or undefined when it is not a string or is too long. */
+function parseOtherText(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const other = raw.trim();
+  return other.length > ANSWER_OTHER_MAX ? undefined : other;
 }
 
 /** Body of a decision coming from the page. */
@@ -256,14 +275,23 @@ export function parseDecision(raw: unknown): PermissionDecision | undefined {
   }
   if (!record || (record.behavior !== 'allow' && record.behavior !== 'deny' && record.behavior !== 'terminal')) return undefined;
   const decision: PermissionDecision = { behavior: record.behavior };
-  if (record.behavior === 'deny') {
-    if (typeof record.message === 'string' && record.message.trim()) decision.message = record.message.trim().slice(0, MAX_MESSAGE);
-    if (record.interrupt === true) decision.interrupt = true;
-  }
-  if (record.behavior === 'allow' && record.suggestion !== undefined) {
-    if (typeof record.suggestion !== 'number' || !Number.isInteger(record.suggestion) || record.suggestion < 0) return undefined;
+  if (record.behavior === 'deny') applyDenyFields(decision, record);
+  if (record.behavior === 'allow' && !applyAllowFields(decision, record)) return undefined;
+  return decision;
+}
+
+/** Copies the optional message and interrupt flag of a deny decision. */
+function applyDenyFields(decision: PermissionDecision, record: Rec): void {
+  if (typeof record.message === 'string' && record.message.trim()) decision.message = record.message.trim().slice(0, MAX_MESSAGE);
+  if (record.interrupt === true) decision.interrupt = true;
+}
+
+/** Copies the optional suggestion and forSession flag of an allow decision; false when the suggestion is invalid. */
+function applyAllowFields(decision: PermissionDecision, record: Rec): boolean {
+  if (record.suggestion !== undefined) {
+    if (typeof record.suggestion !== 'number' || !Number.isInteger(record.suggestion) || record.suggestion < 0) return false;
     decision.suggestion = record.suggestion;
   }
-  if (record.behavior === 'allow' && record.forSession === true) decision.forSession = true;
-  return decision;
+  if (record.forSession === true) decision.forSession = true;
+  return true;
 }

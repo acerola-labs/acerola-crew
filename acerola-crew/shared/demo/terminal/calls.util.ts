@@ -59,7 +59,14 @@ export function pushShellCall({ out, activity, index, command, seed, ctx, output
   const result = isBackground(index, ctx) ? backgroundResult(seed, ctx) : (output ?? commandOutput(command, seed, ctx));
   const firstLine = command.split('\n')[0];
   const tool = ctx.codex ? 'Shell' : 'Bash';
-  pushToolCall({ out, activity, tool, title: `${tool}(${firstLine}${command.includes('\n') ? ' …' : ''})`, result, input: { input: command, inputKind: 'command' } });
+  pushToolCall({
+    out,
+    activity,
+    tool,
+    title: `${tool}(${firstLine}${command.includes('\n') ? ' …' : ''})`,
+    result,
+    input: { input: command, inputKind: 'command' },
+  });
 }
 
 /** What a Codex patch call entry needs. */
@@ -74,5 +81,12 @@ export interface PatchCall {
 /** Codex: an edit through apply_patch (the patch is what gets approved) and its answer. */
 export function pushPatchCall({ out, activity, file, lines, add }: PatchCall): void {
   const result = `Success. Updated the following files:\n${add ? 'A' : 'M'} ${file}`;
-  pushToolCall({ out, activity, tool: 'apply_patch', title: `apply_patch(${file})`, result, input: { input: demoPatchText(file, lines, add), inputKind: 'diff' } });
+  pushToolCall({
+    out,
+    activity,
+    tool: 'apply_patch',
+    title: `apply_patch(${file})`,
+    result,
+    input: { input: demoPatchText(file, lines, add), inputKind: 'diff' },
+  });
 }

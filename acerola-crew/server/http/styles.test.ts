@@ -12,7 +12,9 @@ async function start(opts: { terminal?: boolean; styles?: boolean } = {}) {
   const { send } = await startApi({
     api: {
       terminal: opts.terminal ?? true,
-      ...(opts.styles === false ? {} : { styles: { list: () => styles.list(), add: (b: unknown) => styles.add(b), remove: (id: string) => styles.remove(id) } }),
+      ...(opts.styles === false
+        ? {}
+        : { styles: { list: () => styles.list(), add: (b: unknown) => styles.add(b), remove: (id: string) => styles.remove(id) } }),
     },
   });
   return { send };

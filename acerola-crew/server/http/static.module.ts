@@ -73,10 +73,16 @@ export function isNotModified(req: IncomingMessage, etag: string, mtimeMs: numbe
   return false;
 }
 
-/** Sends a file with revalidatable cache (ETag/Last-Modified) and the security headers. */
-export function sendFile(req: IncomingMessage, res: ServerResponse, file: string, stats: Stats, cache: string): void {
-  const etag = etagOf(stats);
-  const headers: Record<string, string | number> = {
+/** A file to send: its path, its stats and the Cache-Control to use. */
+interface FileToSend {
+  file: string;
+  stats: Stats;
+  cache: string;
+}
+
+/** The response headers of a file: cache, validators and the security headers. */
+function fileHeaders({ stats, cache }: FileToSend, etag: string): Record<string, string | number> {
+  return {
     'Cache-Control': cache,
     ETag: etag,
     'Last-Modified': new Date(stats.mtimeMs).toUTCString(),
@@ -85,6 +91,14 @@ export function sendFile(req: IncomingMessage, res: ServerResponse, file: string
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'no-referrer',
   };
+}
+
+/** Sends a file with revalidatable cache (ETag/Last-Modified) and the security headers. */
+// quality-allow: positional signature used by brand.module.ts; the object form is used inside
+export function sendFile(req: IncomingMessage, res: ServerResponse, file: string, stats: Stats, cache: string): void {
+  const target: FileToSend = { file, stats, cache };
+  const etag = etagOf(stats);
+  const headers = fileHeaders(target, etag);
   if (isNotModified(req, etag, stats.mtimeMs)) {
     res.writeHead(304, headers);
     return void res.end();
@@ -100,36 +114,54 @@ export function sendFile(req: IncomingMessage, res: ServerResponse, file: string
     .pipe(res);
 }
 
+/** Ends the response with a plain-text error. */
+function sendText(res: ServerResponse, status: number, headers: Record<string, string>, text: string): void {
+  res.writeHead(status, { ...headers, 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end(text);
+}
+
+/** The path inside `root` that a URL path points to, or undefined when it escapes the root or is the root itself. */
+function fileInside(root: string, rel: string): string | undefined {
+  const file = resolve(root, `.${rel}`);
+  const inside = file === root || file.startsWith(root + sep);
+  return inside && file !== root ? file : undefined;
+}
+
+/** Cache-Control for a URL path: immutable for the hashed files, revalidation for the rest. */
+function cacheFor(rel: string): string {
+  return rel.startsWith(HASHED_DIR) ? IMMUTABLE : REVALIDATE;
+}
+
+/** Whether the URL path is of a static asset (a miss there is a 404, not the SPA fallback). */
+function isAssetPath(rel: string): boolean {
+  return rel.startsWith('/assets/') || rel.startsWith(HASHED_DIR);
+}
+
+/** The URL path decoded, or undefined when it is not valid percent-encoding. */
+function decodePath(pathname: string): string | undefined {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Creates the handler that serves the compiled client from distDir (any other route falls back to index.html). */
 export function createStaticHandler(distDir: string): (req: IncomingMessage, res: ServerResponse, pathname: string) => void {
   const root = resolve(distDir);
   const index = join(root, 'index.html');
 
   return (req, res, pathname) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      res.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
-      return void res.end(tr('Método não permitido'));
-    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, { Allow: 'GET, HEAD' }, tr('Método não permitido'));
     const indexStat = fileStat(index);
-    if (!indexStat) {
-      res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-      return void res.end(tr('Cliente não compilado. Rode "npm run build" (ou use "npm run dev").'));
-    }
-    let rel: string;
-    try {
-      rel = decodeURIComponent(pathname);
-    } catch {
-      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-      return void res.end(tr('Caminho inválido'));
-    }
-    const file = resolve(root, `.${rel}`);
-    const inside = file === root || file.startsWith(root + sep);
-    const stats = inside && file !== root ? fileStat(file) : undefined;
-    if (stats) return sendFile(req, res, file, stats, rel.startsWith(HASHED_DIR) ? IMMUTABLE : REVALIDATE);
-    if (rel.startsWith('/assets/') || rel.startsWith(HASHED_DIR)) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-      return void res.end(tr('Não encontrado'));
-    }
+    if (!indexStat)
+      return sendText(res, 503, { 'Cache-Control': 'no-store' }, tr('Cliente não compilado. Rode "npm run build" (ou use "npm run dev").'));
+    const rel = decodePath(pathname);
+    if (rel === undefined) return sendText(res, 400, {}, tr('Caminho inválido'));
+    const file = fileInside(root, rel);
+    const stats = file ? fileStat(file) : undefined;
+    if (file && stats) return sendFile(req, res, file, stats, cacheFor(rel));
+    if (isAssetPath(rel)) return sendText(res, 404, { 'Cache-Control': 'no-store' }, tr('Não encontrado'));
     // SPA: any other route falls back to index.html.
     sendFile(req, res, index, indexStat, REVALIDATE);
   };

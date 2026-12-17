@@ -107,11 +107,17 @@ describe('FileFetcher', () => {
         { name: 'notas.txt', type: 'text/plain', data: Buffer.from('oi').toString('base64') },
       ],
     });
-    f.ack({ results: [{ id: req.id, ok: true, paths: ['/home/u/.crew/attachments/x/tela.png', '/home/u/.crew/attachments/x/notas.txt'] }] });
+    f.ack({
+      results: [{ id: req.id, ok: true, paths: ['/home/u/.crew/attachments/x/tela.png', '/home/u/.crew/attachments/x/notas.txt'] }],
+    });
     expect(await pending).toEqual(['/home/u/.crew/attachments/x/tela.png', '/home/u/.crew/attachments/x/notas.txt']);
 
     // Caminhos a menos, relativos ou recusa: erro, nunca uma lista pela metade.
-    for (const result of [{ ok: true, paths: ['/a/tela.png'] }, { ok: true, paths: ['tela.png', 'notas.txt'] }, { ok: false, error: 'anexo ilegível' }]) {
+    for (const result of [
+      { ok: true, paths: ['/a/tela.png'] },
+      { ok: true, paths: ['tela.png', 'notas.txt'] },
+      { ok: false, error: 'anexo ilegível' },
+    ]) {
       const again = f.write('m-2', files);
       const [r] = f.poll();
       f.ack({ results: [{ id: r.id, ...result }] });

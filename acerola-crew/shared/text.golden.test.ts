@@ -21,7 +21,14 @@ import {
   splitShell,
   wrapUpReply,
 } from './activity/activity.module';
-import { agentSays, describePlace, explainCommand, explainForLayperson, shellSegments, type ExplainContext } from './explain/explain.module';
+import {
+  agentSays,
+  describePlace,
+  explainCommand,
+  explainForLayperson,
+  shellSegments,
+  type ExplainContext,
+} from './explain/explain.module';
 
 const GOLDEN_FILE = join(dirname(fileURLToPath(import.meta.url)), 'text.golden.json');
 

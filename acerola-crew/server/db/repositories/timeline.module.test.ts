@@ -12,7 +12,12 @@ import { PgTimelineStorage } from './timeline.module';
 
 const T0 = new Date(2026, 9, 7, 10).getTime();
 const keyframe = (at: number): TimelineRecord => ({ t: 'k', at, v: 1, every: 300_000, boot: true, rooms: [], agents: [], accounts: [] });
-const row = (day: string, record: TimelineRecord): TimelineRow => ({ day, at: record.at, record, bytes: Buffer.byteLength(JSON.stringify(record)) + 1 });
+const row = (day: string, record: TimelineRecord): TimelineRow => ({
+  day,
+  at: record.at,
+  record,
+  bytes: Buffer.byteLength(JSON.stringify(record)) + 1,
+});
 
 async function collect(lines: AsyncIterable<string>): Promise<string> {
   let out = '';
@@ -38,7 +43,9 @@ describe.skipIf(!adminUrl)('timeline in Postgres', () => {
   });
 
   it('reads a day back in order as JSON lines, across pages', async () => {
-    const records: TimelineRecord[] = Array.from({ length: 1_203 }, (_, i) => (i === 0 ? keyframe(T0) : { t: 'd', at: T0 + i, agents: [[`a${i}`, null]] }));
+    const records: TimelineRecord[] = Array.from({ length: 1_203 }, (_, i) =>
+      i === 0 ? keyframe(T0) : { t: 'd', at: T0 + i, agents: [[`a${i}`, null]] },
+    );
     await storage().append(records.map((r) => row('2026-10-08', r)));
     const text = await collect(storage().lines('2026-10-08'));
     expect(text.endsWith('\n')).toBe(true);
@@ -54,7 +61,14 @@ describe.skipIf(!adminUrl)('timeline in Postgres', () => {
   it('the recorder writes to it, and a restart counts the size already there', async () => {
     await storage().pruneBefore('2099-01-01');
     let now = T0;
-    const snap = (): OfficeSnapshot => ({ rev: 1, serverTime: now, rooms: [], agents: [], accounts: [], meta: { demo: false, sources: [], startedAt: T0, version: 't' } });
+    const snap = (): OfficeSnapshot => ({
+      rev: 1,
+      serverTime: now,
+      rooms: [],
+      agents: [],
+      accounts: [],
+      meta: { demo: false, sources: [], startedAt: T0, version: 't' },
+    });
     const a = new TimelineRecorder({ storage: storage(), now: () => now });
     a.ingest(snap());
     now += 1_000;
@@ -75,7 +89,9 @@ describe.skipIf(!adminUrl)('timeline in Postgres', () => {
     const dir = mkdtempSync(join(tmpdir(), 'crew-import-timeline-'));
     try {
       mkdirSync(join(dir, 'timeline'));
-      const good = [keyframe(T0), { t: 'd', at: T0 + 1_000, agents: [] }, { t: 'end', at: T0 + 2_000 }].map((r) => JSON.stringify(r)).join('\n');
+      const good = [keyframe(T0), { t: 'd', at: T0 + 1_000, agents: [] }, { t: 'end', at: T0 + 2_000 }]
+        .map((r) => JSON.stringify(r))
+        .join('\n');
       writeFileSync(join(dir, 'timeline', '2026-10-07.jsonl'), `${good}\n`);
       writeFileSync(join(dir, 'timeline', '2026-10-06.jsonl'), 'não é json\n');
       writeFileSync(join(dir, 'timeline', 'anotacoes.txt'), 'não mexe');

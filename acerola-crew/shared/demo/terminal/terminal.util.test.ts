@@ -118,7 +118,11 @@ describe('demoTerminalEntries', () => {
     expect(tool(5)).toMatchObject({ tool: 'Edit', title: 'Edit(src/components/Cart.tsx)', inputKind: 'diff' });
     expect(tool(5).input).toMatch(/^- .+\n\+ .+$/);
     expect(tool(6)).toMatchObject({ tool: 'Write', title: 'Write(src/api/orders.ts)', inputKind: 'diff' });
-    expect(tool(6).input!.split('\n').every((l) => l.startsWith('+ '))).toBe(true);
+    expect(
+      tool(6)
+        .input!.split('\n')
+        .every((l) => l.startsWith('+ ')),
+    ).toBe(true);
     // Bash com comando e saída.
     expect(tool(7)).toMatchObject({ tool: 'Bash', title: 'Bash(npm test)', input: 'npm test', inputKind: 'command' });
     expect(result(7).text).toMatch(/✓ \d+ testes passaram/);
@@ -221,7 +225,13 @@ describe('demoTerminalEntries: agente do Codex', () => {
     expect(tool(13)).toMatchObject({ tool: 'spawn_agent', title: 'spawn_agent(worker: 3 frentes em paralelo)' });
     expect(result(16).text).toMatch(/segundo plano/);
     // Nada do jeito do Claude Code.
-    expect(e.some((x) => x.kind === 'tool' && ['Read', 'Edit', 'Write', 'Grep', 'Glob', 'Bash', 'TodoWrite', 'Agent', 'WebSearch', 'WebFetch'].includes(x.tool))).toBe(false);
+    expect(
+      e.some(
+        (x) =>
+          x.kind === 'tool' &&
+          ['Read', 'Edit', 'Write', 'Grep', 'Glob', 'Bash', 'TodoWrite', 'Agent', 'WebSearch', 'WebFetch'].includes(x.tool),
+      ),
+    ).toBe(false);
   });
 
   it('com o simulador: os agentes do Codex ganham a conversa do Codex', () => {

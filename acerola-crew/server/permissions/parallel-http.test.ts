@@ -17,7 +17,9 @@ import type { ParallelSink } from './registry.module';
 setQuiet(true);
 
 /** run() do hook do Codex: manda o evento e decide (ou não) o PermissionRequest; devolve a saída a imprimir. */
-const hook = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/plugins/crew-codex/hook.mjs')).href)) as { run(env: NodeJS.ProcessEnv, stdinText: string): Promise<unknown> };
+const hook = (await import(pathToFileURL(resolve(__dirname, '../../../.claude/plugins/crew-codex/hook.mjs')).href)) as {
+  run(env: NodeJS.ProcessEnv, stdinText: string): Promise<unknown>;
+};
 
 type DecideReply = Awaited<ReturnType<ParallelSink['decide']>>;
 
@@ -66,12 +68,21 @@ const codexHook = (over: Record<string, unknown> = {}) => ({
 });
 
 function openParallel(s: PermissionServer, decisions: CodexDecision[] = ['accept', 'acceptForSession', 'decline', 'cancel']): string {
-  const r = s.registry!.registerParallel({ key: '.codex:0', account: '.codex', threadId: CODEX_THREAD, tool: 'exec_command', input: { command: 'npm test' }, cwd: '/p/loja', decisions });
+  const r = s.registry!.registerParallel({
+    key: '.codex:0',
+    account: '.codex',
+    threadId: CODEX_THREAD,
+    tool: 'exec_command',
+    input: { command: 'npm test' },
+    cwd: '/p/loja',
+    decisions,
+  });
   if ('skip' in r) throw new Error(`pulou: ${r.skip}`);
   return r.id;
 }
 
-const decide = (s: PermissionServer, id: string, body: unknown) => request(s.base, `/api/permissions/${encodeURIComponent(id)}/decision`, { method: 'POST', body });
+const decide = (s: PermissionServer, id: string, body: unknown) =>
+  request(s.base, `/api/permissions/${encodeURIComponent(id)}/decision`, { method: 'POST', body });
 
 describe('/api/permissions com o canal paralelo', () => {
   it('hook do Codex numa thread do canal: 200 {skip: "parallel"} (sem 201) e nada registrado', async () => {
@@ -93,9 +104,19 @@ describe('/api/permissions com o canal paralelo', () => {
     mkdirSync(join(home, '.crew'), { recursive: true });
     writeFileSync(join(home, '.crew', 'codex-hook.key'), key);
     const events: Array<Record<string, unknown>> = [];
-    const { s, owned, asked } = await serve({ codexHookKey: key, codexLive: { applyHookEvent: (_account, input) => (events.push(input), true) } });
+    const { s, owned, asked } = await serve({
+      codexHookKey: key,
+      codexLive: { applyHookEvent: (_account, input) => (events.push(input), true) },
+    });
     owned.add(`.codex|${CODEX_THREAD}`);
-    const stdin = JSON.stringify({ session_id: CODEX_THREAD, turn_id: 'turn-1', cwd: '/p/loja', hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'npm test' } });
+    const stdin = JSON.stringify({
+      session_id: CODEX_THREAD,
+      turn_id: 'turn-1',
+      cwd: '/p/loja',
+      hook_event_name: 'PermissionRequest',
+      tool_name: 'Bash',
+      tool_input: { command: 'npm test' },
+    });
     // O hook roda neste processo: o fetch dele é espiado para ver, de cada chamada, o que o servidor respondeu e com que prova.
     const replies: Array<{ path: string; status: number; body: unknown; nonce: string | null; serverProof: string | null }> = [];
     const realFetch = globalThis.fetch;
@@ -148,7 +169,10 @@ describe('/api/permissions com o canal paralelo', () => {
 
     // Assert
     const agent = snap.agents.find((a) => a.id === CODEX_MAIN)!;
-    expect(agent).toMatchObject({ status: 'waiting', permission: { id, provider: 'codex', mode: 'parallel', decisions: ['accept', 'acceptForSession', 'decline', 'cancel'] } });
+    expect(agent).toMatchObject({
+      status: 'waiting',
+      permission: { id, provider: 'codex', mode: 'parallel', decisions: ['accept', 'acceptForSession', 'decline', 'cancel'] },
+    });
     expect(dec).toMatchObject({ status: 200, json: { ok: true } });
     expect(sent).toEqual([['.codex:0', 'acceptForSession']]);
     expect((await decide(s, id, { behavior: 'deny' })).status).toBe(409);

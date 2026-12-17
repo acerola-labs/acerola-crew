@@ -24,7 +24,12 @@ describe('districtOf', () => {
 describe('groupProjects', () => {
   it('junta os worktrees no prédio do projeto e conta só as sessões principais', () => {
     const groups = groupProjects({
-      rooms: [room('b', 'D:\\JM\\.claude\\worktrees\\x', 1), room('a', 'D:\\JM', 0), room('c', 'C:\\BF\\pmo', 2), room('d', 'd:\\jm\\.claude\\worktrees\\y', 3)],
+      rooms: [
+        room('b', 'D:\\JM\\.claude\\worktrees\\x', 1),
+        room('a', 'D:\\JM', 0),
+        room('c', 'C:\\BF\\pmo', 2),
+        room('d', 'd:\\jm\\.claude\\worktrees\\y', 3),
+      ],
       agents: [agent('a', 'working'), agent('b', 'waiting'), agent('b', 'working', 'sub'), agent('c', 'idle')],
     });
     expect(groups.map((g) => [g.name, g.district, g.roomIds, g.sessions])).toEqual([

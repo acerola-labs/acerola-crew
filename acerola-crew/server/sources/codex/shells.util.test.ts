@@ -89,11 +89,21 @@ describe('scanShellLine: code mode', () => {
 
 describe('scanShellLine: o que não conta', () => {
   it('herança de um fork (ordinal < subagent_history_start_ordinal), linha inválida e saída de chamada desconhecida não geram nada', () => {
-    const inherited = feed([withOrdinal(BashFixtures.exec('call_old', 'npm run dev', AT), 3), withOrdinal(BashFixtures.running('call_old', 9, AT + 1), 4)], 10);
+    const inherited = feed(
+      [withOrdinal(BashFixtures.exec('call_old', 'npm run dev', AT), 3), withOrdinal(BashFixtures.running('call_old', 9, AT + 1), 4)],
+      10,
+    );
     expect(inherited).toEqual([[], []]);
-    const own = feed([withOrdinal(BashFixtures.exec('call_new', 'npm run dev', AT), 12), withOrdinal(BashFixtures.running('call_new', 9, AT + 1), 13)], 10);
+    const own = feed(
+      [withOrdinal(BashFixtures.exec('call_new', 'npm run dev', AT), 12), withOrdinal(BashFixtures.running('call_new', 9, AT + 1), 13)],
+      10,
+    );
     expect(own[1]).toHaveLength(1);
-    expect(feed(['{"timestamp": "quebrado', BashFixtures.running('call_x', 5, AT), BashFixtures.exited('call_y', 0, AT)])).toEqual([[], [], []]);
+    expect(feed(['{"timestamp": "quebrado', BashFixtures.running('call_x', 5, AT), BashFixtures.exited('call_y', 0, AT)])).toEqual([
+      [],
+      [],
+      [],
+    ]);
   });
 
   it('fim de processo que o scan não viu começar (CommandExecution de primeiro plano, write_stdin numa sessão de antes) não gera nada; a sessão que volta é outro processo', () => {

@@ -11,7 +11,15 @@ import { NameStore } from '../model/names.module';
 import { Office } from '../model/office.module';
 import { FAKE_CODEX_RUNS, fakeCodexCalls, writeFakeCodex } from '../test/fake-codex.module';
 import { tempDir } from '../test/fixtures.module';
-import { createCodexQueueRunner, findCodexBin, firstLine, queueArgs, type CodexQueueJob, type CodexQueueResult, type CodexQueueRunner } from './codex.module';
+import {
+  createCodexQueueRunner,
+  findCodexBin,
+  firstLine,
+  queueArgs,
+  type CodexQueueJob,
+  type CodexQueueResult,
+  type CodexQueueRunner,
+} from './codex.module';
 import {
   ERR_CODEX_HOME,
   ERR_CODEX_NOT_FETCHED,
@@ -53,25 +61,37 @@ const runner = (timeoutMs?: number) => createCodexQueueRunner(bin, { env: { PATH
 const job = (over: Partial<CodexQueueJob> = {}): CodexQueueJob => ({ codexHome, thread: THREAD, text: 'oi', ...over });
 
 describe('codex queue (binário falso)', () => {
-  it.runIf(FAKE_CODEX_RUNS)('retorno 0 = entrou na fila; argumentos com "=" e o CODEX_HOME da conta; nunca -c/--enable/--disable/--no-daemon', async () => {
-    const run = runner();
-    expect(await run(job({ text: '-c model="x"\n--no-daemon e mais' }))).toEqual({ ok: true });
-    const [call] = fakeCodexCalls(log);
-    expect(call).toEqual({ args: ['queue', `--thread=${THREAD}`, '--message=-c model="x"\n--no-daemon e mais'], codexHome });
-    expect(queueArgs(THREAD, 'x')).toEqual(['queue', `--thread=${THREAD}`, '--message=x']);
-  });
+  it.runIf(FAKE_CODEX_RUNS)(
+    'retorno 0 = entrou na fila; argumentos com "=" e o CODEX_HOME da conta; nunca -c/--enable/--disable/--no-daemon',
+    async () => {
+      const run = runner();
+      expect(await run(job({ text: '-c model="x"\n--no-daemon e mais' }))).toEqual({ ok: true });
+      const [call] = fakeCodexCalls(log);
+      expect(call).toEqual({ args: ['queue', `--thread=${THREAD}`, '--message=-c model="x"\n--no-daemon e mais'], codexHome });
+      expect(queueArgs(THREAD, 'x')).toEqual(['queue', `--thread=${THREAD}`, '--message=x']);
+    },
+  );
 
   it.runIf(FAKE_CODEX_RUNS)('erro: a 1ª linha do stderr; prazo esgotado; texto com NUL e thread inválido nem rodam', async () => {
     const run = runner(400);
     const gone = await run(job({ thread: GONE_THREAD }));
-    expect(gone).toEqual({ ok: false, error: expect.stringMatching(/^Error: failed to queue session message: .*no rollout found for thread id 0199aaaa/) });
-    expect(await run(job({ thread: SLOW_THREAD }))).toEqual({ ok: false, error: 'o codex queue não respondeu em 0 s (a mensagem pode ter entrado na fila mesmo assim)' });
+    expect(gone).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^Error: failed to queue session message: .*no rollout found for thread id 0199aaaa/),
+    });
+    expect(await run(job({ thread: SLOW_THREAD }))).toEqual({
+      ok: false,
+      error: 'o codex queue não respondeu em 0 s (a mensagem pode ter entrado na fila mesmo assim)',
+    });
     const before = fakeCodexCalls(log).length;
     expect(await run(job({ text: 'a\u0000b' }))).toEqual({ ok: false, error: 'a mensagem tem caracteres que não dá para mandar ao Codex' });
     expect(await run(job({ thread: 'nome-da-sessao' }))).toEqual({ ok: false, error: 'id de thread do Codex inválido' });
     expect(await run(job({ codexHome: 'relativo' }))).toEqual({ ok: false, error: 'pasta da conta do Codex inválida' });
     expect(fakeCodexCalls(log)).toHaveLength(before);
-    expect(await createCodexQueueRunner(join(tmp.dir, 'nao-existe'))(job())).toEqual({ ok: false, error: expect.stringMatching(/^não consegui rodar o Codex/) });
+    expect(await createCodexQueueRunner(join(tmp.dir, 'nao-existe'))(job())).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^não consegui rodar o Codex/),
+    });
     expect(firstLine('\n  \nError: x\nmais')).toBe('Error: x');
     expect(firstLine('')).toBeUndefined();
   });
@@ -83,13 +103,16 @@ describe('codex queue (binário falso)', () => {
     expect(findCodexBin({ PATH: '/nao/existe' })).toBeUndefined();
   });
 
-  it.runIf(process.platform === 'win32')('findCodexBin no Windows: só o codex.exe; os scripts que o npm põe no PATH não rodam sem shell', () => {
-    const npm = join(tmp.dir, 'npm');
-    mkdirSync(npm);
-    for (const f of ['codex', 'codex.cmd', 'codex.ps1']) writeFileSync(join(npm, f), '');
-    expect(findCodexBin({ PATH: npm })).toBeUndefined();
-    expect(findCodexBin({ PATH: [npm, tmp.dir].join(delimiter) })).toBe(bin);
-  });
+  it.runIf(process.platform === 'win32')(
+    'findCodexBin no Windows: só o codex.exe; os scripts que o npm põe no PATH não rodam sem shell',
+    () => {
+      const npm = join(tmp.dir, 'npm');
+      mkdirSync(npm);
+      for (const f of ['codex', 'codex.cmd', 'codex.ps1']) writeFileSync(join(npm, f), '');
+      expect(findCodexBin({ PATH: npm })).toBeUndefined();
+      expect(findCodexBin({ PATH: [npm, tmp.dir].join(delimiter) })).toBe(bin);
+    },
+  );
 });
 
 /** Runner controlado pelo teste: cada chamada fica pendente até `finish`. */
@@ -120,8 +143,26 @@ function setup(codex?: Partial<CodexDeliveryOptions> | null) {
     messages: () => registry?.reachable() ?? new Set(),
     now: clock.now,
   });
-  office.addMain({ id: MAIN, provider: 'codex', account: '.codex', sessionId: THREAD, cwd: '/p/loja', role: 'Agente principal', startedAt: 0, status: 'idle' });
-  office.addMain({ id: OTHER, provider: 'codex', account: '.codex', sessionId: '0199b0c0-0000-7abc-8def-0123456789ab', cwd: '/p/api', role: 'Agente principal', startedAt: 0, status: 'idle' });
+  office.addMain({
+    id: MAIN,
+    provider: 'codex',
+    account: '.codex',
+    sessionId: THREAD,
+    cwd: '/p/loja',
+    role: 'Agente principal',
+    startedAt: 0,
+    status: 'idle',
+  });
+  office.addMain({
+    id: OTHER,
+    provider: 'codex',
+    account: '.codex',
+    sessionId: '0199b0c0-0000-7abc-8def-0123456789ab',
+    cwd: '/p/api',
+    role: 'Agente principal',
+    startedAt: 0,
+    status: 'idle',
+  });
   office.addMain({ id: CLAUDE, account: 'acc', sessionId: THREAD, cwd: '/p/loja', role: 'Agente principal', startedAt: 0, status: 'idle' });
   registry = new MessageRegistry({
     office,
@@ -148,25 +189,37 @@ async function settle(registry: MessageRegistry, id: string): Promise<OutboxMess
 }
 
 describe('MessageRegistry: Codex no modo Node (o servidor roda o codex queue)', () => {
-  it.runIf(FAKE_CODEX_RUNS)('canMessage nos principais do Codex; entrega pelo codex queue com o thread e a pasta da conta; atividade no feed', async () => {
-    const { office, registry } = setup({ run: runner() });
-    expect(snapAgent(office, MAIN)!.canMessage).toBe(true);
-    // O do Claude Code (mesmo id de sessão, por acaso) segue dependendo do plugin.
-    expect(snapAgent(office, CLAUDE)!.canMessage).toBeUndefined();
-    const r = registry.send({ agentId: MAIN, text: 'roda os testes' });
-    expect(r).toMatchObject({ message: { status: 'queued' } });
-    const id = sent(r);
-    expect(registry.get(id)!.status).toBe('sent');
-    expect(await settle(registry, id)).toMatchObject({ status: 'delivered' });
-    expect(fakeCodexCalls(log)).toEqual([{ args: ['queue', `--thread=${THREAD}`, '--message=roda os testes'], codexHome }]);
-    expect(snapAgent(office, MAIN)!.recent.some((a) => a.text === 'Mensagem pelo Crew' && a.detail === 'roda os testes')).toBe(true);
-    // A caixa de entrada do plugin nunca entrega mensagens do Codex (nem conhece o agente do Codex).
-    expect(registry.inbox({ session: THREAD, account: '.codex' })).toEqual([]);
-  });
+  it.runIf(FAKE_CODEX_RUNS)(
+    'canMessage nos principais do Codex; entrega pelo codex queue com o thread e a pasta da conta; atividade no feed',
+    async () => {
+      const { office, registry } = setup({ run: runner() });
+      expect(snapAgent(office, MAIN)!.canMessage).toBe(true);
+      // O do Claude Code (mesmo id de sessão, por acaso) segue dependendo do plugin.
+      expect(snapAgent(office, CLAUDE)!.canMessage).toBeUndefined();
+      const r = registry.send({ agentId: MAIN, text: 'roda os testes' });
+      expect(r).toMatchObject({ message: { status: 'queued' } });
+      const id = sent(r);
+      expect(registry.get(id)!.status).toBe('sent');
+      expect(await settle(registry, id)).toMatchObject({ status: 'delivered' });
+      expect(fakeCodexCalls(log)).toEqual([{ args: ['queue', `--thread=${THREAD}`, '--message=roda os testes'], codexHome }]);
+      expect(snapAgent(office, MAIN)!.recent.some((a) => a.text === 'Mensagem pelo Crew' && a.detail === 'roda os testes')).toBe(true);
+      // A caixa de entrada do plugin nunca entrega mensagens do Codex (nem conhece o agente do Codex).
+      expect(registry.inbox({ session: THREAD, account: '.codex' })).toEqual([]);
+    },
+  );
 
   it.runIf(FAKE_CODEX_RUNS)('falha do codex queue vira failed com a 1ª linha do stderr', async () => {
     const { office, registry } = setup({ run: runner() });
-    office.addMain({ id: `.codex:${GONE_THREAD}`, provider: 'codex', account: '.codex', sessionId: GONE_THREAD, cwd: '/p/x', role: 'Agente principal', startedAt: 0, status: 'idle' });
+    office.addMain({
+      id: `.codex:${GONE_THREAD}`,
+      provider: 'codex',
+      account: '.codex',
+      sessionId: GONE_THREAD,
+      cwd: '/p/x',
+      role: 'Agente principal',
+      startedAt: 0,
+      status: 'idle',
+    });
     const m = await settle(registry, sent(registry.send({ agentId: `.codex:${GONE_THREAD}`, text: 'oi' })));
     expect(m).toMatchObject({ status: 'failed', error: expect.stringMatching(/^Error: .*no rollout found/) });
   });
@@ -221,7 +274,12 @@ describe('MessageRegistry: Codex pelo auxiliar do host (Docker)', () => {
     expect(ids.map((id) => registry.get(id)!.status)).toEqual(['sent', 'queued', 'queued', 'queued', 'queued']);
     expect(registry.codexPoll({})).toEqual([]);
     clock.advance(8_000);
-    registry.codexAck({ results: [{ id: ids[0], ok: true }, { id: other, ok: true }] });
+    registry.codexAck({
+      results: [
+        { id: ids[0], ok: true },
+        { id: other, ok: true },
+      ],
+    });
     for (const id of ids.slice(1)) {
       expect(registry.codexPoll({}).map((m) => m.id)).toEqual([id]);
       clock.advance(8_000);
@@ -239,9 +297,19 @@ describe('MessageRegistry: Codex pelo auxiliar do host (Docker)', () => {
     expect(s.registry.send({ agentId: MAIN, text: 'oi' })).toEqual({ error: 'unavailable', reason: ERR_CODEX_UNAVAILABLE });
     s = setup();
     expect(s.registry.send({ agentId: MAIN, text: 'oi' })).toEqual({ error: 'unavailable', reason: ERR_CODEX_UNAVAILABLE });
-    s.office.addSub({ id: '.codex:sub', parentId: MAIN, sessionId: '0199b0c0-5678-7abc-8def-0123456789ab', role: 'worker', background: false, startedAt: 0 });
+    s.office.addSub({
+      id: '.codex:sub',
+      parentId: MAIN,
+      sessionId: '0199b0c0-5678-7abc-8def-0123456789ab',
+      role: 'worker',
+      background: false,
+      startedAt: 0,
+    });
     s.registry.codexPoll({});
-    expect(s.registry.send({ agentId: '.codex:sub', text: 'oi' })).toMatchObject({ error: 'unavailable', reason: expect.stringMatching(/^subagentes/) });
+    expect(s.registry.send({ agentId: '.codex:sub', text: 'oi' })).toMatchObject({
+      error: 'unavailable',
+      reason: expect.stringMatching(/^subagentes/),
+    });
   });
 
   it('a rodada marca a presença (canMessage) e entrega com thread e pasta; a confirmação resolve; a presença vence', () => {
@@ -262,7 +330,12 @@ describe('MessageRegistry: Codex pelo auxiliar do host (Docker)', () => {
     expect(registry.inbox({ session: THREAD })).toEqual([]);
     registry.ack({ session: THREAD, results: [{ id: a, ok: true }] });
     expect(registry.get(a)!.status).toBe('sent');
-    registry.codexAck({ results: [{ id: a, ok: true }, { id: 'x', ok: true }] });
+    registry.codexAck({
+      results: [
+        { id: a, ok: true },
+        { id: 'x', ok: true },
+      ],
+    });
     expect(registry.get(a)!.status).toBe('delivered');
     expect(registry.codexPoll({})).toEqual([{ id: b, account: '.codex', codexHome, thread: THREAD, text: 'dois' }]);
     registry.codexAck({ results: [{ id: b, ok: false, error: 'Error: no rollout found' }] });

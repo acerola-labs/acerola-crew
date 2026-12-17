@@ -73,40 +73,72 @@ export function codexAgentPath(meta: RolloutMeta | undefined): string | undefine
   return meta.parentThreadId ? meta.agentPath : '/root';
 }
 
+/** The object without the fields whose value is undefined (keeps the order of the others). */
+function definedOnly<T extends object>(fields: T): T {
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as T;
+}
+
+/** A non-blank string field of the thread_spawn record of the source. */
+function spawnField(spawn: Rec | undefined, name: string): string | undefined {
+  return str(spawn ? looseGet(spawn, name) : undefined);
+}
+
+/** Who the thread is: ids, folder, version, branch and start time. */
+function identityOf(payload: Rec, fallbackAt: number | undefined): Partial<RolloutMeta> {
+  const branch = str(rec(payload.git)?.branch);
+  return definedOnly({
+    threadId: str(payload.id),
+    sessionId: str(payload.session_id),
+    cwd: str(payload.cwd),
+    cliVersion: str(payload.cli_version),
+    gitBranch: branch !== 'HEAD' ? branch : undefined,
+    startedAt: toMs(payload.timestamp) ?? fallbackAt,
+  });
+}
+
+/** The session id as the parent of the thread, when the session is another thread's and this one is not internal. */
+function sessionAsParent(ids: { id?: string; sessionId?: string; internal: boolean }): string | undefined {
+  const { id, sessionId, internal } = ids;
+  return sessionId && id && sessionId !== id && !internal ? sessionId : undefined;
+}
+
+/** Parent thread of a subagent: from thread_spawn, from the payload, or the session when it is another thread. */
+function parentThreadOf(
+  payload: Rec,
+  spawn: Rec | undefined,
+  ids: { id?: string; sessionId?: string; internal: boolean },
+): string | undefined {
+  const parent = spawnField(spawn, 'parent_thread_id') ?? str(payload.parent_thread_id) ?? sessionAsParent(ids);
+  return parent && isThreadId(parent) && parent !== ids.id ? parent : undefined;
+}
+
+/** Nickname, role and path of a subagent. */
+function agentLabelsOf(payload: Rec, spawn: Rec | undefined): Partial<RolloutMeta> {
+  const nickname = spawnField(spawn, 'agent_nickname') ?? str(payload.agent_nickname);
+  const role = str(spawn ? (looseGet(spawn, 'agent_role') ?? looseGet(spawn, 'agent_type')) : undefined) ?? str(payload.agent_role);
+  const agentPath = spawnField(spawn, 'agent_path');
+  return definedOnly({
+    agentNickname: nickname ? truncate(nickname, 40) : undefined,
+    agentRole: role ? truncate(role, 40) : undefined,
+    agentPath: agentPath && AGENT_PATH.test(agentPath) ? agentPath : undefined,
+  });
+}
+
 /** Builds the thread metadata from the session_meta payload; `fallbackAt` is used when the payload has no timestamp. */
 export function parseSessionMeta(payload: Rec, fallbackAt?: number): RolloutMeta {
   const src = sourceInfo(payload.source);
-  const meta: RolloutMeta = {
-    historyMode: payload.history_mode === 'paginated' ? 'paginated' : 'legacy',
-    internal: src.internal || INTERNAL_THREAD_SOURCES.has(String(payload.thread_source ?? '')),
-  };
-  const id = str(payload.id);
-  const sessionId = str(payload.session_id);
-  if (id) meta.threadId = id;
-  if (sessionId) meta.sessionId = sessionId;
-  const cwd = str(payload.cwd);
-  if (cwd) meta.cwd = cwd;
-  const version = str(payload.cli_version);
-  if (version) meta.cliVersion = version;
-  const branch = str(rec(payload.git)?.branch);
-  if (branch && branch !== 'HEAD') meta.gitBranch = branch;
-  const started = toMs(payload.timestamp) ?? fallbackAt;
-  if (started !== undefined) meta.startedAt = started;
-  const parent =
-    str(src.spawn ? looseGet(src.spawn, 'parent_thread_id') : undefined) ??
-    str(payload.parent_thread_id) ??
-    (sessionId && id && sessionId !== id && !meta.internal ? sessionId : undefined);
-  if (parent && isThreadId(parent) && parent !== id) meta.parentThreadId = parent;
-  const nickname = str(src.spawn ? looseGet(src.spawn, 'agent_nickname') : undefined) ?? str(payload.agent_nickname);
-  const role =
-    str(src.spawn ? (looseGet(src.spawn, 'agent_role') ?? looseGet(src.spawn, 'agent_type')) : undefined) ?? str(payload.agent_role);
-  if (nickname) meta.agentNickname = truncate(nickname, 40);
-  if (role) meta.agentRole = truncate(role, 40);
-  const agentPath = str(src.spawn ? looseGet(src.spawn, 'agent_path') : undefined);
-  if (agentPath && AGENT_PATH.test(agentPath)) meta.agentPath = agentPath;
+  const internal = src.internal || INTERNAL_THREAD_SOURCES.has(String(payload.thread_source ?? ''));
+  const identity = identityOf(payload, fallbackAt);
+  const ids = { id: identity.threadId, sessionId: identity.sessionId, internal };
   const historyStart = num(payload.subagent_history_start_ordinal);
-  if (historyStart !== undefined && historyStart >= 0) meta.historyStart = historyStart;
-  return meta;
+  return {
+    historyMode: payload.history_mode === 'paginated' ? 'paginated' : 'legacy',
+    internal,
+    ...identity,
+    ...definedOnly({ parentThreadId: parentThreadOf(payload, src.spawn, ids) }),
+    ...agentLabelsOf(payload, src.spawn),
+    ...(historyStart !== undefined && historyStart >= 0 ? { historyStart } : {}),
+  };
 }
 
 // ------------------------------------------------------------------ plan usage
@@ -140,11 +172,31 @@ function usageWindow(raw: unknown, lineAt: number): UsageWindowInfo | undefined 
  */
 export function usageFromRateLimits(raw: unknown, lineAt: number): AccountUsage | undefined {
   const limits = rec(raw);
-  if (!limits) return undefined;
-  // Only the default quota ("codex"); models with their own quota (another limit_id) would make the number jump between the two.
-  const limit = str(limits.limit_id);
-  if (limit && limit !== 'codex') return undefined;
+  if (!limits || !isDefaultQuota(limits)) return undefined;
   const usage: AccountUsage = { source: 'codex', fetchedAt: lineAt };
+  const windows = collectWindows(limits, lineAt);
+  for (const w of windows) {
+    const key = WINDOW_BY_MINUTES[w.windowMinutes];
+    if (key) usage[key] = w.resetsAt === undefined ? { utilization: w.usedPercent } : { utilization: w.usedPercent, resetsAt: w.resetsAt };
+  }
+  if (windows.length) usage.windows = windows;
+  if (hasNoQuota(limits)) usage.noQuota = true;
+  return windows.length || usage.noQuota ? usage : undefined;
+}
+
+// Only the default quota ("codex"); models with their own quota (another limit_id) would make the number jump between the two.
+function isDefaultQuota(limits: Rec): boolean {
+  const limit = str(limits.limit_id);
+  return !limit || limit === 'codex';
+}
+
+/** `primary` null with a reason for the limit being reached: no quota or credits, which is not 0%. */
+function hasNoQuota(limits: Rec): boolean {
+  return (limits.primary === null || limits.primary === undefined) && !!str(limits.rate_limit_reached_type);
+}
+
+/** The windows of the primary and secondary slots (nested, or in the flat format of 0.40), one per duration: the first wins. */
+function collectWindows(limits: Rec, lineAt: number): UsageWindowInfo[] {
   const windows: UsageWindowInfo[] = [];
   for (const slot of ['primary', 'secondary'] as const) {
     const w =
@@ -152,10 +204,6 @@ export function usageFromRateLimits(raw: unknown, lineAt: number): AccountUsage 
       usageWindow({ used_percent: limits[`${slot}_used_percent`], window_minutes: limits[`${slot}_window_minutes`] }, lineAt);
     if (!w || windows.some((x) => x.windowMinutes === w.windowMinutes)) continue;
     windows.push(w);
-    const key = WINDOW_BY_MINUTES[w.windowMinutes];
-    if (key) usage[key] = w.resetsAt === undefined ? { utilization: w.usedPercent } : { utilization: w.usedPercent, resetsAt: w.resetsAt };
   }
-  if (windows.length) usage.windows = windows;
-  if ((limits.primary === null || limits.primary === undefined) && str(limits.rate_limit_reached_type)) usage.noQuota = true;
-  return windows.length || usage.noQuota ? usage : undefined;
+  return windows;
 }

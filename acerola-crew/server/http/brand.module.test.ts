@@ -42,7 +42,16 @@ describe('marca customizada (pasta de dados/brand)', () => {
   it('logo.png responde pelo ícone, favicons e ícones do app', async () => {
     mkdirSync(brandDir, { recursive: true });
     writeFileSync(join(brandDir, 'logo.png'), 'minha-logo');
-    for (const name of ['logo-mark.png', 'logo-mark@4x.png', 'favicon-16.png', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'logo-detailed.png']) {
+    for (const name of [
+      'logo-mark.png',
+      'logo-mark@4x.png',
+      'favicon-16.png',
+      'favicon-32.png',
+      'apple-touch-icon.png',
+      'icon-192.png',
+      'icon-512.png',
+      'logo-detailed.png',
+    ]) {
       const r = await fetch(`${base}/assets/brand/${name}`);
       expect(r.status, name).toBe(200);
       expect(r.headers.get('content-type'), name).toBe('image/png');

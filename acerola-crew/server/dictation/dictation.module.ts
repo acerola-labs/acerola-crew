@@ -53,16 +53,32 @@ export interface DictationServiceOptions {
 /** Result of submitting audio: the queued dictation, or the reason it was refused. */
 export type DictationSubmit = { dictation: DictationInfo } | { error: 'invalid' | 'unavailable' | 'too-many'; reason: string };
 
+const AUDIO_TYPE_PATTERN = /^audio\/[\w.+-]+(;\s*codecs=[\w.,"' -]+)?$/i;
+const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/** True when the value is a non-empty base64 string. */
+const isBase64 = (value: unknown): value is string => typeof value === 'string' && !!value && BASE64_PATTERN.test(value);
+
 /** Checks the body of POST /api/dictation: {type, data (base64)}. */
 export function parseAudio(raw: unknown): { type: string; data: Buffer } | { error: string } {
   const body = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const type = typeof body.type === 'string' && /^audio\/[\w.+-]+(;\s*codecs=[\w.,"' -]+)?$/i.test(body.type) ? body.type : '';
+  const type = typeof body.type === 'string' && AUDIO_TYPE_PATTERN.test(body.type) ? body.type : '';
   if (!type) return { error: tr('formato de áudio desconhecido') };
-  if (typeof body.data !== 'string' || !body.data || !/^[A-Za-z0-9+/]*={0,2}$/.test(body.data)) return { error: tr('áudio ilegível') };
+  if (!isBase64(body.data)) return { error: tr('áudio ilegível') };
   const data = Buffer.from(body.data, 'base64');
   if (data.length < 64) return { error: tr('gravação curta demais') };
   if (data.length > AUDIO_MAX_BYTES) return { error: tr('gravação longa demais (até uns 3 minutos)') };
   return { type, data };
+}
+
+/** The value when it is a string, otherwise an empty string. */
+const asString = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/** The `results` array of a helper acknowledgement, or an empty list when the body has none. */
+function ackResults(raw: unknown): unknown[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const results = (raw as { results?: unknown }).results;
+  return Array.isArray(results) ? results : [];
 }
 
 /** Holds dictation requests in memory and transcribes them, either here or through the host helper. */
@@ -129,17 +145,16 @@ export class DictationService {
 
   ack(raw: unknown): void {
     this.host.seen();
-    const list =
-      raw && typeof raw === 'object' && Array.isArray((raw as { results?: unknown }).results)
-        ? (raw as { results: unknown[] }).results
-        : [];
-    for (const result of list) {
-      const x = result && typeof result === 'object' ? (result as Record<string, unknown>) : {};
-      const entry = typeof x.id === 'string' ? this.entries.get(x.id) : undefined;
-      if (!entry || entry.info.status !== 'sent') continue;
-      if (x.ok === true && typeof x.text === 'string') this.finish(entry, { text: x.text, lang: typeof x.lang === 'string' ? x.lang : '' });
-      else this.fail(entry, typeof x.error === 'string' && x.error ? x.error : tr('o auxiliar não transcreveu'));
-    }
+    for (const result of ackResults(raw)) this.applyAckResult(result);
+  }
+
+  /** Applies one helper result to the dictation it names, if that one is still waiting for it. */
+  private applyAckResult(result: unknown): void {
+    const x = result && typeof result === 'object' ? (result as Record<string, unknown>) : {};
+    const entry = typeof x.id === 'string' ? this.entries.get(x.id) : undefined;
+    if (!entry || entry.info.status !== 'sent') return;
+    if (x.ok === true && typeof x.text === 'string') this.finish(entry, { text: x.text, lang: asString(x.lang) });
+    else this.fail(entry, asString(x.error) || tr('o auxiliar não transcreveu'));
   }
 
   private async transcribeHere(entry: Entry, transcribe: Transcriber): Promise<void> {

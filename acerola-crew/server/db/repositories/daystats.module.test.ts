@@ -26,19 +26,43 @@ function fullDay(): StatsDayFile {
         ms: { waiting: 90_000, working: 1_200_000, idle: 300_000, shell: 4_000 },
         waitWallMs: 90_000,
         counts: { prompts: 3, toolCalls: 41, tasksDone: 2, tokensIn: 123_456_789, tokensOut: 9_876, costUSD: 1.25 },
-        rooms: [['/p/loja', { ms: { waiting: 90_000, working: 1_200_000, idle: 300_000, shell: 4_000 }, counts: { prompts: 3, toolCalls: 41, tasksDone: 2, tokensIn: 123_456_789, tokensOut: 9_876, costUSD: 1.25 } }]],
+        rooms: [
+          [
+            '/p/loja',
+            {
+              ms: { waiting: 90_000, working: 1_200_000, idle: 300_000, shell: 4_000 },
+              counts: { prompts: 3, toolCalls: 41, tasksDone: 2, tokensIn: 123_456_789, tokensOut: 9_876, costUSD: 1.25 },
+            },
+          ],
+        ],
         accounts: [['.claude', { ms: { ...zero, working: 1_200_000 }, counts: { ...noCounts, prompts: 3 } }]],
         agents: [
           ['m:sess-1', '/p/loja', '.claude'],
           ['s:sub-1', '/p/loja', '.claude'],
         ],
       },
-      { t: T0 + HOUR_MS, ms: { ...zero, idle: 60_000 }, waitWallMs: 0, counts: noCounts, rooms: [], accounts: [], agents: [['m:sess-1', '/p/loja', '.claude']] },
+      {
+        t: T0 + HOUR_MS,
+        ms: { ...zero, idle: 60_000 },
+        waitWallMs: 0,
+        counts: noCounts,
+        rooms: [],
+        accounts: [],
+        agents: [['m:sess-1', '/p/loja', '.claude']],
+      },
     ],
     rooms: [['/p/loja', 'loja']],
     accounts: [['.claude', { name: 'Conta C', short: 'C', color: '#f08a3c' }]],
     waits: [
-      { agentId: '.claude:1', agentName: 'Ana', roomId: '/p/loja', account: '.claude', start: T0, end: T0 + 90_000, reason: 'aprovar uma permissão' },
+      {
+        agentId: '.claude:1',
+        agentName: 'Ana',
+        roomId: '/p/loja',
+        account: '.claude',
+        start: T0,
+        end: T0 + 90_000,
+        reason: 'aprovar uma permissão',
+      },
       { agentId: '.claude:2', agentName: 'Bia', roomId: '/p/loja', account: '.claude', start: T0 + 10_000, end: T0 + 20_000, open: true },
     ],
   };
@@ -73,7 +97,14 @@ describe.skipIf(!adminUrl)('daily statistics in Postgres', () => {
     const big = fullDay();
     big.day = '2026-10-09';
     big.hours[0].agents = Array.from({ length: 1_300 }, (_, i) => [`s:sub-${i}`, '/p/loja', '.claude'] as [string, string, string]);
-    big.waits = Array.from({ length: 1_000 }, (_, i) => ({ agentId: `a${i}`, agentName: `Agent ${i}`, roomId: '/p/loja', account: '.claude', start: T0 + i, end: T0 + i + 5_000 }));
+    big.waits = Array.from({ length: 1_000 }, (_, i) => ({
+      agentId: `a${i}`,
+      agentName: `Agent ${i}`,
+      roomId: '/p/loja',
+      account: '.claude',
+      start: T0 + i,
+      end: T0 + i + 5_000,
+    }));
     await storage().saveDay(big);
     const back = (await storage().loadAll()).find((d) => d.day === '2026-10-09')!;
     expect(back.hours[0].agents).toHaveLength(1_300);
@@ -86,7 +117,8 @@ describe.skipIf(!adminUrl)('daily statistics in Postgres', () => {
     expect((await database.pool.query("select 1 from history.day_stats_hours where day < '2026-10-09'")).rowCount).toBe(0);
     await storage().deleteBefore('2099-01-01');
     expect(await storage().loadAll()).toEqual([]);
-    for (const t of ['hours', 'parts', 'presence', 'labels', 'waits']) expect((await database.pool.query(`select 1 from history.day_stats_${t}`)).rowCount, t).toBe(0);
+    for (const t of ['hours', 'parts', 'presence', 'labels', 'waits'])
+      expect((await database.pool.query(`select 1 from history.day_stats_${t}`)).rowCount, t).toBe(0);
   });
 
   it('the service keeps the day across a restart', async () => {
@@ -112,7 +144,17 @@ describe.skipIf(!adminUrl)('daily statistics in Postgres', () => {
     const snap = {
       agents: [agent],
       rooms: [{ id: '/p/loja', name: 'loja', path: '/p/loja', slot: 0, seed: 1, createdAt: 0 }],
-      accounts: [{ id: '.claude', short: 'C', name: 'Conta C', color: '#f08a3c', configDir: '~/.claude', sessions: 1, usageStatus: 'disabled' as const }],
+      accounts: [
+        {
+          id: '.claude',
+          short: 'C',
+          name: 'Conta C',
+          color: '#f08a3c',
+          configDir: '~/.claude',
+          sessions: 1,
+          usageStatus: 'disabled' as const,
+        },
+      ],
       meta: { demo: false, sources: [], startedAt: 0, version: 't' },
     };
     const make = () => new DayStatsService({ storage: storage(), tz: 'UTC', now: () => clock.now, snapshot: () => snap });

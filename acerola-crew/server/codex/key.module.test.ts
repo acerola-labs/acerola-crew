@@ -45,24 +45,27 @@ describe('loadHookKey', () => {
     expect(statSync(join(d, HOOK_KEY_FILE)).mode & 0o777).toBe(0o600);
   });
 
-  it.skipIf(process.platform === 'win32')('chave já existente mais aberta que o modo pedido: tira o que sobra (0644 → 0600; com 0640, só o grupo lê)', () => {
-    const d = dir();
-    mkdirSync(d, { recursive: true });
-    const file = join(d, HOOK_KEY_FILE);
-    writeFileSync(file, KEY, { mode: 0o644 });
-    chmodSync(file, 0o644);
-    expect(loadHookKey(d)!.equals(KEY)).toBe(true);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
-    chmodSync(file, 0o666);
-    expect(loadHookKey(d, { mode: 0o640 })!.equals(KEY)).toBe(true);
-    expect(statSync(file).mode & 0o777).toBe(0o640);
-    // Pedir 0640 numa chave 0600 dá ao grupo a leitura (o docker:up, para o container ler); 0600 tira de novo.
-    chmodSync(file, 0o600);
-    loadHookKey(d, { create: true, mode: 0o640 });
-    expect(statSync(file).mode & 0o777).toBe(0o640);
-    loadHookKey(d);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
-  });
+  it.skipIf(process.platform === 'win32')(
+    'chave já existente mais aberta que o modo pedido: tira o que sobra (0644 → 0600; com 0640, só o grupo lê)',
+    () => {
+      const d = dir();
+      mkdirSync(d, { recursive: true });
+      const file = join(d, HOOK_KEY_FILE);
+      writeFileSync(file, KEY, { mode: 0o644 });
+      chmodSync(file, 0o644);
+      expect(loadHookKey(d)!.equals(KEY)).toBe(true);
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+      chmodSync(file, 0o666);
+      expect(loadHookKey(d, { mode: 0o640 })!.equals(KEY)).toBe(true);
+      expect(statSync(file).mode & 0o777).toBe(0o640);
+      // Pedir 0640 numa chave 0600 dá ao grupo a leitura (o docker:up, para o container ler); 0600 tira de novo.
+      chmodSync(file, 0o600);
+      loadHookKey(d, { create: true, mode: 0o640 });
+      expect(statSync(file).mode & 0o777).toBe(0o640);
+      loadHookKey(d);
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+    },
+  );
 
   it.skipIf(process.platform === 'win32')('com mode 0640, a chave criada já nasce 0640', () => {
     const d = dir();
@@ -99,7 +102,12 @@ describe('keyProof e cabeçalhos', () => {
     expect(keyProof(KEY, 'hook', n)).toBe('a1c8a95d89542ee151ef9c96f726801afec7174eee93c2d090cb50290115caff');
     expect(keyProof(KEY, 'server', n)).toBe('3c6e17653b284617eb15138e0c66fa903b5653a71d0242b6801907158dd9843d');
     expect(keyProof(OTHER, 'hook', n)).not.toBe(keyProof(KEY, 'hook', n));
-    expect([HOOK_KEY_FILE, PROOF_HEADER, NONCE_HEADER, NONCE_MAX_AGE_MS]).toEqual(['codex-hook.key', 'x-crew-proof', 'x-crew-nonce', 60_000]);
+    expect([HOOK_KEY_FILE, PROOF_HEADER, NONCE_HEADER, NONCE_MAX_AGE_MS]).toEqual([
+      'codex-hook.key',
+      'x-crew-proof',
+      'x-crew-nonce',
+      60_000,
+    ]);
   });
 });
 

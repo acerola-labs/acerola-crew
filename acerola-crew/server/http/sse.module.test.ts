@@ -24,7 +24,15 @@ function build(): { office: Office; hub: Hub } {
 
 /** Um agente que entra e passa a `waiting`: é o que gera o aviso de nível `alert` (office.ts). */
 function waiting(office: Office): void {
-  office.addMain({ id: '.claude:1', account: '.claude', sessionId: 's1', cwd: '/p/loja', role: 'Agente principal', startedAt: Date.now(), status: 'working' });
+  office.addMain({
+    id: '.claude:1',
+    account: '.claude',
+    sessionId: 's1',
+    cwd: '/p/loja',
+    role: 'Agente principal',
+    startedAt: Date.now(),
+    status: 'working',
+  });
   office.setStatus('.claude:1', 'waiting', 'apagar /tmp/dados');
 }
 

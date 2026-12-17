@@ -39,7 +39,10 @@ function fakeFs(o: { open?: () => number; read?: () => number; close?: () => voi
 
 /** dev_t como o glibc monta (makedev), para simular o stat do Linux. */
 const makedev = (major: number, minor: number) =>
-  ((BigInt(major) & 0xfffn) << 8n) | ((BigInt(major) & 0xfffff000n) << 32n) | (BigInt(minor) & 0xffn) | ((BigInt(minor) & 0xffffff00n) << 12n);
+  ((BigInt(major) & 0xfffn) << 8n) |
+  ((BigInt(major) & 0xfffff000n) << 32n) |
+  (BigInt(minor) & 0xffn) |
+  ((BigInt(minor) & 0xffffff00n) << 12n);
 
 const hex = (n: number) => n.toString(16).padStart(2, '0');
 
@@ -374,7 +377,9 @@ describe('sondagem das travas do Codex', () => {
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/.*$/gm, '');
     expect(src).not.toMatch(/\bflock\s*\(|\bfcntl\b|LockFileEx|O_EXLOCK|\blockSync\b|constants\.O_/);
-    expect(src).not.toMatch(/\b(?:writeSync|writeFileSync|appendFileSync|ftruncateSync|truncateSync|renameSync|unlinkSync|rmSync|mkdirSync)\b/);
+    expect(src).not.toMatch(
+      /\b(?:writeSync|writeFileSync|appendFileSync|ftruncateSync|truncateSync|renameSync|unlinkSync|rmSync|mkdirSync)\b/,
+    );
     // Modo de escrita em qualquer aspa; flags O_ soltas (desestruturadas de constants); open assíncrono e streams.
     expect(src).not.toMatch(WRITE_MODE);
     expect(src).not.toMatch(WRITE_FLAG);
@@ -386,7 +391,8 @@ describe('sondagem das travas do Codex', () => {
   it('o guarda acima pega as formas que passariam caladas', () => {
     for (const bad of [`openSync(p, "r+")`, 'openSync(p, `w`)', `openSync(p, 'a+')`]) expect(bad).toMatch(WRITE_MODE);
     for (const bad of ['const { O_RDWR } = constants', 'O_WRONLY | O_CREAT', 'flags: O_APPEND']) expect(bad).toMatch(WRITE_FLAG);
-    for (const bad of ['fs.open(p, flags, cb)', 'await promises.open(p)', 'await open(p, mode)', 'createWriteStream(p)']) expect(bad).toMatch(OTHER_OPEN);
+    for (const bad of ['fs.open(p, flags, cb)', 'await promises.open(p)', 'await open(p, mode)', 'createWriteStream(p)'])
+      expect(bad).toMatch(OTHER_OPEN);
     expect(`fs.openSync(lockPath, 'r')`).not.toMatch(WRITE_MODE);
     expect(`fs.openSync(lockPath, 'r')`).not.toMatch(OTHER_OPEN);
   });

@@ -51,7 +51,8 @@ export function pushNotice(state: SimState, now: number, input: NoticeInput): vo
 }
 
 /** Orders shell jobs by start time, then by id. */
-export const byStart = (first: ShellJob, second: ShellJob): number => first.startedAt - second.startedAt || first.id.localeCompare(second.id);
+export const byStart = (first: ShellJob, second: ShellJob): number =>
+  first.startedAt - second.startedAt || first.id.localeCompare(second.id);
 
 /** Replaces the shell jobs of an agent (none = the field is removed). */
 export function setShells(state: SimState, agent: SimAgent, jobs: ShellJob[]): void {
@@ -85,7 +86,9 @@ export function codexNoQuota(state: SimState, now: number): boolean {
 
 /** How many main, online sessions an account has. */
 export function sessionsOf(state: SimState, accountId: string): number {
-  return [...state.agents.values()].filter((agent) => agent.info.kind === 'main' && agent.info.account === accountId && agent.info.status !== 'offline').length;
+  return [...state.agents.values()].filter(
+    (agent) => agent.info.kind === 'main' && agent.info.account === accountId && agent.info.status !== 'offline',
+  ).length;
 }
 
 /** True when Codex usage read at `fetchedAt` is already stale at `now`. */

@@ -89,7 +89,12 @@ export class DemoSimulator {
    * the agent id. `provider` picks the agent tool (default: Claude Code); on Codex the request is always an approval and
    * `mode` picks the channel: 'blocking' (default) = hook, with a deadline; 'parallel' = app-server parallel channel.
    */
-  forcePermission(now = Date.now(), kind?: DemoPermissionKind, provider: 'claude' | 'codex' = 'claude', mode: PermissionChannel = 'blocking'): string | undefined {
+  forcePermission(
+    now = Date.now(),
+    kind?: DemoPermissionKind,
+    provider: 'claude' | 'codex' = 'claude',
+    mode: PermissionChannel = 'blocking',
+  ): string | undefined {
     return forcePermission(this.state, now, { kind, provider, mode });
   }
 

@@ -3,7 +3,17 @@ import { basename, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setQuiet } from '../log.module';
 import { tempDir } from '../test/fixtures.module';
-import { accountIds, codexDirsRefused, discoverClaudeDirs, discoverObservedClaudeDirs, detectAccounts, isClaudeDir, isCodexHome, parseClaudeAliases, shortcutsByDir } from './detect.module';
+import {
+  accountIds,
+  codexDirsRefused,
+  discoverClaudeDirs,
+  discoverObservedClaudeDirs,
+  detectAccounts,
+  isClaudeDir,
+  isCodexHome,
+  parseClaudeAliases,
+  shortcutsByDir,
+} from './detect.module';
 import { AccountsService } from './service.module';
 import { rollover, STALE_AFTER_MS, usageFromCache, usageFromWindows, UsageStore } from './usage.module';
 
@@ -17,10 +27,10 @@ describe('aliases de shell', () => {
     const rc = [
       'export OPENAI_API_KEY="sk-segredo"',
       "alias ll='ls -la'",
-      "alias claude2='CLAUDE_CONFIG_DIR=\"$HOME/.claude-conta2\" claude --permission-mode auto'",
+      'alias claude2=\'CLAUDE_CONFIG_DIR="$HOME/.claude-conta2" claude --permission-mode auto\'',
       "alias c='claude --permission-mode auto'",
       "alias f='claude --permission-mode auto --agent frinus'",
-      "alias d='CLAUDE_CONFIG_DIR=\"$HOME/.claude-conta2\" claude --permission-mode auto'",
+      'alias d=\'CLAUDE_CONFIG_DIR="$HOME/.claude-conta2" claude --permission-mode auto\'',
       'alias e="CLAUDE_CONFIG_DIR=~/.claude-trabalho/ claude"',
       "alias sq='claude-squad'",
       "  # alias x='claude'",
@@ -37,7 +47,12 @@ describe('aliases de shell', () => {
 
   it('prefere o alias mais curto (empate: o primeiro) e usa maiúscula', () => {
     const m = shortcutsByDir(
-      [{ name: 'claude2', configDir: join(H, '.claude-conta2') }, { name: 'c' }, { name: 'f' }, { name: 'd', configDir: join(H, '.claude-conta2') }],
+      [
+        { name: 'claude2', configDir: join(H, '.claude-conta2') },
+        { name: 'c' },
+        { name: 'f' },
+        { name: 'd', configDir: join(H, '.claude-conta2') },
+      ],
       H,
     );
     expect(m.get(join(H, '.claude'))).toBe('C');
@@ -143,7 +158,13 @@ describe('detecção de contas', () => {
     writeFileSync(
       join(home, '.claude.json'),
       JSON.stringify({
-        oauthAccount: { emailAddress: 'a@empresa.com', organizationName: 'Empresa', displayName: 'A', billingType: 'x', accountUuid: 'nao' },
+        oauthAccount: {
+          emailAddress: 'a@empresa.com',
+          organizationName: 'Empresa',
+          displayName: 'A',
+          billingType: 'x',
+          accountUuid: 'nao',
+        },
         mcpServers: { s: { env: { SECRET: 'nao-pode-vazar' } } },
       }),
     );
@@ -156,7 +177,15 @@ describe('detecção de contas', () => {
     );
     const accs = detectAccounts([join(home, '.claude'), join(home, '.claude-conta2'), join(home, '.claude-vazio')], { home, env: {} });
     expect(accs).toEqual([
-      { id: '.claude', configDir: join(home, '.claude'), short: 'C', name: 'Conta C', color: '#f08a3c', email: 'a@empresa.com', organization: 'Empresa' },
+      {
+        id: '.claude',
+        configDir: join(home, '.claude'),
+        short: 'C',
+        name: 'Conta C',
+        color: '#f08a3c',
+        email: 'a@empresa.com',
+        organization: 'Empresa',
+      },
       {
         id: '.claude-conta2',
         configDir: join(home, '.claude-conta2'),
@@ -178,7 +207,10 @@ describe('detecção de contas', () => {
       mkdirSync(join(home, '.claude', 'projects'), { recursive: true });
       const [only] = detectAccounts([join(home, '.claude')], { home, env: {} });
       expect(only).toMatchObject({ short: 'A', name: 'Claude Code' });
-      const named = detectAccounts([join(home, '.claude')], { home, env: { CREW_ACCOUNTS: JSON.stringify([{ id: '.claude', name: 'Trabalho' }]) } });
+      const named = detectAccounts([join(home, '.claude')], {
+        home,
+        env: { CREW_ACCOUNTS: JSON.stringify([{ id: '.claude', name: 'Trabalho' }]) },
+      });
       expect(named[0].name).toBe('Trabalho');
     } finally {
       tmp.cleanup();
@@ -188,13 +220,41 @@ describe('detecção de contas', () => {
   it('CREW_ACCOUNTS (Docker) sobrepõe metadados casando por id ou mountDir', () => {
     const env = {
       CREW_ACCOUNTS: JSON.stringify([
-        { id: '.claude', configDir: '/Users/x/.claude', mountDir: join(home, '.claude'), short: 'C', email: 'host@x.com', plan: 'Max', color: '#000000' },
-        { mountDir: join(home, '.claude-conta2'), configDir: '/Users/x/.claude-conta2', short: 'D', name: 'Pessoal', cachedUsage: { fetchedAtMs: 5 } },
+        {
+          id: '.claude',
+          configDir: '/Users/x/.claude',
+          mountDir: join(home, '.claude'),
+          short: 'C',
+          email: 'host@x.com',
+          plan: 'Max',
+          color: '#000000',
+        },
+        {
+          mountDir: join(home, '.claude-conta2'),
+          configDir: '/Users/x/.claude-conta2',
+          short: 'D',
+          name: 'Pessoal',
+          cachedUsage: { fetchedAtMs: 5 },
+        },
       ]),
     };
     const accs = detectAccounts([join(home, '.claude'), join(home, '.claude-conta2')], { home: '/nenhum', env });
-    expect(accs[0]).toMatchObject({ id: '.claude', configDir: '/Users/x/.claude', short: 'C', name: 'Conta C', email: 'host@x.com', plan: 'Max', color: '#000000' });
-    expect(accs[1]).toMatchObject({ id: '.claude-conta2', configDir: '/Users/x/.claude-conta2', short: 'D', name: 'Pessoal', cachedUsage: { fetchedAtMs: 5 } });
+    expect(accs[0]).toMatchObject({
+      id: '.claude',
+      configDir: '/Users/x/.claude',
+      short: 'C',
+      name: 'Conta C',
+      email: 'host@x.com',
+      plan: 'Max',
+      color: '#000000',
+    });
+    expect(accs[1]).toMatchObject({
+      id: '.claude-conta2',
+      configDir: '/Users/x/.claude-conta2',
+      short: 'D',
+      name: 'Pessoal',
+      cachedUsage: { fetchedAtMs: 5 },
+    });
   });
 });
 
@@ -275,11 +335,14 @@ describe('uso (5h e semanal)', () => {
       ]);
       expect(changes).toBe(1);
       // Mesma lista de novo: mesmos ids, sem aviso de mudança.
-      expect(svc.setProviderAccounts('codex', set.map((e) => ({ dir: e.dir, detected: det(basename(e.dir)) }))).map((e) => e.id)).toEqual([
-        '.codex',
-        '.codex~2',
-        '.claude~2',
-      ]);
+      expect(
+        svc
+          .setProviderAccounts(
+            'codex',
+            set.map((e) => ({ dir: e.dir, detected: det(basename(e.dir)) })),
+          )
+          .map((e) => e.id),
+      ).toEqual(['.codex', '.codex~2', '.claude~2']);
       expect(changes).toBe(1);
       // entries() = só o Claude Code (watcher, histórico e statusline); o resto vê todas.
       expect(svc.entries().map((e) => [e.id, e.provider])).toEqual([['.claude', 'claude']]);
@@ -289,16 +352,29 @@ describe('uso (5h e semanal)', () => {
       expect(svc.idForDir(join(tmp.dir, '.codex'))).toBe('.codex');
       const infos = svc.list(new Map([['.codex', 2]]));
       expect(infos[0]).not.toHaveProperty('provider');
-      expect(infos[1]).toMatchObject({ id: '.codex', provider: 'codex', sessions: 2, usageStatus: 'disabled', configDir: '/Users/x/.codex' });
+      expect(infos[1]).toMatchObject({
+        id: '.codex',
+        provider: 'codex',
+        sessions: 2,
+        usageStatus: 'disabled',
+        configDir: '/Users/x/.codex',
+      });
 
       // Uso empurrado pela fonte (origem 'codex'), com a conta sem cota.
       changes = 0;
-      expect(svc.setUsage('.codex', { source: 'codex', fetchedAt: NOW - 60_000, fiveHour: { utilization: 12.5, resetsAt: NOW + 3_600_000 } })).toBe(true);
+      expect(
+        svc.setUsage('.codex', { source: 'codex', fetchedAt: NOW - 60_000, fiveHour: { utilization: 12.5, resetsAt: NOW + 3_600_000 } }),
+      ).toBe(true);
       expect(changes).toBe(1);
-      expect(svc.setUsage('.codex', { source: 'codex', fetchedAt: NOW - 60_000, fiveHour: { utilization: 12.5, resetsAt: NOW + 3_600_000 } })).toBe(false);
+      expect(
+        svc.setUsage('.codex', { source: 'codex', fetchedAt: NOW - 60_000, fiveHour: { utilization: 12.5, resetsAt: NOW + 3_600_000 } }),
+      ).toBe(false);
       expect(changes).toBe(1);
       svc.setUsage('.codex~2', { source: 'codex', fetchedAt: NOW, noQuota: true });
-      expect(svc.list(new Map()).find((a) => a.id === '.codex')).toMatchObject({ usageStatus: 'ok', usage: { source: 'codex', fiveHour: { utilization: 12.5 } } });
+      expect(svc.list(new Map()).find((a) => a.id === '.codex')).toMatchObject({
+        usageStatus: 'ok',
+        usage: { source: 'codex', fiveHour: { utilization: 12.5 } },
+      });
       expect(svc.list(new Map()).find((a) => a.id === '.codex~2')?.usage).toEqual({ source: 'codex', fetchedAt: NOW, noQuota: true });
       // Envelhece como as outras origens (o refresh periódico percebe e avisa).
       now = NOW + STALE_AFTER_MS;
@@ -328,10 +404,18 @@ describe('uso (5h e semanal)', () => {
       let changes = 0;
       const svc = new AccountsService({ dirs: [dir], home: tmp.dir, env: {}, onChange: () => changes++, now: () => NOW });
       expect(svc.list(new Map())[0].usageStatus).toBe('disabled');
-      writeFileSync(join(dir, '.claude.json'), JSON.stringify({ cachedUsageUtilization: { fetchedAtMs: NOW - 60_000, utilization: windows } }));
+      writeFileSync(
+        join(dir, '.claude.json'),
+        JSON.stringify({ cachedUsageUtilization: { fetchedAtMs: NOW - 60_000, utilization: windows } }),
+      );
       svc.refresh();
       const info = svc.list(new Map([['.claude-conta2', 3]]))[0];
-      expect(info).toMatchObject({ id: '.claude-conta2', sessions: 3, usageStatus: 'ok', usage: { source: 'cache', fiveHour: { utilization: 42.5 } } });
+      expect(info).toMatchObject({
+        id: '.claude-conta2',
+        sessions: 3,
+        usageStatus: 'ok',
+        usage: { source: 'cache', fiveHour: { utilization: 42.5 } },
+      });
       expect(changes).toBeGreaterThan(0);
     } finally {
       tmp.cleanup();

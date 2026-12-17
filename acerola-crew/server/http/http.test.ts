@@ -57,7 +57,15 @@ async function start(extra: Partial<ApiDeps> = {}, officeExtra: Partial<OfficeDe
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
   const port = (server.address() as AddressInfo).port;
-  office.addMain({ id: '.claude:1', account: '.claude', sessionId: 's1', cwd: '/p/loja', role: 'Agente principal', startedAt: Date.now(), status: 'working' });
+  office.addMain({
+    id: '.claude:1',
+    account: '.claude',
+    sessionId: 's1',
+    cwd: '/p/loja',
+    role: 'Agente principal',
+    startedAt: Date.now(),
+    status: 'working',
+  });
   return {
     base: `http://127.0.0.1:${port}`,
     office,
@@ -78,7 +86,11 @@ async function snapshotOf(base: string): Promise<OfficeSnapshot> {
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 /** Requisição crua (o fetch não deixa trocar o cabeçalho Host). */
-function raw(base: string, path: string, opts: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<{ status: number; body: string }> {
+function raw(
+  base: string,
+  path: string,
+  opts: { method?: string; headers?: Record<string, string>; body?: string } = {},
+): Promise<{ status: number; body: string }> {
   const u = new URL(base);
   return new Promise((ok, fail) => {
     const req = http.request({ host: u.hostname, port: u.port, path, method: opts.method ?? 'GET', headers: opts.headers }, (res) => {
@@ -137,7 +149,14 @@ describe('API HTTP', () => {
     expect(await ok.json()).toMatchObject({ agent: { id: '.claude:1' }, history: [] });
     expect((await fetch(`${env.base}/api/agents/nao-existe`)).status).toBe(404);
     const health = await (await fetch(`${env.base}/api/health`)).json();
-    expect(health).toMatchObject({ ok: true, version: '9.9.9', demo: false, docker: false, terminal: false, accounts: [{ id: '.claude', usageStatus: 'disabled' }] });
+    expect(health).toMatchObject({
+      ok: true,
+      version: '9.9.9',
+      demo: false,
+      docker: false,
+      terminal: false,
+      accounts: [{ id: '.claude', usageStatus: 'disabled' }],
+    });
   });
 
   it('terminal desligado: 403 JSON e meta.terminal false', async () => {
@@ -155,7 +174,11 @@ describe('API HTTP', () => {
     });
     expect(res.status).toBe(403);
     expect(((await res.json()) as { error: string }).error).toMatch(/desligado/);
-    const del = await fetch(`${env.base}/api/agents/${encodeURIComponent('.claude:1')}/character`, { method: 'DELETE', headers: JSON_HEADERS, body: '{}' });
+    const del = await fetch(`${env.base}/api/agents/${encodeURIComponent('.claude:1')}/character`, {
+      method: 'DELETE',
+      headers: JSON_HEADERS,
+      body: '{}',
+    });
     expect(del.status).toBe(403);
     expect(((await del.json()) as { error: string }).error).toMatch(/desligado/);
   });
@@ -187,16 +210,32 @@ describe('API HTTP', () => {
     // Formulário/fetch "simples" de outro site: text/plain, sem preflight.
     const plain = await fetch(`${env.base}/api/demo`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: demoOn });
     expect(plain.status).toBe(415);
-    const form = await raw(env.base, '/api/demo', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'enabled=true' });
+    const form = await raw(env.base, '/api/demo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'enabled=true',
+    });
     expect(form.status).toBe(415);
-    const cross = await raw(env.base, '/api/demo', { method: 'POST', headers: { ...JSON_HEADERS, Origin: 'http://attacker.example' }, body: demoOn });
+    const cross = await raw(env.base, '/api/demo', {
+      method: 'POST',
+      headers: { ...JSON_HEADERS, Origin: 'http://attacker.example' },
+      body: demoOn,
+    });
     expect(cross.status).toBe(403);
     expect((await snapshotOf(env.base)).meta.demo).toBe(false);
     const port = new URL(env.base).port;
-    const otherPort = await raw(env.base, '/api/demo', { method: 'POST', headers: { ...JSON_HEADERS, Host: `localhost:${port}`, Origin: 'http://localhost:1' }, body: demoOn });
+    const otherPort = await raw(env.base, '/api/demo', {
+      method: 'POST',
+      headers: { ...JSON_HEADERS, Host: `localhost:${port}`, Origin: 'http://localhost:1' },
+      body: demoOn,
+    });
     expect(otherPort.status).toBe(403);
     expect((await snapshotOf(env.base)).meta.demo).toBe(false);
-    const same = await raw(env.base, '/api/demo', { method: 'POST', headers: { ...JSON_HEADERS, Host: `localhost:${port}`, Origin: `http://localhost:${port}` }, body: demoOn });
+    const same = await raw(env.base, '/api/demo', {
+      method: 'POST',
+      headers: { ...JSON_HEADERS, Host: `localhost:${port}`, Origin: `http://localhost:${port}` },
+      body: demoOn,
+    });
     expect(same.status).toBe(200);
   });
 
@@ -294,8 +333,17 @@ describe('personagem do projeto (PUT/DELETE /api/agents/:id/character)', () => {
     env.office.addSub({ id: 's1:x', parentId: '.claude:1', sessionId: 's1', role: 'Explore', background: false, startedAt: Date.now() });
     expect((await put({ name: 'Ana', seed: 1, parts: {} }, 's1:x')).status).toBe(404);
     expect((await put({ name: 'Ana', seed: 1, parts: {} }, 'nao-existe')).status).toBe(404);
-    for (const id of ['s1:x', 'nao-existe']) expect((await fetch(url(id), { method: 'DELETE', headers: JSON_HEADERS, body: '{}' })).status).toBe(404);
-    env.office.addMain({ id: '.claude:2', account: '.claude', sessionId: 's2', cwd: '/p/web', role: 'Agente principal', startedAt: Date.now(), status: 'working' });
+    for (const id of ['s1:x', 'nao-existe'])
+      expect((await fetch(url(id), { method: 'DELETE', headers: JSON_HEADERS, body: '{}' })).status).toBe(404);
+    env.office.addMain({
+      id: '.claude:2',
+      account: '.claude',
+      sessionId: 's2',
+      cwd: '/p/web',
+      role: 'Agente principal',
+      startedAt: Date.now(),
+      status: 'working',
+    });
     const other = env.office.get('.claude:2')!.name;
     const res = await put({ name: other, seed: 1, parts: {} });
     expect(res.status).toBe(409);
@@ -320,7 +368,8 @@ describe('personagem do projeto (PUT/DELETE /api/agents/:id/character)', () => {
 describe('GET /api/mod/summary (mod do Claude Code)', () => {
   let env: Awaited<ReturnType<typeof start>>;
   const perms = new Map<string, PermissionRequestInfo>();
-  const summary = async (query = ''): Promise<ModSummary> => (await (await fetch(`${env.base}/api/mod/summary${query}`)).json()) as ModSummary;
+  const summary = async (query = ''): Promise<ModSummary> =>
+    (await (await fetch(`${env.base}/api/mod/summary${query}`)).json()) as ModSummary;
 
   beforeEach(async () => {
     perms.clear();
@@ -330,8 +379,25 @@ describe('GET /api/mod/summary (mod do Claude Code)', () => {
     env.office.addSub({ id: 's1:a1', parentId: '.claude:1', sessionId: 's1', role: 'Explore', background: true, startedAt: now });
     env.office.setStatus('s1:a1', 'waiting', 'aprovar uma permissão');
     // Outra sessão da mesma conta, esperando há mais tempo, e uma da outra conta com o mesmo id de sessão.
-    env.office.addMain({ id: '.claude:2', account: '.claude', sessionId: 's2', cwd: '/p/app', role: 'Agente principal', startedAt: now, status: 'waiting', waitingFor: 'responder no terminal' });
-    env.office.addMain({ id: '.claude-conta2:3', account: '.claude-conta2', sessionId: 's1', cwd: '/p/site', role: 'Agente principal', startedAt: now, status: 'idle' });
+    env.office.addMain({
+      id: '.claude:2',
+      account: '.claude',
+      sessionId: 's2',
+      cwd: '/p/app',
+      role: 'Agente principal',
+      startedAt: now,
+      status: 'waiting',
+      waitingFor: 'responder no terminal',
+    });
+    env.office.addMain({
+      id: '.claude-conta2:3',
+      account: '.claude-conta2',
+      sessionId: 's1',
+      cwd: '/p/site',
+      role: 'Agente principal',
+      startedAt: now,
+      status: 'idle',
+    });
   });
   afterEach(async () => {
     await env.close();
@@ -343,7 +409,15 @@ describe('GET /api/mod/summary (mod do Claude Code)', () => {
     expect(s).toMatchObject({ version: '9.9.9', agents: 4, working: 1 });
     expect(s.waiting.map((w) => w.id).sort()).toEqual(['.claude:2', 's1:a1']);
     const app = s.waiting.find((w) => w.id === '.claude:2')!;
-    expect(app).toEqual({ id: '.claude:2', name: app.name, room: 'app', account: '.claude', waitingFor: 'responder no terminal', since: app.since, answerable: false });
+    expect(app).toEqual({
+      id: '.claude:2',
+      name: app.name,
+      room: 'app',
+      account: '.claude',
+      waitingFor: 'responder no terminal',
+      since: app.since,
+      answerable: false,
+    });
     expect(typeof app.since).toBe('number');
     expect(s.waiting.map((w) => w.since)).toEqual([...s.waiting.map((w) => w.since!)].sort((a, b) => a - b));
   });
@@ -358,7 +432,15 @@ describe('GET /api/mod/summary (mod do Claude Code)', () => {
   });
 
   it('answerable = há pedido de permissão para responder pelo escritório', async () => {
-    perms.set('.claude:2', { id: 'p1', tool: 'Bash', title: 'Bash(npm test)', text: 'Rodando os testes', icon: '🧪', createdAt: Date.now(), expiresAt: Date.now() + 300_000 });
+    perms.set('.claude:2', {
+      id: 'p1',
+      tool: 'Bash',
+      title: 'Bash(npm test)',
+      text: 'Rodando os testes',
+      icon: '🧪',
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 300_000,
+    });
     env.office.markDirty();
     const s = await summary('?account=.claude&session=s1');
     expect(s.waiting).toMatchObject([{ id: '.claude:2', answerable: true, waitingFor: 'responder no terminal' }]);
@@ -400,13 +482,28 @@ describe('guarda de Host/Origin', () => {
 
   it('Host: IPs, localhost e liberados sim; domínios de fora não', () => {
     expect(hostAllowed(undefined, allowed)).toBe(true);
-    for (const h of ['localhost:4747', 'app.localhost', '127.0.0.1:4747', '[::1]:1', '10.0.0.5:4747', 'meu-mac.local:4747']) expect(hostAllowed(h, allowed)).toBe(true);
-    for (const h of ['attacker.example:4747', 'localhost.attacker.example', '127.0.0.1.nip.io', '', 'x y']) expect(hostAllowed(h, allowed)).toBe(false);
+    for (const h of ['localhost:4747', 'app.localhost', '127.0.0.1:4747', '[::1]:1', '10.0.0.5:4747', 'meu-mac.local:4747'])
+      expect(hostAllowed(h, allowed)).toBe(true);
+    for (const h of ['attacker.example:4747', 'localhost.attacker.example', '127.0.0.1.nip.io', '', 'x y'])
+      expect(hostAllowed(h, allowed)).toBe(false);
   });
 
   it('isLoopbackHost: só localhost, *.localhost, 127.x e ::1 (terminal)', () => {
-    for (const h of ['localhost:4747', 'LOCALHOST', 'app.localhost:1', '127.0.0.1:4747', '127.8.9.10', '[::1]:4747']) expect(isLoopbackHost(h)).toBe(true);
-    for (const h of [undefined, '', '10.0.0.5:4747', '192.168.0.10', '0.0.0.0:4747', 'crew.lan', 'meu-mac.local:4747', '[::]:4747', 'localhost.attacker.example', '127.0.0.1.nip.io', 'x y']) {
+    for (const h of ['localhost:4747', 'LOCALHOST', 'app.localhost:1', '127.0.0.1:4747', '127.8.9.10', '[::1]:4747'])
+      expect(isLoopbackHost(h)).toBe(true);
+    for (const h of [
+      undefined,
+      '',
+      '10.0.0.5:4747',
+      '192.168.0.10',
+      '0.0.0.0:4747',
+      'crew.lan',
+      'meu-mac.local:4747',
+      '[::]:4747',
+      'localhost.attacker.example',
+      '127.0.0.1.nip.io',
+      'x y',
+    ]) {
       expect(isLoopbackHost(h)).toBe(false);
     }
   });

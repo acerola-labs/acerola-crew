@@ -6,7 +6,12 @@ import { tempDir } from '../test/fixtures.module';
 import { DeliveryIndex, headlineOf, linkedFiles, parseTurns, summaryOf } from './deliveries.module';
 
 const ts = (s: number) => new Date(Date.UTC(2026, 9, 12, 12, 0, s)).toISOString();
-const user = (id: string, s: number, text: string) => ({ type: 'user', uuid: id, timestamp: ts(s), message: { role: 'user', content: text } });
+const user = (id: string, s: number, text: string) => ({
+  type: 'user',
+  uuid: id,
+  timestamp: ts(s),
+  message: { role: 'user', content: text },
+});
 const tool = (id: string, s: number, name: string, input: object) => ({
   type: 'assistant',
   uuid: id,
@@ -17,7 +22,12 @@ const shot = (id: string, s: number, data: string) => ({
   type: 'user',
   uuid: id,
   timestamp: ts(s),
-  message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't-x', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data } }] }] },
+  message: {
+    role: 'user',
+    content: [
+      { type: 'tool_result', tool_use_id: 't-x', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data } }] },
+    ],
+  },
 });
 const say = (id: string, s: number, text: string, stop = 'end_turn') => ({
   type: 'assistant',
@@ -61,10 +71,16 @@ describe('entregas: texto', () => {
 
   it('links para arquivos de ver: absolutos, relativos ao projeto; nada protegido', () => {
     expect(linkedFiles(REPLY, '/Users/ana/proj')).toEqual([normalize('/Users/ana/proj/relatorio.pdf')]);
-    expect(linkedFiles('veja [a](telas/a.png) e [b](https://x.com/b.png) e /Users/ana/.ssh/k.png', '/Users/ana/proj')).toEqual([normalize('/Users/ana/proj/telas/a.png')]);
+    expect(linkedFiles('veja [a](telas/a.png) e [b](https://x.com/b.png) e /Users/ana/.ssh/k.png', '/Users/ana/proj')).toEqual([
+      normalize('/Users/ana/proj/telas/a.png'),
+    ]);
     expect(linkedFiles('[c](relativo.png)')).toEqual([]);
     if (process.platform === 'win32') {
-      expect(linkedFiles('veja [a](C:\\p\\a.png), [b](file:///C:/p/b.png) e C:\\p\\c.pdf')).toEqual(['C:\\p\\a.png', 'C:\\p\\b.png', 'C:\\p\\c.pdf']);
+      expect(linkedFiles('veja [a](C:\\p\\a.png), [b](file:///C:/p/b.png) e C:\\p\\c.pdf')).toEqual([
+        'C:\\p\\a.png',
+        'C:\\p\\b.png',
+        'C:\\p\\c.pdf',
+      ]);
     }
   });
 });
@@ -87,7 +103,9 @@ describe('entregas: pedidos do transcript', () => {
     writeFileSync(path, transcript().join('\n') + '\n');
     let busy = true;
     const idx = new DeliveryIndex({
-      sessions: async () => [{ account: '.claude', sessionId: 's1', projectDir: 'p', project: '/Users/ana/proj', lastAt: 1, size: 1, open: true, agentId: 'ag' }],
+      sessions: async () => [
+        { account: '.claude', sessionId: 's1', projectDir: 'p', project: '/Users/ana/proj', lastAt: 1, size: 1, open: true, agentId: 'ag' },
+      ],
       resolve: () => ({ path, createParser: createTerminalParser }),
       isBusy: () => busy,
       agentName: () => 'Estela',
@@ -95,7 +113,13 @@ describe('entregas: pedidos do transcript', () => {
     const list = await idx.list();
     expect(list).toHaveLength(1);
     const d = list[0];
-    expect(d).toMatchObject({ agentName: 'Estela', request: 'Corrija o relatório de vendas', headline: 'O relatório está pronto e foi enviado.', tools: 2, edited: 1 });
+    expect(d).toMatchObject({
+      agentName: 'Estela',
+      request: 'Corrija o relatório de vendas',
+      headline: 'O relatório está pronto e foi enviado.',
+      tools: 2,
+      edited: 1,
+    });
     expect(d.attachments.map((a) => [a.name, a.kind, a.caption ?? '', !!a.capture])).toEqual([
       ['print.png', 'image', 'A tela nova', false],
       ['relatorio.pdf', 'pdf', '', false],

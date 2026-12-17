@@ -9,7 +9,7 @@ import type { DetectedAccount } from '../../../accounts/detect.module';
 import { FileTail } from '../../tail.module';
 import { codexPlanLabel } from '../accounts.util';
 import { parseRolloutName, rolloutDirs } from '../files.module';
-import { createCodexState, parseRolloutLine } from '../rollout/rollout.util';
+import { createCodexState, parseRolloutLine, type CodexState } from '../rollout/rollout.util';
 import type { CodexAccount, CodexSourceOptions, ThreadTracker } from './types.util';
 
 /** Account without an open session (at boot and on the re-read): how many recent rollouts to try until one with the plan usage is found. */
@@ -84,45 +84,65 @@ export class CodexUsage {
    * have older numbers than another's.
    */
   seedUsage(acc: CodexAccount): void {
-    const files: Array<{ path: string; mtimeMs: number }> = [];
-    for (const dir of rolloutDirs(acc.dir)) {
-      let names: string[];
-      try {
-        names = readdirSync(dir);
-      } catch {
-        continue;
-      }
-      for (const name of names) {
-        const parsedName = parseRolloutName(name);
-        if (!parsedName || parsedName.compressed) continue;
-        try {
-          files.push({ path: join(dir, name), mtimeMs: statSync(join(dir, name)).mtimeMs });
-        } catch {
-          // gone
-        }
-      }
-    }
-    files.sort((left, right) => right.mtimeMs - left.mtimeMs);
+    const files = newestRollouts(acc.dir);
     let plan: string | undefined;
     // Every candidate is read: a file with a newer mtime may have an older usage line than another's.
     let best: { usage: AccountUsage; plan?: string } | undefined;
     for (const file of files.slice(0, SEED_USAGE_FILES)) {
-      try {
-        const tail = new FileTail(file.path);
-        tail.seekTail(256 * 1024);
-        const state = createCodexState();
-        for (let i = 0; i < 4; i++) {
-          const result = tail.read();
-          for (const line of result.lines) parseRolloutLine(state, line, { idPrefix: '', now: this.src.now(), activities: false });
-          if (!result.more) break;
-        }
-        plan ??= state.planType;
-        if (state.usage && (!best || state.usage.fetchedAt > best.usage.fetchedAt)) best = { usage: state.usage, plan: state.planType };
-      } catch {
-        // unreadable right now: try the next one
-      }
+      const state = this.readUsageState(file.path);
+      if (!state) continue; // unreadable right now: try the next one
+      plan ??= state.planType;
+      if (state.usage && (!best || state.usage.fetchedAt > best.usage.fetchedAt)) best = { usage: state.usage, plan: state.planType };
     }
     if (best) return this.pushUsage(acc, best.usage, best.plan ?? plan);
     if (!acc.plan) this.pushPlan(acc, plan);
   }
+
+  /** The state after reading the end of the rollout (up to 4 chunks of its last 256 KB); undefined = unreadable right now. */
+  private readUsageState(path: string): CodexState | undefined {
+    try {
+      const tail = new FileTail(path);
+      tail.seekTail(256 * 1024);
+      const state = createCodexState();
+      for (let i = 0; i < 4; i++) {
+        const result = tail.read();
+        for (const line of result.lines) parseRolloutLine(state, line, { idPrefix: '', now: this.src.now(), activities: false });
+        if (!result.more) break;
+      }
+      return state;
+    } catch {
+      return undefined;
+    }
+  }
+}
+
+/** The names in a folder; [] when it cannot be listed. */
+function namesIn(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+/** The rollout (not compressed) with its mtime; undefined = gone. */
+function rolloutFile(dir: string, name: string): { path: string; mtimeMs: number } | undefined {
+  try {
+    return { path: join(dir, name), mtimeMs: statSync(join(dir, name)).mtimeMs };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The rollouts of the account folder (all date folders and the archived ones), newest first by mtime. */
+function newestRollouts(accountDir: string): Array<{ path: string; mtimeMs: number }> {
+  const files: Array<{ path: string; mtimeMs: number }> = [];
+  for (const dir of rolloutDirs(accountDir)) {
+    for (const name of namesIn(dir)) {
+      const parsedName = parseRolloutName(name);
+      const file = parsedName && !parsedName.compressed ? rolloutFile(dir, name) : undefined;
+      if (file) files.push(file);
+    }
+  }
+  return files.sort((left, right) => right.mtimeMs - left.mtimeMs);
 }

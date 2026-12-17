@@ -25,7 +25,10 @@ async function start(opts: { terminal?: boolean; files?: boolean } = {}) {
       terminal: opts.terminal ?? true,
       ...(opts.files === false
         ? {}
-        : { brand: { set: (n, png) => brand.set(n, png), remove: (n) => brand.remove(n) }, engineIcons: new EngineIcons(files, engines, () => office.markDirty()) }),
+        : {
+            brand: { set: (n, png) => brand.set(n, png), remove: (n) => brand.remove(n) },
+            engineIcons: new EngineIcons(files, engines, () => office.markDirty()),
+          }),
     }),
   });
   return { ...harness, brand, engines };
@@ -39,7 +42,8 @@ describe('the brand', () => {
     expect(await ok.json()).toEqual({ name: 'logo', bytes: PNG_1X1.length, width: 1, height: 1 });
     expect(brand.get('logo')?.body).toEqual(PNG_1X1);
 
-    for (const body of [{ data: 'bm9wZQ==' }, { data: '' }, {}, uploadBody(fakePng(0, 5))]) expect((await send('PUT', '/api/brand/logo', body)).status, JSON.stringify(body).slice(0, 30)).toBe(400);
+    for (const body of [{ data: 'bm9wZQ==' }, { data: '' }, {}, uploadBody(fakePng(0, 5))])
+      expect((await send('PUT', '/api/brand/logo', body)).status, JSON.stringify(body).slice(0, 30)).toBe(400);
     expect((await send('PUT', '/api/brand/logo', uploadBody(fakePng(10, 10, 2 * 1024 * 1024)))).status).toBeGreaterThanOrEqual(400);
 
     expect(await (await send('DELETE', '/api/brand/logo')).json()).toEqual({ removed: true });
@@ -62,7 +66,8 @@ describe('the brand', () => {
     const { brand } = await start();
     await brand.set('logo', PNG_1X1);
     const server = http.createServer((req, res) => {
-      if (!createBrandHandler('/nao-existe', brand)(req, res, new URL(req.url ?? '/', 'http://x').pathname)) res.writeHead(200).end('padrao');
+      if (!createBrandHandler('/nao-existe', brand)(req, res, new URL(req.url ?? '/', 'http://x').pathname))
+        res.writeHead(200).end('padrao');
     });
     await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

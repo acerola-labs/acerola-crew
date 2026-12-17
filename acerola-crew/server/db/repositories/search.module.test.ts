@@ -24,7 +24,9 @@ describe.skipIf(!adminUrl)('full-text search in Postgres', () => {
   const sql = (text: string, params: unknown[] = []) => database.pool.query(text, params);
 
   it('finds what the user named, ignoring accents, case and word endings', async () => {
-    const { rows } = await sql("insert into app.rooms (path_key, path, name) values ('d:/p/projetos/loja', 'D:\\p\\projetos\\loja', 'Loja Virtual'), ('d:/p/blog', 'D:\\p\\blog', null) returning id, path_key");
+    const { rows } = await sql(
+      "insert into app.rooms (path_key, path, name) values ('d:/p/projetos/loja', 'D:\\p\\projetos\\loja', 'Loja Virtual'), ('d:/p/blog', 'D:\\p\\blog', null) returning id, path_key",
+    );
     const room = rows.find((r) => r.path_key === 'd:/p/projetos/loja').id as string;
     await sql("insert into app.characters (room_id, name, look, seed) values ($1, 'José Backend', 'm', 7)", [room]);
     await sql("insert into app.agent_names (session_key, name, look) values ('s1', 'Conceição', 'f')");
@@ -63,7 +65,8 @@ describe.skipIf(!adminUrl)('full-text search in Postgres', () => {
   });
 
   it('answers with nothing for an empty or hostile question, and honors the limit', async () => {
-    for (const q of ['', '   ', ":*&|!()", "'; drop table app.rooms; --", '\\', 'a'.repeat(5_000)]) expect(await search().search(q), q).toEqual([]);
+    for (const q of ['', '   ', ':*&|!()', "'; drop table app.rooms; --", '\\', 'a'.repeat(5_000)])
+      expect(await search().search(q), q).toEqual([]);
     expect((await sql('select count(*)::int n from app.rooms')).rows[0].n).toBe(2);
     await sql("insert into app.agent_names (session_key, name, look) select 'x' || g, 'Teste ' || g, 'f' from generate_series(1, 30) g");
     expect(await search().search('teste', 5)).toHaveLength(5);

@@ -14,10 +14,10 @@ import { demoTerminalEntries } from '../../shared/demo/terminal/terminal.util';
 import type { Activity, AgentInfo, TerminalEntry, TerminalInit } from '../../shared/types.type';
 import { errMsg, log } from '../log.module';
 import type { Office } from '../model/office.module';
-import { FileTail } from '../sources/tail.module';
 import { createTerminalParser, type TerminalParser } from '../sources/terminal.module';
 import { sendJson } from './app.module';
 import { frame } from './sse.module';
+import { DemoSource, TranscriptSource, type ConversationSource, type PollResult } from './terminal/conversation-source.module';
 import { tr } from '../../shared/i18n.module';
 
 /** Terminals open at the same time (each one reads the transcript on its own). */
@@ -35,9 +35,6 @@ export const SESSION_POLL_MS = 2_000;
 const PING_MS = 15_000;
 /** A client that is too slow (buffer above this size) is disconnected; the EventSource reconnects. */
 const MAX_BUFFERED = 8 * 1024 * 1024;
-/** Reads (of up to 8 MB each) per polling cycle: the rest waits for the next cycle. */
-const READS_PER_POLL = 4;
-const MAX_INIT_READS = 64;
 /** Prefix of the demo agents' ids (see Office.setDemo). */
 const DEMO_PREFIX = 'demo:';
 
@@ -64,125 +61,13 @@ export interface TerminalOptions {
   pingMs?: number;
 }
 
-/** What changed since the last cycle: `init` replaces everything; `stop` = there is nothing left to follow. */
-interface PollResult {
-  init?: TerminalInit;
-  append?: TerminalEntry[];
-  stop?: boolean;
-}
-
-/** Where a connection's conversation comes from. */
-interface ConversationSource {
-  readonly intervalMs: number;
-  /** Recent conversation, for the `init`. */
-  load(): TerminalInit;
-  poll(): PollResult;
-}
-
-/** Passes the lines through the parser; a line that makes it fail is skipped without losing the rest of the batch. */
-function parseInto(parser: TerminalParser, lines: readonly string[], out: TerminalEntry[]): void {
-  for (const line of lines) {
-    let entries: TerminalEntry[];
-    try {
-      entries = parser.push(line);
-    } catch (err) {
-      log.warnOnce(`terminal-parse:${errMsg(err)}`, tr('Terminal: linha do transcript ignorada ({0}).', [errMsg(err)]));
-      continue;
-    }
-    for (const entry of entries) out.push(entry);
-  }
-}
-
-/**
- * Real agent (or history session): reads the JSONL transcript with its own FileTail. `transcriptPathOf`
- * reports the swap of the main agent's transcript (/clear); in a history session it never changes.
- */
-class TranscriptSource implements ConversationSource {
-  private tail: FileTail;
-  /** Created in load(), which always runs before the first poll(). */
-  private parser!: TerminalParser;
-
-  constructor(
-    private readonly agentId: string,
-    path: string,
-    private readonly options: Required<Pick<TerminalOptions, 'transcriptPathOf' | 'createParser' | 'initTailBytes' | 'initEntries'>>,
-    readonly intervalMs: number,
-  ) {
-    this.tail = new FileTail(path);
-  }
-
-  load(): TerminalInit {
-    this.parser = this.options.createParser();
-    const offset = this.tail.seekTail(this.options.initTailBytes);
-    const keep = this.options.initEntries;
-    let entries: TerminalEntry[] = [];
-    let dropped = false;
-    for (let i = 0; i < MAX_INIT_READS; i++) {
-      const result = this.tail.read();
-      parseInto(this.parser, result.lines, entries);
-      // Discards the excess along the way (transcript with many small entries).
-      if (entries.length > keep * 2) {
-        entries = entries.slice(-keep);
-        dropped = true;
-      }
-      if (!result.more) break;
-    }
-    if (entries.length > keep) {
-      entries = entries.slice(-keep);
-      dropped = true;
-    }
-    return { agentId: this.agentId, entries, truncated: offset > 0 || dropped };
-  }
-
-  poll(): PollResult {
-    // /clear or /resume in the same process: the main agent stays the same, but the transcript is another one.
-    const path = this.options.transcriptPathOf(this.agentId);
-    if (path && path !== this.tail.path) {
-      this.tail = new FileTail(path);
-      return { init: this.load() };
-    }
-    const fresh: TerminalEntry[] = [];
-    for (let i = 0; i < READS_PER_POLL; i++) {
-      // File gone: `missing`, no lines; keeps trying in the next cycles.
-      const result = this.tail.read();
-      if (result.reset) return { init: this.load() };
-      parseInto(this.parser, result.lines, fresh);
-      if (!result.more) break;
-    }
-    return { append: fresh };
-  }
-}
-
-/** Demo agent: fictional conversation built from the title and the simulated activities. */
-class DemoSource implements ConversationSource {
-  /** Ids of the last generated list (what the client already has). */
-  private sent = new Set<string>();
-
-  constructor(
-    private readonly agentId: string,
-    private readonly options: { office: Office; demoEntries: NonNullable<TerminalOptions['demoEntries']>; initEntries: number },
-    readonly intervalMs: number,
-  ) {}
-
-  private list(): TerminalEntry[] | undefined {
-    const detail = this.options.office.detail(this.agentId);
-    return detail ? this.options.demoEntries(detail.agent, detail.history) : undefined;
-  }
-
-  load(): TerminalInit {
-    const all = this.list() ?? [];
-    this.sent = new Set(all.map((entry) => entry.id));
-    const entries = all.slice(-this.options.initEntries);
-    return { agentId: this.agentId, entries, truncated: entries.length < all.length };
-  }
-
-  poll(): PollResult {
-    const all = this.list();
-    if (!all) return { stop: true };
-    const fresh = all.filter((entry) => !this.sent.has(entry.id));
-    this.sent = new Set(all.map((entry) => entry.id));
-    return { append: fresh };
-  }
+/** A history session to stream: the HTTP exchange, the stream id, the transcript path and the session tool's parser factory. */
+export interface AttachSessionRequest {
+  req: IncomingMessage;
+  res: ServerResponse;
+  id: string;
+  path: string;
+  createParser?: () => TerminalParser;
 }
 
 interface Stream {
@@ -240,17 +125,17 @@ export class TerminalStreams {
 
   /**
    * Opens the conversation of a history session by its transcript `path` (the route has already validated account, id and path).
-   * `streamId` goes in the `init` (e.g. "session:<account>:<sessionId>"); `createParser` is the session tool's one
+   * `id` goes in the `init` (e.g. "session:<account>:<sessionId>"); `createParser` is the session tool's one
    * (HistorySession.createParser; default: the Claude Code one). Same errors as attach (429/500).
    */
-  attachSession(req: IncomingMessage, res: ServerResponse, streamId: string, path: string, createParser?: () => TerminalParser): void {
+  attachSession({ req, res, id, path, createParser }: AttachSessionRequest): void {
     const sourceOptions = {
       transcriptPathOf: () => undefined,
       createParser: createParser ?? this.createParser,
       initTailBytes: this.initTailBytes,
       initEntries: this.initEntries,
     };
-    this.serve(req, res, streamId, new TranscriptSource(streamId, path, sourceOptions, this.sessionPollMs));
+    this.serve(req, res, id, new TranscriptSource(id, path, sourceOptions, this.sessionPollMs));
   }
 
   /** Applies the terminal limit, sends the `init` and opens the SSE stream for a source that has already been chosen. */

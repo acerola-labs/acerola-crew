@@ -72,19 +72,39 @@ export function finishShell(state: SimState, agent: SimAgent, id: string, now: n
   const end = agent.shellEnds.get(id);
   agent.shellEnds.delete(id);
   const job = agent.info.shells?.find((candidate) => candidate.id === id);
-  setShells(state, agent, (agent.info.shells ?? []).filter((candidate) => candidate.id !== id));
+  setShells(
+    state,
+    agent,
+    (agent.info.shells ?? []).filter((candidate) => candidate.id !== id),
+  );
   if (!job || !end) return;
   recordActivity(state, agent, now, SPECIAL.shellDone(job.label, end.outcome, now - job.startedAt, job.command));
   const target = { agentId: agent.info.id, roomId: agent.info.roomId };
-  if (end.outcome === 'ok') pushNotice(state, now, { level: 'success', text: tr('✅ {0}: shell terminou em {1} — {2}', [agent.info.name, agent.project.name, job.label]), ...target });
-  else pushNotice(state, now, { level: 'warn', text: tr('❌ {0}: shell falhou em {1} — {2}', [agent.info.name, agent.project.name, job.label]), ...target });
+  if (end.outcome === 'ok')
+    pushNotice(state, now, {
+      level: 'success',
+      text: tr('✅ {0}: shell terminou em {1} — {2}', [agent.info.name, agent.project.name, job.label]),
+      ...target,
+    });
+  else
+    pushNotice(state, now, {
+      level: 'warn',
+      text: tr('❌ {0}: shell falhou em {1} — {2}', [agent.info.name, agent.project.name, job.label]),
+      ...target,
+    });
 }
 
 /** A long command in the foreground: the agent stays still waiting for the result (the status stays 'working'). */
 export function startForeground(state: SimState, agent: SimAgent, now: number): void {
   const spec = pickWith(FOREGROUND_JOBS, agent.rng);
   const description = describeShellJob('Bash', spec);
-  const job: ShellJob = { id: `toolu_demo_${state.tag}_${++state.seq}`, label: description.label, startedAt: now, background: false, kind: 'shell' };
+  const job: ShellJob = {
+    id: `toolu_demo_${state.tag}_${++state.seq}`,
+    label: description.label,
+    startedAt: now,
+    background: false,
+    kind: 'shell',
+  };
   if (description.command) job.command = description.command;
   setShells(state, agent, [...(agent.info.shells ?? []), job]);
   agent.foregroundThisTurn = true;
@@ -96,5 +116,9 @@ export function startForeground(state: SimState, agent: SimAgent, now: number): 
 /** The foreground command returned its result. */
 export function endForeground(state: SimState, agent: SimAgent): void {
   agent.foregroundUntil = undefined;
-  setShells(state, agent, (agent.info.shells ?? []).filter((job) => job.background));
+  setShells(
+    state,
+    agent,
+    (agent.info.shells ?? []).filter((job) => job.background),
+  );
 }
