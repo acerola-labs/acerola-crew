@@ -2,12 +2,12 @@
 // the free place for latecomers. Several plans consume the character's rng, so they must be asked in the same order as before.
 import type { Dir } from '../../art/api.type';
 import { TILE } from '../constants.data';
-import { CAFE_ID, LOUNGE_ID, RESTROOM_ID } from '../layout/core.module';
+import { CAFE_ID, LOUNGE_ID, RESTROOM_ID } from '../layout/core/core.module';
 import type { SpotDef } from '../layout/types.type';
 import { FREE } from '../path/grid.module';
 import { facing, type Character } from '../sim/character.module';
-import { active, KINDS, type GatherKind, type Gathering } from './gathering.module';
-import type { SocialStage } from './social-stage.module';
+import { active, KINDS, type GatherKind, type Gathering } from './gathering/gathering.module';
+import type { SocialStage } from './stage.module';
 
 /** Places of a gathering: one spot per initial participant plus extras for latecomers. */
 export interface SeatPlan {

@@ -12,7 +12,7 @@ import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/typ
 import type { Appearance, ArtModule, RoomTheme } from '../../art/api.type';
 import { DEFAULT_WORLD_OPTIONS } from '../api.module';
 import { Sim } from '../sim/sim.module';
-import type { GatherKind } from './gathering.module';
+import type { GatherKind } from './gathering/gathering.module';
 
 process.env.TZ = 'UTC';
 

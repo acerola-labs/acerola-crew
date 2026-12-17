@@ -3,8 +3,8 @@ import type { SeasonalTheme } from '../../api.module';
 import { coreCols } from '../../constants.data';
 import { slotShell, type ExteriorLayout, type SlotShell } from '../../layout/exterior.module';
 import { slotAt } from '../../layout/geometry.util';
-import { seasonalGroundTint } from '../seasonal.component';
-import { paintShell, toWallVis, type WallVis } from '../scene.component';
+import { seasonalGroundTint } from '../seasonal/seasonal.component';
+import { paintShell, toWallVis, type WallVis } from '../scene/scene.component';
 
 /** Colour of the dashed lane markings on the street. */
 const LANE_MARK_COLOR = 'rgba(255,236,170,0.75)';

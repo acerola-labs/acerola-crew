@@ -6,7 +6,7 @@ import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/typ
 import type { Appearance, ArtModule, RoomTheme } from '../../art/api.type';
 import { DEFAULT_WORLD_OPTIONS } from '../api.module';
 import { Sim } from '../sim/sim.module';
-import { active, KINDS } from './gathering.module';
+import { active, KINDS } from './gathering/gathering.module';
 import { CALLED } from './lines.module';
 import { SHELL_SOCIAL_MIN_MS } from './social.module';
 import { START_COINS, TASK_REWARD, TURN_REWARD } from './wallet.module';

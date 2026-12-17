@@ -1,6 +1,6 @@
 import type { Rect } from '../furn-layer.util';
-import { opaqueBounds, wallItemOrigin, wallSprites, type WallVis } from '../scene.component';
-import { drawSeasonalWindow } from '../seasonal.component';
+import { opaqueBounds, wallItemOrigin, wallSprites, type WallVis } from '../scene/scene.component';
+import { drawSeasonalWindow } from '../seasonal/seasonal.component';
 import type { FrameState } from './frame.type';
 import { safeDraw } from './safe-draw.util';
 import type { WorldServices } from './world-services.type';

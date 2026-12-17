@@ -8,8 +8,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { luminance, mix, outlineFor, parseColor, ramp, rgbToHsl, shade, toHex, tone, withAlpha } from './color.module';
-import { PixelBuf } from './pixbuf.module';
+import { luminance, mix, outlineFor, parseColor, ramp, rgbToHsl, shade, toHex, tone, withAlpha } from './color/color.module';
+import { PixelBuf } from './pixbuf/pixbuf.module';
 import { floorSheet, rectAt, trim, wallSheet } from './sprite.util';
 
 const GOLDEN_FILE = join(dirname(fileURLToPath(import.meta.url)), 'core.golden.json');

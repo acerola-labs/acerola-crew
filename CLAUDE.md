@@ -45,7 +45,8 @@ Antes de mexer, carregue a skill certa e siga-a:
   de código). Código novo já nasce assim; o herdado está em "Desvios do padrão".
 - **Qualidade de código**: `node scripts/quality/check-quality.mjs` precisa passar (hook do Claude, `pre-commit` do lefthook, CI): sem
   `switch`, sem `index.ts`, arquivo `<nome>.<tipo>.ts` (`component`, `module`, `util`, `data`, `type`, `config`, `service`), limites de
-  tamanho e complexidade, tudo que é exportado documentado. Vale nas pastas de `quality.scan` (catraca: o resto converte aos poucos).
+  tamanho e complexidade, tudo que é exportado documentado, **pasta no lugar de prefixo** (3 ou mais módulos com o mesmo prefixo viram uma
+  pasta por contexto, sem `index.ts`). Vale nas pastas de `quality.scan` (catraca: o resto converte aos poucos).
   Exceção só com `quality-allow: <motivo>`. Formato: `npm run format` (Prettier).
 - **Cor só por token**: `node scripts/design/check-design.mjs` precisa passar (hook do Claude,
   `pre-commit` do lefthook). Exceção só com `design-allow: <motivo>` na linha.

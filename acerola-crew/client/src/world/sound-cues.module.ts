@@ -2,10 +2,10 @@
 // elevator door opens (someone arrives or leaves) and the rallies (ping-pong paddles, arcade). It only
 // observes the simulation and the camera; whether it plays (preference, volume, hidden tab) is up to the UI.
 import type { SoundCue } from './api.module';
-import type { Camera } from './camera.module';
+import type { Camera } from './camera/camera.module';
 import type { Character } from './sim/character.module';
 import type { Sim } from './sim/sim.module';
-import type { Gathering } from './social/gathering.module';
+import type { Gathering } from './social/gathering/gathering.module';
 
 /** Re-evaluates who is typing every this many ms. */
 const KEYS_TICK_MS = 160;

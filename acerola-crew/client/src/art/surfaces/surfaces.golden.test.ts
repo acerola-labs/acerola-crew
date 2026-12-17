@@ -9,8 +9,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { FloorKind, WallPattern, WallStyle } from '../api.type';
-import type { PixelBuf } from '../core/pixbuf.module';
-import { floorChunk } from './floor.module';
+import type { PixelBuf } from '../core/pixbuf/pixbuf.module';
+import { floorChunk } from './floor/floor.module';
 import { renderRug } from './rug.util';
 import { capColor, southWallTile, wallFaceTile } from './walls.module';
 

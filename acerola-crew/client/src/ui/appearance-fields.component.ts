@@ -5,7 +5,7 @@ import type { PartKey } from '../../../shared/appearance/appearance.module';
 import { characterSprite, editorOptions, fitToOptions } from '../art/art.module';
 import type { Appearance } from '../art/api.type';
 import { createEditorRow } from './appearance-row.component';
-import { EDITOR_GROUPS, rowVisible } from './character-model.module';
+import { EDITOR_GROUPS, rowVisible } from './character/model.module';
 import { h } from './dom.component';
 import { tr } from '../../../shared/i18n.module';
 

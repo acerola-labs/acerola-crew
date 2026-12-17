@@ -1,6 +1,6 @@
 // Buffer sprites (pure) and drawing sheets whose origin sits at the furniture footprint.
 import { TILE, type Rect, type SpriteRectName } from '../api.type';
-import { PixelBuf } from './pixbuf.module';
+import { PixelBuf } from './pixbuf/pixbuf.module';
 
 /** Named dynamic regions of a sprite (screen, board, glass...) in sprite pixels. */
 export type Rects = Partial<Record<SpriteRectName, Rect>>;

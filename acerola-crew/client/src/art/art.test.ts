@@ -18,14 +18,14 @@ import {
   type WallPattern,
 } from './api.type';
 import { appearanceFromSeed, appearanceKey, editorConflict, editorOptions, fitToOptions } from './character/appearance.util';
-import { HAIR, HEAD_BASE } from './character/hair.data';
+import { HAIR, HEAD_BASE } from './character/hair/hair.data';
 import { CHAR_AX, CHAR_AY, CHAR_H, CHAR_W, POSE_DURATION, POSE_FRAMES, isSeated, renderCharacter } from './character/render.module';
-import { PixelBuf } from './core/pixbuf.module';
+import { PixelBuf } from './core/pixbuf/pixbuf.module';
 import type { BufSprite } from './core/sprite.util';
 import { drawBoard, drawClock, drawScreen, drawWindowView } from './dynamic.component';
 import { normalizeFurniture, renderFurniture } from './furniture/render-furniture.module';
-import { ICON_NAMES, iconTemplates, renderIcon } from './icons.module';
-import { CHUNK_PX, floorChunk } from './surfaces/floor.module';
+import { ICON_NAMES, iconTemplates, renderIcon } from './icons/icons.module';
+import { CHUNK_PX, floorChunk } from './surfaces/floor/floor.module';
 import { southWallTile, wallFaceTile } from './surfaces/walls.module';
 import { THEME_COUNT, roomTheme } from './theme.module';
 

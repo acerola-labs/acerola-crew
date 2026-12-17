@@ -16,7 +16,7 @@ import type { AgentInfo, OfficeSnapshot, RoomInfo, ShellJob } from '../../../../
 import * as artModule from '../../art/art.module';
 import type { ArtModule } from '../../art/api.type';
 import { DEFAULT_WORLD_OPTIONS, type SeasonalTheme } from '../api.module';
-import { Camera } from '../camera.module';
+import { Camera } from '../camera/camera.module';
 import { Sim } from '../sim/sim.module';
 import { Renderer } from './renderer.component';
 

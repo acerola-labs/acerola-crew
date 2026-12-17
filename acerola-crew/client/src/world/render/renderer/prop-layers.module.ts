@@ -4,7 +4,7 @@ import { BUILDING_H } from '../../constants.data';
 import type { ExteriorLayout } from '../../layout/exterior.module';
 import type { ExteriorProp } from '../../layout/types.type';
 import { layerProps, type Rect } from '../furn-layer.util';
-import { propSprite } from '../props.component';
+import { propSprite } from '../props/props.component';
 import { createWorldCanvas } from './exterior-paint.module';
 
 /** The static outdoor props, painted once into two canvases around the building. */

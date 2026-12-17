@@ -1,7 +1,7 @@
 // New-version notice: when the server starts serving another build of the client (for example after `npm run docker:up`),
 // this page is out of date: it does not know the new states and features. Shows the notice and reloads by itself in a few
 // seconds (it can be postponed).
-import type { OfficeStore } from '../net/store.component';
+import type { OfficeStore } from '../net/store/store.component';
 import { h, setHidden, setText } from './dom.component';
 import { tr } from '../../../shared/i18n.module';
 

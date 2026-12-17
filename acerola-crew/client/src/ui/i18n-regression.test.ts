@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { setLocale } from '../../../shared/i18n.module';
 import { formatCountdown } from './format.module';
-import { waitRows } from './daystats-model.module';
+import { waitRows } from './daystats/model.module';
 
 afterEach(() => setLocale('pt-BR'));
 

@@ -1,6 +1,6 @@
 // Decorative rugs (pure): dark border, light inner line, fringe on the short sides and a pattern in the field.
-import { ramp, shade, type Ramp } from '../core/color.module';
-import { PixelBuf } from '../core/pixbuf.module';
+import { ramp, shade, type Ramp } from '../core/color/color.module';
+import { PixelBuf } from '../core/pixbuf/pixbuf.module';
 
 const FRINGE_COLOR = '#efe6d2';
 /** The rug body starts one pixel in from the left, leaving room for the fringe. */

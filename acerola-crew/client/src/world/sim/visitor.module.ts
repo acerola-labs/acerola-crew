@@ -9,7 +9,7 @@ import { hash32 } from '../../../../shared/hash.util';
 import { tr } from '../../../../shared/i18n.module';
 import type { Dir } from '../../art/api.type';
 import { TILE } from '../constants.data';
-import { RECEPTION_ID } from '../layout/core.module';
+import { RECEPTION_ID } from '../layout/core/core.module';
 import { BLOCKED, SEAT, type WalkGrid } from '../path/grid.module';
 import { dirOf } from './character.module';
 

@@ -12,7 +12,7 @@ import {
   SNOW_TONES,
   type PropKind,
   type SpritePainter,
-} from './seasonal-shapes.util';
+} from './seasonal/shapes.util';
 
 const TREE_TONES: string[][] = [SNOW_TONES, ['#2f6a43', '#5a8f7a', '#a9c9c4', '#eef6f8'], ['#2c6250', '#4f8d86', '#a4c8cf', '#f2f8fb']];
 const PINE_TONES = ['#24533f', '#2f6b4f', '#3f8a5f', '#62ab79'];

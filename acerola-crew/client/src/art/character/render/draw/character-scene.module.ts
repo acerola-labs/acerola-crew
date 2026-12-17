@@ -5,7 +5,7 @@ import { POPCORN } from './item-sprites.data';
 import { drawAccessory } from './accessories.component';
 import { type Sleeve, drawArm, drawCrossedArms, sleeveOf } from './arms.component';
 import { type Costume, drawCostume, drawCostumeBehindBody } from './costumes.component';
-import type { DrawContext } from './draw-context.util';
+import type { DrawContext } from './context.util';
 import { drawFacialHair } from './facial-hair.component';
 import { drawHairLayer } from './hair-layer.component';
 import { drawHead } from './head.component';

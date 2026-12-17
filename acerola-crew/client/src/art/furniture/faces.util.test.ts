@@ -1,7 +1,7 @@
 // Tests of the 3/4-view faces, shadows and wood grain.
 import { describe, expect, it } from 'vitest';
-import { ramp } from '../core/color.module';
-import { PixelBuf } from '../core/pixbuf.module';
+import { ramp } from '../core/color/color.module';
+import { PixelBuf } from '../core/pixbuf/pixbuf.module';
 import { contact, frontFace, topFace, woodGrain } from './faces.util';
 
 const MAT = ramp('#d9b88e', 0.06);

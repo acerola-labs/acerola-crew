@@ -2,7 +2,7 @@
 import type { HeldItem } from '../../../api.type';
 import { HAND_GESTURES } from '../held-items.data';
 import { handOf, type Point } from '../rig/rig.module';
-import { type DrawContext, torsoTop } from './draw-context.util';
+import { type DrawContext, torsoTop } from './context.util';
 
 /** How far from the hand an item's top-left corner sits, seen from the front and in profile. */
 interface HandOffset {

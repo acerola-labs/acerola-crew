@@ -1,7 +1,7 @@
 // Movable windows: dragging by the bar frees the panel from its default place (it becomes "floating"); pulling an edge or corner
 // resizes it (and frees it too); a double click on the bar puts it back. Position and size are kept per panel in localStorage.
 // On narrow screens the panels stay fixed.
-import { ICONS } from './icons.module';
+import { ICONS } from './icons/icons.module';
 import { EDGES, fitBox, loadBox, resizedBox, saveBox, type Box, type Dragging, type Edge, type Sizing } from './movable-box.util';
 import { tr } from '../../../shared/i18n.module';
 

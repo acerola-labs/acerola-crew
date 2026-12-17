@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TerminalEntry } from '../../../shared/types.type';
-import { TerminalLog, type TerminalItem } from './terminal.component';
+import { TerminalLog, type TerminalItem } from './terminal/terminal.component';
 import {
   copyTextOf,
   finalAnswerKeys,

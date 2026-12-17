@@ -1,6 +1,6 @@
 import { TILE } from '../../../art/api.type';
 import type { ExteriorProp } from '../../layout/types.type';
-import { propSprite } from '../props.component';
+import { propSprite } from '../props/props.component';
 import type { FrameState } from './frame.type';
 import { safeDraw } from './safe-draw.util';
 import type { WorldServices } from './world-services.type';

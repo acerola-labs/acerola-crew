@@ -1,5 +1,5 @@
 // Procedural pixel art decorations. Same scale as the office furniture.
-import { PixelBuf } from './core/pixbuf.module';
+import { PixelBuf } from './core/pixbuf/pixbuf.module';
 import type { BufSprite } from './core/sprite.util';
 
 /** Seasonal decoration kinds that can be rendered. */

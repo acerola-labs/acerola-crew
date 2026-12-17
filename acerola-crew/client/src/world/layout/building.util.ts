@@ -4,7 +4,7 @@ import type { CoreLayout } from '../api.module';
 import { BUILDING_H, COL_W, getCoreLayout } from '../constants.data';
 import { BLOCKED, FREE, SEAT, WalkGrid } from '../path/grid.module';
 import { furnitureBlocks, furnitureIsSeat } from './builder.module';
-import { layoutBreakRoom, layoutCafe, layoutLounge, layoutReception, layoutRestroom } from './core.module';
+import { layoutBreakRoom, layoutCafe, layoutLounge, layoutReception, layoutRestroom } from './core/core.module';
 import { layoutCorridor } from './corridor.module';
 import { buildingRect } from './geometry.util';
 import type { AreaLayout, FurniturePlacement, SpotDef, TileRect } from './types.type';

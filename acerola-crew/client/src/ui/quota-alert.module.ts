@@ -6,7 +6,7 @@ import { isDemoId } from '../../../shared/timeline/timeline.module';
 import type { AccountInfo, Notice } from '../../../shared/types.type';
 import { FIVE_HOURS_MS, formatResetAt, usageWindowView, WEEK_MS } from './format.module';
 import { providerOf, showsProviderTag } from './provider.module';
-import { cardState } from './usage-card-state.module';
+import { cardState } from './usage/card-state.module';
 
 /** A usage percentage that triggers a warning. */
 export type QuotaThreshold = 80 | 95;

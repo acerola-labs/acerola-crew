@@ -1,8 +1,8 @@
 import type { CharacterFrameRequest } from '../../../art/api.type';
 import type { Character } from '../../sim/character.module';
 import type { Rect } from '../furn-layer.util';
-import type { WallVis } from '../scene.component';
-import { seasonalCostume } from '../seasonal.component';
+import type { WallVis } from '../scene/scene.component';
+import { seasonalCostume } from '../seasonal/seasonal.component';
 import { blankFrameRequest, tryCharacterFrame } from './character-frame.util';
 import type { FrameState } from './frame.type';
 import type { WorldServices } from './world-services.type';

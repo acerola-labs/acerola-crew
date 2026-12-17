@@ -1,7 +1,7 @@
 // Plant parts (pure): pots, leaf blobs, big leaves and blades.
 import type { Rect } from '../api.type';
-import { shade, type Ramp } from '../core/color.module';
-import type { PixelBuf } from '../core/pixbuf.module';
+import { shade, type Ramp } from '../core/color/color.module';
+import type { PixelBuf } from '../core/pixbuf/pixbuf.module';
 import { MATERIALS } from './materials.data';
 import { rngOf, type Rng } from './random.util';
 

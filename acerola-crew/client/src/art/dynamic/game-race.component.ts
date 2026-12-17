@@ -1,7 +1,7 @@
 // The racing game: split screen, each half with a road of running lane dashes, grass edges, passing trees and one player's car.
 import type { Rect } from '../api.type';
 import type { Pen } from './fill.util';
-import type { Clock } from './screen.type';
+import type { Clock } from './screen/screen.type';
 
 const CAR_COLORS = ['#e8454a', '#3d7ce0'];
 

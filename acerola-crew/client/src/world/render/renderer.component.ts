@@ -4,27 +4,27 @@
 import type { ArtModule, ScreenMode } from '../../art/api.type';
 import type { SeasonalTheme, WorldOptions } from '../api.module';
 import type { WorldAssets } from '../assets.util';
-import type { Camera } from '../camera.module';
+import type { Camera } from '../camera/camera.module';
 import type { ExteriorLayout, SlotShell } from '../layout/exterior.module';
 import type { RoomState } from '../sim/room-state.module';
 import type { Sim } from '../sim/sim.module';
 import { daylightModeOf, parseHourParam } from './daylight.module';
-import { RoomFxRenderer } from './github-fx.component';
-import { Lighting } from './lighting.component';
+import { RoomFxRenderer } from './github/fx/fx.component';
+import { Lighting } from './lighting/lighting.component';
 import { Particles } from './particles.component';
-import { AreaPainter } from './renderer/area-paint.component';
-import { AreaRegistry } from './renderer/area-registry.component';
+import { AreaPainter } from './renderer/area/paint.component';
+import { AreaRegistry } from './renderer/area/registry.component';
 import { BaseLayer } from './renderer/base-layer.component';
 import { CharacterPainter } from './renderer/character-paint.component';
 import { drawCobwebs } from './renderer/cobweb.module';
 import { deskScreenMode } from './renderer/desk-screen.util';
-import { EntityCollector } from './renderer/entity-collector.component';
-import type { Car } from './renderer/entity.type';
-import { EntityPainter } from './renderer/entity-painter.component';
+import { EntityCollector } from './renderer/entity/collector.component';
+import type { Car } from './renderer/entity/entity.type';
+import { EntityPainter } from './renderer/entity/painter.component';
 import { ExteriorPropPainter } from './renderer/exterior-props.component';
 import type { FrameSelection, FrameState, ViewRect } from './renderer/frame.type';
-import { FurnitureLayer } from './renderer/furniture-layer.component';
-import { FurniturePainter } from './renderer/furniture-paint.component';
+import { FurnitureLayer } from './renderer/furniture/layer.component';
+import { FurniturePainter } from './renderer/furniture/paint.component';
 import type { HeadInfo } from './renderer/head-registry.module';
 import { IconQueue } from './renderer/icon-queue.module';
 import { drawDarkRooms, drawSeasonalRoomLights, drawSeasonalWeather } from './renderer/light-pass.module';
@@ -33,7 +33,7 @@ import { paintingRect, signIsDark, signRect } from './renderer/sign-paint.module
 import { drainEffects } from './renderer/sim-effects.module';
 import { Traffic } from './renderer/traffic.module';
 import type { WorldServices } from './renderer/world-services.type';
-import type { AreaVis, FurnVis, WallVis } from './scene.component';
+import type { AreaVis, FurnVis, WallVis } from './scene/scene.component';
 
 export type { HeadInfo } from './renderer/head-registry.module';
 

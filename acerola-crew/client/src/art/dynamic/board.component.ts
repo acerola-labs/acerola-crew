@@ -1,6 +1,6 @@
 // The kanban board on the wall: three columns (to do / doing / done) with post-its that appear per task status.
 import type { Rect } from '../api.type';
-import { mix } from '../core/color.module';
+import { mix } from '../core/color/color.module';
 import { clipTo, Pen, roundedRect, type Ctx } from './fill.util';
 
 /** Status of a task shown on the board. */

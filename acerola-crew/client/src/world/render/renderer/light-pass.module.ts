@@ -1,9 +1,9 @@
 import { TILE } from '../../../art/api.type';
 import { BUILDING_H, COL_W } from '../../constants.data';
-import { areaBuildAnim } from './area-anim.util';
+import { areaBuildAnim } from './area/anim.util';
 import { inView } from './view.util';
-import type { AreaVis } from '../scene.component';
-import { drawSeasonalAmbient, drawSeasonalLights } from '../seasonal.component';
+import type { AreaVis } from '../scene/scene.component';
+import { drawSeasonalAmbient, drawSeasonalLights } from '../seasonal/seasonal.component';
 import type { FrameState } from './frame.type';
 
 /** How dark a room with the light off gets (0..1), while building and when finished; the night adds a little more. */

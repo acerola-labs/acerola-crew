@@ -1,7 +1,7 @@
 // The client app: store (data) -> world (canvas) -> UI (panels). Loaded by main.module.ts after the active language's
 // dictionary, because several modules call tr() while loading.
 import { loadAccess } from './net/access.module';
-import { OfficeStore } from './net/store.component';
+import { OfficeStore } from './net/store/store.component';
 import { createWorld } from './world/create-world.module';
 import { createUI } from './ui/create-ui.module';
 import { loadPrefs, safeLocalStorage } from './ui/prefs.module';

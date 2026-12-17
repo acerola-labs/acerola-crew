@@ -1,4 +1,4 @@
-import type { Palette } from './core/pixbuf.module';
+import type { Palette } from './core/pixbuf/pixbuf.module';
 
 /** Pixel art icon template: ASCII rows, the palette that colors each letter and optional outline softening. */
 export interface IconDef {
