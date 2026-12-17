@@ -1,6 +1,6 @@
 import type { StatsView } from '../daystats.module';
 import { pickName } from '../names.module';
-import { DEMO_PROJECT_NAMES } from './simulator.module';
+import { DEMO_PROJECT_NAMES } from './simulator/simulator.module';
 
 /** Returns a random number in [low, high). */
 export type Between = (low: number, high: number) => number;

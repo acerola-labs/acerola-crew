@@ -3,8 +3,8 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setQuiet } from '../../log.module';
-import { codexHome, RolloutFixtures, SOURCES, threadId } from '../../test/codex-fixtures.module';
-import { forkRollout } from '../../test/codex-fixtures-source-ii.module';
+import { codexHome, RolloutFixtures, SOURCES, threadId } from '../../test/codex/fixtures/fixtures.module';
+import { forkRollout } from '../../test/codex/fixtures/source-ii.module';
 import { symlinkOrSkip, tempDir, writeLines } from '../../test/fixtures.module';
 import { CodexHistory } from './history.module';
 

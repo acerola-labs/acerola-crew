@@ -18,7 +18,7 @@ import {
   shiftDay,
   type TimelineFrame,
   type TimelineRecord,
-} from '../../shared/timeline.module';
+} from '../../shared/timeline/timeline.module';
 import { errMsg, log } from '../log.module';
 
 /** Interval between keyframes (full snapshots) while the day is recording normally. */

@@ -36,6 +36,10 @@ const SUFFIXES = quality.suffixes ?? ['component', 'module', 'util', 'data', 'ty
 // bundle entry): exempt from the suffix rule only.
 const SUFFIX_EXEMPT = (quality.suffixExempt ?? []).map((pattern) => new RegExp(pattern));
 const FILE_NAME = new RegExp('^[a-z0-9]+(-[a-z0-9]+)*\.(' + SUFFIXES.join('|') + ')\.ts$');
+// Modules that share a name prefix in the same folder (`source-hooks`, `source-scan`, `source-tree`) are a folder that was never created.
+const PREFIX_MIN_MODULES = quality.prefixMinModules ?? 3;
+// Prefixes that are a sequence, not a context (`part-1`, `part-2`...): a folder would not say anything.
+const PREFIX_EXEMPT = new Set(quality.prefixExempt ?? ['part']);
 const SHORT_NAMES_ALLOWED = new Set(quality.shortNames ?? ['i', 'j', 'k', 'x', 'y', 'w', 'h', 'dx', 'dy', 'cx', 'cy', 'id']);
 
 // The parser lives in the app's node_modules (the repository root has no package.json of its own).
@@ -46,6 +50,7 @@ const { parse } = appRequire('@babel/parser');
 export const RULES = {
   'no-switch': 'switch não: troque por uma tabela (Record) de função por caso, ou por polimorfismo',
   'no-index-file': 'arquivo index.ts não: dê ao módulo um nome que diga o que ele é',
+  'prefix-folder': (arg) => `${arg.count} módulos com o prefixo "${arg.token}-" na mesma pasta: crie a pasta ${arg.token}/ e tire o prefixo do nome (organize por contexto)`,
   'file-suffix': () => `nome sem sufixo de tipo: <nome>.<tipo>.ts, com tipo ${SUFFIXES.join(' | ')}`,
   'file-too-long': (n) => `arquivo com ${n} linhas (máximo ${LIMITS.fileLines}): divida por responsabilidade`,
   'function-too-long': (n) => `função com ${n} linhas (máximo ${LIMITS.functionLines}): extraia partes com nome`,
@@ -243,11 +248,43 @@ function walk(path) {
   return readdirSync(path).flatMap((name) => (name === 'node_modules' || name.startsWith('.') ? [] : walk(join(path, name))));
 }
 
+const siblingCache = new Map();
+
+/** The modules (file stems, tests excluded) of a folder, grouped by the first word of their name. */
+function modulesByPrefix(folder) {
+  if (!siblingCache.has(folder)) {
+    const groups = new Map();
+    for (const name of readdirSync(folder)) {
+      if (!name.endsWith('.ts') || name.endsWith('.d.ts') || name.endsWith('.test.ts')) continue;
+      const stem = name.split('.')[0];
+      const token = stem.split('-')[0];
+      if (PREFIX_EXEMPT.has(token)) continue;
+      if (!groups.has(token)) groups.set(token, new Set());
+      groups.get(token).add(stem);
+    }
+    siblingCache.set(folder, groups);
+  }
+  return siblingCache.get(folder);
+}
+
+/** The prefix problem of one file, if it belongs to a prefix group of PREFIX_MIN_MODULES or more modules (a one-element list or none). */
+function prefixProblems(path) {
+  const stem = basename(path).split('.')[0];
+  const token = stem.split('-')[0];
+  const folderName = basename(dirname(path));
+  const group = modulesByPrefix(dirname(path)).get(token);
+  const redundant = token === folderName && stem !== token;
+  const crowded = group && group.size >= PREFIX_MIN_MODULES && stem.startsWith(token + '-');
+  if (!crowded && !redundant) return [];
+  const count = group ? group.size : 1;
+  return [{ line: 1, rule: 'prefix-folder', message: message('prefix-folder', { token, count }), excerpt: basename(path) }];
+}
+
 export function checkFiles(paths) {
   const report = [];
   for (const path of paths) {
     if (isExempt(path) || !EXTENSIONS.some((ext) => path.endsWith(ext))) continue;
-    for (const problem of checkSource(readFileSync(path, 'utf8'), path)) report.push({ file: relative(ROOT, path), ...problem });
+    for (const problem of [...checkSource(readFileSync(path, 'utf8'), path), ...prefixProblems(path)]) report.push({ file: relative(ROOT, path), ...problem });
   }
   return report;
 }
@@ -263,7 +300,7 @@ async function readStdin() {
 }
 
 const SUMMARY = `Qualidade de código Acerola (skill acerola-quality) — regras que o hook confere nas pastas de quality.scan:
-- Sem switch (tabela de função por caso) e sem arquivo index.ts. Arquivo <nome>.<tipo>.ts, com tipo ${SUFFIXES.join(' | ')}.
+- Sem switch (tabela de função por caso) e sem arquivo index.ts. Arquivos com o mesmo prefixo (3 ou mais módulos) ficam numa pasta com o nome do prefixo. Arquivo <nome>.<tipo>.ts, com tipo ${SUFFIXES.join(' | ')}.
 - Arquivo até ${LIMITS.fileLines} linhas; função até ${LIMITS.functionLines} linhas, ${LIMITS.parameters} parâmetros, complexidade ${LIMITS.complexity} e aninhamento ${LIMITS.nesting}.
 - Tudo que é exportado tem comentário /** */. Nomes que dizem o que são (nada de "dc", "ub", "sr").
 - Sem any e sem @ts-ignore. Comentários em inglês.

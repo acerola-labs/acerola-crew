@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { getLocale, intlLocale, normalizeLocale, serverLocale, setLocale, tr } from './i18n.module';
-import { EN } from './locales/en.data';
+import { EN } from './locales/en/en.data';
 
 const placeholders = (s: string) => new Set(s.match(/\{\w+\}/g) ?? []);
 

@@ -12,7 +12,7 @@
 // - API errors: one system `api_error` line per attempt and, when Claude Code gives up, a synthetic assistant message with
 //   `isApiErrorMessage`.
 import type { TerminalEntry, TerminalInputKind } from '../../shared/types.type';
-import { APP_PLAN_TOOL, APP_WRAP_UP_TOOL, formatDuration, maskSecrets, truncate } from '../../shared/activity.module';
+import { APP_PLAN_TOOL, APP_WRAP_UP_TOOL, formatDuration, maskSecrets, truncate } from '../../shared/activity/activity.module';
 import { forkDirective, parseTaskNotification } from './transcript.util';
 import { tr } from '../../shared/i18n.module';
 

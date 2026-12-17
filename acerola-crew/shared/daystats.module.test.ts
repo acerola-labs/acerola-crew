@@ -20,7 +20,7 @@ import {
   type WaitRecord,
 } from './daystats.module';
 import { seedDemoHistory } from './demo/daystats.util';
-import { DEMO_PROJECT_NAMES } from './demo/simulator.module';
+import { DEMO_PROJECT_NAMES } from './demo/simulator/simulator.module';
 
 const S = 1_000;
 const MIN = 60 * S;

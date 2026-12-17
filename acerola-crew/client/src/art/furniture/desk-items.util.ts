@@ -1,7 +1,7 @@
 // Small desk objects (pure): mug, papers, keyboard, mouse, pencil cup, succulent, photo frame and book.
 import type { Rect } from '../api.type';
-import { shade } from '../core/color.module';
-import type { PixelBuf } from '../core/pixbuf.module';
+import { shade } from '../core/color/color.module';
+import type { PixelBuf } from '../core/pixbuf/pixbuf.module';
 
 /** Soft shadow of an object resting on a surface (1px, to the right/below). */
 export const SURFACE_SHADOW = 'rgba(60,40,40,0.2)';

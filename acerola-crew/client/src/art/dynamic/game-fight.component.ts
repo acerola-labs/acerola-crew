@@ -2,7 +2,7 @@
 // and a blinking "KO" when one runs out (then the round restarts).
 import type { Rect } from '../api.type';
 import { frac, h32, type Pen } from './fill.util';
-import { drawBanner } from './tv-banner.component';
+import { drawBanner } from './tv/banner.component';
 
 /** Duration of one round, in ms. */
 const ROUND_MS = 9000;

@@ -2,8 +2,8 @@
 // 3/4 convention: lighter top (lt) with a bright front edge (hi), front face in base/dk,
 // light coming from the top left (right side darker).
 import type { Rect } from '../api.type';
-import type { Ramp } from '../core/color.module';
-import type { PixelBuf } from '../core/pixbuf.module';
+import type { Ramp } from '../core/color/color.module';
+import type { PixelBuf } from '../core/pixbuf/pixbuf.module';
 import { rngOf } from './random.util';
 
 const SHADOW_RGB = '28,32,52';

@@ -1,22 +1,22 @@
 // The office world: wires the simulation (sim/), the drawing (render/), the camera and the input together and implements the
 // WorldApi contract the UI consumes. The pieces live in the world-*.module.ts files; this one only assembles them.
-import type { OfficeStore } from '../net/store.component';
+import type { OfficeStore } from '../net/store/store.component';
 import type { WorldApi } from './api.module';
-import type { WorldDebug } from './debug.util';
-import { clearListeners, setFrameCap, setOptions, setPlayback, setProject, setSuspended, setViewInsets } from './world-controls.module';
-import { connectWorldData } from './world-data.module';
-import { focusAgent, focusRoom, zoomBy } from './world-focus.module';
-import { attachWorldEvents, attachWorldInput } from './world-input.module';
-import { WorldLoop } from './world-loop.module';
-import { setSelection } from './world-selection.module';
-import { createWorldState } from './world-simulation.module';
-import type { WorldState } from './world-state.type';
-import { createVisitApi, type VisitWorld } from './world-visit.module';
-import { headScreenPoint, overview, resize } from './world-view.module';
+import type { WorldDebug } from './debug/debug.util';
+import { clearListeners, setFrameCap, setOptions, setPlayback, setProject, setSuspended, setViewInsets } from './controls.module';
+import { connectWorldData } from './data.module';
+import { focusAgent, focusRoom, zoomBy } from './focus.module';
+import { attachWorldEvents, attachWorldInput } from './input/input.module';
+import { WorldLoop } from './loop.module';
+import { setSelection } from './selection.module';
+import { createWorldState } from './simulation.module';
+import type { WorldState } from './state.type';
+import { createVisitApi, type VisitWorld } from './visit.module';
+import { headScreenPoint, overview, resize } from './view.module';
 
 export * from './api.module';
-export type { WorldDebug } from './debug.util';
-export type { VisitWorld } from './world-visit.module';
+export type { WorldDebug } from './debug/debug.util';
+export type { VisitWorld } from './visit.module';
 
 /** Options of `createWorld`. */
 export interface CreateWorldOptions {

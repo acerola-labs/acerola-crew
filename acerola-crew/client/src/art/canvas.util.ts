@@ -1,5 +1,5 @@
 import type { Sprite } from './api.type';
-import { PixelBuf } from './core/pixbuf.module';
+import { PixelBuf } from './core/pixbuf/pixbuf.module';
 import type { BufSprite } from './core/sprite.util';
 
 /** Copies a pixel buffer into a new canvas (at least 1x1, so empty buffers still produce a valid canvas). */

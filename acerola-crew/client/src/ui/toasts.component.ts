@@ -3,8 +3,8 @@ import type { Notice, NoticeLevel } from '../../../shared/types.type';
 import { createAvatar } from './avatar.component';
 import type { UiComponent, UiContext } from './context.type';
 import { h, iconButton, prefersReducedMotion, setHidden, setText } from './dom.component';
-import { ICONS } from './icons.module';
-import { focusPermission } from './permission.component';
+import { ICONS } from './icons/icons.module';
+import { focusPermission } from './permission/permission.component';
 import { tr } from '../../../shared/i18n.module';
 
 const MAX_VISIBLE = 4;

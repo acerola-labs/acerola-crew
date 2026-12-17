@@ -2,8 +2,8 @@
 // Claude Code and Codex (approval only, no "always allow"; through the hook, with a deadline, or the parallel channel).
 // Pure: used by the simulator on the server (CREW_DEMO=1) and in the browser (?mock=1).
 import type { CodexDecision, PermissionRequestInfo } from '../types.type';
-import { describeTool } from '../activity.module';
-import { explainForLayperson } from '../explain.module';
+import { describeTool } from '../activity/activity.module';
+import { explainForLayperson } from '../explain/explain.module';
 import { tr } from '../i18n.module';
 
 /** The fake project a request is drawn for. */

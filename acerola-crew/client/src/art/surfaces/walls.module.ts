@@ -1,8 +1,8 @@
 // Wall textures (pure): each function generates ONE column/tile as a PixelBuf; the per-frame drawing (art/art.module.ts) only copies
 // those tiles, already converted to canvas.
 import { TILE, type WallPattern, type WallStyle } from '../api.type';
-import { mix, shade } from '../core/color.module';
-import { PixelBuf } from '../core/pixbuf.module';
+import { mix, shade } from '../core/color/color.module';
+import { PixelBuf } from '../core/pixbuf/pixbuf.module';
 import { rngOf } from '../furniture/kit.module';
 import { paintWallPattern } from './wall-patterns.module';
 

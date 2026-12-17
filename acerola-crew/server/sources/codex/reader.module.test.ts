@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync, statSync, truncateSync, writeFileSync } f
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { RolloutFixtures, threadId } from '../../test/codex-fixtures.module';
+import { RolloutFixtures, threadId } from '../../test/codex/fixtures/fixtures.module';
 import { tempDir } from '../../test/fixtures.module';
 import { SCAN_BLOCK_BYTES, SCAN_MAX_BYTES, isTurnBoundary, lineTimestamp, scanBackward } from './reader.module';
 

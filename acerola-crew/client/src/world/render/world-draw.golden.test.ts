@@ -16,7 +16,7 @@ import * as daylight from './daylight.module';
 import { isStaticProp, layerProps, overlaps, redrawSet, type DepthRect } from './furn-layer.util';
 import { Particles } from './particles.component';
 import { recordingContext, seededRandom, sha1, stubCanvasGlobals } from './recorder-canvas.util';
-import * as seasonal from './seasonal.component';
+import * as seasonal from './seasonal/seasonal.component';
 import { badgeText, countBadge, fallbackIcon } from './shell-sprites.component';
 
 const GOLDEN_FILE = join(dirname(fileURLToPath(import.meta.url)), 'world-draw.golden.json');

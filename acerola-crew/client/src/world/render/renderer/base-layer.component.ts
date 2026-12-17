@@ -3,7 +3,7 @@ import type { ArtModule } from '../../../art/api.type';
 import type { SeasonalTheme } from '../../api.module';
 import { layoutExterior, type ExteriorLayout, type SlotShell } from '../../layout/exterior.module';
 import type { ExteriorProp } from '../../layout/types.type';
-import type { WallVis } from '../scene.component';
+import type { WallVis } from '../scene/scene.component';
 import { paintExterior } from './exterior-paint.module';
 import { paintDoormat } from './doormat.module';
 import type { ViewRect } from './frame.type';

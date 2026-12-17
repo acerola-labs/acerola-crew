@@ -14,9 +14,9 @@
 // almost every command has a CommandExecution with `process_id`, including the foreground ones.
 //
 // Lines inherited from a fork (ordinal < subagent_history_start_ordinal) do not count: the process belongs to the parent.
-import { describeShellJob } from '../../../shared/activity.module';
+import { describeShellJob } from '../../../shared/activity/activity.module';
 import { tr } from '../../../shared/i18n.module';
-import { commandText, contentText, maskedCut, parseArguments } from './rollout.util';
+import { commandText, contentText, maskedCut, parseArguments } from './rollout/rollout.util';
 
 /** How a background process ended: normal exit, failure, or killed. */
 export type CodexShellStatus = 'completed' | 'failed' | 'killed';

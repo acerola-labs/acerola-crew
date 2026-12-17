@@ -1,6 +1,6 @@
 import type { FurnitureKind } from '../../../art/api.type';
 import type { Sim } from '../../sim/sim.module';
-import type { FurnVis } from '../scene.component';
+import type { FurnVis } from '../scene/scene.component';
 
 /** Which sprite state (0 or 1) a piece of furniture is in right now, for the kinds whose sprite changes. */
 const STATE_OF_KIND: Partial<Record<FurnitureKind, (sim: Sim, furn: FurnVis, now: number) => number>> = {

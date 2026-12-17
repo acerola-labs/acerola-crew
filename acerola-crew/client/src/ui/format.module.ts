@@ -13,8 +13,8 @@ export {
   formatResetAt,
   relativeTime,
 } from './duration-format.module';
-export { clampPercent, FIVE_HOURS_MS, usageLevel, usageWindowView, WEEK_MS } from './usage-window.module';
-export type { UsageLevel, UsageWindowView } from './usage-window.module';
+export { clampPercent, FIVE_HOURS_MS, usageLevel, usageWindowView, WEEK_MS } from './usage/window.module';
+export type { UsageLevel, UsageWindowView } from './usage/window.module';
 
 const LOCALE = intlLocale();
 

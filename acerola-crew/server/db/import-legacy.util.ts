@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseDayFile } from '../../shared/daystats.module';
-import { isDayKey, parseTimeline } from '../../shared/timeline.module';
+import { isDayKey, parseTimeline } from '../../shared/timeline/timeline.module';
 import { parseNamesFile } from '../model/names.module';
 import { parseAliasesFile } from '../model/room-aliases.module';
 import { errMsg, log } from '../log.module';

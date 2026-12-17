@@ -14,7 +14,7 @@ import { setCoreLayout } from '../constants.data';
 import { assembleBuilding } from './building.util';
 import { layoutExterior, slotShell } from './exterior.module';
 import { columnsFor } from './geometry.util';
-import { layoutProjectRoom, roomVariant } from './room.util';
+import { layoutProjectRoom, roomVariant } from './room/room.util';
 
 const GOLDEN_FILE = join(dirname(fileURLToPath(import.meta.url)), 'layout.golden.json');
 const HASH_WIDTH = 8;

@@ -3,9 +3,9 @@ import { FURNITURE, TILE, type FurnitureKind, type RoomTheme } from '../../art/a
 import { BUILDING_H, COL_W, CORRIDOR_Y, setCoreLayout, SOUTH_Y } from '../constants.data';
 import { assembleBuilding, coreAreas } from './building.util';
 import { columnsFor, slotAt, slotColumn, slotRect, slotSide } from './geometry.util';
-import { layoutProjectRoom, roomVariant } from './room.util';
+import { layoutProjectRoom, roomVariant } from './room/room.util';
 import { layoutExterior, slotShell } from './exterior.module';
-import { LOUNGE_ID, RECEPTION_ID } from './core.module';
+import { LOUNGE_ID, RECEPTION_ID } from './core/core.module';
 import type { AreaLayout } from './types.type';
 
 const theme: RoomTheme = {

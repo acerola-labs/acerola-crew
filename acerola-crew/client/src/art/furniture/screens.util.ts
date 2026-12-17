@@ -1,6 +1,6 @@
 // Monitors and screen contents (pure): front view, back view and static secondary screens.
 import type { Rect } from '../api.type';
-import type { PixelBuf } from '../core/pixbuf.module';
+import type { PixelBuf } from '../core/pixbuf/pixbuf.module';
 import { SURFACE_SHADOW, SURFACE_SHADOW_LIGHT } from './desk-items.util';
 import { SCREEN_BG } from './materials.data';
 import { pick, rngOf, type Rng } from './random.util';

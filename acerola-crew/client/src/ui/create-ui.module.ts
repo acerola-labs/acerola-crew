@@ -10,13 +10,13 @@ import './theme/tokens.css';
 import './theme/fonts.css';
 import './styles.css';
 
-import type { OfficeStore } from '../net/store.component';
+import type { OfficeStore } from '../net/store/store.component';
 import type { WorldApi } from '../world/api.module';
 import { worldOptionsFrom } from './prefs.module';
-import { UiContextImpl } from './ui-context.module';
-import { wireEvents } from './ui-events.module';
-import { buildParts } from './ui-parts.module';
-import { UiRuntime } from './ui-runtime.module';
+import { UiContextImpl } from './context.module';
+import { wireEvents } from './events.module';
+import { buildParts } from './parts.module';
+import { UiRuntime } from './runtime.module';
 
 /** Builds the whole UI under `root` and starts rendering it. */
 export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi): void {

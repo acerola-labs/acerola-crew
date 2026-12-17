@@ -1,6 +1,6 @@
 // Steps of a character's action queue. Created while planning (never per frame).
 import type { Dir, HeldItem, IconName, Pose } from '../../art/api.type';
-import type { Gathering } from '../social/gathering.module';
+import type { Gathering } from '../social/gathering/gathering.module';
 
 /** One entry of a character's action queue: what the character does next, discriminated by `t`. */
 export type Step =

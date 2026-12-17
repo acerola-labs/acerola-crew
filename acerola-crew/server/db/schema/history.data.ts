@@ -16,7 +16,7 @@ import {
   text,
   timestamp,
 } from 'drizzle-orm/pg-core';
-import type { TimelineRecord } from '../../../shared/timeline.module';
+import type { TimelineRecord } from '../../../shared/timeline/timeline.module';
 import { history } from './namespaces.data';
 
 /** Time spent in each state (milliseconds of agent time: two agents working 1 h = 2 h) and the counts of an hour. */

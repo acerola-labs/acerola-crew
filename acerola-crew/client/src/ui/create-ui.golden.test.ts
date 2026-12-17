@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../../../shared/i18n.module';
 import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../shared/types.type';
 import { createUI } from './create-ui.module';
-import { FakeElement, installFakeDom, runFrames, serializeTree } from './fake-dom.test';
+import { FakeElement, installFakeDom, runFrames, serializeTree } from './fake/part-dom.test';
 
 // Before the imports: the formatters the UI uses read the time zone when their module loads.
 vi.hoisted(() => {

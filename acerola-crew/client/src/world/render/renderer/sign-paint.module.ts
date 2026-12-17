@@ -1,6 +1,6 @@
 import { TILE } from '../../../art/api.type';
 import type { WorldAssets } from '../../assets.util';
-import { opaqueBounds, toWallVis, wallItemOrigin, wallSprites, type AreaVis, type WallVis } from '../scene.component';
+import { opaqueBounds, toWallVis, wallItemOrigin, wallSprites, type AreaVis, type WallVis } from '../scene/scene.component';
 import type { Rect } from '../furn-layer.util';
 import type { WorldServices } from './world-services.type';
 

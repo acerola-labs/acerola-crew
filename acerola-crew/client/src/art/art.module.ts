@@ -5,7 +5,7 @@
  * becomes a canvas, once per parameter combination (cache). The draw* functions called on every
  * frame (screens, board, window, clock, floors, walls) only do fillRect/drawImage of ready-made tiles.
  */
-import { partsKey, type AppearanceParts } from '../../../shared/appearance.module';
+import { partsKey, type AppearanceParts } from '../../../shared/appearance/appearance.module';
 import { hash32 } from '../../../shared/hash.util';
 import {
   type Appearance,
@@ -27,7 +27,7 @@ import { scalePixels, toCanvas, toSprite } from './canvas.util';
 import { Cache } from './core/cache.module';
 import { drawBoard, drawClock, drawScreen, drawWindowView, footballLance } from './dynamic.component';
 import { normalizeFurniture, renderFurniture } from './furniture/render-furniture.module';
-import { renderIcon } from './icons.module';
+import { renderIcon } from './icons/icons.module';
 import { drawFloorArea, drawRugArea, drawSouthWallStrip, drawWallCap, drawWallFaceStrip, type FloorOptions } from './surface-draw.module';
 import { roomTheme as roomThemePure } from './theme.module';
 

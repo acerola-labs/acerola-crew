@@ -1,10 +1,10 @@
 // Legs and shoes. What is drawn depends on the side we see the character from and on whether they are seated: each of those
 // five situations has its own painter, picked from a table.
-import { ramp, type Ramp } from '../../../core/color.module';
-import type { PixelBuf } from '../../../core/pixbuf.module';
+import { ramp, type Ramp } from '../../../core/color/color.module';
+import type { PixelBuf } from '../../../core/pixbuf/pixbuf.module';
 import { HIPS_TOP } from '../geometry.data';
 import type { LegOffset } from '../rig/rig.module';
-import type { DrawContext } from './draw-context.util';
+import type { DrawContext } from './context.util';
 
 /** What the legs are made of: the trousers (or skirt), the shoes and, for shorts and skirts, the bare skin. */
 interface Outfit {

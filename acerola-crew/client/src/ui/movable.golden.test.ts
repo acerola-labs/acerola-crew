@@ -2,7 +2,7 @@
 // driven on a fake DOM and everything observable (DOM, storage, callbacks) is recorded. Re-record with UPDATE_GOLDEN=1
 // only when a behavior change is intended.
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
-import { fireOnWindow, installFakeDom, makeEvent, serialize, type FakeDomHandle, type FakeElement } from './fake-dom.util';
+import { fireOnWindow, installFakeDom, makeEvent, serialize, type FakeDomHandle, type FakeElement } from './fake/part-dom.util';
 import { expectGolden } from './golden-file.util';
 import { Movable, maximizeButton } from './movable.component';
 

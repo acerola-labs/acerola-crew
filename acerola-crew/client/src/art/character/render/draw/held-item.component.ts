@@ -1,6 +1,6 @@
 // The item in the character's hand: one painter per item, picked from a table by the item's name.
 import type { HeldItem } from '../../../api.type';
-import type { DrawContext } from './draw-context.util';
+import type { DrawContext } from './context.util';
 import { drawHandGesture } from './hand-gestures.component';
 import {
   COMB,

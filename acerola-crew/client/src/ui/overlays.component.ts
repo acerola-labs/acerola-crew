@@ -1,7 +1,7 @@
 // State layers: loading splash, empty office and lost-connection banner.
 import type { UiComponent, UiContext } from './context.type';
 import { h, prefersReducedMotion, setHidden, setText } from './dom.component';
-import { FALLBACK_MARK } from './icons.module';
+import { FALLBACK_MARK } from './icons/icons.module';
 import { emptyOfficeHint } from './provider.module';
 import { wordmark } from './widgets.component';
 import { tr } from '../../../shared/i18n.module';

@@ -3,7 +3,7 @@
 //
 // Evolution rule: changes here must be ADDITIVE (new optional fields). Renaming/removing fields breaks the server, the
 // world and the UI at the same time.
-import type { AppearanceParts } from './appearance.module';
+import type { AppearanceParts } from './appearance/appearance.module';
 import type { PermissionRequestInfo } from './permission.type';
 
 /** Whether an agent is a session's main agent or a subagent it spawned. */

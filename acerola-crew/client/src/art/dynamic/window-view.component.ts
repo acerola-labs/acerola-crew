@@ -1,9 +1,9 @@
 // The view through the office window: sky gradient for the hour, stars and moon at night, the sun's arc, drifting clouds and a city
 // skyline whose windows light up after dark.
 import type { Rect } from '../api.type';
-import { mix } from '../core/color.module';
+import { mix } from '../core/color/color.module';
 import { clipTo, frac, h32, Pen, roundedRect, type Ctx } from './fill.util';
-import type { Clock } from './screen.type';
+import type { Clock } from './screen/screen.type';
 import { skyAt, wrapHour, type Sky } from './sky.util';
 
 /** Stars and the moon only show while it is at least this night-like. */

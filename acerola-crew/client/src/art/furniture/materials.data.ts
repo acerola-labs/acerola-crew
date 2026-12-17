@@ -1,5 +1,5 @@
 // Furniture materials (colour ramps) and shared colours.
-import { ramp } from '../core/color.module';
+import { ramp } from '../core/color/color.module';
 
 /** Colour ramps of the materials furniture is made of (wood, metal, plastic, plants, fabric). */
 export const MATERIALS = {

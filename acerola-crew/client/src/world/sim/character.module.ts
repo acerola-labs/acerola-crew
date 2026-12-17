@@ -4,7 +4,7 @@ import type { Appearance, Dir, HeldItem, IconName, Pose } from '../../art/api.ty
 import { mulberry32 } from '../../../../shared/hash.util';
 import { FOOT_DX, FOOT_DY, TILE } from '../constants.data';
 import type { Mode } from './behavior.module';
-import type { Gathering } from '../social/gathering.module';
+import type { Gathering } from '../social/gathering/gathering.module';
 import type { ShellStage } from './shell.module';
 import type { Step } from './steps.type';
 

@@ -1,7 +1,7 @@
 // The lanyard and the badge hanging on the chest, for characters that wear one (the office staff).
-import { shade } from '../../../core/color.module';
-import type { HeadView } from '../../hair.data';
-import { type DrawContext, torsoTop } from './draw-context.util';
+import { shade } from '../../../core/color/color.module';
+import type { HeadView } from '../../hair/hair.data';
+import { type DrawContext, torsoTop } from './context.util';
 
 const BADGE_PAPER = '#f6f4ee';
 

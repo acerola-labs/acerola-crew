@@ -1,7 +1,7 @@
 import type { FurnitureKind, ScreenMode, Sprite, SpriteRectName } from '../../../art/api.type';
 import type { Rect } from '../furn-layer.util';
-import { wallItemOrigin, wallSprites, type AreaVis, type WallVis } from '../scene.component';
-import { decorateElevator } from '../seasonal.component';
+import { wallItemOrigin, wallSprites, type AreaVis, type WallVis } from '../scene/scene.component';
+import { decorateElevator } from '../seasonal/seasonal.component';
 import type { FrameState } from './frame.type';
 import type { MirrorReflection } from './mirror-reflection.component';
 import { safeDraw } from './safe-draw.util';

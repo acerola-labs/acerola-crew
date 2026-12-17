@@ -2,7 +2,7 @@
 // floating field near the click. The name is kept on the server (POST /api/rooms/rename and /api/accounts/rename) and
 // holds for all tabs; empty goes back to the original name (the room's folder, the account's detected name). Enter
 // saves, Esc cancels, clicking outside saves. The room drawer also has a pencil next to the name.
-import { isDemoId } from '../../../shared/timeline.module';
+import { isDemoId } from '../../../shared/timeline/timeline.module';
 import type { UiContext } from './context.type';
 import { h, setText } from './dom.component';
 import { access } from '../net/access.module';

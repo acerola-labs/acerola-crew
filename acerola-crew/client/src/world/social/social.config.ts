@@ -1,7 +1,7 @@
 // Tuning of the social life: how long things last and how many of them are kept.
 import { tr } from '../../../../shared/i18n.module';
-import { CAFE_ID, LOUNGE_ID, RECEPTION_ID, RESTROOM_ID } from '../layout/core.module';
-import type { GatherKind } from './gathering.module';
+import { CAFE_ID, LOUNGE_ID, RECEPTION_ID, RESTROOM_ID } from '../layout/core/core.module';
+import type { GatherKind } from './gathering/gathering.module';
 
 /** Whoever waits for a shell only leaves the desk for a gathering after this (before that, popcorn at the desk). */
 export const SHELL_SOCIAL_MIN_MS = 40_000;

@@ -1,5 +1,5 @@
 // Agent avatars for the UI: generated once by the art module and reused as a data URL.
-import { partsKey } from '../../../shared/appearance.module';
+import { partsKey } from '../../../shared/appearance/appearance.module';
 import type { AgentInfo } from '../../../shared/types.type';
 import { avatarCanvas } from '../art/art.module';
 import { h } from './dom.component';

@@ -9,11 +9,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseReleaseArgs, type ReleaseArgs } from './release-args.util';
-import { changelogSection, unwrapMarkdown } from './release-changelog.util';
+import { parseReleaseArgs, type ReleaseArgs } from './args.util';
+import { changelogSection, unwrapMarkdown } from './changelog.util';
 
-export { parseReleaseArgs, type ReleaseArgs } from './release-args.util';
-export { changelogSection, unwrapMarkdown } from './release-changelog.util';
+export { parseReleaseArgs, type ReleaseArgs } from './args.util';
+export { changelogSection, unwrapMarkdown } from './changelog.util';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** The only branch a release may be published from. */

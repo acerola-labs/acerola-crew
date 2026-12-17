@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentStatus } from '../../shared/types.type';
-import { describeWaitingFor } from '../../shared/activity.module';
+import { describeWaitingFor } from '../../shared/activity/activity.module';
 import { tr } from '../../shared/i18n.module';
 import { readProcInfo, sameProcess, type ProcInfo } from '../pty/procinfo.util';
 import { isWindowsPidDomain, windowsPidAlive } from '../wsl.module';

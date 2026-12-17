@@ -26,9 +26,9 @@
 // releases it.
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
-import { askRealCount, describeTool, maskSecrets, truncate } from '../../shared/activity.module';
+import { askRealCount, describeTool, maskSecrets, truncate } from '../../shared/activity/activity.module';
 import { answerSummary, checkAnswers } from '../../shared/answers.module';
-import { explainForLayperson } from '../../shared/explain.module';
+import { explainForLayperson } from '../../shared/explain/explain.module';
 import type {
   Activity,
   AgentInfo,

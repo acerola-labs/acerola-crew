@@ -19,6 +19,11 @@ regras e dali não volta atrás; o código antigo é convertido aos poucos. Exce
   `module` (uma funcionalidade com a sua lógica e a sua porta de entrada), `util` (função pura), `data` (tabela, constante,
   sprite), `type` (só tipo), `config`, `service`. Não se inventa sufixo novo: se nenhum serve, o arquivo está fazendo coisa demais.
   `*.test.ts` e `*.d.ts` seguem como são.
+- **Pasta no lugar de prefixo.** Três ou mais módulos com o mesmo prefixo na mesma pasta (`source-hooks`, `source-scan`, `source-tree`) viram uma
+  pasta com o nome do prefixo (`source/hooks.module.ts`, `source/scan.util.ts`, `source/tree.module.ts`), sem repetir o prefixo no nome
+  do arquivo e sem `index.ts` (a fachada leva um nome que diz o que é: `source/source.module.ts`). Organize por **contexto / área de atuação**,
+  como o `cmd/ domain/ data/ infra/` dos projetos Rust, e não por tipo de arquivo. Teste e golden ficam ao lado do módulo. Prefixo que é só
+  numeração (`part-1`, `part-2`) não conta. O guarda reprova (`prefix-folder`); `quality.prefixMinModules` e `quality.prefixExempt` ajustam.
 - **Limites**: arquivo até 300 linhas; função até 40 linhas, 4 parâmetros, complexidade 10 e 3 níveis de aninhamento.
   Passou: extraia função com nome, agrupe parâmetros num objeto com nome, troque `if` por tabela.
 - **Nomes que dizem o que são.** Nada de `dc`, `ub`, `sr`, `ip`. Coordenadas e contadores curtos (`x`, `y`, `w`, `h`, `i`…) valem.

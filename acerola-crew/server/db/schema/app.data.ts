@@ -1,7 +1,7 @@
 // Tables of the `app` schema. Column documentation lives in the migration (COMMENT ON), next to the DDL.
 import { sql } from 'drizzle-orm';
 import { bigint, check, customType, index, jsonb, primaryKey, smallint, text, timestamp, unique, uuid, integer } from 'drizzle-orm/pg-core';
-import type { AppearanceParts } from '../../../shared/appearance.module';
+import type { AppearanceParts } from '../../../shared/appearance/appearance.module';
 import { app } from './namespaces.data';
 import { files } from './storage.data';
 

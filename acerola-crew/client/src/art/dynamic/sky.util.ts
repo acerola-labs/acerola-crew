@@ -1,5 +1,5 @@
 // The sky over the day: the gradient colors for a given hour and how "night" and "day" it is at that hour.
-import { mix } from '../core/color.module';
+import { mix } from '../core/color/color.module';
 
 /** Sky color keys along the day: [hour, top color, horizon color]. */
 const SKY_KEYS: readonly (readonly [number, string, string])[] = [

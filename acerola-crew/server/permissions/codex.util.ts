@@ -9,7 +9,7 @@
 //   into), not the id of the session; `chars` can be a password typed into a prompt: the title only says the size, and
 //   the text (masked) stays in the detail, which only comes out through GET /api/permissions/:id.
 // Everything is masked (maskedCut, before any cut) and cut as in the terminal.
-import { basename, describeTool, maskedCut, truncate } from '../../shared/activity.module';
+import { basename, describeTool, maskedCut, truncate } from '../../shared/activity/activity.module';
 import type { TerminalInputKind } from '../../shared/types.type';
 import { TITLE_ARG_MAX, toolView } from '../sources/terminal.module';
 import { tr } from '../../shared/i18n.module';

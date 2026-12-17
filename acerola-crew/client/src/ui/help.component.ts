@@ -17,9 +17,9 @@ import {
   SOCIAL_LEAD,
   STATUS_HELP,
 } from './help.data';
-import { ICONS } from './icons.module';
+import { ICONS } from './icons/icons.module';
 import { SHELL_STAGES, STATUS_LABEL } from './model.module';
-import { createUsageSetup, richText } from './usage.component';
+import { createUsageSetup, richText } from './usage/usage.component';
 import { createAccountChip, updateAccountChip } from './widgets.component';
 import { tr } from '../../../shared/i18n.module';
 

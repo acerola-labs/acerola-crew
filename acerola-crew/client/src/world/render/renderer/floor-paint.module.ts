@@ -1,6 +1,6 @@
 import { TILE } from '../../../art/api.type';
 import { sweepDelay, type BuildAnim } from '../anim.module';
-import type { AreaVis } from '../scene.component';
+import type { AreaVis } from '../scene/scene.component';
 
 /** The sweep runs a little past 1 so the last tiles are in by the time the floor is done. */
 const SWEEP_OVERSHOOT = 1.06;

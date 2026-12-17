@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentInfo, OfficeSnapshot, RoomEffect, RoomInfo } from '../../../../shared/types.type';
 import type { Appearance, ArtModule, RoomTheme } from '../../art/api.type';
 import { DEFAULT_WORLD_OPTIONS } from '../api.module';
-import { beaconFacing, beaconFrame, fxFade } from '../render/github-fx.component';
+import { beaconFacing, beaconFrame, fxFade } from '../render/github/fx/fx.component';
 import { cheerDelay, PARTY_CHEER_MS, RoomFxState } from './github.module';
 import { Sim } from './sim.module';
 

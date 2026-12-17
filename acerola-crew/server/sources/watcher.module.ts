@@ -8,7 +8,7 @@
 // fs.watch is only an accelerator (in Docker with a macOS bind mount the events may not arrive).
 import { existsSync, readdirSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs';
 import { join, sep } from 'node:path';
-import { SPECIAL } from '../../shared/activity.module';
+import { SPECIAL } from '../../shared/activity/activity.module';
 import type { Activity, AgentStatus, SourceInfo } from '../../shared/types.type';
 import type { AccountsService } from '../accounts/service.module';
 import { errMsg, log } from '../log.module';

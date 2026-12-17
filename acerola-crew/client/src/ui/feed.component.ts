@@ -1,12 +1,12 @@
 // Activity feed (collapsible bottom panel): the latest office events, from the oldest to the newest.
-import { partsKey } from '../../../shared/appearance.module';
+import { partsKey } from '../../../shared/appearance/appearance.module';
 import type { AgentInfo, FeedItem } from '../../../shared/types.type';
 import { createAvatar, createAvatarPlaceholder, updateAvatar } from './avatar.component';
 import type { UiComponent, UiContext } from './context.type';
 import { h, KeyedList, setAttr, setHidden, setText, setTitle } from './dom.component';
 import { feedItemOfSocialEvent, rowTitle } from './feed-items.util';
 import { formatClock } from './format.module';
-import { ICONS } from './icons.module';
+import { ICONS } from './icons/icons.module';
 import { shellDoneKind } from './model.module';
 import { officeIsEmpty } from './overlays.component';
 import { createAccountChip, updateAccountChip } from './widgets.component';

@@ -1,11 +1,11 @@
 // Character parts (skin, hair and style, eyes, clothes, trousers, shoes, accessory, beard) with the full-body preview: the
 // core of the character editor, used in the agent drawer (character-editor.component.ts) and in the Crew World character
 // (world/settings-world.ts). Whoever uses it keeps the name, saves and decides what to send; here only the look is chosen.
-import type { PartKey } from '../../../shared/appearance.module';
+import type { PartKey } from '../../../shared/appearance/appearance.module';
 import { characterSprite, editorOptions, fitToOptions } from '../art/art.module';
 import type { Appearance } from '../art/api.type';
 import { createEditorRow } from './appearance-row.component';
-import { EDITOR_GROUPS, rowVisible } from './character-model.module';
+import { EDITOR_GROUPS, rowVisible } from './character/model.module';
 import { h } from './dom.component';
 import { tr } from '../../../shared/i18n.module';
 

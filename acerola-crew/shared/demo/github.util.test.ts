@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GITHUB_TOOL, PARTY_MS } from '../github.module';
 import { mulberry32 } from '../hash.util';
 import { demoGitHubEvent } from './github.util';
-import { DemoSimulator } from './simulator.module';
+import { DemoSimulator } from './simulator/simulator.module';
 
 describe('demo: eventos do GitHub', () => {
   it('sala com alarme tende a ver o CI voltar a passar', () => {

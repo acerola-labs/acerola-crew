@@ -1,6 +1,6 @@
 // Context shared among the interface components.
 import type { AccountInfo, AgentInfo } from '../../../shared/types.type';
-import type { OfficeStore } from '../net/store.component';
+import type { OfficeStore } from '../net/store/store.component';
 import type { Selection, WorldApi } from '../world/api.module';
 import type { UiPrefs } from './prefs.module';
 

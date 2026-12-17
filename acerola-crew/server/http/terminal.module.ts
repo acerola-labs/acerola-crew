@@ -10,7 +10,7 @@
 // History sessions (GET /api/sessions/:account/:sessionId/terminal, http/sessions.ts) use the same reader on the transcript already
 // validated by the route, with slower polling (~2 s).
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { demoTerminalEntries } from '../../shared/demo/terminal.util';
+import { demoTerminalEntries } from '../../shared/demo/terminal/terminal.util';
 import type { Activity, AgentInfo, TerminalEntry, TerminalInit } from '../../shared/types.type';
 import { errMsg, log } from '../log.module';
 import type { Office } from '../model/office.module';

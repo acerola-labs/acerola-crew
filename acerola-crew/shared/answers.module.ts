@@ -1,7 +1,7 @@
 // Answers to the AskUserQuestion questions given through the office (the `answer` decision of
 // POST /api/permissions/:id/decision): checking against the request's questions and the summary for the timeline.
 // Pure code, used by the server (server/permissions/registry.ts), by the demo simulator and by the page (answer card).
-import { maskedCut, truncate } from './activity.module';
+import { maskedCut, truncate } from './activity/activity.module';
 import type { AskQuestion, PermissionAnswer } from './types.type';
 import { tr } from './i18n.module';
 

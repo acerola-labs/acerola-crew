@@ -1,10 +1,10 @@
 // The hair, drawn in two layers: the part behind the head (long hair falling past the shoulders) and the part in front of it.
-import { shade } from '../../../core/color.module';
-import type { Palette } from '../../../core/pixbuf.module';
-import { HAIR, TEXTURED, type Tpl } from '../../hair.data';
+import { shade } from '../../../core/color/color.module';
+import type { Palette } from '../../../core/pixbuf/pixbuf.module';
+import { HAIR, TEXTURED, type Tpl } from '../../hair/hair.data';
 import { HEAD_X, HEAD_Y } from '../geometry.data';
 import { hairPaletteFor } from '../palette.util';
-import type { DrawContext } from './draw-context.util';
+import type { DrawContext } from './context.util';
 
 /** Which layer of the hair: the one behind the head or the one in front of it. */
 export type HairLayer = 'front' | 'back';

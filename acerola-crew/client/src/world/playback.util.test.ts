@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentInfo, OfficeSnapshot } from '../../../shared/types.type';
-import { OfficeStore } from '../net/store.component';
+import { OfficeStore } from '../net/store/store.component';
 import { createWorld } from './create-world.module';
 import { animScale, rebaseSnapshot } from './playback.util';
 

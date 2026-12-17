@@ -18,7 +18,7 @@ import type { OpenCodeConfig } from '../../config.util';
 import type { AccountsService } from '../../accounts/service.module';
 import { errMsg, log } from '../../log.module';
 import type { Office } from '../../model/office.module';
-import { SPECIAL } from '../../../shared/activity.module';
+import { SPECIAL } from '../../../shared/activity/activity.module';
 import type { AgentSource } from '../source.module';
 import { describeOpenCodeTool } from './activity.util';
 import { OpenCodeClient, OpenCodeHttpError, OpenCodeStallError, readSse, type OpenCodeSessionInfo } from './client.module';

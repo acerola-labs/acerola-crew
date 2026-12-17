@@ -1,8 +1,8 @@
 import { TILE, type Doorway, type FloorKind, type Rect, type WallStyle } from './api.type';
 import { toCanvas } from './canvas.util';
 import { Cache } from './core/cache.module';
-import { shade } from './core/color.module';
-import { CHUNK_PX, floorChunk } from './surfaces/floor.module';
+import { shade } from './core/color/color.module';
+import { CHUNK_PX, floorChunk } from './surfaces/floor/floor.module';
 import { renderRug } from './surfaces/rug.util';
 import { WALL_CAP_H, WALL_FACE_H, capColor, southWallTile, wallFaceTile } from './surfaces/walls.module';
 

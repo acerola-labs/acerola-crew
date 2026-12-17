@@ -6,7 +6,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline, Readable } from 'node:stream';
 import { createGzip } from 'node:zlib';
-import { isDayKey } from '../../shared/timeline.module';
+import { isDayKey } from '../../shared/timeline/timeline.module';
 import type { TimelineStorage } from '../history/timeline.module';
 import { errMsg, log } from '../log.module';
 import { sendJson } from './app.module';

@@ -1,8 +1,8 @@
 // The pattern painted on a wall face (stripes, tiles, wood panel, brick, glass, marble, or a plain speckled finish). Every painter
 // draws only inside the face area of a wall column; the cap, the shadow under it and the baseboard are added by walls.module.ts.
 import { TILE, type WallPattern, type WallStyle } from '../api.type';
-import { mix, ramp, shade } from '../core/color.module';
-import type { PixelBuf } from '../core/pixbuf.module';
+import { mix, ramp, shade } from '../core/color/color.module';
+import type { PixelBuf } from '../core/pixbuf/pixbuf.module';
 import { rngOf, type Rng } from '../furniture/kit.module';
 
 /** Everything a pattern painter needs about the wall column it paints. */

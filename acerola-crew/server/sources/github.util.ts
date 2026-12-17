@@ -8,7 +8,7 @@
 // - background CI: the exit code of the completion notification, when it is the gh's own.
 // Only success counts (no celebration for a command that failed); when in doubt, no event.
 // Pure: the parser (transcript.ts) stores the calls and emits the 'github' signal.
-import { basename, shellWords } from '../../shared/activity.module';
+import { basename, shellWords } from '../../shared/activity/activity.module';
 import type { GitHubEvent } from '../../shared/github.module';
 import { notificationOutcome } from './shells.module';
 

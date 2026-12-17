@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Activity } from '../../shared/types.type';
-import { nameKey } from '../../shared/appearance.module';
+import { nameKey } from '../../shared/appearance/appearance.module';
 import { hash32 } from '../../shared/hash.util';
 import { NAME_POOL } from '../../shared/names.module';
 import { setQuiet } from '../log.module';

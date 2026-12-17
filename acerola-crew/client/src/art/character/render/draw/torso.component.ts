@@ -1,9 +1,9 @@
 // The torso: the shirt block, shaded left to right, and the details that make each kind of top what it is (the hoodie's
 // strings, the tie, the jacket's zipper...). Each top has one painter for the front/back view and one for profile.
 import type { TopStyle } from '../../../api.type';
-import type { Ramp } from '../../../core/color.module';
-import type { PixelBuf } from '../../../core/pixbuf.module';
-import { across, torsoTop, type DrawContext } from './draw-context.util';
+import type { Ramp } from '../../../core/color/color.module';
+import type { PixelBuf } from '../../../core/pixbuf/pixbuf.module';
+import { across, torsoTop, type DrawContext } from './context.util';
 import { drawLanyard } from './lanyard.component';
 
 /** What a top's painter works with: the buffer, the top's two ramps, the first torso row and, in profile, the lean. */

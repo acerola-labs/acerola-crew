@@ -1,7 +1,7 @@
 // Character names, kept per session/subagent so each one keeps its name across server restarts, and the character
 // picked for each project (room) in the editor (see Office.setCharacter), with the session that owns it so a restart
 // does not hand it to another open session. Everything lives in memory; `NamesStorage` (Postgres) keeps it between runs.
-import { parseAppearanceParts, parseCharacterName, parseSeed, type AppearanceParts } from '../../shared/appearance.module';
+import { parseAppearanceParts, parseCharacterName, parseSeed, type AppearanceParts } from '../../shared/appearance/appearance.module';
 import { pickName, type PersonName } from '../../shared/names.module';
 import { errMsg, log } from '../log.module';
 import { normalizeCwd } from './rooms.module';

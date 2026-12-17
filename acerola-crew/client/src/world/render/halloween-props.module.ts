@@ -1,6 +1,6 @@
 // The Halloween version of the outdoor props: an autumn graveyard with dead trees, pumpkins, mushrooms, dark pines and gravestones.
 import { drawShadow, makeCanvas, Painter, type PropSprite } from './prop-kit.util';
-import { bed, conifer, hedge, paintTrunk, roundTree, type PropKind, type SpritePainter } from './seasonal-shapes.util';
+import { bed, conifer, hedge, paintTrunk, roundTree, type PropKind, type SpritePainter } from './seasonal/shapes.util';
 
 const AUTUMN_TONES: string[][] = [
   ['#7a2f1b', '#b4511f', '#dd7f2b', '#f4b24b'],

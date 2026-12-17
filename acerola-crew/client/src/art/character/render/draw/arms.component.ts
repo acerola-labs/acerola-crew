@@ -1,8 +1,8 @@
 // The arms: a 2x2 brush dragged along the arm path (sleeve first, then skin, a hand at the end) and the hand-drawn crossed arms.
 import type { TopStyle } from '../../../api.type';
-import { ramp, shade, type Ramp } from '../../../core/color.module';
+import { ramp, shade, type Ramp } from '../../../core/color/color.module';
 import type { ArmPath, Point } from '../rig/rig.module';
-import type { DrawContext } from './draw-context.util';
+import type { DrawContext } from './context.util';
 
 /** A sleeve: its colors and how many points of the arm path it covers before the bare skin starts. */
 export interface Sleeve {

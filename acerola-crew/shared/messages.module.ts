@@ -1,6 +1,6 @@
 // Messages sent through the office (POST /api/messages): what the server, the demo and the page have in common.
 // Pure code: no Node or DOM APIs.
-import { maskedCut, type ActivityDescription } from './activity.module';
+import { maskedCut, type ActivityDescription } from './activity/activity.module';
 import { tr } from './i18n.module';
 import type { SessionCommand } from './types.type';
 

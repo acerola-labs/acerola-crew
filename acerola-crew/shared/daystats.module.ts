@@ -9,8 +9,8 @@
 // asks: Docker runs in UTC and the browser in the user time zone, and both agree on where the day starts and ends.
 //
 // This file is a thin facade: the code is split by responsibility in ./daystats/.
-export { COUNT_KEYS, TIMED_STATUSES } from './daystats/stats-keys.data';
-export type { CountKey, StatsCounts, StatusMs, TimedStatus } from './daystats/stats-keys.data';
+export { COUNT_KEYS, TIMED_STATUSES } from './daystats/stats/keys.data';
+export type { CountKey, StatsCounts, StatusMs, TimedStatus } from './daystats/stats/keys.data';
 export {
   BOOT_SETTLE_MS,
   HOUR_MS,
@@ -21,7 +21,7 @@ export {
   RETENTION_DAYS,
   SETTLE_MS,
   TOP_WAITS,
-} from './daystats/stats-limits.config';
+} from './daystats/stats/limits.config';
 export type {
   AccountDayStats,
   DayStats,
@@ -32,8 +32,8 @@ export type {
   StatsSource,
   StatsTotals,
   WaitDayStats,
-} from './daystats/stats-protocol.type';
-export { forEachHour, hourStart, isTimedStatus, mergeIntervals, totalMs, zeroCounts, zeroMs } from './daystats/stats-numbers.util';
+} from './daystats/stats/protocol.type';
+export { forEachHour, hourStart, isTimedStatus, mergeIntervals, totalMs, zeroCounts, zeroMs } from './daystats/stats/numbers.util';
 export {
   addDays,
   canonicalTimeZone,
@@ -44,7 +44,7 @@ export {
   localHourOf,
   parseDayKey,
   systemTimeZone,
-} from './daystats/stats-timezone.util';
+} from './daystats/stats/timezone.util';
 export type {
   AccountMeta,
   AgentRef,
@@ -54,9 +54,9 @@ export type {
   StatsView,
   TrackerOptions,
   WaitRecord,
-} from './daystats/stats-day-data.type';
-export { DayData } from './daystats/stats-day-data.module';
-export { parseDayFile } from './daystats/stats-day-file.module';
-export { StatsBook } from './daystats/stats-book.module';
-export { daysFromHours, fileDaysCovering, fileDaysForQuery, queryDay } from './daystats/stats-query.module';
-export { StatsTracker } from './daystats/stats-tracker.module';
+} from './daystats/stats/part-day-data.type';
+export { DayData } from './daystats/stats/part-day-data.module';
+export { parseDayFile } from './daystats/stats/part-day-file.module';
+export { StatsBook } from './daystats/stats/book.module';
+export { daysFromHours, fileDaysCovering, fileDaysForQuery, queryDay } from './daystats/stats/query.module';
+export { StatsTracker } from './daystats/stats/tracker.module';

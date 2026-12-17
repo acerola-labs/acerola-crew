@@ -2,7 +2,7 @@ import type { ScreenMode } from '../../../art/api.type';
 import { screenModeFor } from '../../sim/behavior.module';
 import type { Character } from '../../sim/character.module';
 import type { Sim } from '../../sim/sim.module';
-import type { AreaVis, FurnVis } from '../scene.component';
+import type { AreaVis, FurnVis } from '../scene/scene.component';
 
 /** Below this room light the monitors are off. */
 const MONITOR_OFF_LIGHT = 0.3;

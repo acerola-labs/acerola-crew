@@ -1,9 +1,9 @@
 // Glasses, hats, headphones, earrings and bows, painted over the head in head coordinates.
 import type { Accessory } from '../../../api.type';
-import { shade, type Ramp } from '../../../core/color.module';
-import type { Palette } from '../../../core/pixbuf.module';
-import type { HeadView } from '../../hair.data';
-import { type Brush, across, brushAt, type DrawContext, headOrigin } from './draw-context.util';
+import { shade, type Ramp } from '../../../core/color/color.module';
+import type { Palette } from '../../../core/pixbuf/pixbuf.module';
+import type { HeadView } from '../../hair/hair.data';
+import { type Brush, across, brushAt, type DrawContext, headOrigin } from './context.util';
 
 /** What an accessory is painted with: a brush for single pixels, a stamp for pixel rows, and its own color ramp. */
 interface Kit {

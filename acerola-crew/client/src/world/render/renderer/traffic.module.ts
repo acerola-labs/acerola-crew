@@ -1,7 +1,7 @@
 import { TILE } from '../../../art/api.type';
 import type { ExteriorLayout } from '../../layout/exterior.module';
-import { carSprite } from '../props.component';
-import type { Car } from './entity.type';
+import { carSprite } from '../props/props.component';
+import type { Car } from './entity/entity.type';
 
 /** Cars start and end this far outside the drawn area (px). */
 const OFFSCREEN_MARGIN = 40;

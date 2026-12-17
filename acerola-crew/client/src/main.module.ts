@@ -3,7 +3,7 @@
 import { getLocale, registerDictionary, type Locale } from '../../shared/i18n.module';
 
 const DICTIONARY_LOADERS: Partial<Record<Locale, () => Promise<Readonly<Record<string, string>>>>> = {
-  en: () => import('../../shared/locales/en.data').then((module) => module.EN),
+  en: () => import('../../shared/locales/en/en.data').then((module) => module.EN),
 };
 
 /** Keeps the CSS variable --kb equal to the height the on-screen keyboard covers at the bottom of the page. */

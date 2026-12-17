@@ -2,9 +2,9 @@
 // and cached by the caller (see art/art.module.ts).
 import { FURNITURE, type FurnitureKind } from '../api.type';
 import { trim, type BufFurniture } from '../core/sprite.util';
-import * as common from './common.util';
-import * as office from './office.util';
-import * as wall from './wall.util';
+import * as common from './common/common.util';
+import * as office from './office/office.util';
+import * as wall from './wall/wall.util';
 
 /** How many detail variations (seed) each kind has; the others ignore the seed. */
 export const SEED_VARIATIONS: Partial<Record<FurnitureKind, number>> = {
