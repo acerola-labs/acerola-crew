@@ -27,10 +27,17 @@ describe('appearance-flat golden', () => {
     for (const seed of seeds()) {
       plain.update(JSON.stringify(appearanceFromSeed(seed)));
       withLook.update(JSON.stringify([appearanceFromSeed(seed, { look: 'f' }), appearanceFromSeed(seed, { look: 'm', sub: true })]));
-      withParts.update(JSON.stringify(appearanceFromSeed(seed, { parts: { hairStyle: 'afro', top: '#112233', shoes: undefined }, look: 'f' })));
+      withParts.update(
+        JSON.stringify(appearanceFromSeed(seed, { parts: { hairStyle: 'afro', top: '#112233', shoes: undefined }, look: 'f' })),
+      );
       flat.update(JSON.stringify([flattenAppearance(seed), flattenAppearance(seed, { accessory: 'bow' }, 'm')]));
     }
-    const current = { plain: plain.digest('hex'), withLook: withLook.digest('hex'), withParts: withParts.digest('hex'), flat: flat.digest('hex') };
+    const current = {
+      plain: plain.digest('hex'),
+      withLook: withLook.digest('hex'),
+      withParts: withParts.digest('hex'),
+      flat: flat.digest('hex'),
+    };
     if (process.env.UPDATE_GOLDEN || !existsSync(GOLDEN_FILE)) {
       writeFileSync(GOLDEN_FILE, `${JSON.stringify(current, null, 2)}\n`);
       return;

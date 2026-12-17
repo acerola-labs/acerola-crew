@@ -32,9 +32,26 @@ function setup() {
     permissions: () => permissions?.snapshot() ?? new Map(),
     now: clock.now,
   });
-  office.addMain({ id: MAIN, provider: 'codex', account: '.codex', sessionId: THREAD, cwd: '/p/loja', role: 'Agente principal', startedAt: 0, status: 'working' });
+  office.addMain({
+    id: MAIN,
+    provider: 'codex',
+    account: '.codex',
+    sessionId: THREAD,
+    cwd: '/p/loja',
+    role: 'Agente principal',
+    startedAt: 0,
+    status: 'working',
+  });
   office.addSub({ id: SUB, parentId: MAIN, sessionId: CHILD, role: 'worker', background: false, startedAt: 0 });
-  office.addMain({ id: CLAUDE, account: 'acc', sessionId: 'sess-1', cwd: '/p/loja', role: 'Agente principal', startedAt: 0, status: 'working' });
+  office.addMain({
+    id: CLAUDE,
+    account: 'acc',
+    sessionId: 'sess-1',
+    cwd: '/p/loja',
+    role: 'Agente principal',
+    startedAt: 0,
+    status: 'working',
+  });
   const scans: string[] = [];
   permissions = new PermissionRegistry({
     office,
@@ -86,8 +103,14 @@ describe('PermissionRegistry: pedidos do Codex', () => {
 
   it('a espera diz o tipo do pedido: edição de arquivo (apply_patch), acesso à rede e MCP têm rótulo próprio', () => {
     const cases: Array<[Record<string, unknown>, string]> = [
-      [{ tool_name: 'apply_patch', tool_input: { command: '*** Begin Patch\n*** Update File: src/a.ts\n-x\n+y\n*** End Patch' } }, 'aprovar uma edição'],
-      [{ tool_name: 'Bash', tool_input: { command: 'curl https://api.exemplo.dev', description: 'network-access api.exemplo.dev:443' } }, 'aprovar uma permissão'],
+      [
+        { tool_name: 'apply_patch', tool_input: { command: '*** Begin Patch\n*** Update File: src/a.ts\n-x\n+y\n*** End Patch' } },
+        'aprovar uma edição',
+      ],
+      [
+        { tool_name: 'Bash', tool_input: { command: 'curl https://api.exemplo.dev', description: 'network-access api.exemplo.dev:443' } },
+        'aprovar uma permissão',
+      ],
       [{ tool_name: 'mcp__github__create_issue', tool_input: { title: 'x' } }, 'aprovar uma permissão'],
     ];
     for (const [over, reason] of cases) {
@@ -101,7 +124,14 @@ describe('PermissionRegistry: pedidos do Codex', () => {
     setLocale('en');
     try {
       const { office, registry } = setup();
-      registered(registry.register(codexInput({ tool_name: 'Bash', tool_input: { command: 'curl https://api.exemplo.dev', description: 'network-access api.exemplo.dev:443' } })));
+      registered(
+        registry.register(
+          codexInput({
+            tool_name: 'Bash',
+            tool_input: { command: 'curl https://api.exemplo.dev', description: 'network-access api.exemplo.dev:443' },
+          }),
+        ),
+      );
       expect(snapAgent(office, MAIN)).toMatchObject({ status: 'waiting', waitingFor: 'approve a permission' });
     } finally {
       setLocale('pt-BR');
@@ -119,7 +149,16 @@ describe('PermissionRegistry: pedidos do Codex', () => {
 
   it('a conta só desempata (pela pasta CODEX_HOME); thread desconhecido ou agente do Claude Code: unknown-session', () => {
     const { office, registry } = setup();
-    office.addMain({ id: `.codex~2:${THREAD}`, provider: 'codex', account: '.codex~2', sessionId: THREAD, cwd: '/p/api', role: 'Agente principal', startedAt: 0, status: 'working' });
+    office.addMain({
+      id: `.codex~2:${THREAD}`,
+      provider: 'codex',
+      account: '.codex~2',
+      sessionId: THREAD,
+      cwd: '/p/api',
+      role: 'Agente principal',
+      startedAt: 0,
+      status: 'working',
+    });
     registered(registry.register(codexInput({ account: '.codex-dois', codexHome: '/u/.codex-dois' })));
     expect(snapAgent(office, `.codex~2:${THREAD}`)!.permission).toBeDefined();
     expect(snapAgent(office, MAIN)!.permission).toBeUndefined();
@@ -128,7 +167,9 @@ describe('PermissionRegistry: pedidos do Codex', () => {
     expect(snapAgent(office, MAIN)!.permission).toBeDefined();
     expect(registry.register(codexInput({ session_id: 'sess-1' }))).toEqual({ skip: 'unknown-session' });
     // Pedido do Claude Code (sem provider) com o thread do Codex: não acha o agente do Codex.
-    expect(registry.register({ session_id: THREAD, tool_name: 'Bash', tool_input: { command: 'ls' } })).toEqual({ skip: 'unknown-session' });
+    expect(registry.register({ session_id: THREAD, tool_name: 'Bash', tool_input: { command: 'ls' } })).toEqual({
+      skip: 'unknown-session',
+    });
   });
 
   it('decisões: allow e deny com motivo valem; interromper e "sempre permitir" = unsupported; answer = invalid-answer; terminal libera', async () => {
@@ -151,14 +192,17 @@ describe('PermissionRegistry: pedidos do Codex', () => {
     const { office, registry, clock } = setup();
     office.commit();
     const id = registered(registry.register(codexInput()));
-    const claude = registered(registry.register({ session_id: 'sess-1', tool_name: 'Bash', tool_input: { command: 'ls' }, timeout_ms: 25_000 }));
+    const claude = registered(
+      registry.register({ session_id: 'sess-1', tool_name: 'Bash', tool_input: { command: 'ls' }, timeout_ms: 25_000 }),
+    );
     office.commit();
 
     // Até o prazo, ainda vale.
     clock.advance(25_000);
     expect(registry.detail(id)).toBeDefined();
     clock.advance(1);
-    for (const d of [{ behavior: 'allow' }, { behavior: 'deny', message: 'não' }, { behavior: 'terminal' }] as const) expect(registry.decide(id, d)).toBe('not-found');
+    for (const d of [{ behavior: 'allow' }, { behavior: 'deny', message: 'não' }, { behavior: 'terminal' }] as const)
+      expect(registry.decide(id, d)).toBe('not-found');
     expect(office.commit().feed.map((f) => f.activity.text)).not.toContain('Aprovado no Crew');
     // O cartão segue até a folga (o relógio o fecha), sem ninguém para receber.
     expect(registry.detail(id)).toBeDefined();
@@ -170,7 +214,11 @@ describe('PermissionRegistry: pedidos do Codex', () => {
 
   it('AskUserQuestion vindo do Codex não é pergunta: aprova-se como os outros pedidos', () => {
     const { registry } = setup();
-    const id = registered(registry.register(codexInput({ tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'Qual?', options: [{ label: 'A' }] }] } })));
+    const id = registered(
+      registry.register(
+        codexInput({ tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'Qual?', options: [{ label: 'A' }] }] } }),
+      ),
+    );
     expect(registry.detail(id)!.questions).toBeUndefined();
     expect(registry.decide(id, { behavior: 'allow' })).toBe('ok');
   });
@@ -193,9 +241,18 @@ describe('PermissionRegistry: pedidos do Codex', () => {
 
 describe('codexToolView: nomes de ferramenta do Codex', () => {
   it('Bash: título e resumo; acesso à rede com título próprio', () => {
-    expect(codexToolView('Bash', { command: 'npm test' }, '/p')).toMatchObject({ title: 'Bash(npm test)', input: 'npm test', inputKind: 'command' });
+    expect(codexToolView('Bash', { command: 'npm test' }, '/p')).toMatchObject({
+      title: 'Bash(npm test)',
+      input: 'npm test',
+      inputKind: 'command',
+    });
     const net = codexToolView('Bash', { command: 'curl https://api.exemplo.dev', description: 'network-access api.exemplo.dev:443' });
-    expect(net).toMatchObject({ title: 'Rede(api.exemplo.dev:443)', text: 'Acessar a rede: api.exemplo.dev:443', icon: '🌐', input: 'curl https://api.exemplo.dev' });
+    expect(net).toMatchObject({
+      title: 'Rede(api.exemplo.dev:443)',
+      text: 'Acessar a rede: api.exemplo.dev:443',
+      icon: '🌐',
+      input: 'curl https://api.exemplo.dev',
+    });
   });
 
   it('mascara antes de cortar: o token que cruza o teto do comando não aparece partido', () => {
@@ -204,7 +261,16 @@ describe('codexToolView: nomes de ferramenta do Codex', () => {
   });
 
   it('apply_patch: arquivos do patch no título e o patch como diff', () => {
-    const patch = ['*** Begin Patch', '*** Update File: /p/src/app.ts', '@@', '-antes', '+depois', '*** Add File: /p/src/novo.ts', '+export {};', '*** End Patch'].join('\n');
+    const patch = [
+      '*** Begin Patch',
+      '*** Update File: /p/src/app.ts',
+      '@@',
+      '-antes',
+      '+depois',
+      '*** Add File: /p/src/novo.ts',
+      '+export {};',
+      '*** End Patch',
+    ].join('\n');
     expect(patchFiles(patch)).toEqual([
       { op: 'Update', path: '/p/src/app.ts' },
       { op: 'Add', path: '/p/src/novo.ts' },
@@ -212,8 +278,15 @@ describe('codexToolView: nomes de ferramenta do Codex', () => {
     const v = codexToolView('apply_patch', { command: patch }, '/p');
     expect(v).toMatchObject({ title: 'apply_patch(src/app.ts +1)', text: 'Editando 2 arquivos', inputKind: 'diff' });
     expect(v.input).toContain('-antes\n+depois');
-    expect(codexToolView('apply_patch', { command: '*** Begin Patch\n*** Add File: novo.md\n+oi\n*** End Patch' })).toMatchObject({ title: 'apply_patch(novo.md)', text: 'Criando novo.md', icon: '📝' });
-    expect(codexToolView('apply_patch', { command: '*** Begin Patch\n*** Delete File: velho.md\n*** End Patch' })).toMatchObject({ text: 'Apagando velho.md', icon: '🗑️' });
+    expect(codexToolView('apply_patch', { command: '*** Begin Patch\n*** Add File: novo.md\n+oi\n*** End Patch' })).toMatchObject({
+      title: 'apply_patch(novo.md)',
+      text: 'Criando novo.md',
+      icon: '📝',
+    });
+    expect(codexToolView('apply_patch', { command: '*** Begin Patch\n*** Delete File: velho.md\n*** End Patch' })).toMatchObject({
+      text: 'Apagando velho.md',
+      icon: '🗑️',
+    });
   });
 
   it('máscara antes do corte no resumo do cartão: o começo de um token nunca aparece (hook e canal paralelo, e os demais nomes)', () => {
@@ -240,7 +313,12 @@ describe('codexToolView: nomes de ferramenta do Codex', () => {
   });
 
   it('request_permissions, mcp__ e write_stdin (session_id ali é de processo; o texto só no detalhe, mascarado)', () => {
-    expect(codexToolView('request_permissions', { reason: 'Preciso gravar fora do projeto', permissions: { fileSystem: { write: ['/tmp/x'] } } })).toMatchObject({
+    expect(
+      codexToolView('request_permissions', {
+        reason: 'Preciso gravar fora do projeto',
+        permissions: { fileSystem: { write: ['/tmp/x'] } },
+      }),
+    ).toMatchObject({
       title: 'request_permissions(Preciso gravar fora do projeto)',
       text: 'Pedindo mais permissões',
       icon: '🔐',
@@ -248,7 +326,12 @@ describe('codexToolView: nomes de ferramenta do Codex', () => {
     });
     expect(codexToolView('mcp__github__create_issue', { title: 'Bug' }).title).toBe('github - create_issue (MCP)');
     const stdin = codexToolView('write_stdin', { session_id: 42, chars: 'y\n', parent_call_id: 'c1' });
-    expect(stdin).toMatchObject({ title: 'write_stdin(2 caracteres)', text: 'Digitando num processo do terminal', input: 'y\\n', inputKind: 'text' });
+    expect(stdin).toMatchObject({
+      title: 'write_stdin(2 caracteres)',
+      text: 'Digitando num processo do terminal',
+      input: 'y\\n',
+      inputKind: 'text',
+    });
     expect(JSON.stringify(stdin)).not.toContain('42');
     const secret = codexToolView('write_stdin', { session_id: 7, chars: 'Authorization: Bearer abcdef1234567890abcdef\n' });
     expect(secret.title).not.toContain('abcdef');

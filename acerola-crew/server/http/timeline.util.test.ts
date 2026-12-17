@@ -18,7 +18,11 @@ setQuiet(true);
 
 const DAY = [
   JSON.stringify({ t: 'k', at: 1_000, v: 1, every: 300_000, boot: true, rooms: [], agents: [], accounts: [] }),
-  JSON.stringify({ t: 'd', at: 2_000, rooms: [['/p/loja', { id: '/p/loja', name: 'loja', path: '/p/loja', slot: 0, seed: 1, createdAt: 2_000 }]] }),
+  JSON.stringify({
+    t: 'd',
+    at: 2_000,
+    rooms: [['/p/loja', { id: '/p/loja', name: 'loja', path: '/p/loja', slot: 0, seed: 1, createdAt: 2_000 }]],
+  }),
   JSON.stringify({ t: 'end', at: 3_000 }),
 ].join('\n');
 
@@ -31,11 +35,33 @@ interface Env {
 async function start(): Promise<Env> {
   const tmp = tempDir('crew-tlapi-');
   const storage = new MemoryTimelineStorage();
-  await storage.append(DAY.split('\n').map((line) => ({ day: '2026-10-07', at: JSON.parse(line).at as number, record: JSON.parse(line), bytes: Buffer.byteLength(line) + 1 })));
+  await storage.append(
+    DAY.split('\n').map((line) => ({
+      day: '2026-10-07',
+      at: JSON.parse(line).at as number,
+      record: JSON.parse(line),
+      bytes: Buffer.byteLength(line) + 1,
+    })),
+  );
   const accounts = new AccountsService({ dirs: [], home: tmp.dir, env: {}, onChange: () => {} });
-  const office = new Office({ names: new NameStore(null), version: 't', startedAt: Date.now(), accounts: (s) => accounts.list(s), sources: () => [], accountName: () => undefined });
+  const office = new Office({
+    names: new NameStore(null),
+    version: 't',
+    startedAt: Date.now(),
+    accounts: (s) => accounts.list(s),
+    sources: () => [],
+    accountName: () => undefined,
+  });
   const hub = new Hub(office, { throttleMs: 10 });
-  const api = createApiHandler({ office, hub, accounts, sources: () => [], version: 't', inDocker: false, timeline: createTimelineHandler({ storage, recording: true }) });
+  const api = createApiHandler({
+    office,
+    hub,
+    accounts,
+    sources: () => [],
+    version: 't',
+    inDocker: false,
+    timeline: createTimelineHandler({ storage, recording: true }),
+  });
   const guard = createRequestGuard({ allowedHosts: new Set() });
   const server = http.createServer((req, res) => {
     if (guard(req, res)) return;
@@ -59,7 +85,11 @@ async function start(): Promise<Env> {
 }
 
 /** Requisição crua: o caminho vai exatamente como escrito (o fetch normalizaria "..", "%2F" etc.). */
-function raw(base: string, path: string, opts: { method?: string; headers?: Record<string, string> } = {}): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> {
+function raw(
+  base: string,
+  path: string,
+  opts: { method?: string; headers?: Record<string, string> } = {},
+): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> {
   const u = new URL(base);
   return new Promise((ok, fail) => {
     const req = http.request({ host: u.hostname, port: u.port, path, method: opts.method ?? 'GET', headers: opts.headers }, (res) => {

@@ -3,8 +3,22 @@ import { describe, expect, it } from 'vitest';
 import type { PermissionRequestInfo, PlainExplanation } from '../../shared/types.type';
 import { acceptRefined, createClaudeRefiner, refinePrompt, type Runner } from './explain-claude.module';
 
-const info: PermissionRequestInfo = { id: 'p1', tool: 'Bash', title: 'Bash(rm -rf dist)', text: 'Organizando arquivos', icon: '🗂️', input: 'rm -rf dist', inputKind: 'command', createdAt: 0, expiresAt: 1 };
-const plain: PlainExplanation = { risk: 'alto', what: 'O agente quer apagar a pasta dist e tudo que há dentro, na pasta do projeto loja.', why: 'Risco alto.' };
+const info: PermissionRequestInfo = {
+  id: 'p1',
+  tool: 'Bash',
+  title: 'Bash(rm -rf dist)',
+  text: 'Organizando arquivos',
+  icon: '🗂️',
+  input: 'rm -rf dist',
+  inputKind: 'command',
+  createdAt: 0,
+  expiresAt: 1,
+};
+const plain: PlainExplanation = {
+  risk: 'alto',
+  what: 'O agente quer apagar a pasta dist e tudo que há dentro, na pasta do projeto loja.',
+  why: 'Risco alto.',
+};
 
 describe('refino com o Claude Code local (CREW_EXPLICAR=claude)', () => {
   it('o prompt leva o que o cartão já mostra e pede uma frase só', () => {
@@ -17,7 +31,9 @@ describe('refino com o Claude Code local (CREW_EXPLICAR=claude)', () => {
   });
 
   it('acceptRefined: uma linha limpa; recusa vazio, markdown, várias linhas e textos longos', () => {
-    expect(acceptRefined('  "O agente quer apagar a pasta dist do projeto loja."  ')).toBe('O agente quer apagar a pasta dist do projeto loja.');
+    expect(acceptRefined('  "O agente quer apagar a pasta dist do projeto loja."  ')).toBe(
+      'O agente quer apagar a pasta dist do projeto loja.',
+    );
     expect(acceptRefined('')).toBeUndefined();
     expect(acceptRefined('curto')).toBeUndefined();
     expect(acceptRefined('O agente quer\napagar')).toBeUndefined();
@@ -35,10 +51,22 @@ describe('refino com o Claude Code local (CREW_EXPLICAR=claude)', () => {
     expect(await refine(info, plain)).toBe('O agente quer apagar a pasta dist, que guarda a versão compilada do projeto loja.');
     expect(calls).toHaveLength(1);
     expect(calls[0].bin).toBe('/usr/local/bin/claude');
-    expect(calls[0].args).toEqual(['-p', '--bare', '--no-session-persistence', '--model', 'haiku', '--output-format', 'text', '--tools', '']);
+    expect(calls[0].args).toEqual([
+      '-p',
+      '--bare',
+      '--no-session-persistence',
+      '--model',
+      'haiku',
+      '--output-format',
+      'text',
+      '--tools',
+      '',
+    ]);
     expect(calls[0].timeoutMs).toBe(1_000);
     // O mesmo pedido (outro id) não chama de novo.
-    expect(await refine({ ...info, id: 'p2' }, plain)).toBe('O agente quer apagar a pasta dist, que guarda a versão compilada do projeto loja.');
+    expect(await refine({ ...info, id: 'p2' }, plain)).toBe(
+      'O agente quer apagar a pasta dist, que guarda a versão compilada do projeto loja.',
+    );
     expect(calls).toHaveLength(1);
     // Resposta que não serve: fica o automático.
     const bad = createClaudeRefiner({ claudeBin: 'claude', run: async () => '```\nnada\n```' });

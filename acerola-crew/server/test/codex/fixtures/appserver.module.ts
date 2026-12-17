@@ -102,18 +102,23 @@ export class FakeAppServer {
       const msg = JSON.parse(frame.payload.toString('utf8')) as Rec;
       this.received.push(msg);
       if (typeof msg.method !== 'string' || msg.id === undefined) continue;
-      const handler = this.handlers.get(msg.method);
-      if (!handler) {
-        this.send({ id: msg.id, error: { code: -32601, message: `método desconhecido: ${msg.method}` } });
-        continue;
-      }
-      try {
-        const result = handler((msg.params ?? {}) as Rec, msg);
-        if (result !== NO_REPLY) this.send({ id: msg.id, result: result ?? {} });
-      } catch (err) {
-        const failure = err as { code?: number; message?: string };
-        this.send({ id: msg.id, error: { code: failure.code ?? -32603, message: failure.message ?? 'erro' } });
-      }
+      this.answerRequest(msg.method, msg);
+    }
+  }
+
+  /** Runs the handler registered for the method and sends its result, or the error it threw. */
+  private answerRequest(method: string, msg: Rec): void {
+    const handler = this.handlers.get(method);
+    if (!handler) {
+      this.send({ id: msg.id, error: { code: -32601, message: `método desconhecido: ${method}` } });
+      return;
+    }
+    try {
+      const result = handler((msg.params ?? {}) as Rec, msg);
+      if (result !== NO_REPLY) this.send({ id: msg.id, result: result ?? {} });
+    } catch (err) {
+      const failure = err as { code?: number; message?: string };
+      this.send({ id: msg.id, error: { code: failure.code ?? -32603, message: failure.message ?? 'erro' } });
     }
   }
 }

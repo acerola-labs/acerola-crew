@@ -105,9 +105,7 @@ export interface Notice {
  * On connect, the server sends a full `snapshot` and a `feed` with the recent items.
  */
 export type ServerMessage =
-  | { type: 'snapshot'; data: OfficeSnapshot }
-  | { type: 'feed'; data: FeedItem[] }
-  | { type: 'notice'; data: Notice };
+  { type: 'snapshot'; data: OfficeSnapshot } | { type: 'feed'; data: FeedItem[] } | { type: 'notice'; data: Notice };
 
 /** Response of GET /api/agents/:id */
 export interface AgentDetail {

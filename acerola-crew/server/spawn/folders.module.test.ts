@@ -25,7 +25,10 @@ describe('pastas sugeridas no Novo agente', () => {
       { project: '/tmp/x', lastAt: 999 },
       { lastAt: 500 },
     ];
-    const rooms = [{ path: '/Users/a/sala-nova', lastAt: 250 }, { path: '/Users/a/crew', lastAt: 50 }];
+    const rooms = [
+      { path: '/Users/a/sala-nova', lastAt: 250 },
+      { path: '/Users/a/crew', lastAt: 50 },
+    ];
     expect(recentFolders(sessions, rooms)).toEqual([
       { path: '/Users/a/loja', name: 'loja', lastAt: 300, sessions: 2 },
       { path: '/Users/a/sala-nova', name: 'sala-nova', lastAt: 250, sessions: 0 },

@@ -76,6 +76,17 @@ export function hostAllowed(host: string | undefined, allowed: ReadonlySet<strin
   return isIP(name) !== 0 || isLoopbackName(name) || allowed.has(name);
 }
 
+/** Parses an Origin header, accepting only http(s) URLs; undefined for `null`, garbage or other protocols. */
+function parseHttpOrigin(origin: string): URL | undefined {
+  if (origin === 'null') return undefined;
+  try {
+    const url = new URL(origin);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Accepted Origin for requests that change state: missing (curl, scripts), from the same origin as the request's Host or
  * a CREW_ALLOWED_HOSTS name. Another localhost/loopback port only passes with `looseLoopback` (dev mode, Vite), as in the
@@ -88,14 +99,8 @@ export function originAllowed(
   looseLoopback = false,
 ): boolean {
   if (origin === undefined) return true;
-  if (origin === 'null') return false;
-  let url: URL;
-  try {
-    url = new URL(origin);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  const url = parseHttpOrigin(origin);
+  if (!url) return false;
   if (host !== undefined && url.host.toLowerCase() === host.trim().toLowerCase()) return true;
   const name = hostnameOf(url.host);
   return !!name && ((looseLoopback && isLoopbackName(name)) || allowed.has(name));
@@ -131,29 +136,41 @@ export interface GuardOptions {
  */
 export function createRequestGuard(opts: GuardOptions = {}): (req: IncomingMessage, res: ServerResponse) => boolean {
   const allowed = opts.allowedHosts ?? new Set<string>();
-  return (req, res) => {
-    const host = req.headers.host;
-    if (!hostAllowed(host, allowed)) {
-      reject(
-        res,
-        403,
-        tr('Host não permitido: {0}. Abra o Crew por http://localhost (ou pelo IP) ', [String(host).slice(0, 100)]) +
-          tr('ou libere o nome em CREW_ALLOWED_HOSTS.'),
-      );
-      return true;
-    }
-    const method = req.method ?? 'GET';
-    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false;
-    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
-    if (!originAllowed(origin, host, allowed, opts.looseLoopbackOrigin ?? false)) {
-      reject(res, 403, tr('Origem não permitida.'));
-      return true;
-    }
-    const path = (req.url ?? '/').split('?')[0];
-    if (path.startsWith('/api/') && !isJsonContentType(req.headers['content-type'])) {
-      reject(res, 415, tr('Envie o corpo como JSON (Content-Type: application/json).'));
-      return true;
-    }
-    return false;
-  };
+  return (req, res) => refusal(req, allowed, opts.looseLoopbackOrigin ?? false, res);
+}
+
+/** Responds with the refusal for a request that must not pass; returns false (untouched response) when it may proceed. */
+function refusal(req: IncomingMessage, allowed: ReadonlySet<string>, looseLoopback: boolean, res: ServerResponse): boolean {
+  const host = req.headers.host;
+  if (!hostAllowed(host, allowed)) {
+    reject(
+      res,
+      403,
+      tr('Host não permitido: {0}. Abra o Crew por http://localhost (ou pelo IP) ', [String(host).slice(0, 100)]) +
+        tr('ou libere o nome em CREW_ALLOWED_HOSTS.'),
+    );
+    return true;
+  }
+  const method = req.method ?? 'GET';
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false;
+  return refuseStateChange({ req, host, allowed, looseLoopback }, res);
+}
+
+/** Origin and Content-Type checks for requests that change state; responds and returns true when refused. */
+function refuseStateChange(
+  input: { req: IncomingMessage; host: string | undefined; allowed: ReadonlySet<string>; looseLoopback: boolean },
+  res: ServerResponse,
+): boolean {
+  const { req, host, allowed, looseLoopback } = input;
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+  if (!originAllowed(origin, host, allowed, looseLoopback)) {
+    reject(res, 403, tr('Origem não permitida.'));
+    return true;
+  }
+  const path = (req.url ?? '/').split('?')[0];
+  if (path.startsWith('/api/') && !isJsonContentType(req.headers['content-type'])) {
+    reject(res, 415, tr('Envie o corpo como JSON (Content-Type: application/json).'));
+    return true;
+  }
+  return false;
 }

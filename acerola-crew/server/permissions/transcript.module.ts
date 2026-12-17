@@ -35,28 +35,37 @@ function cut(value: unknown): unknown {
  */
 export function callSignature(tool: string, input: unknown): string {
   const record = rec(input) ?? {};
-  const fieldText = (key: string) => (typeof record[key] === 'string' ? (cut(record[key]) as string) : '');
-  switch (tool) {
-    case 'Bash':
-      return `Bash|${fieldText('command')}`;
-    case 'Read':
-    case 'Edit':
-    case 'MultiEdit':
-    case 'Write':
-    case 'NotebookEdit':
-    case 'LS':
-      return `${tool}|${fieldText('file_path') || fieldText('notebook_path') || fieldText('path')}`;
-    case 'WebFetch':
-      return `WebFetch|${fieldText('url')}`;
-    case 'WebSearch':
-      return `WebSearch|${fieldText('query')}`;
-    case 'Glob':
-    case 'Grep':
-      return `${tool}|${fieldText('pattern')}|${fieldText('path')}`;
-    default:
-      return `${tool}|${JSON.stringify(cut(record))}`;
-  }
+  const build = Object.hasOwn(SIGNATURE_BUILDERS, tool) ? SIGNATURE_BUILDERS[tool] : undefined;
+  if (build) return build(tool, record);
+  return `${tool}|${JSON.stringify(cut(record))}`;
 }
+
+/** Text of a string field of a tool input, cut to the signature limit ('' when it is not a string). */
+function fieldText(record: Rec, key: string): string {
+  return typeof record[key] === 'string' ? (cut(record[key]) as string) : '';
+}
+
+/** Builds the signature of a known tool from its main argument. */
+type SignatureBuilder = (tool: string, record: Rec) => string;
+
+const pathSignature: SignatureBuilder = (tool, record) =>
+  `${tool}|${fieldText(record, 'file_path') || fieldText(record, 'notebook_path') || fieldText(record, 'path')}`;
+const patternSignature: SignatureBuilder = (tool, record) => `${tool}|${fieldText(record, 'pattern')}|${fieldText(record, 'path')}`;
+
+/** Signature builder of each tool whose signature uses only the main argument. */
+const SIGNATURE_BUILDERS: Record<string, SignatureBuilder> = {
+  Bash: (_tool, record) => `Bash|${fieldText(record, 'command')}`,
+  Read: pathSignature,
+  Edit: pathSignature,
+  MultiEdit: pathSignature,
+  Write: pathSignature,
+  NotebookEdit: pathSignature,
+  LS: pathSignature,
+  WebFetch: (_tool, record) => `WebFetch|${fieldText(record, 'url')}`,
+  WebSearch: (_tool, record) => `WebSearch|${fieldText(record, 'query')}`,
+  Glob: patternSignature,
+  Grep: patternSignature,
+};
 
 /** Reads the last `bytes` of the file (the first line, possibly cut, is discarded). */
 function readTail(path: string, bytes: number): string[] {
@@ -102,31 +111,7 @@ export function scanToolCall(
   const calls: Array<{ id: string; at: number }> = [];
   const results = new Set<string>();
   for (const line of readTail(path, tailBytes)) {
-    // Cheap filter before JSON.parse: only lines with tool_use or tool_result matter.
-    if (!line.includes('"tool_use"') && !line.includes('"tool_result"')) continue;
-    let parsed: Rec | undefined;
-    try {
-      parsed = rec(JSON.parse(line));
-    } catch {
-      continue;
-    }
-    const content = rec(parsed?.message)?.content;
-    if (!Array.isArray(content)) continue;
-    const atMs = typeof parsed?.timestamp === 'string' ? Date.parse(parsed.timestamp) : Number.NaN;
-    for (const raw of content) {
-      const block = rec(raw);
-      if (!block) continue;
-      if (block.type === 'tool_result' && typeof block.tool_use_id === 'string') results.add(block.tool_use_id);
-      else if (
-        block.type === 'tool_use' &&
-        typeof block.id === 'string' &&
-        !request.knownId &&
-        block.name === request.tool &&
-        callSignature(request.tool, block.input) === request.signature
-      ) {
-        calls.push({ id: block.id, at: atMs });
-      }
-    }
+    collectLine(line, request, { calls, results });
   }
   if (request.knownId) return { toolUseId: request.knownId, answered: results.has(request.knownId) };
   for (let i = calls.length - 1; i >= 0; i--) {
@@ -136,4 +121,47 @@ export function scanToolCall(
     return { toolUseId: call.id, answered: false };
   }
   return { answered: false };
+}
+
+/** Parses a transcript line and returns its message content blocks and timestamp; undefined when it has none. */
+function parseLine(line: string): { content: unknown[]; atMs: number } | undefined {
+  // Cheap filter before JSON.parse: only lines with tool_use or tool_result matter.
+  if (!line.includes('"tool_use"') && !line.includes('"tool_result"')) return undefined;
+  let parsed: Rec | undefined;
+  try {
+    parsed = rec(JSON.parse(line));
+  } catch {
+    return undefined;
+  }
+  const content = rec(parsed?.message)?.content;
+  if (!Array.isArray(content)) return undefined;
+  const atMs = typeof parsed?.timestamp === 'string' ? Date.parse(parsed.timestamp) : Number.NaN;
+  return { content, atMs };
+}
+
+/** Whether the block is a tool_use of the request's tool and signature (only when the call is not known yet). */
+function matchesRequest(block: Rec, request: { tool: string; signature: string; knownId?: string }): boolean {
+  return (
+    block.type === 'tool_use' &&
+    typeof block.id === 'string' &&
+    !request.knownId &&
+    block.name === request.tool &&
+    callSignature(request.tool, block.input) === request.signature
+  );
+}
+
+/** Adds the results and the matching calls of one transcript line to the accumulators. */
+function collectLine(
+  line: string,
+  request: { tool: string; signature: string; knownId?: string },
+  into: { calls: Array<{ id: string; at: number }>; results: Set<string> },
+): void {
+  const parsed = parseLine(line);
+  if (!parsed) return;
+  for (const raw of parsed.content) {
+    const block = rec(raw);
+    if (!block) continue;
+    if (block.type === 'tool_result' && typeof block.tool_use_id === 'string') into.results.add(block.tool_use_id);
+    else if (matchesRequest(block, request)) into.calls.push({ id: block.id as string, at: parsed.atMs });
+  }
 }

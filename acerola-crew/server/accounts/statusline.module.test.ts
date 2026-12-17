@@ -84,7 +84,12 @@ describe('arquivo de uso do mod', () => {
       writeFileSync(join(tmp.dir, 'outra.json'), '{"accountId":');
       expect(r.read(NOW)).toHaveLength(1);
       writeFileSync(join(tmp.dir, 'outra.json'), JSON.stringify(record({ accountId: 'outra', configDir: '/x/outra' })));
-      expect(r.read(NOW).map((f) => f.accountId).sort()).toEqual(['.claude-conta2', 'outra']);
+      expect(
+        r
+          .read(NOW)
+          .map((f) => f.accountId)
+          .sort(),
+      ).toEqual(['.claude-conta2', 'outra']);
     } finally {
       tmp.cleanup();
     }
@@ -103,7 +108,10 @@ describe('arquivo de uso do mod', () => {
       const r = new StatuslineUsageReader(dir);
       expect(r.read(NOW).map((f) => f.accountId)).toEqual(['.claude-conta2']);
       expect(r.read(NOW)).toHaveLength(1);
-      writeFileSync(join(dir, '.claude-conta2.json'), JSON.stringify(record({ five_hour: { utilization: 50, resets_at: SEC('2026-10-06T14:00:00Z') } })));
+      writeFileSync(
+        join(dir, '.claude-conta2.json'),
+        JSON.stringify(record({ five_hour: { utilization: 50, resets_at: SEC('2026-10-06T14:00:00Z') } })),
+      );
       utimesSync(join(dir, '.claude-conta2.json'), new Date(NOW), new Date(NOW + 1_000));
       expect(r.read(NOW)[0].usage.fiveHour?.utilization).toBe(50);
     } finally {
@@ -130,8 +138,7 @@ describe('AccountsService com a fonte statusline', () => {
   });
   afterEach(() => tmp.cleanup());
 
-  const service = (onChange = () => {}) =>
-    new AccountsService({ dirs: dirs(), home, env: {}, onChange, usageDir, now: () => now });
+  const service = (onChange = () => {}) => new AccountsService({ dirs: dirs(), home, env: {}, onChange, usageDir, now: () => now });
 
   it('casa pelo config dir e vira ok; envelhece para stale; arquivo apagado = sem dados', () => {
     writeFileSync(join(usageDir, '.claude-conta2.json'), JSON.stringify(record({ configDir: join(home, '.claude-conta2') })));
@@ -139,7 +146,10 @@ describe('AccountsService com a fonte statusline', () => {
     const svc = service(() => changes++);
     const [c, d] = svc.list(new Map());
     expect(c.usageStatus).toBe('disabled');
-    expect(d).toMatchObject({ usageStatus: 'ok', usage: { source: 'statusline', fiveHour: { utilization: 42 }, sevenDay: { utilization: 15 } } });
+    expect(d).toMatchObject({
+      usageStatus: 'ok',
+      usage: { source: 'statusline', fiveHour: { utilization: 42 }, sevenDay: { utilization: 15 } },
+    });
 
     now = NOW + STALE_AFTER_MS;
     svc.refreshStatusline();
@@ -154,11 +164,17 @@ describe('AccountsService com a fonte statusline', () => {
   });
 
   it('sem configDir, casa pelo accountId; vale a fonte mais recente', () => {
-    writeFileSync(join(usageDir, 'x.json'), JSON.stringify(record({ configDir: undefined, accountId: '.claude', fetchedAt: NOW - 120_000 })));
+    writeFileSync(
+      join(usageDir, 'x.json'),
+      JSON.stringify(record({ configDir: undefined, accountId: '.claude', fetchedAt: NOW - 120_000 })),
+    );
     const svc = service();
     expect(svc.list(new Map())[0]).toMatchObject({ usageStatus: 'ok', usage: { source: 'statusline' } });
     // Cache do /usage mais novo vence; statusline mais novo volta a vencer.
-    writeFileSync(join(home, '.claude.json'), JSON.stringify({ cachedUsageUtilization: { fetchedAtMs: NOW - 10_000, utilization: { five_hour: { utilization: 70 } } } }));
+    writeFileSync(
+      join(home, '.claude.json'),
+      JSON.stringify({ cachedUsageUtilization: { fetchedAtMs: NOW - 10_000, utilization: { five_hour: { utilization: 70 } } } }),
+    );
     svc.refresh();
     expect(svc.list(new Map())[0].usage).toMatchObject({ source: 'cache', fiveHour: { utilization: 70 } });
     writeFileSync(join(usageDir, 'x.json'), JSON.stringify(record({ configDir: undefined, accountId: '.claude', fetchedAt: NOW - 1_000 })));
@@ -169,7 +185,9 @@ describe('AccountsService com a fonte statusline', () => {
 
   it('no Docker: casa pelo caminho do HOST (CREW_ACCOUNTS.configDir), não pelo da montagem', () => {
     const env = {
-      CREW_ACCOUNTS: JSON.stringify([{ id: '.claude-conta2', configDir: '/Users/fulano/.claude-conta2', mountDir: join(home, '.claude-conta2') }]),
+      CREW_ACCOUNTS: JSON.stringify([
+        { id: '.claude-conta2', configDir: '/Users/fulano/.claude-conta2', mountDir: join(home, '.claude-conta2') },
+      ]),
     };
     writeFileSync(join(usageDir, '.claude-conta2.json'), JSON.stringify(record()));
     const svc = new AccountsService({ dirs: [join(home, '.claude-conta2')], home, env, onChange: () => {}, usageDir, now: () => now });
@@ -189,7 +207,7 @@ describe('AccountsService com a fonte statusline', () => {
 describe('organização da conta', () => {
   it('omite o nome genérico "<e-mail>\'s Organization"', () => {
     expect(meaningfulOrganization("fulano@x.com's Organization", 'fulano@x.com')).toBeUndefined();
-    expect(meaningfulOrganization("FULANO@X.COM’s organization", 'fulano@x.com')).toBeUndefined();
+    expect(meaningfulOrganization('FULANO@X.COM’s organization', 'fulano@x.com')).toBeUndefined();
     expect(meaningfulOrganization("outra@x.com's Organization", undefined)).toBeUndefined();
     expect(meaningfulOrganization('Empresa Exemplo', 'fulano@x.com')).toBe('Empresa Exemplo');
     expect(meaningfulOrganization("Maria's Organization", 'fulano@x.com')).toBe("Maria's Organization");
@@ -200,7 +218,10 @@ describe('organização da conta', () => {
     try {
       const dir = join(tmp.dir, '.claude');
       mkdirSync(join(dir, 'projects'), { recursive: true });
-      writeFileSync(join(tmp.dir, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'eu@x.com', organizationName: "eu@x.com's Organization" } }));
+      writeFileSync(
+        join(tmp.dir, '.claude.json'),
+        JSON.stringify({ oauthAccount: { emailAddress: 'eu@x.com', organizationName: "eu@x.com's Organization" } }),
+      );
       const [acc] = detectAccounts([dir], { home: tmp.dir, env: {} });
       expect(acc.email).toBe('eu@x.com');
       expect(acc.organization).toBeUndefined();

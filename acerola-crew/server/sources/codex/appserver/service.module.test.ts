@@ -78,7 +78,15 @@ interface FakeProxy extends CodexProxy {
   die(): void;
 }
 
-function setup(opts: { daemon?: boolean; control?: boolean; threads?: string[]; codexBin?: string | null; service?: Partial<CodexAppServerServiceOptions> } = {}) {
+function setup(
+  opts: {
+    daemon?: boolean;
+    control?: boolean;
+    threads?: string[];
+    codexBin?: string | null;
+    service?: Partial<CodexAppServerServiceOptions>;
+  } = {},
+) {
   let now = 5_000_000;
   const clock = { now: () => now, advance: (ms: number) => (now += ms) };
   let registry: PermissionRegistry | undefined;
@@ -92,7 +100,16 @@ function setup(opts: { daemon?: boolean; control?: boolean; threads?: string[]; 
     permissions: () => registry?.snapshot() ?? new Map(),
     now: clock.now,
   });
-  office.addMain({ id: MAIN, provider: 'codex', account: ACCOUNT, sessionId: THREAD, cwd: '/p/loja', role: 'Agente principal', startedAt: 0, status: 'working' });
+  office.addMain({
+    id: MAIN,
+    provider: 'codex',
+    account: ACCOUNT,
+    sessionId: THREAD,
+    cwd: '/p/loja',
+    role: 'Agente principal',
+    startedAt: 0,
+    status: 'working',
+  });
   registry = new PermissionRegistry({ office, viewers: () => 1, now: clock.now });
   const home = tempHome(opts.control ?? true);
   const accounts = [{ id: ACCOUNT, home }];
@@ -165,7 +182,16 @@ const flush = () => new Promise<void>((ok) => setTimeout(ok, 30));
 
 /** JSON do hook PermissionRequest do Codex (mod/crew-codex/hook.mjs) para a thread principal. */
 function codexHook() {
-  return { provider: 'codex', account: ACCOUNT, codexHome: '/u/.codex', session_id: THREAD, cwd: '/p/loja', tool_name: 'Bash', tool_input: { command: 'rm -rf build' }, timeout_ms: 25_000 };
+  return {
+    provider: 'codex',
+    account: ACCOUNT,
+    codexHome: '/u/.codex',
+    session_id: THREAD,
+    cwd: '/p/loja',
+    tool_name: 'Bash',
+    tool_input: { command: 'rm -rf build' },
+    timeout_ms: 25_000,
+  };
 }
 
 describe('CodexAppServerService: daemon e conexão', () => {
@@ -297,7 +323,9 @@ describe('CodexAppServerService: daemon e conexão', () => {
     // Assert
     const refused = calls.filter(([key]) => key.startsWith(`codex-appserver-refused:${ACCOUNT}:`));
     expect(refused).toHaveLength(1);
-    expect(refused[0][1]).toBe(`Codex (${ACCOUNT}): o app-server não ficou pronto (handshake recusado: HTTP/1.1 403 Forbidden); os pedidos seguem com o hook e tento de novo.`);
+    expect(refused[0][1]).toBe(
+      `Codex (${ACCOUNT}): o app-server não ficou pronto (handshake recusado: HTTP/1.1 403 Forbidden); os pedidos seguem com o hook e tento de novo.`,
+    );
     expect(s.logs.join('\n')).not.toMatch(/caiu/);
     s.clock.advance(BACKOFF_MIN_MS);
     s.svc.tick();
@@ -317,7 +345,10 @@ describe('CodexAppServerService: daemon e conexão', () => {
     // Assert
     expect(s.proxies[0].killed).toBe(false);
     await until(() => s.proxies[0].killed);
-    expect(calls).toContainEqual([`codex-appserver-refused:${ACCOUNT}:sem handshake em 0.3 s`, `Codex (${ACCOUNT}): o app-server não ficou pronto (sem handshake em 0.3 s); os pedidos seguem com o hook e tento de novo.`]);
+    expect(calls).toContainEqual([
+      `codex-appserver-refused:${ACCOUNT}:sem handshake em 0.3 s`,
+      `Codex (${ACCOUNT}): o app-server não ficou pronto (sem handshake em 0.3 s); os pedidos seguem com o hook e tento de novo.`,
+    ]);
     s.clock.advance(BACKOFF_MIN_MS);
     s.svc.tick();
     await until(() => s.proxies.length === 2 && s.svc.owns(ACCOUNT, THREAD));
@@ -840,7 +871,14 @@ describe('CodexAppServerService: pedidos de aprovação', () => {
     const decided = await s.registry.decide(p.id, { behavior: 'allow' });
 
     // Assert
-    expect(p).toMatchObject({ agentId: MAIN, tool: 'exec_command', provider: 'codex', mode: 'parallel', decisions: ['accept', 'decline'], title: expect.stringContaining('npm test') });
+    expect(p).toMatchObject({
+      agentId: MAIN,
+      tool: 'exec_command',
+      provider: 'codex',
+      mode: 'parallel',
+      decisions: ['accept', 'decline'],
+      title: expect.stringContaining('npm test'),
+    });
     expect(decided).toBe('ok');
     await until(() => fake.responses().length === 1);
     expect(fake.responses()[0]).toEqual({ id: 0, result: { decision: 'accept' } });
@@ -857,7 +895,12 @@ describe('CodexAppServerService: pedidos de aprovação', () => {
     fake.notify('item/started', {
       threadId: THREAD,
       ...BASE,
-      item: { type: 'fileChange', id: 'patch-1', status: 'inProgress', changes: [{ path: 'src/app.ts', kind: { type: 'update', move_path: null }, diff: '@@\n-a\n+b' }] },
+      item: {
+        type: 'fileChange',
+        id: 'patch-1',
+        status: 'inProgress',
+        changes: [{ path: 'src/app.ts', kind: { type: 'update', move_path: null }, diff: '@@\n-a\n+b' }],
+      },
     });
 
     // Act
@@ -930,7 +973,13 @@ describe('CodexAppServerService: pedidos de aprovação', () => {
     const before = s.logs.length;
 
     // Act
-    fake.request(12, COMMAND, { threadId: THREAD, ...BASE, itemId: 'call-12', command: 'npm test', availableDecisions: [{ applyNetworkPolicyAmendment: {} }] });
+    fake.request(12, COMMAND, {
+      threadId: THREAD,
+      ...BASE,
+      itemId: 'call-12',
+      command: 'npm test',
+      availableDecisions: [{ applyNetworkPolicyAmendment: {} }],
+    });
     await until(() => s.logs.length > before);
     await flush();
 
@@ -952,7 +1001,13 @@ describe('CodexAppServerService: pedidos de aprovação', () => {
     const before = s.logs.length;
 
     // Act
-    fake.request(13, COMMAND, { threadId: THREAD, ...BASE, itemId: 'call-13', command: 'npm test', availableDecisions: ['cancel', { applyNetworkPolicyAmendment: {} }] });
+    fake.request(13, COMMAND, {
+      threadId: THREAD,
+      ...BASE,
+      itemId: 'call-13',
+      command: 'npm test',
+      availableDecisions: ['cancel', { applyNetworkPolicyAmendment: {} }],
+    });
     await until(() => s.logs.length > before);
     await flush();
 
@@ -1125,7 +1180,10 @@ describe('processos e configuração', () => {
     expect(cfg({ CREW_CODEX: '0' }).codexAppServer).toBe(false);
     expect(cfg({ CREW_TERMINAL: '0' }).codexAppServer).toBe(false);
     expect(cfg({ CREW_HOST: '0.0.0.0' }).codexAppServer).toBe(false);
-    expect(cfg({ CREW_IN_DOCKER: '1', CREW_HOST: '0.0.0.0', CREW_BIND: '127.0.0.1' })).toMatchObject({ terminal: true, codexAppServer: false });
+    expect(cfg({ CREW_IN_DOCKER: '1', CREW_HOST: '0.0.0.0', CREW_BIND: '127.0.0.1' })).toMatchObject({
+      terminal: true,
+      codexAppServer: false,
+    });
     expect(codexAppServerOffReason({ CREW_CODEX: '0' }, '127.0.0.1', false)).toBe('CREW_CODEX=0');
     expect(codexAppServerOffReason({ CREW_BIND: '127.0.0.1' }, '0.0.0.0', true)).toMatch(/Docker/);
     expect(codexAppServerOffReason({}, '0.0.0.0', false)).toMatch(/^mesma trava do terminal: /);

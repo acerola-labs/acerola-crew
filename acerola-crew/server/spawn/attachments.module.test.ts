@@ -2,7 +2,18 @@ import { mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSy
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HAS_POSIX_MODES, tempDir } from '../test/fixtures.module';
-import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_KEEP_MS, ATTACHMENTS_PER_SPAWN, AttachmentStore, messageWithAttachments, parseAttachment, promptWithAttachments, pruneAttachments, safeFileName, writeAttachments } from './attachments.module';
+import {
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENTS_KEEP_MS,
+  ATTACHMENTS_PER_SPAWN,
+  AttachmentStore,
+  messageWithAttachments,
+  parseAttachment,
+  promptWithAttachments,
+  pruneAttachments,
+  safeFileName,
+  writeAttachments,
+} from './attachments.module';
 
 const b64 = (s: string) => Buffer.from(s).toString('base64');
 
@@ -29,7 +40,10 @@ describe('anexos do Novo agente', () => {
   it('o depósito entrega cada anexo uma vez, expira e limita a quantidade', () => {
     let now = 0;
     let n = 0;
-    const store = new AttachmentStore(() => now, () => `id${++n}`);
+    const store = new AttachmentStore(
+      () => now,
+      () => `id${++n}`,
+    );
     const a = store.put({ name: 'a.txt', type: 'text/plain', data: Buffer.from('a') });
     const b = store.put({ name: 'b.txt', type: 'text/plain', data: Buffer.from('b') });
     expect(a).toEqual({ id: 'id1' });
@@ -52,7 +66,11 @@ describe('anexos do Novo agente', () => {
       { name: '../nota.txt', type: 'text/plain', data: Buffer.from('3') },
     ];
     const paths = writeAttachments(root, 'abcdef12-3456', files, new Date(2026, 9, 12, 13, 5, 9));
-    expect(paths.map((p) => p.split(/[\\/]/).slice(-2).join('/'))).toEqual(['20261012-130509-abcdef12/foto.jpg', '20261012-130509-abcdef12/foto-2.jpg', '20261012-130509-abcdef12/nota.txt']);
+    expect(paths.map((p) => p.split(/[\\/]/).slice(-2).join('/'))).toEqual([
+      '20261012-130509-abcdef12/foto.jpg',
+      '20261012-130509-abcdef12/foto-2.jpg',
+      '20261012-130509-abcdef12/nota.txt',
+    ]);
     const dir = join(root, '20261012-130509-abcdef12');
     if (HAS_POSIX_MODES) {
       expect(statSync(dir).mode & 0o777).toBe(0o700);
@@ -109,7 +127,12 @@ describe('anexos das mensagens', () => {
       writeFileSync(join(tmp.dir, '20260101-101010-arquivo'), 'x');
       utimesSync(join(tmp.dir, '20260101-101010-arquivo'), old / 1000, old / 1000);
       expect(pruneAttachments(tmp.dir)).toBe(1);
-      expect(readdirSync(tmp.dir).sort()).toEqual(['20260101-101010-arquivo', '20260101-101010-nome-comprido-demais', '20261013-101010-m-novo12', 'minha-pasta']);
+      expect(readdirSync(tmp.dir).sort()).toEqual([
+        '20260101-101010-arquivo',
+        '20260101-101010-nome-comprido-demais',
+        '20261013-101010-m-novo12',
+        'minha-pasta',
+      ]);
       expect(pruneAttachments(join(tmp.dir, 'nao-existe'))).toBe(0);
     } finally {
       tmp.cleanup();

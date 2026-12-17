@@ -12,9 +12,11 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { tr } from '../../shared/i18n.module';
 import { HostWait, pollWithWait } from '../host-wait.component';
-import { checkFile, DELIVERY_FILE_MAX_BYTES } from './files.component';
-import { listProjectFiles, looksSecret, PROJECT_FILES_MAX, type ProjectFiles } from './project-files.module';
+import { checkFile } from './files.component';
 import type { Attachment } from '../spawn/attachments.module';
+import { ackEntries, fetchResultOf, listResultOf, writeResultOf, type AckEntry } from './fetcher/ack.util';
+import type { FetchResult, HostFileRequest, ListResult, Pending, PendingList, PendingWrite, WriteResult } from './fetcher/types.type';
+import { listProjectFiles, type ProjectFiles } from './project-files.module';
 
 /** How long after its last round the host helper still counts as present. */
 export const HOST_PRESENCE_MS = 10_000;
@@ -25,49 +27,8 @@ const MAX_PENDING = 16;
 /** A project's file list is fresh for this long; the lists of the last LIST_CACHE_MAX projects are kept. */
 export const LIST_FRESH_MS = 30_000;
 const LIST_CACHE_MAX = 8;
-const LIST_PATH_MAX = 1_024;
 
-/** Result of fetching one file: its bytes, or an error with the HTTP status. */
-export type FetchResult = { data: Buffer } | { error: string; status: number };
-/** Result of listing a project: its files, or an error with the HTTP status. */
-export type ListResult = ProjectFiles | { error: string; status: number };
-
-/**
- * One request of the helper's round: a file to read; with `list`, a project folder to list; with `write`, the
- * attachments of a message to write (`files`, in base64; `path` is left empty).
- */
-export interface HostFileRequest {
-  id: string;
-  path: string;
-  list?: true;
-  write?: true;
-  files?: Array<{ name: string; type: string; data: string }>;
-}
-
-/** Result of writing attachments: the saved paths in order, or an error message. */
-export type WriteResult = string[] | { error: string };
-
-interface PendingWrite {
-  id: string;
-  files: readonly Attachment[];
-  sent: boolean;
-  done: (r: WriteResult) => void;
-}
-
-interface PendingList {
-  id: string;
-  root: string;
-  sent: boolean;
-  done: (r: ListResult) => void;
-}
-
-interface Pending {
-  id: string;
-  path: string;
-  sent: boolean;
-  at: number;
-  done: (r: FetchResult) => void;
-}
+export type { FetchResult, HostFileRequest, ListResult, WriteResult } from './fetcher/types.type';
 
 /** Options for FileFetcher: how to read, check and list files, and which clock to use. */
 export interface FileFetcherOptions {
@@ -120,11 +81,7 @@ export class FileFetcher {
     if (this.pending.size >= MAX_PENDING) return { error: tr('arquivos demais sendo buscados: tente de novo'), status: 429 };
     const result = await new Promise<FetchResult>((done) => {
       const pendingFetch: Pending = { id: randomUUID(), path, sent: false, at: this.now(), done };
-      this.pending.set(pendingFetch.id, pendingFetch);
-      this.host.wake();
-      setTimeout(() => {
-        if (this.pending.delete(pendingFetch.id)) done({ error: tr('o computador não respondeu a tempo'), status: 504 });
-      }, WAIT_MS).unref?.();
+      this.enqueue(this.pending, pendingFetch, () => done({ error: tr('o computador não respondeu a tempo'), status: 504 }));
     });
     if ('data' in result) this.remember(path, result.data);
     return result;
@@ -161,11 +118,7 @@ export class FileFetcher {
     if (this.pendingLists.size >= MAX_PENDING) return { error: tr('arquivos demais sendo buscados: tente de novo'), status: 429 };
     return new Promise<ListResult>((done) => {
       const pendingList: PendingList = { id: randomUUID(), root, sent: false, done };
-      this.pendingLists.set(pendingList.id, pendingList);
-      this.host.wake();
-      setTimeout(() => {
-        if (this.pendingLists.delete(pendingList.id)) done({ error: tr('o computador não respondeu a tempo'), status: 504 });
-      }, WAIT_MS).unref?.();
+      this.enqueue(this.pendingLists, pendingList, () => done({ error: tr('o computador não respondeu a tempo'), status: 504 }));
     });
   }
 
@@ -178,12 +131,17 @@ export class FileFetcher {
     if (this.pendingWrites.size >= MAX_PENDING) return Promise.resolve({ error: tr('arquivos demais sendo buscados: tente de novo') });
     return new Promise<WriteResult>((done) => {
       const pendingWrite: PendingWrite = { id: `${id}:${randomUUID()}`, files, sent: false, done };
-      this.pendingWrites.set(pendingWrite.id, pendingWrite);
-      this.host.wake();
-      setTimeout(() => {
-        if (this.pendingWrites.delete(pendingWrite.id)) done({ error: tr('o computador não respondeu a tempo') });
-      }, WAIT_MS).unref?.();
+      this.enqueue(this.pendingWrites, pendingWrite, () => done({ error: tr('o computador não respondeu a tempo') }));
     });
+  }
+
+  /** Parks a request until the helper answers: wakes the helper's wait and gives up (with `onTimeout`) after WAIT_MS. */
+  private enqueue<T extends { id: string }>(table: Map<string, T>, entry: T, onTimeout: () => void): void {
+    table.set(entry.id, entry);
+    this.host.wake();
+    setTimeout(() => {
+      if (table.delete(entry.id)) onTimeout();
+    }, WAIT_MS).unref?.();
   }
 
   /** Helper round: marks presence and hands out the requested paths (files to read and folders to list). */
@@ -220,64 +178,29 @@ export class FileFetcher {
 
   ack(raw: unknown): void {
     this.host.seen();
-    const list =
-      raw && typeof raw === 'object' && Array.isArray((raw as { results?: unknown }).results)
-        ? (raw as { results: unknown[] }).results
-        : [];
-    for (const entry of list) {
-      const x = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};
-      const listed = typeof x.id === 'string' ? this.pendingLists.get(x.id) : undefined;
-      if (listed) {
-        this.pendingLists.delete(listed.id);
-        if (x.ok === true && Array.isArray(x.files)) {
-          // The helper already filtered; here, again, only what has the shape of a relative path and does not look like a secret.
-          const all = x.files.filter(
-            (file): file is string =>
-              typeof file === 'string' &&
-              !!file &&
-              file.length <= LIST_PATH_MAX &&
-              !file.startsWith('/') &&
-              !file.includes('\0') &&
-              !looksSecret(file),
-          );
-          listed.done({ files: all.slice(0, PROJECT_FILES_MAX), truncated: x.truncated === true || all.length > PROJECT_FILES_MAX });
-        } else
-          listed.done({
-            error: typeof x.error === 'string' && x.error ? x.error.slice(0, 200) : tr('o computador não listou a pasta'),
-            status: 404,
-          });
-        continue;
-      }
-      const written = typeof x.id === 'string' ? this.pendingWrites.get(x.id) : undefined;
-      if (written) {
-        this.pendingWrites.delete(written.id);
-        const paths =
-          x.ok === true && Array.isArray(x.paths)
-            ? x.paths.filter(
-                (file): file is string =>
-                  typeof file === 'string' && file.startsWith('/') && file.length <= LIST_PATH_MAX && !file.includes('\0'),
-              )
-            : [];
-        if (paths.length && paths.length === written.files.length) written.done(paths);
-        else
-          written.done({ error: typeof x.error === 'string' && x.error ? x.error.slice(0, 200) : tr('o computador não gravou os anexos') });
-        continue;
-      }
-      const pendingFetch = typeof x.id === 'string' ? this.pending.get(x.id) : undefined;
-      if (!pendingFetch) continue;
-      this.pending.delete(pendingFetch.id);
-      if (x.ok === true && typeof x.data === 'string' && /^[A-Za-z0-9+/]*={0,2}$/.test(x.data)) {
-        const data = Buffer.from(x.data, 'base64');
-        if (data.length <= DELIVERY_FILE_MAX_BYTES) {
-          pendingFetch.done({ data });
-          continue;
-        }
-      }
-      pendingFetch.done({
-        error: typeof x.error === 'string' && x.error ? x.error.slice(0, 200) : tr('o computador não leu o arquivo'),
-        status: 404,
-      });
+    for (const entry of ackEntries(raw)) this.settle(entry);
+  }
+
+  /** Hands the helper's result to the request it answers (a list, a write or a file); an unknown id is ignored. */
+  private settle(entry: AckEntry): void {
+    const id = typeof entry.id === 'string' ? entry.id : undefined;
+    if (id === undefined) return;
+    const listed = this.pendingLists.get(id);
+    if (listed) {
+      this.pendingLists.delete(listed.id);
+      listed.done(listResultOf(entry));
+      return;
     }
+    const written = this.pendingWrites.get(id);
+    if (written) {
+      this.pendingWrites.delete(written.id);
+      written.done(writeResultOf(entry, written.files.length));
+      return;
+    }
+    const pendingFetch = this.pending.get(id);
+    if (!pendingFetch) return;
+    this.pending.delete(pendingFetch.id);
+    pendingFetch.done(fetchResultOf(entry));
   }
 
   private readLocal(path: string): FetchResult {

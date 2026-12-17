@@ -50,11 +50,16 @@ export function safeFileName(raw: string): string {
   return name;
 }
 
+/** The MIME type when it is well formed; otherwise the generic binary type. */
+function mimeTypeOf(value: unknown): string {
+  return typeof value === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(value) ? value : 'application/octet-stream';
+}
+
 /** Checks the body of POST /api/spawn/attachments: {name, type?, data (base64)}. */
 export function parseAttachment(raw: unknown): Attachment | { error: string } {
   const record = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const name = typeof record.name === 'string' ? safeFileName(record.name) : 'arquivo';
-  const type = typeof record.type === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(record.type) ? record.type : 'application/octet-stream';
+  const type = mimeTypeOf(record.type);
   if (typeof record.data !== 'string' || !record.data) return { error: tr('arquivo vazio') };
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(record.data)) return { error: tr('arquivo ilegível (base64)') };
   const data = Buffer.from(record.data, 'base64');

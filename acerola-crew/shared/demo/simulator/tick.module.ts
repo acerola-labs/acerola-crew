@@ -14,7 +14,9 @@ const ALARMED_ROOM_CHANCE = 0.6;
 
 /** A fake GitHub event (PR, CI, release) on a working or idle main agent: activity, notice and room party/alarm. */
 function gitHubEvent(state: SimState, now: number): void {
-  const mains = [...state.agents.values()].filter((agent) => agent.info.kind === 'main' && (agent.phase === 'working' || agent.phase === 'idle'));
+  const mains = [...state.agents.values()].filter(
+    (agent) => agent.info.kind === 'main' && (agent.phase === 'working' || agent.phase === 'idle'),
+  );
   if (!mains.length) return;
   const alarmed = mains.filter((agent) => state.effects.get(agent.info.roomId, now)?.kind === 'alarm');
   const pool = alarmed.length && state.ghRng() < ALARMED_ROOM_CHANCE ? alarmed : mains;

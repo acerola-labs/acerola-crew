@@ -47,7 +47,10 @@ function setup() {
       clock += ms;
     },
     openSession(pid: number, sid: string) {
-      writeFileSync(join(dir, 'sessions', `${pid}.json`), JSON.stringify({ pid, sessionId: sid, cwd: CWD, startedAt: clock - 60_000, kind: 'interactive', status: 'busy' }));
+      writeFileSync(
+        join(dir, 'sessions', `${pid}.json`),
+        JSON.stringify({ pid, sessionId: sid, cwd: CWD, startedAt: clock - 60_000, kind: 'interactive', status: 'busy' }),
+      );
     },
     subFile(sid: string, agentId: string, lines: string[]) {
       const base = join(dir, 'projects', encodeCwd(CWD), sid, 'subagents');
@@ -107,7 +110,11 @@ describe('GitHub no escritório (watcher + office)', () => {
     ]);
     c.poll();
     expect(c.notices.map((n) => n.text)).toContainEqual(expect.stringMatching(/^🎉 .+ mergeou o PR #12 em loja$/));
-    expect(c.office.commit().snapshot.agents.find((a) => a.id === id)?.activity).toMatchObject({ tool: 'GitHub', text: 'Mergeou o PR #12', icon: '🎉' });
+    expect(c.office.commit().snapshot.agents.find((a) => a.id === id)?.activity).toMatchObject({
+      tool: 'GitHub',
+      text: 'Mergeou o PR #12',
+      icon: '🎉',
+    });
     expect(c.room()?.effect).toMatchObject({ kind: 'party', text: 'PR #12 mergeado!', agentId: id });
     c.advance(PARTY_MS + 100);
     c.poll();

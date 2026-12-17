@@ -61,12 +61,32 @@ async function serve(opts: { terminal?: boolean; extra?: (root: string) => Histo
     accountName: () => undefined,
     terminal,
   });
-  office.addMain({ id: '.claude:7', account: '.claude', sessionId: OPEN_SID, cwd: CWD, role: 'Agente principal', startedAt: now, status: 'working' });
+  office.addMain({
+    id: '.claude:7',
+    account: '.claude',
+    sessionId: OPEN_SID,
+    cwd: CWD,
+    role: 'Agente principal',
+    startedAt: now,
+    status: 'working',
+  });
   const hub = new Hub(office, { throttleMs: 10 });
   const terminals = new TerminalStreams({ office, transcriptPathOf: () => undefined, sessionPollMs: 20 });
-  const history = new HistorySet([new SessionHistory({ accounts: () => accounts.entries(), openAgentOf: (acc, sid) => openMainAgent(office.list(), acc, sid) })]);
+  const history = new HistorySet([
+    new SessionHistory({ accounts: () => accounts.entries(), openAgentOf: (acc, sid) => openMainAgent(office.list(), acc, sid) }),
+  ]);
   if (opts.extra) history.add(opts.extra(tmp.dir));
-  const api = createApiHandler({ office, hub, accounts, sources: () => [], version: 't', inDocker: false, terminal, terminals, sessions: history });
+  const api = createApiHandler({
+    office,
+    hub,
+    accounts,
+    sources: () => [],
+    version: 't',
+    inDocker: false,
+    terminal,
+    terminals,
+    sessions: history,
+  });
   const guard = createRequestGuard({ allowedHosts: new Set(['crew.lan']) });
   const server = http.createServer((req, res) => {
     if (guard(req, res)) return;
@@ -266,7 +286,18 @@ describe('histórico de sessões: outra ferramenta', () => {
     return {
       provider: 'codex',
       hasAccount: (a) => a === '.codex',
-      list: async () => [{ account: '.codex', provider: 'codex', sessionId: XID, projectDir: '2026/10/09', lastAt: Date.now() + 60_000, size: 4, open: false, title: 'Relatório' }],
+      list: async () => [
+        {
+          account: '.codex',
+          provider: 'codex',
+          sessionId: XID,
+          projectDir: '2026/10/09',
+          lastAt: Date.now() + 60_000,
+          size: 4,
+          open: false,
+          title: 'Relatório',
+        },
+      ],
       resolve: (_account, sessionId) =>
         sessionId === XID
           ? { path, createParser: () => ({ push: (): TerminalEntry[] => [{ kind: 'user', id: `cx-${++n}`, at: 0, text: 'cx' }] }) }

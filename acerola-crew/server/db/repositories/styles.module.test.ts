@@ -23,6 +23,8 @@ describe.skipIf(!adminUrl)('character styles in Postgres', () => {
     const c = new StyleStore(new PgStyleStorage(database.db));
     await c.load();
     expect(c.list()).toEqual([second]);
-    expect((await database.pool.query<{ parts_version: number }>('select parts_version from app.character_styles')).rows).toEqual([{ parts_version: 1 }]);
+    expect((await database.pool.query<{ parts_version: number }>('select parts_version from app.character_styles')).rows).toEqual([
+      { parts_version: 1 },
+    ]);
   });
 });

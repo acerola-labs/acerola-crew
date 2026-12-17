@@ -22,7 +22,8 @@ describe('procinfo', () => {
   });
 
   it('reconhece o executável do Claude Code', () => {
-    for (const n of ['claude', 'claude.exe', 'node', 'node.exe', 'bun', '2.1.295', '/home/u/.local/share/claude/versions/2.1.295']) expect(looksLikeClaude(n)).toBe(true);
+    for (const n of ['claude', 'claude.exe', 'node', 'node.exe', 'bun', '2.1.295', '/home/u/.local/share/claude/versions/2.1.295'])
+      expect(looksLikeClaude(n)).toBe(true);
     for (const n of ['chrome', 'bash', 'claude-helper', 'python3']) expect(looksLikeClaude(n)).toBe(false);
   });
 

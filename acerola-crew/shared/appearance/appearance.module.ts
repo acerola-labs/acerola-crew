@@ -4,7 +4,20 @@
 
 /** The hair styles the editor offers. */
 export const HAIR_STYLES = [
-  'short', 'buzz', 'spiky', 'side_part', 'curly', 'afro', 'bob', 'long', 'ponytail', 'bun', 'pigtails', 'mohawk', 'bald', 'wavy',
+  'short',
+  'buzz',
+  'spiky',
+  'side_part',
+  'curly',
+  'afro',
+  'bob',
+  'long',
+  'ponytail',
+  'bun',
+  'pigtails',
+  'mohawk',
+  'bald',
+  'wavy',
 ] as const;
 /** The top (upper clothing) styles the editor offers. */
 export const TOP_STYLES = ['tshirt', 'hoodie', 'shirt_tie', 'sweater', 'jacket', 'blouse', 'polo'] as const;
@@ -37,8 +50,19 @@ export interface AppearanceParts {
  * compares by JSON, so the order must be stable.
  */
 export const PART_KEYS = [
-  'skin', 'hair', 'hairStyle', 'eyes', 'top', 'topAccent', 'topStyle', 'bottom', 'bottomStyle', 'shoes', 'accessory',
-  'accessoryColor', 'facialHair',
+  'skin',
+  'hair',
+  'hairStyle',
+  'eyes',
+  'top',
+  'topAccent',
+  'topStyle',
+  'bottom',
+  'bottomStyle',
+  'shoes',
+  'accessory',
+  'accessoryColor',
+  'facialHair',
 ] as const satisfies readonly (keyof AppearanceParts)[];
 /** The key of one appearance part. */
 export type PartKey = (typeof PART_KEYS)[number];

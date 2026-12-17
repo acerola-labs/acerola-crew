@@ -31,8 +31,8 @@
     "codex:uninstall": "tsx scripts/install/codex/install.module.ts uninstall",
     "codex:status": "tsx scripts/install/codex/install.module.ts status",
     "release": "tsx scripts/release/release.util.ts",
-    "format": "prettier --config ../.prettierrc.json --write client/src",
-    "format:check": "prettier --config ../.prettierrc.json --check client/src",
+    "format": "prettier --config ../.prettierrc.json --write client/src server shared scripts",
+    "format:check": "prettier --config ../.prettierrc.json --check client/src server shared scripts",
     "quality": "node ../scripts/quality/check-quality.mjs",
     "verify": "node ../scripts/quality/check-quality.mjs && node ../scripts/design/check-design.mjs && npm run typecheck && npm run format:check && npm run i18n:check && npm test && npm run build"
   },

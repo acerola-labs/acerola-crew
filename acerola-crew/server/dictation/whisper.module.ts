@@ -45,34 +45,57 @@ function onPath(name: string, env: NodeJS.ProcessEnv): string | undefined {
   return undefined;
 }
 
-/** Finds whisper-cli, ffmpeg and the best multilingual model; undefined (with the reason) if any is missing. */
-export function findWhisper(
-  env: NodeJS.ProcessEnv = process.env,
-  exists: (p: string) => boolean = existsSync,
-): WhisperSetup | { missing: string } {
+/** An executable named by an env variable, else one of the usual install paths, else one on the PATH. */
+function findTool(
+  tool: { name: string; override: string | undefined; usual: string[] },
+  env: NodeJS.ProcessEnv,
+  exists: (p: string) => boolean,
+) {
+  return tool.override?.trim() || tool.usual.find(exists) || onPath(tool.name, env);
+}
+
+/** The best multilingual model: the env override, else the first existing one from the best to the lightest. */
+function findModel(env: NodeJS.ProcessEnv, exists: (p: string) => boolean): string | undefined {
   const home = env.HOME || homedir();
-  const bin =
-    env.CREW_WHISPER_BIN?.trim() ||
-    ['/opt/homebrew/bin/whisper-cli', '/usr/local/bin/whisper-cli'].find(exists) ||
-    onPath('whisper-cli', env);
-  if (!bin || !exists(bin)) return { missing: 'whisper-cli (brew install whisper-cpp)' };
-  const ffmpeg = env.CREW_FFMPEG_BIN?.trim() || ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'].find(exists) || onPath('ffmpeg', env);
-  if (!ffmpeg || !exists(ffmpeg)) return { missing: 'ffmpeg (brew install ffmpeg)' };
   const dirs = [
     join(home, '.local', 'share', 'whisper'),
     join(home, '.whisper'),
     '/opt/homebrew/share/whisper-cpp',
     '/usr/local/share/whisper-cpp',
   ];
-  const model =
-    env.CREW_WHISPER_MODEL?.trim() || MODELS.flatMap((modelName) => dirs.map((dirPath) => join(dirPath, modelName))).find(exists);
-  if (!model || !exists(model))
-    return { missing: tr('um modelo multilíngue do Whisper (ggml-small.bin ou ggml-base.bin em ~/.local/share/whisper)') };
+  return env.CREW_WHISPER_MODEL?.trim() || MODELS.flatMap((modelName) => dirs.map((dirPath) => join(dirPath, modelName))).find(exists);
+}
+
+/** The dictation languages from CREW_DICTATION_LANGS, or the defaults when none is valid. */
+function dictationLangs(env: NodeJS.ProcessEnv): string[] {
   const langs = (env.CREW_DICTATION_LANGS ?? '')
     .split(',')
     .map((lang) => lang.trim().toLowerCase())
     .filter((lang) => /^[a-z]{2,3}$/.test(lang));
-  return { bin, ffmpeg, model, langs: langs.length ? langs : [...DEFAULT_LANGS] };
+  return langs.length ? langs : [...DEFAULT_LANGS];
+}
+
+/** Finds whisper-cli, ffmpeg and the best multilingual model; undefined (with the reason) if any is missing. */
+export function findWhisper(
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (p: string) => boolean = existsSync,
+): WhisperSetup | { missing: string } {
+  const bin = findTool(
+    { name: 'whisper-cli', override: env.CREW_WHISPER_BIN, usual: ['/opt/homebrew/bin/whisper-cli', '/usr/local/bin/whisper-cli'] },
+    env,
+    exists,
+  );
+  if (!bin || !exists(bin)) return { missing: 'whisper-cli (brew install whisper-cpp)' };
+  const ffmpeg = findTool(
+    { name: 'ffmpeg', override: env.CREW_FFMPEG_BIN, usual: ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'] },
+    env,
+    exists,
+  );
+  if (!ffmpeg || !exists(ffmpeg)) return { missing: 'ffmpeg (brew install ffmpeg)' };
+  const model = findModel(env, exists);
+  if (!model || !exists(model))
+    return { missing: tr('um modelo multilíngue do Whisper (ggml-small.bin ou ggml-base.bin em ~/.local/share/whisper)') };
+  return { bin, ffmpeg, model, langs: dictationLangs(env) };
 }
 
 function run(bin: string, args: string[], timeoutMs: number): Promise<{ ok: true } | { ok: false; error: string }> {

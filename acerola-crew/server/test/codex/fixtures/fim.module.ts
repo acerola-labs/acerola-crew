@@ -8,6 +8,7 @@ const isoTime = (timeMs: number) => new Date(timeMs).toISOString();
 export const LIMIT_MESSAGE = 'Limite de uso sintético atingido. Tente de novo mais tarde.';
 
 /** task_complete of a turn that ended with an error (no final answer). */
+// quality-allow: positional fixture builder, called with these arguments by many test files outside this change
 export function taskCompleteError(
   turn: string,
   timeMs: number,

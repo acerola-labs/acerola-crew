@@ -96,24 +96,25 @@ export class RpcPeer {
     }
     const message = rec(parsed);
     if (!message) return;
+    if (typeof message.method === 'string') this.handleIncomingCall(message.method, message);
+    else this.handleResponse(message);
+  }
+
+  /** A message with a method: a server request (it has an id) or a notification (it has none). */
+  private handleIncomingCall(method: string, message: Record<string, unknown>): void {
     const id = message.id;
-    if (typeof message.method === 'string') {
-      if (typeof id === 'number' || typeof id === 'string') this.requestCb?.(id, message.method, message.params);
-      else if (id === undefined) this.notificationCb?.(message.method, message.params);
-      return;
-    }
+    if (typeof id === 'number' || typeof id === 'string') this.requestCb?.(id, method, message.params);
+    else if (id === undefined) this.notificationCb?.(method, message.params);
+  }
+
+  /** A response to one of our requests: resolves or rejects the waiting one. */
+  private handleResponse(message: Record<string, unknown>): void {
+    const id = message.id;
     if (typeof id !== 'number') return;
     const pending = this.settle(id);
     if (!pending) return;
     const errorBody = rec(message.error);
-    if (errorBody)
-      pending.fail(
-        new RpcError(
-          typeof errorBody.code === 'number' ? errorBody.code : 0,
-          typeof errorBody.message === 'string' ? errorBody.message : tr('erro do app-server'),
-          errorBody.data,
-        ),
-      );
+    if (errorBody) pending.fail(rpcErrorOf(errorBody));
     else pending.ok(message.result);
   }
 
@@ -136,4 +137,13 @@ export class RpcPeer {
     if (pending.timer) clearTimeout(pending.timer);
     return pending;
   }
+}
+
+/** Builds the RpcError of an error body (code 0 and the default text when the fields are missing). */
+function rpcErrorOf(errorBody: Record<string, unknown>): RpcError {
+  return new RpcError(
+    typeof errorBody.code === 'number' ? errorBody.code : 0,
+    typeof errorBody.message === 'string' ? errorBody.message : tr('erro do app-server'),
+    errorBody.data,
+  );
 }

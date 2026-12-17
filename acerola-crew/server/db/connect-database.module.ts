@@ -12,7 +12,7 @@ const RETRY_MS = 1_000;
 export async function connectDatabase(url: string, waitMs = WAIT_MS): Promise<Database> {
   const database = createDatabase(url);
   const deadline = Date.now() + waitMs;
-  for (let announced = false; ; ) {
+  for (let announced = false; ;) {
     try {
       await database.pool.query('select 1');
       break;

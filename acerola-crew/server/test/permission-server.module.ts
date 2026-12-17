@@ -38,24 +38,21 @@ export interface PermissionServer {
   close(): Promise<void>;
 }
 
-/** Starts the test server with the given options and returns its address, its parts and a close function. */
-export async function servePermissions(
-  opts: {
-    enabled?: boolean;
-    viewers?: number;
-    demo?: boolean;
-    registry?: Partial<RegistryOptions>;
-    codex?: boolean;
-    codexLive?: CodexLive;
-    codexHookKey?: Buffer;
-    inDocker?: boolean;
-  } = {},
-): Promise<PermissionServer> {
-  const tmp = tempDir();
-  const enabled = opts.enabled ?? true;
-  let viewers = opts.viewers ?? 1;
-  const late: { registry?: PermissionRegistry } = {};
-  const office = new Office({
+/** Options of servePermissions. */
+export interface ServeOptions {
+  enabled?: boolean;
+  viewers?: number;
+  demo?: boolean;
+  registry?: Partial<RegistryOptions>;
+  codex?: boolean;
+  codexLive?: CodexLive;
+  codexHookKey?: Buffer;
+  inDocker?: boolean;
+}
+
+/** Office of the test server, wired to the registry that is created later (`late.registry`). */
+function createTestOffice(enabled: boolean, late: { registry?: PermissionRegistry }): Office {
+  return new Office({
     names: new NameStore(null),
     version: 't',
     startedAt: Date.now(),
@@ -65,42 +62,47 @@ export async function servePermissions(
     terminal: enabled,
     permissions: () => late.registry?.snapshot() ?? new Map(),
   });
-  const hub = new Hub(office, { throttleMs: 10 });
-  const registry = enabled
-    ? new PermissionRegistry({
-        office,
-        viewers: () => viewers,
-        demoDecide: (id, decision) => office.decideDemoPermission(id, decision),
-        demoDetail: (id) => office.demoPermission(id),
-        tickMs: 50,
-        ...opts.registry,
-      })
-    : undefined;
-  late.registry = registry;
-  registry?.start();
-  const accounts = new AccountsService({ dirs: [], home: tmp.dir, env: {}, onChange: () => {} });
-  const api = createApiHandler({
-    office,
-    hub,
-    accounts,
-    sources: () => [],
-    version: 't',
-    inDocker: opts.inDocker ?? false,
-    terminal: enabled,
-    permissions: registry ? createPermissionRoutes(registry) : undefined,
-    codexLive: opts.codexLive,
-    codexHookKey: opts.codexHookKey,
-  });
+}
+
+/** HTTP server of the test: the guard, the API handler and the remote address taken from the `x-test-remote` header. */
+function createTestHttpServer(api: ReturnType<typeof createApiHandler>): http.Server {
   const guard = createRequestGuard({ allowedHosts: new Set(['crew.lan']) });
-  const server = http.createServer((req, res) => {
+  return http.createServer((req, res) => {
     // On every request (keep-alive reuses the socket): the address from the test header, otherwise the loopback.
     const remote = req.headers['x-test-remote'];
     Object.defineProperty(req.socket, 'remoteAddress', { value: typeof remote === 'string' ? remote : '127.0.0.1', configurable: true });
     if (guard(req, res)) return;
     if (!api(req, res, new URL(req.url ?? '/', 'http://x'))) res.writeHead(404).end();
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const port = (server.address() as AddressInfo).port;
+}
+
+/** Permission registry of the test server, with the demo hooks wired to the office and a fast tick. */
+function createTestRegistry(office: Office, viewers: () => number, overrides: Partial<RegistryOptions> | undefined): PermissionRegistry {
+  return new PermissionRegistry({
+    office,
+    viewers,
+    demoDecide: (id, decision) => office.decideDemoPermission(id, decision),
+    demoDetail: (id) => office.demoPermission(id),
+    tickMs: 50,
+    ...overrides,
+  });
+}
+
+/** Stops the registry, the hub and the server, then removes the temporary folder. */
+function closeTestServer(parts: { registry?: PermissionRegistry; hub: Hub; server: http.Server; cleanup: () => void }): Promise<void> {
+  return new Promise((resolve) => {
+    parts.registry?.stop();
+    parts.hub.stop();
+    parts.server.closeAllConnections();
+    parts.server.close(() => {
+      parts.cleanup();
+      resolve();
+    });
+  });
+}
+
+/** Adds the main Claude Code agent (and the Codex one, when asked) and turns the demo on when asked. */
+function seedAgents(office: Office, opts: ServeOptions): void {
   office.addMain({
     id: MAIN,
     account: 'acc',
@@ -123,22 +125,43 @@ export async function servePermissions(
     });
   }
   if (opts.demo) office.setDemo(true);
+}
+
+/** Starts the test server with the given options and returns its address, its parts and a close function. */
+export async function servePermissions(opts: ServeOptions = {}): Promise<PermissionServer> {
+  const tmp = tempDir();
+  const enabled = opts.enabled ?? true;
+  let viewers = opts.viewers ?? 1;
+  const late: { registry?: PermissionRegistry } = {};
+  const office = createTestOffice(enabled, late);
+  const hub = new Hub(office, { throttleMs: 10 });
+  const registry = enabled ? createTestRegistry(office, () => viewers, opts.registry) : undefined;
+  late.registry = registry;
+  registry?.start();
+  const accounts = new AccountsService({ dirs: [], home: tmp.dir, env: {}, onChange: () => {} });
+  const api = createApiHandler({
+    office,
+    hub,
+    accounts,
+    sources: () => [],
+    version: 't',
+    inDocker: opts.inDocker ?? false,
+    terminal: enabled,
+    permissions: registry ? createPermissionRoutes(registry) : undefined,
+    codexLive: opts.codexLive,
+    codexHookKey: opts.codexHookKey,
+  });
+  const server = createTestHttpServer(api);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+  seedAgents(office, opts);
   return {
     base: `http://127.0.0.1:${port}`,
     port,
     office,
     registry,
     setViewers: (count) => (viewers = count),
-    close: () =>
-      new Promise((resolve) => {
-        registry?.stop();
-        hub.stop();
-        server.closeAllConnections();
-        server.close(() => {
-          tmp.cleanup();
-          resolve();
-        });
-      }),
+    close: () => closeTestServer({ registry, hub, server, cleanup: tmp.cleanup }),
   };
 }
 

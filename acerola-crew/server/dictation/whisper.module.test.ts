@@ -4,7 +4,10 @@ import { findWhisper, parseWhisperJson } from './whisper.module';
 
 describe('Whisper local', () => {
   it('lê texto e idioma do JSON do whisper-cli, sem marcas de silêncio', () => {
-    const raw = JSON.stringify({ result: { language: 'pt' }, transcription: [{ text: ' Crie um agente' }, { text: ' para o relatório. [BLANK_AUDIO]' }] });
+    const raw = JSON.stringify({
+      result: { language: 'pt' },
+      transcription: [{ text: ' Crie um agente' }, { text: ' para o relatório. [BLANK_AUDIO]' }],
+    });
     expect(parseWhisperJson(raw)).toEqual({ text: 'Crie um agente para o relatório.', lang: 'pt' });
     expect(parseWhisperJson('{}')).toEqual({ text: '', lang: '' });
   });
@@ -12,13 +15,21 @@ describe('Whisper local', () => {
   it('acha binários e o melhor modelo multilíngue (nunca um .en)', () => {
     const small = join('/h', '.local', 'share', 'whisper', 'ggml-small.bin');
     const base = join('/h', '.local', 'share', 'whisper', 'ggml-base.bin');
-    const have = new Set(['/opt/homebrew/bin/whisper-cli', '/opt/homebrew/bin/ffmpeg', join('/h', '.whisper', 'ggml-base.en.bin'), base, small]);
+    const have = new Set([
+      '/opt/homebrew/bin/whisper-cli',
+      '/opt/homebrew/bin/ffmpeg',
+      join('/h', '.whisper', 'ggml-base.en.bin'),
+      base,
+      small,
+    ]);
     const setup = findWhisper({ HOME: '/h', PATH: '' }, (p) => have.has(p));
     expect(setup).toEqual({ bin: '/opt/homebrew/bin/whisper-cli', ffmpeg: '/opt/homebrew/bin/ffmpeg', model: small, langs: ['pt', 'en'] });
     have.delete(small);
     have.delete(base);
     expect(findWhisper({ HOME: '/h', PATH: '' }, (p) => have.has(p))).toHaveProperty('missing');
     expect(findWhisper({ HOME: '/h', PATH: '' }, () => false)).toEqual({ missing: 'whisper-cli (brew install whisper-cpp)' });
-    expect(findWhisper({ HOME: '/h', PATH: '', CREW_DICTATION_LANGS: 'en, pt, xx-bad' }, () => true)).toMatchObject({ langs: ['en', 'pt'] });
+    expect(findWhisper({ HOME: '/h', PATH: '', CREW_DICTATION_LANGS: 'en, pt, xx-bad' }, () => true)).toMatchObject({
+      langs: ['en', 'pt'],
+    });
   });
 });

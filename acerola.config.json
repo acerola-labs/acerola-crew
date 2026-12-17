@@ -35,7 +35,11 @@
 	"quality": {
 		"app": "acerola-crew",
 		"scan": [
-			"acerola-crew/client/src"
+			"acerola-crew/client/src",
+			"acerola-crew/shared",
+			"acerola-crew/scripts",
+			".claude/plugins",
+			"acerola-crew/server"
 		],
 		"extensions": [
 			".ts"

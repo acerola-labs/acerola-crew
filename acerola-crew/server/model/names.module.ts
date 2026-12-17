@@ -1,10 +1,10 @@
 // Character names, kept per session/subagent so each one keeps its name across server restarts, and the character
 // picked for each project (room) in the editor (see Office.setCharacter), with the session that owns it so a restart
 // does not hand it to another open session. Everything lives in memory; `NamesStorage` (Postgres) keeps it between runs.
-import { parseAppearanceParts, parseCharacterName, parseSeed, type AppearanceParts } from '../../shared/appearance/appearance.module';
+import type { AppearanceParts } from '../../shared/appearance/appearance.module';
 import { pickName, type PersonName } from '../../shared/names.module';
 import { errMsg, log } from '../log.module';
-import { normalizeCwd } from './rooms.module';
+export { parseNamesFile } from './names/file.util';
 
 /** A name stored for one session or subagent, with its look and when it was last used. */
 export interface StoredName {
@@ -67,58 +67,6 @@ export class MemoryNamesStorage implements NamesStorage {
     for (const [key, value] of change.names) value ? this.data.names.set(key, structuredClone(value)) : this.data.names.delete(key);
     for (const [key, value] of change.rooms) value ? this.data.rooms.set(key, structuredClone(value)) : this.data.rooms.delete(key);
   }
-}
-
-const MAX_OWNER_LENGTH = 200;
-
-interface NamesFile {
-  version: 1;
-  names: Record<string, StoredName>;
-  rooms?: Record<string, StoredCharacter>;
-}
-
-/** `rooms` entry read from the file, or null if something is off. */
-function parseStoredCharacter(raw: unknown): StoredCharacter | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const entry = raw as Record<string, unknown>;
-  const name = parseCharacterName(entry.name);
-  const seed = parseSeed(entry.seed);
-  const parts = entry.parts === undefined ? {} : parseAppearanceParts(entry.parts);
-  if (!name || seed === null || (entry.look !== 'f' && entry.look !== 'm') || !parts) return null;
-  const character: StoredCharacter = { name, look: entry.look, seed, at: typeof entry.at === 'number' ? entry.at : 0 };
-  if (Object.keys(parts).length) character.parts = parts;
-  // An owner that is off does not invalidate the entry: it is up for grabs again.
-  if (typeof entry.owner === 'string' && entry.owner && entry.owner.length <= MAX_OWNER_LENGTH) character.owner = entry.owner;
-  return character;
-}
-
-/** Reads the legacy names.json (before the database). Entries that are off are dropped; throws if the JSON is unreadable. */
-export function parseNamesFile(text: string): NamesSnapshot {
-  const j = JSON.parse(text) as Partial<NamesFile>;
-  const out: NamesSnapshot = { names: new Map(), rooms: new Map() };
-  for (const [key, value] of Object.entries(j.names ?? {})) {
-    if (value && typeof value.name === 'string' && (value.look === 'f' || value.look === 'm')) {
-      const stored: StoredName = { name: value.name, look: value.look, at: typeof value.at === 'number' ? value.at : 0 };
-      const seed = parseSeed(value.seed);
-      if (seed !== null) {
-        stored.seed = seed;
-        const parts = value.parts === undefined ? undefined : parseAppearanceParts(value.parts);
-        if (parts && Object.keys(parts).length) stored.parts = parts;
-      }
-      out.names.set(key, stored);
-    }
-  }
-  const rooms = j.rooms && typeof j.rooms === 'object' && !Array.isArray(j.rooms) ? j.rooms : {};
-  for (const [key, value] of Object.entries(rooms)) {
-    const character = parseStoredCharacter(value);
-    if (!character) continue;
-    // A room saved before the id was normalized (lowercase drive, \\?\, file://) moves to today's id; if both spellings
-    // exist, the last used wins. An id that is already normalized does not change.
-    const roomId = normalizeCwd(key);
-    const prev = out.rooms.get(roomId);
-    if (!prev || character.at > prev.at) out.rooms.set(roomId, character);
-  }
-  return out;
 }
 
 function copyCharacter(character: StoredCharacter): StoredCharacter {

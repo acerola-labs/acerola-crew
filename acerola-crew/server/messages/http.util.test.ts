@@ -32,7 +32,15 @@ interface MessageServer {
 }
 
 /** Office + Hub + rotas de verdade numa porta livre do 127.0.0.1, com um agente principal na sessão "sess-1". */
-async function serveMessages(opts: { enabled?: boolean; demo?: boolean; registry?: Partial<MessageRegistryOptions>; listFiles?: ProjectLister; attachments?: AttachmentStore } = {}): Promise<MessageServer> {
+async function serveMessages(
+  opts: {
+    enabled?: boolean;
+    demo?: boolean;
+    registry?: Partial<MessageRegistryOptions>;
+    listFiles?: ProjectLister;
+    attachments?: AttachmentStore;
+  } = {},
+): Promise<MessageServer> {
   const tmp = tempDir();
   const enabled = opts.enabled ?? true;
   const late: { registry?: MessageRegistry } = {};
@@ -76,7 +84,15 @@ async function serveMessages(opts: { enabled?: boolean; demo?: boolean; registry
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
   const port = (server.address() as AddressInfo).port;
-  office.addMain({ id: MAIN, account: 'acc', sessionId: SESSION, cwd: '/p/loja', role: 'Agente principal', startedAt: Date.now(), status: 'idle' });
+  office.addMain({
+    id: MAIN,
+    account: 'acc',
+    sessionId: SESSION,
+    cwd: '/p/loja',
+    role: 'Agente principal',
+    startedAt: Date.now(),
+    status: 'idle',
+  });
   if (opts.demo) office.setDemo(true);
   return {
     base: `http://127.0.0.1:${port}`,
@@ -101,7 +117,8 @@ afterEach(async () => {
   srv = undefined;
 });
 
-const post = (s: MessageServer, path: string, body: unknown, headers?: Record<string, string>) => request(s.base, path, { method: 'POST', body, headers });
+const post = (s: MessageServer, path: string, body: unknown, headers?: Record<string, string>) =>
+  request(s.base, path, { method: 'POST', body, headers });
 const snapshot = async (s: MessageServer) => (await request(s.base, '/api/snapshot')).json as OfficeSnapshot;
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -109,7 +126,8 @@ describe('trava das mensagens (config)', () => {
   it('messagesOffReason: a trava do terminal e CREW_MENSAGENS (0/false/off/no desligam)', () => {
     expect(messagesOffReason({}, '127.0.0.1', false)).toBeUndefined();
     for (const v of ['1', 'true', 'sim', '']) expect(messagesOffReason({ CREW_MENSAGENS: v }, '127.0.0.1', false), v).toBeUndefined();
-    for (const v of ['0', 'false', 'off', 'no']) expect(messagesOffReason({ CREW_MENSAGENS: v }, '127.0.0.1', false)).toBe(`CREW_MENSAGENS=${v}`);
+    for (const v of ['0', 'false', 'off', 'no'])
+      expect(messagesOffReason({ CREW_MENSAGENS: v }, '127.0.0.1', false)).toBe(`CREW_MENSAGENS=${v}`);
     expect(messagesOffReason({}, '0.0.0.0', false)).toMatch(/^mesma trava do terminal: a porta está exposta/);
     expect(messagesOffReason({ CREW_TERMINAL: '0' }, '127.0.0.1', false)).toMatch(/CREW_TERMINAL=0/);
     // Ligar as mensagens não liga o que a trava do terminal desliga.
@@ -161,7 +179,11 @@ describe('trava das rotas', () => {
     expect((await snapshot(srv)).meta.messages).toBe(true);
     for (const host of ['crew.lan', '192.168.0.10:4747']) {
       for (const [method, path] of ROUTES) {
-        const r = await request(srv.base, path, { method, body: method === 'POST' ? { session: SESSION } : undefined, headers: { Host: host } });
+        const r = await request(srv.base, path, {
+          method,
+          body: method === 'POST' ? { session: SESSION } : undefined,
+          headers: { Host: host },
+        });
         expect(r.status, `${host} ${path}`).toBe(403);
         expect(r.json).toMatchObject({ error: expect.stringMatching(/próprio computador/) });
       }
@@ -171,7 +193,9 @@ describe('trava das rotas', () => {
 
   it('guard: POST sem JSON (415) ou de outra origem (403) é barrado antes da rota', async () => {
     srv = await serveMessages();
-    expect((await post(srv, '/api/messages', 'agentId=x&text=oi', { 'Content-Type': 'application/x-www-form-urlencoded' })).status).toBe(415);
+    expect((await post(srv, '/api/messages', 'agentId=x&text=oi', { 'Content-Type': 'application/x-www-form-urlencoded' })).status).toBe(
+      415,
+    );
     expect((await post(srv, '/api/mod/inbox', { session: SESSION }, { Origin: 'https://evil.example' })).status).toBe(403);
     expect((await post(srv, '/api/messages', { agentId: MAIN, text: 'oi' }, { Origin: 'https://evil.example' })).status).toBe(403);
   });
@@ -242,14 +266,24 @@ describe('rotas', () => {
       },
     });
     const path = `/api/messages/files/${encodeURIComponent(MAIN)}`;
-    expect((await request(srv.base, `${path}?q=comp`)).json).toEqual({ files: ['composer.ts', 'compras.md'].map((n) => (n === 'composer.ts' ? 'src/ui/composer.ts' : 'docs/compras.md')).sort((a, b) => a.length - b.length), truncated: false });
-    expect((await request(srv.base, path)).json).toEqual({ files: ['README.md', 'src/app.ts', 'docs/compras.md', 'src/ui/composer.ts'], truncated: false });
+    expect((await request(srv.base, `${path}?q=comp`)).json).toEqual({
+      files: ['composer.ts', 'compras.md']
+        .map((n) => (n === 'composer.ts' ? 'src/ui/composer.ts' : 'docs/compras.md'))
+        .sort((a, b) => a.length - b.length),
+      truncated: false,
+    });
+    expect((await request(srv.base, path)).json).toEqual({
+      files: ['README.md', 'src/app.ts', 'docs/compras.md', 'src/ui/composer.ts'],
+      truncated: false,
+    });
     expect(asked).toEqual(['/p/loja', '/p/loja']);
     expect((await request(srv.base, '/api/messages/files/nao-existe')).status).toBe(404);
     expect((await request(srv.base, path, { method: 'POST', body: {} })).status).toBe(405);
     await srv.close();
 
-    srv = await serveMessages({ listFiles: async () => ({ error: 'o auxiliar do computador (npm run codex:bridge) não está rodando', status: 503 }) });
+    srv = await serveMessages({
+      listFiles: async () => ({ error: 'o auxiliar do computador (npm run codex:bridge) não está rodando', status: 503 }),
+    });
     expect(await request(srv.base, path)).toMatchObject({ status: 503, json: { error: expect.stringMatching(/codex:bridge/) } });
     await srv.close();
 
@@ -259,8 +293,15 @@ describe('rotas', () => {
 
   it('anexos: a página manda o arquivo (201 com o id) e a mensagem sai para a sessão com o caminho gravado', async () => {
     const store = new AttachmentStore();
-    srv = await serveMessages({ attachments: store, registry: { attachments: { store, write: async (_id, files) => files.map((f) => `/anexos/${f.name}`) } } });
-    const up = await post(srv, '/api/messages/attachments', { name: 'pasta/tela.png', type: 'image/png', data: Buffer.from('png').toString('base64') });
+    srv = await serveMessages({
+      attachments: store,
+      registry: { attachments: { store, write: async (_id, files) => files.map((f) => `/anexos/${f.name}`) } },
+    });
+    const up = await post(srv, '/api/messages/attachments', {
+      name: 'pasta/tela.png',
+      type: 'image/png',
+      data: Buffer.from('png').toString('base64'),
+    });
     expect(up).toMatchObject({ status: 201, json: { id: expect.any(String), name: 'tela.png', size: 3 } });
     expect((await post(srv, '/api/messages/attachments', { name: 'vazio.png', data: '' })).status).toBe(400);
     expect((await request(srv.base, '/api/messages/attachments')).status).toBe(405);
@@ -272,7 +313,10 @@ describe('rotas', () => {
     const inbox = (await post(srv, '/api/mod/inbox', { session: SESSION, account: 'acc' })).json as { messages: InboxMessage[] };
     expect(inbox.messages.map((m) => m.text)).toEqual(['veja\n\nAnexo enviado pelo Crew:\n- /anexos/tela.png']);
     // O mesmo anexo não serve a outra mensagem.
-    expect(await post(srv, '/api/messages', { agentId: MAIN, text: 'de novo', attachments: [id] })).toMatchObject({ status: 409, json: { error: expect.stringMatching(/expirou/) } });
+    expect(await post(srv, '/api/messages', { agentId: MAIN, text: 'de novo', attachments: [id] })).toMatchObject({
+      status: 409,
+      json: { error: expect.stringMatching(/expirou/) },
+    });
     await srv.close();
 
     srv = await serveMessages();
@@ -303,7 +347,11 @@ describe('rotas', () => {
     expect(done).toMatchObject({ id: msg.id, status: 'delivered' });
     expect(done.updatedAt).toBeGreaterThanOrEqual(done.createdAt);
     const agent = (await snapshot(srv)).agents.find((a) => a.id === MAIN)!;
-    expect(agent.recent.at(-1)).toMatchObject({ icon: '✉️', text: 'Mensagem pelo Crew', detail: 'Agora roda os testes de novo e me diga o que falhou' });
+    expect(agent.recent.at(-1)).toMatchObject({
+      icon: '✉️',
+      text: 'Mensagem pelo Crew',
+      detail: 'Agora roda os testes de novo e me diga o que falhou',
+    });
   });
 
   it('a sessão some (sem rodadas): canMessage volta a falso e a mensagem na fila falha no prazo', async () => {
@@ -316,7 +364,10 @@ describe('rotas', () => {
     now += 250;
     srv.registry!.tick();
     expect((await snapshot(srv)).agents.find((a) => a.id === MAIN)?.canMessage).toBeUndefined();
-    expect((await request(srv.base, `/api/messages/${encodeURIComponent(msg.id)}`)).json).toMatchObject({ status: 'failed', error: expect.stringMatching(/não buscou/) });
+    expect((await request(srv.base, `/api/messages/${encodeURIComponent(msg.id)}`)).json).toMatchObject({
+      status: 'failed',
+      error: expect.stringMatching(/não buscou/),
+    });
     expect((await post(srv, '/api/messages', { agentId: MAIN, text: 'oi' })).status).toBe(409);
   });
 

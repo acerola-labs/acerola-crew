@@ -73,7 +73,20 @@ describe('timeline: dias', () => {
     expect(dayKey(new Date(2026, 0, 1, 0, 0, 1).getTime())).toBe('2026-01-01');
     expect(isDayKey('2026-10-07')).toBe(true);
     expect(isDayKey('2024-02-29')).toBe(true);
-    for (const bad of ['2026-02-30', '2026-13-01', '2026-00-10', '26-10-07', '2026-10-7', '2026-10-07.jsonl', '../2026-10-07', '2026-10-07/', '', '1999-12-31', null, 20261007]) {
+    for (const bad of [
+      '2026-02-30',
+      '2026-13-01',
+      '2026-00-10',
+      '26-10-07',
+      '2026-10-7',
+      '2026-10-07.jsonl',
+      '../2026-10-07',
+      '2026-10-07/',
+      '',
+      '1999-12-31',
+      null,
+      20261007,
+    ]) {
       expect(isDayKey(bad)).toBe(false);
     }
     expect(shiftDay('2026-03-01', -1)).toBe('2026-02-28');
@@ -99,7 +112,13 @@ describe('timeline: resumo do snapshot', () => {
     expect(c.shells).toEqual([{ id: 'b1', label: 'Testes', startedAt: T0, background: true, kind: 'shell' }]);
     expect(c.title!.length).toBeLessThanOrEqual(160);
     expect(c.demo).toBeUndefined();
-    const f = compactSnapshot(snap([a, agent('demo:x1', { name: 'Caio' })], [room('/p/loja'), room('demo:/p/app', 1)], [account('.claude'), account('demo:.claude')]));
+    const f = compactSnapshot(
+      snap(
+        [a, agent('demo:x1', { name: 'Caio' })],
+        [room('/p/loja'), room('demo:/p/app', 1)],
+        [account('.claude'), account('demo:.claude')],
+      ),
+    );
     expect(f.agents.get('demo:x1')!.demo).toBe(true);
     expect(f.rooms.get('demo:/p/app')!.demo).toBe(true);
     expect(f.accounts.get('demo:.claude')!.demo).toBe(true);
@@ -128,12 +147,25 @@ describe('timeline: ferramenta (provider)', () => {
 
   it('as janelas de uso do Codex (windows) vão para a timeline e voltam iguais; sem windows, nada muda', () => {
     const windows = [{ windowMinutes: 10080, usedPercent: 23, resetsAt: T0 + 3 * 86_400_000 }];
-    const acc: AccountInfo = { ...account('.codex'), provider: 'codex', usage: { source: 'codex', fetchedAt: T0, sevenDay: { utilization: 23, resetsAt: T0 + 3 * 86_400_000 }, windows } };
+    const acc: AccountInfo = {
+      ...account('.codex'),
+      provider: 'codex',
+      usage: { source: 'codex', fetchedAt: T0, sevenDay: { utilization: 23, resetsAt: T0 + 3 * 86_400_000 }, windows },
+    };
     const f = compactSnapshot(snap([], [room('/p/loja')], [account('.claude'), acc]));
-    expect(f.accounts.get('.codex')!.usage).toEqual({ source: 'codex', sevenDay: { utilization: 23, resetsAt: T0 + 3 * 86_400_000 }, windows });
+    expect(f.accounts.get('.codex')!.usage).toEqual({
+      source: 'codex',
+      sevenDay: { utilization: 23, resetsAt: T0 + 3 * 86_400_000 },
+      windows,
+    });
     // Cópia: mexer no snapshot depois não altera o quadro gravado.
     expect(f.accounts.get('.codex')!.usage!.windows![0]).not.toBe(windows[0]);
-    expect(toAccountInfo(f.accounts.get('.codex')!, T0 + 5).usage).toEqual({ source: 'codex', fetchedAt: T0 + 5, sevenDay: { utilization: 23, resetsAt: T0 + 3 * 86_400_000 }, windows });
+    expect(toAccountInfo(f.accounts.get('.codex')!, T0 + 5).usage).toEqual({
+      source: 'codex',
+      fetchedAt: T0 + 5,
+      sevenDay: { utilization: 23, resetsAt: T0 + 3 * 86_400_000 },
+      windows,
+    });
     expect(f.accounts.get('.claude')!.usage).not.toHaveProperty('windows');
     expect(toAccountInfo(f.accounts.get('.claude')!, T0).usage).not.toHaveProperty('windows');
   });
@@ -142,12 +174,19 @@ describe('timeline: ferramenta (provider)', () => {
 describe('timeline: deltas', () => {
   it('diferença aplicada sobre o estado anterior reconstrói o novo', () => {
     const before = compactSnapshot(
-      snap([agent('.claude:1', { waitingFor: 'responder', status: 'waiting' }), agent('.claude:2', { name: 'Caio', roomId: '/p/api' })], [room('/p/loja'), room('/p/api', 1)]),
+      snap(
+        [agent('.claude:1', { waitingFor: 'responder', status: 'waiting' }), agent('.claude:2', { name: 'Caio', roomId: '/p/api' })],
+        [room('/p/loja'), room('/p/api', 1)],
+      ),
     );
     const after = compactSnapshot(
       snap(
         [
-          agent('.claude:1', { status: 'idle', statusSince: T0 + 9, activity: { id: 'a', kind: 'done', icon: '✅', text: 'Concluiu', at: T0 + 9 } }),
+          agent('.claude:1', {
+            status: 'idle',
+            statusSince: T0 + 9,
+            activity: { id: 'a', kind: 'done', icon: '✅', text: 'Concluiu', at: T0 + 9 },
+          }),
           agent('s:sub', { kind: 'sub', parentId: '.claude:1', name: 'Luan', role: 'Explore' }),
         ],
         [room('/p/loja')],
@@ -158,7 +197,12 @@ describe('timeline: deltas', () => {
     expect(d).not.toBeNull();
     // Agente alterado: só o que mudou (waitingFor some com null); o novo vem completo; o que saiu, null.
     const byId = new Map(d.agents!);
-    expect(byId.get('.claude:1')).toEqual({ status: 'idle', statusSince: T0 + 9, activity: { kind: 'done', icon: '✅', text: 'Concluiu', at: T0 + 9 }, waitingFor: null });
+    expect(byId.get('.claude:1')).toEqual({
+      status: 'idle',
+      statusSince: T0 + 9,
+      activity: { kind: 'done', icon: '✅', text: 'Concluiu', at: T0 + 9 },
+      waitingFor: null,
+    });
     expect(byId.get('s:sub')).toMatchObject({ id: 's:sub', kind: 'sub', parentId: '.claude:1', name: 'Luan' });
     expect(byId.get('.claude:2')).toBeNull();
     expect(d.rooms).toEqual([['/p/api', null]]);
@@ -175,7 +219,9 @@ describe('timeline: deltas', () => {
 
   it('sem mudança no que o player desenha = sem delta', () => {
     const a = compactSnapshot(snap([agent('.claude:1')]));
-    const b = compactSnapshot(snap([agent('.claude:1', { stats: { toolCalls: 99, tokensIn: 1, tokensOut: 1, subagents: 0 }, lastEventAt: T0 + 50 })]));
+    const b = compactSnapshot(
+      snap([agent('.claude:1', { stats: { toolCalls: 99, tokensIn: 1, tokensOut: 1, subagents: 0 }, lastEventAt: T0 + 50 })]),
+    );
     expect(diffFrames(a, b)).toBeNull();
   });
 

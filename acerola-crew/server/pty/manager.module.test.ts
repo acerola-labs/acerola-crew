@@ -55,7 +55,9 @@ interface Setup {
 }
 
 /** Gerenciador com tudo de fora trocado: um agente "acc:4242" aberto noutro terminal, vivo e conferido. */
-function setup(over: Partial<Omit<PtyManagerOptions, 'agent'>> & { agent?: Partial<PtyAgentRef>; proc?: ProcInfo | undefined; session?: unknown } = {}): Setup {
+function setup(
+  over: Partial<Omit<PtyManagerOptions, 'agent'>> & { agent?: Partial<PtyAgentRef>; proc?: ProcInfo | undefined; session?: unknown } = {},
+): Setup {
   const { agent: agentOver, proc: procOver, session, ...opts } = over;
   const alive = new Set([PID]);
   const spawned: Setup['spawned'] = [];
@@ -161,7 +163,9 @@ describe('PtyManager: assumir', () => {
     expect(npm.spawned).toEqual([{ file: exe, args: ['--resume', SESSION], cwd: tmpdir() }]);
     const other = setup({ claudeBin: unknown });
     await other.manager.takeover(`acc:${PID}`);
-    expect(other.spawned).toEqual([{ file: expect.stringMatching(/cmd\.exe$/i), args: `/d /v:off /s /c ""${unknown}" "--resume" "${SESSION}""`, cwd: tmpdir() }]);
+    expect(other.spawned).toEqual([
+      { file: expect.stringMatching(/cmd\.exe$/i), args: `/d /v:off /s /c ""${unknown}" "--resume" "${SESSION}""`, cwd: tmpdir() },
+    ]);
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -170,7 +174,12 @@ describe('PtyManager: assumir', () => {
     const s = setup({
       sessionPids: () => registered,
       // 777 descende do processo aberto (9001, via 800); 555 é uma sessão de outro terminal que abriu na mesma hora.
-      parents: async () => new Map([[777, { parent: 800 }], [800, { parent: 9001 }], [555, { parent: 1 }]]),
+      parents: async () =>
+        new Map([
+          [777, { parent: 800 }],
+          [800, { parent: 9001 }],
+          [555, { parent: 1 }],
+        ]),
     });
     const info = s.manager.create({ cwd: tmpdir() });
     expect(info).toMatchObject({ pid: 9001, agentId: 'acc:9001' });
@@ -180,7 +189,13 @@ describe('PtyManager: assumir', () => {
 
   it('Windows: um "pai" que começou depois do filho é um PID reaproveitado, não o processo aberto', async () => {
     let registered: number[] = [];
-    const parents = vi.fn(async () => new Map([[777, { parent: 9001, start: 100n }], [9001, { parent: 1, start: 200n }]]));
+    const parents = vi.fn(
+      async () =>
+        new Map([
+          [777, { parent: 9001, start: 100n }],
+          [9001, { parent: 1, start: 200n }],
+        ]),
+    );
     const s = setup({ sessionPids: () => registered, parents });
     s.manager.create({ cwd: tmpdir() });
     registered = [777];
@@ -336,7 +351,8 @@ describe('PtyManager: tela para quem conecta', () => {
 });
 
 describe('ptyRequestProblem', () => {
-  const req = (h: Record<string, string>, addr = '127.0.0.1') => ({ socket: { remoteAddress: addr }, headers: h }) as unknown as IncomingMessage;
+  const req = (h: Record<string, string>, addr = '127.0.0.1') =>
+    ({ socket: { remoteAddress: addr }, headers: h }) as unknown as IncomingMessage;
 
   it('aceita o próprio computador, mesma origem', () => {
     expect(ptyRequestProblem(req({ host: 'localhost:4747', origin: 'http://localhost:4747', 'sec-fetch-site': 'same-origin' }))).toBeNull();
@@ -386,11 +402,13 @@ describe('carregar o node-pty e achar o claude', () => {
       throw new Error('posix_spawnp failed.');
     };
     expect(await spawnProblem(failing)).toMatch(/posix_spawnp failed/);
-    const exiting = (code: number): SpawnPty => () => {
-      const p = new FakeProc(1);
-      queueMicrotask(() => p.exit({ exitCode: code }));
-      return p;
-    };
+    const exiting =
+      (code: number): SpawnPty =>
+      () => {
+        const p = new FakeProc(1);
+        queueMicrotask(() => p.exit({ exitCode: code }));
+        return p;
+      };
     expect(await spawnProblem(exiting(0))).toBeNull();
     expect(await spawnProblem(exiting(1))).toMatch(/código 1/);
   });

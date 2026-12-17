@@ -46,7 +46,9 @@ describe('describeCommand em português (casos reais que caíam no inglês)', ()
     expect(t('(cd client && npm test)')).toBe('Rodando testes');
     expect(t('bash -c "npm run build"')).toBe('Compilando o projeto');
     // Substituição de comando é parte da atribuição, não um comando.
-    expect(t('S=/tmp/x; NOW=$(date +%s); echo "{\\"a\\":$((NOW+1))}" | HOME=$S node scripts/statusline-tap.mjs; ls $S')).toBe('Executando statusline-tap.mjs');
+    expect(t('S=/tmp/x; NOW=$(date +%s); echo "{\\"a\\":$((NOW+1))}" | HOME=$S node scripts/statusline-tap.mjs; ls $S')).toBe(
+      'Executando statusline-tap.mjs',
+    );
   });
 
   it('leitores cortados no primeiro |, ; ou &&', () => {
@@ -103,7 +105,9 @@ describe('segredos mascarados', () => {
     expect(describeCommand('psql "postgres://user:pa55word@db.host:5432/app"').detail).toBe('psql "postgres://user:***@db.host:5432/app"');
     expect(maskSecrets('x sk-ant-api03-abcdefghijklmnop y')).toBe('x sk-*** y');
     expect(maskSecrets('Bearer abcdef123456')).toBe('Bearer ***');
-    expect(maskSecrets('curl "https://x.com/?token=abc&x=1" --password hunter2')).toBe('curl "https://x.com/?token=***&x=1" --password ***');
+    expect(maskSecrets('curl "https://x.com/?token=abc&x=1" --password hunter2')).toBe(
+      'curl "https://x.com/?token=***&x=1" --password ***',
+    );
     expect(maskSecrets('{"password": "x", "max_tokens": 100}')).toBe('{"password": "***", "max_tokens": 100}');
     expect(maskSecrets('AKIAABCDEFGHIJKLMNOP eyJhbGciOiJIUzI1.eyJzdWIiOiIxMjM0.SflKxwRJSMeKKF2QT4f')).toBe('AKIA*** eyJ***');
     // Prompt do usuário com um token colado.
@@ -164,9 +168,7 @@ describe('segredos mascarados', () => {
   it('webhooks e tokens npm_/hf_ (o segredo some, o host fica)', () => {
     // Montado em partes: o URL inteiro no fonte dispara o push protection do GitHub.
     const slack = ['https://hooks.slack.com/services', 'T00000000', 'B00000000', 'X'.repeat(24)].join('/');
-    expect(maskSecrets(`curl -X POST ${slack}`)).toBe(
-      'curl -X POST https://hooks.slack.com/services/***',
-    );
+    expect(maskSecrets(`curl -X POST ${slack}`)).toBe('curl -X POST https://hooks.slack.com/services/***');
     expect(maskSecrets('https://discord.com/api/webhooks/123456789012345678/AbCdEfGhIjKlMnOpQrStUvWxYz-_0123456789')).toBe(
       'https://discord.com/api/webhooks/***',
     );
@@ -195,13 +197,31 @@ describe('segredos mascarados', () => {
 describe('atividades', () => {
   it('TodoWrite ignora itens que não são objetos e tolera tarefas sem status', () => {
     expect(describeTool('TodoWrite', { todos: [null] })).toEqual({ kind: 'plan', icon: '🗒️', text: 'Atualizando a lista de tarefas' });
-    expect(describeTool('TodoWrite', {
-      todos: [null, undefined, 'inválido', 42, false, { content: 'Sem status' }, { content: 'Pronta', status: 'completed' }, { content: 'Pendente', status: 'pending' }],
-    }).detail).toBe('1/3 concluídas');
+    expect(
+      describeTool('TodoWrite', {
+        todos: [
+          null,
+          undefined,
+          'inválido',
+          42,
+          false,
+          { content: 'Sem status' },
+          { content: 'Pronta', status: 'completed' },
+          { content: 'Pendente', status: 'pending' },
+        ],
+      }).detail,
+    ).toBe('1/3 concluídas');
   });
 
   it('update_plan do app descreve como a lista de tarefas (sem items, fica sem o detalhe)', () => {
-    expect(describeTool(APP_PLAN_TOOL, { items: [{ content: 'Ler', status: 'completed' }, { content: 'Corrigir', status: 'in_progress' }] })).toEqual({
+    expect(
+      describeTool(APP_PLAN_TOOL, {
+        items: [
+          { content: 'Ler', status: 'completed' },
+          { content: 'Corrigir', status: 'in_progress' },
+        ],
+      }),
+    ).toEqual({
       kind: 'plan',
       icon: '🗒️',
       text: 'Atualizando a lista de tarefas',
@@ -221,22 +241,39 @@ describe('atividades', () => {
       id: 'tu1',
       ask: 'Commito essa mudança?',
       recap: 'Testes passando, nada commitado.',
-      options: [{ label: 'Commita', message: 'Pode commitar.' }, { label: 'Agora não', message: 'Agora não' }, { label: 'Abrir PR', appAction: 'create_pr' }],
+      options: [
+        { label: 'Commita', message: 'Pode commitar.' },
+        { label: 'Agora não', message: 'Agora não' },
+        { label: 'Abrir PR', appAction: 'create_pr' },
+      ],
       at: 50,
       blocked: true,
     });
-    expect(describeTool(APP_WRAP_UP_TOOL, input)).toEqual({ kind: 'ask', icon: '❓', text: 'Fazendo uma pergunta a você', detail: 'Commito essa mudança?' });
+    expect(describeTool(APP_WRAP_UP_TOOL, input)).toEqual({
+      kind: 'ask',
+      icon: '❓',
+      text: 'Fazendo uma pergunta a você',
+      detail: 'Commito essa mudança?',
+    });
   });
 
   it('wrap_up só com o resumo (ou sem botão) não vira pergunta', () => {
     expect(wrapUpReply('tu1', { recap: 'Tudo pronto.' }, 50)).toBeUndefined();
     expect(wrapUpReply('tu1', { ask: 'E agora?', actions: [null, 42, {}] }, 50)).toBeUndefined();
     expect(wrapUpReply('tu1', 'nem é objeto', 50)).toBeUndefined();
-    expect(describeTool(APP_WRAP_UP_TOOL, { recap: 'Tudo pronto.' })).toEqual({ kind: 'communicate', icon: '🧾', text: 'Resumindo o que fez', detail: 'Tudo pronto.' });
+    expect(describeTool(APP_WRAP_UP_TOOL, { recap: 'Tudo pronto.' })).toEqual({
+      kind: 'communicate',
+      icon: '🧾',
+      text: 'Resumindo o que fez',
+      detail: 'Tudo pronto.',
+    });
   });
 
   it('ferramentas e especiais em PT-BR', () => {
-    expect(describeTool('Agent', { description: 'Revisar código', subagent_type: 'Explore' })).toMatchObject({ kind: 'delegate', text: 'Delegando: Revisar código' });
+    expect(describeTool('Agent', { description: 'Revisar código', subagent_type: 'Explore' })).toMatchObject({
+      kind: 'delegate',
+      text: 'Delegando: Revisar código',
+    });
     expect(SPECIAL.rejected('Write').text).toBe('Você recusou: Write');
     expect(SPECIAL.cleared().kind).toBe('compact');
     expect(describeWaitingFor('worker request')).toBe('aprovar o pedido de um worker');
@@ -244,16 +281,22 @@ describe('atividades', () => {
   });
 
   it('motivo da espera por um pedido do Codex, pelo tipo: comando, edição ou o genérico (rede e o resto)', () => {
-    expect(['Bash', 'exec_command', 'shell', 'local_shell'].map((t) => codexApprovalReason(t))).toEqual(Array(4).fill('aprovar um comando'));
+    expect(['Bash', 'exec_command', 'shell', 'local_shell'].map((t) => codexApprovalReason(t))).toEqual(
+      Array(4).fill('aprovar um comando'),
+    );
     expect(codexApprovalReason('apply_patch')).toBe('aprovar uma edição');
     expect(codexApprovalReason('Bash', true)).toBe('aprovar uma permissão');
-    expect(['request_permissions', 'mcp__github__create_issue', 'write_stdin'].map((t) => codexApprovalReason(t))).toEqual(Array(3).fill('aprovar uma permissão'));
+    expect(['request_permissions', 'mcp__github__create_issue', 'write_stdin'].map((t) => codexApprovalReason(t))).toEqual(
+      Array(3).fill('aprovar uma permissão'),
+    );
   });
 });
 
 describe('shells', () => {
   it('rótulo do job: description (mascarada) ou resumo do comando; comando mascarado no detalhe', () => {
-    expect(describeShellJob('Bash', { command: 'vendor/bin/phpunit', description: 'Rodar a suíte completa em grupos com phpunit' })).toEqual({
+    expect(
+      describeShellJob('Bash', { command: 'vendor/bin/phpunit', description: 'Rodar a suíte completa em grupos com phpunit' }),
+    ).toEqual({
       label: 'Rodar a suíte completa em grupos com phpunit',
       command: 'vendor/bin/phpunit',
       kind: 'shell',
@@ -263,10 +306,14 @@ describe('shells', () => {
       command: 'GITHUB_TOKEN=*** npm run build',
       kind: 'shell',
     });
-    expect(describeShellJob('Bash', { command: 'x', description: 'Deploy com --token abc123def456 em produção de um serviço muito importante' }).label).toBe(
-      'Deploy com --token *** em produção de um serv…',
-    );
-    expect(describeShellJob('Monitor', { description: 'erros no deploy.log', command: 'tail -f deploy.log' })).toMatchObject({ label: 'erros no deploy.log', kind: 'monitor' });
+    expect(
+      describeShellJob('Bash', { command: 'x', description: 'Deploy com --token abc123def456 em produção de um serviço muito importante' })
+        .label,
+    ).toBe('Deploy com --token *** em produção de um serv…');
+    expect(describeShellJob('Monitor', { description: 'erros no deploy.log', command: 'tail -f deploy.log' })).toMatchObject({
+      label: 'erros no deploy.log',
+      kind: 'monitor',
+    });
     expect(describeShellJob('Monitor', { ws: { url: 'wss://events.example.com/stream' } })).toEqual({
       label: 'Escutando events.example.com',
       command: 'wss://events.example.com/stream',
@@ -275,13 +322,30 @@ describe('shells', () => {
   });
 
   it('balão de espera e fim do shell (marcadores para o mundo), sempre em até 46 caracteres com a duração inteira', () => {
-    expect(SPECIAL.waitingShell('Rodar a suíte')).toMatchObject({ kind: 'wait', icon: '⏳', text: 'Esperando o shell: Rodar a suíte', tool: 'ShellWait' });
+    expect(SPECIAL.waitingShell('Rodar a suíte')).toMatchObject({
+      kind: 'wait',
+      icon: '⏳',
+      text: 'Esperando o shell: Rodar a suíte',
+      tool: 'ShellWait',
+    });
     expect(SPECIAL.waitingShell('Build', 3).text).toBe('Esperando 3 shells: Build');
     expect(SPECIAL.waitingShell(undefined).text).toBe('Esperando o shell');
     const ok = SPECIAL.shellDone('Rodar a suíte completa em grupos com phpunit', 'ok', 482_000, 'vendor/bin/phpunit');
-    expect(ok).toEqual({ kind: 'run', icon: '✅', text: 'Shell terminou: Rodar a suíte compl… (8min 2s)', detail: 'vendor/bin/phpunit', tool: 'ShellDone' });
+    expect(ok).toEqual({
+      kind: 'run',
+      icon: '✅',
+      text: 'Shell terminou: Rodar a suíte compl… (8min 2s)',
+      detail: 'vendor/bin/phpunit',
+      tool: 'ShellDone',
+    });
     expect(ok.text.length).toBeLessThanOrEqual(46);
-    expect(SPECIAL.shellDone('Migração', 'failed')).toEqual({ kind: 'run', icon: '❌', text: 'Shell falhou: Migração', tool: 'ShellDone', error: true });
+    expect(SPECIAL.shellDone('Migração', 'failed')).toEqual({
+      kind: 'run',
+      icon: '❌',
+      text: 'Shell falhou: Migração',
+      tool: 'ShellDone',
+      error: true,
+    });
     expect(SPECIAL.shellDone('Migração', 'killed')).toMatchObject({ icon: '🛑', text: 'Shell interrompido: Migração', error: true });
   });
 });
@@ -294,10 +358,7 @@ describe('AskUserQuestion no escritório', () => {
           question: 'Qual banco usar?',
           header: 'Banco',
           multiSelect: false,
-          options: [
-            { label: 'Postgres', description: 'Relacional, já usado no projeto' },
-            { label: 'SQLite' },
-          ],
+          options: [{ label: 'Postgres', description: 'Relacional, já usado no projeto' }, { label: 'SQLite' }],
         },
         { question: 'Quais testes rodar?', multiSelect: true, options: [{ label: 'Unidade' }, { label: 'E2E' }] },
       ],
@@ -313,13 +374,25 @@ describe('AskUserQuestion no escritório', () => {
           { index: 1, label: 'SQLite' },
         ],
       },
-      { index: 1, question: 'Quais testes rodar?', multiSelect: true, options: [{ index: 0, label: 'Unidade' }, { index: 1, label: 'E2E' }] },
+      {
+        index: 1,
+        question: 'Quais testes rodar?',
+        multiSelect: true,
+        options: [
+          { index: 0, label: 'Unidade' },
+          { index: 1, label: 'E2E' },
+        ],
+      },
     ]);
   });
 
   it('mascara segredos e ignora entradas inválidas', () => {
     const d = describeTool('AskUserQuestion', {
-      questions: [null, { question: '' }, { question: 'Usar a chave sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789?', options: [{ label: '' }, { label: 'Sim' }] }],
+      questions: [
+        null,
+        { question: '' },
+        { question: 'Usar a chave sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789?', options: [{ label: '' }, { label: 'Sim' }] },
+      ],
     });
     expect(d.questions).toHaveLength(1);
     expect(d.questions![0]!.question).not.toContain('abcdefghijklmnop');

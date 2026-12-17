@@ -140,15 +140,7 @@ export class AccountsService {
    * the ones that go into AgentInfo.account. An account that left loses its stored usage.
    */
   setProviderAccounts(provider: Exclude<Provider, 'claude'>, list: readonly ProviderAccountInput[]): readonly AccountEntry[] {
-    const taken = new Set(this.list_.map((entry) => entry.id));
-    for (const [otherProvider, entries] of this.external) if (otherProvider !== provider) for (const entry of entries) taken.add(entry.id);
-    const next = list.map((input): AccountEntry => {
-      const base = input.detected.id || basename(input.dir) || input.dir;
-      let id = base;
-      for (let suffix = 2; taken.has(id); suffix++) id = `${base}~${suffix}`;
-      taken.add(id);
-      return { id, provider, dir: input.dir, detected: { ...input.detected, id, provider } };
-    });
+    const next = this.uniqueEntries(provider, list);
     const prev = this.external.get(provider) ?? [];
     let changed = JSON.stringify(prev) !== JSON.stringify(next);
     for (const entry of prev) if (!next.some((nextEntry) => nextEntry.id === entry.id)) changed = this.usage.forget(entry.id) || changed;
@@ -157,6 +149,19 @@ export class AccountsService {
     if (this.usageViewChanged()) changed = true;
     if (changed) this.opts.onChange();
     return next;
+  }
+
+  /** Entries of a tool's accounts with ids unique across every other account (a repeated id gets "~2", "~3"...). */
+  private uniqueEntries(provider: Exclude<Provider, 'claude'>, list: readonly ProviderAccountInput[]): AccountEntry[] {
+    const taken = new Set(this.list_.map((entry) => entry.id));
+    for (const [otherProvider, entries] of this.external) if (otherProvider !== provider) for (const entry of entries) taken.add(entry.id);
+    return list.map((input): AccountEntry => {
+      const base = input.detected.id || basename(input.dir) || input.dir;
+      let id = base;
+      for (let suffix = 2; taken.has(id); suffix++) id = `${base}~${suffix}`;
+      taken.add(id);
+      return { id, provider, dir: input.dir, detected: { ...input.detected, id, provider } };
+    });
   }
 
   /**

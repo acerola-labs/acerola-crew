@@ -68,11 +68,32 @@ function setup(o: { limit?: number } = {}) {
 describe('histórico do Codex', () => {
   it('lista os rollouts dos últimos 7 dias (sessions/ e archived_sessions/), sem subagentes e internos', async () => {
     const { home, history, now, open } = setup();
-    home.rollout(A, [RolloutFixtures.meta(A, { at: now - 3_600_000, cwd: '/projetos/loja' }), RolloutFixtures.user(A, 't', 'u', 'Arrume o checkout', now - 3_590_000), RolloutFixtures.agent(A, 't', 'a', 'ok', now - 3_000_000)]);
-    home.rollout(B, [RolloutFixtures.meta(B, { at: now - 7_200_000, cwd: '/projetos/api', history: null }), RolloutFixtures.legacyUser('pergunta antiga', now - 7_100_000)], { date: '2026/10/08' });
-    home.rollout(SUB, [RolloutFixtures.meta(SUB, { at: now - 1_000, sessionId: A, source: SOURCES.sub(A) }), RolloutFixtures.user(SUB, 't', 'u', 'sub', now - 900)]);
+    home.rollout(A, [
+      RolloutFixtures.meta(A, { at: now - 3_600_000, cwd: '/projetos/loja' }),
+      RolloutFixtures.user(A, 't', 'u', 'Arrume o checkout', now - 3_590_000),
+      RolloutFixtures.agent(A, 't', 'a', 'ok', now - 3_000_000),
+    ]);
+    home.rollout(
+      B,
+      [
+        RolloutFixtures.meta(B, { at: now - 7_200_000, cwd: '/projetos/api', history: null }),
+        RolloutFixtures.legacyUser('pergunta antiga', now - 7_100_000),
+      ],
+      { date: '2026/10/08' },
+    );
+    home.rollout(SUB, [
+      RolloutFixtures.meta(SUB, { at: now - 1_000, sessionId: A, source: SOURCES.sub(A) }),
+      RolloutFixtures.user(SUB, 't', 'u', 'sub', now - 900),
+    ]);
     home.rollout(OLD, [RolloutFixtures.meta(OLD, { at: now - 10 * 86_400_000 })], { mtime: now - 10 * 86_400_000 });
-    home.rollout(ARCH, [RolloutFixtures.meta(ARCH, { at: now - 60_000, cwd: '/projetos/loja', source: 'vscode' }), RolloutFixtures.user(ARCH, 't', 'u', 'arquivada', now - 50_000)], { archived: true });
+    home.rollout(
+      ARCH,
+      [
+        RolloutFixtures.meta(ARCH, { at: now - 60_000, cwd: '/projetos/loja', source: 'vscode' }),
+        RolloutFixtures.user(ARCH, 't', 'u', 'arquivada', now - 50_000),
+      ],
+      { archived: true },
+    );
     open.add(A);
     const list = await history.list();
     expect(list.map((s) => s.sessionId)).toEqual([ARCH, A, B]);
@@ -96,14 +117,20 @@ describe('histórico do Codex', () => {
     const { home, history } = setup({ limit: 2 });
     const mains = [5, 4, 3].map((h, i) => ({ id: uuidv7(NOW - h * HOUR, i + 1), at: NOW - h * HOUR }));
     for (const [i, m] of mains.entries()) {
-      home.rollout(m.id, [RolloutFixtures.meta(m.id, { at: m.at }), RolloutFixtures.user(m.id, 't', 'u', `Tarefa ${i}`, m.at + 1_000)], { date: day(m.at), mtime: m.at + 1_000 });
+      home.rollout(m.id, [RolloutFixtures.meta(m.id, { at: m.at }), RolloutFixtures.user(m.id, 't', 'u', `Tarefa ${i}`, m.at + 1_000)], {
+        date: day(m.at),
+        mtime: m.at + 1_000,
+      });
     }
     // Mais novos que as principais (no mtime e nas linhas): cortar antes de filtrar deixaria a lista vazia.
     const sides = [SOURCES.sub(mains[0].id), SOURCES.guardian(), SOURCES.internal(), SOURCES.review()];
     for (const [i, source] of sides.entries()) {
       const at = NOW - 30 * MIN + i * MIN;
       const id = uuidv7(at, 10 + i);
-      home.rollout(id, [RolloutFixtures.meta(id, { at, source }), RolloutFixtures.user(id, 't', 'u', 'interno', at + 1_000)], { date: day(at), mtime: at + 1_000 });
+      home.rollout(id, [RolloutFixtures.meta(id, { at, source }), RolloutFixtures.user(id, 't', 'u', 'interno', at + 1_000)], {
+        date: day(at),
+        mtime: at + 1_000,
+      });
     }
     expect((await history.list()).map((s) => s.sessionId)).toEqual([mains[2].id, mains[1].id]);
   });
@@ -112,16 +139,35 @@ describe('histórico do Codex', () => {
     const { home, history } = setup();
     // Pasta de ontem com o mtime parado há 30 dias (no Windows ele às vezes não acompanha as escritas): entra.
     const yesterday = NOW - DAY;
-    home.rollout(A, [RolloutFixtures.meta(A, { at: yesterday }), RolloutFixtures.user(A, 't', 'u', 'Pasta recente', yesterday + 1_000)], { date: day(yesterday), mtime: NOW - 30 * DAY });
+    home.rollout(A, [RolloutFixtures.meta(A, { at: yesterday }), RolloutFixtures.user(A, 't', 'u', 'Pasta recente', yesterday + 1_000)], {
+      date: day(yesterday),
+      mtime: NOW - 30 * DAY,
+    });
     // archived_sessions/ não tem pasta do dia: vale o tempo do UUIDv7 do nome.
     const arch = uuidv7(NOW - 2 * DAY, 7);
-    home.rollout(arch, [RolloutFixtures.meta(arch, { at: NOW - 2 * DAY }), RolloutFixtures.user(arch, 't', 'u', 'Arquivada recente', NOW - 2 * DAY + 1_000)], { archived: true, date: day(NOW - 2 * DAY), mtime: NOW - 30 * DAY });
+    home.rollout(
+      arch,
+      [RolloutFixtures.meta(arch, { at: NOW - 2 * DAY }), RolloutFixtures.user(arch, 't', 'u', 'Arquivada recente', NOW - 2 * DAY + 1_000)],
+      { archived: true, date: day(NOW - 2 * DAY), mtime: NOW - 30 * DAY },
+    );
     // Criada há 10 dias, última linha há 9, mtime de agora (arquivo tocado): o mtime só faz abrir; fica de fora.
     const old = NOW - 10 * DAY;
-    home.rollout(OLD, [RolloutFixtures.meta(OLD, { at: old }), RolloutFixtures.user(OLD, 't', 'u', 'Antiga', old + 1_000), RolloutFixtures.agent(OLD, 't', 'a', 'ok', NOW - 9 * DAY)], { date: day(old), mtime: NOW });
+    home.rollout(
+      OLD,
+      [
+        RolloutFixtures.meta(OLD, { at: old }),
+        RolloutFixtures.user(OLD, 't', 'u', 'Antiga', old + 1_000),
+        RolloutFixtures.agent(OLD, 't', 'a', 'ok', NOW - 9 * DAY),
+      ],
+      { date: day(old), mtime: NOW },
+    );
     // Arquivada com UUIDv7 e mtime velhos: fora.
     const archOld = uuidv7(NOW - 20 * DAY, 8);
-    home.rollout(archOld, [RolloutFixtures.meta(archOld, { at: NOW - 20 * DAY })], { archived: true, date: day(NOW - 20 * DAY), mtime: NOW - 20 * DAY });
+    home.rollout(archOld, [RolloutFixtures.meta(archOld, { at: NOW - 20 * DAY })], {
+      archived: true,
+      date: day(NOW - 20 * DAY),
+      mtime: NOW - 20 * DAY,
+    });
     const list = await history.list();
     expect(list.map((s) => [s.sessionId, s.lastAt])).toEqual([
       [A, yesterday + 1_000],
@@ -132,7 +178,10 @@ describe('histórico do Codex', () => {
   it('conversa antiga retomada entra pela última linha: aberta no escritório, já na 1ª listagem; fechada, quando o arquivo cresce', async () => {
     const { home, history, open } = setup();
     const born = NOW - 12 * DAY;
-    const start = (id: string) => [RolloutFixtures.meta(id, { at: born }), RolloutFixtures.user(id, 't1', 'u', 'Começa a migração', born + 1_000)];
+    const start = (id: string) => [
+      RolloutFixtures.meta(id, { at: born }),
+      RolloutFixtures.user(id, 't1', 'u', 'Começa a migração', born + 1_000),
+    ];
     const pa = home.rollout(A, start(A), { date: day(born), mtime: born + MIN });
     const pb = home.rollout(B, start(B), { date: day(born), mtime: born + MIN });
     // A foi retomada e está aberta no escritório; o mtime não acompanhou a escrita.
@@ -156,11 +205,16 @@ describe('histórico do Codex', () => {
       [B, 'Crie a rota de login'],
       [C, 'Revise o CSS'],
     ];
-    for (const [id, text] of prompts) home.rollout(id, [RolloutFixtures.meta(id, { at }), RolloutFixtures.user(id, 't', 'u', text, at + 1_000)]);
+    for (const [id, text] of prompts)
+      home.rollout(id, [RolloutFixtures.meta(id, { at }), RolloutFixtures.user(id, 't', 'u', text, at + 1_000)]);
     const name = `${'Revisar o deploy da loja. '.repeat(3)}Chave sk-abcdefghijklmnop`;
-    const entry = (id: string, threadName: string) => JSON.stringify({ id, thread_name: threadName, updated_at: '2026-10-09T12:00:00.000Z' });
+    const entry = (id: string, threadName: string) =>
+      JSON.stringify({ id, thread_name: threadName, updated_at: '2026-10-09T12:00:00.000Z' });
     const index = join(home.dir, 'session_index.jsonl');
-    writeFileSync(index, `${[entry(A, 'Nome antigo'), entry(B, 'Nome provisório'), '{quebrada', entry(A, name), entry(B, '')].join('\n')}\n`);
+    writeFileSync(
+      index,
+      `${[entry(A, 'Nome antigo'), entry(B, 'Nome provisório'), '{quebrada', entry(A, name), entry(B, '')].join('\n')}\n`,
+    );
     const titles = async () => new Map((await history.list()).map((s) => [s.sessionId, s.title]));
     const first = await titles();
     // Cortar antes de mascarar deixaria "sk-ab…" (curto demais para o padrão da chave) no título.
@@ -176,7 +230,10 @@ describe('histórico do Codex', () => {
   it('cache pelo tamanho, não pelo mtime: mesmo tamanho não relê; crescer relê o fim, mas não a 1ª linha', async () => {
     const { home, history } = setup();
     const at = NOW - HOUR;
-    const path = home.rollout(A, [RolloutFixtures.meta(A, { at, cwd: '/projetos/loja' }), RolloutFixtures.user(A, 't', 'u', 'Arrume o checkout', at + 1_000)]);
+    const path = home.rollout(A, [
+      RolloutFixtures.meta(A, { at, cwd: '/projetos/loja' }),
+      RolloutFixtures.user(A, 't', 'u', 'Arrume o checkout', at + 1_000),
+    ]);
     expect((await history.list())[0]).toMatchObject({ title: 'Arrume o checkout', project: '/projetos/loja' });
     // Outro conteúdo com o mesmo tamanho e outro mtime: nada é relido.
     writeFileSync(path, readFileSync(path, 'utf8').replace('Arrume o checkout', 'Arrume o carrinho'));
@@ -205,9 +262,16 @@ describe('histórico do Codex', () => {
 
   it('a mesma thread em dois rollouts (revertida): fica o de atividade mais recente, não o de mtime mais novo', async () => {
     const { home, history } = setup();
-    home.rollout(A, [RolloutFixtures.meta(A, { at: NOW - 5 * HOUR }), RolloutFixtures.user(A, 't', 'u', 'Versão original', NOW - 2 * HOUR)], { mtime: NOW });
+    home.rollout(
+      A,
+      [RolloutFixtures.meta(A, { at: NOW - 5 * HOUR }), RolloutFixtures.user(A, 't', 'u', 'Versão original', NOW - 2 * HOUR)],
+      { mtime: NOW },
+    );
     const reverted = join(home.dir, 'sessions', ...day(NOW).split('/'), `rollout-2026-10-09T10-00-00-${A}_${uuidv7(NOW, 99)}.jsonl`);
-    writeLines(reverted, [RolloutFixtures.meta(A, { at: NOW - 5 * HOUR }), RolloutFixtures.user(A, 't', 'u', 'Versão revertida', NOW - 10 * MIN)]);
+    writeLines(reverted, [
+      RolloutFixtures.meta(A, { at: NOW - 5 * HOUR }),
+      RolloutFixtures.user(A, 't', 'u', 'Versão revertida', NOW - 10 * MIN),
+    ]);
     home.touch(reverted, NOW - DAY);
     const list = await history.list();
     expect(list.map((s) => [s.sessionId, s.title, s.lastAt])).toEqual([[A, 'Versão revertida', NOW - 10 * MIN]]);
@@ -220,13 +284,22 @@ describe('histórico do Codex', () => {
       return 'path' in r ? basename(r.path) : r;
     };
     // A: o original tem a última linha mais nova e o mtime de ontem (no Windows o mtime fica parado).
-    const original = home.rollout(A, [RolloutFixtures.meta(A, { at: NOW - 5 * HOUR }), RolloutFixtures.user(A, 't', 'u', 'Versão original', NOW - 10 * MIN)], { mtime: NOW - DAY });
+    const original = home.rollout(
+      A,
+      [RolloutFixtures.meta(A, { at: NOW - 5 * HOUR }), RolloutFixtures.user(A, 't', 'u', 'Versão original', NOW - 10 * MIN)],
+      { mtime: NOW - DAY },
+    );
     const reverted = join(home.dir, 'sessions', ...day(NOW).split('/'), `rollout-2026-10-09T10-00-00-${A}_${uuidv7(NOW, 99)}.jsonl`);
-    writeLines(reverted, [RolloutFixtures.meta(A, { at: NOW - 5 * HOUR }), RolloutFixtures.user(A, 't', 'u', 'Versão revertida', NOW - 2 * HOUR)]);
+    writeLines(reverted, [
+      RolloutFixtures.meta(A, { at: NOW - 5 * HOUR }),
+      RolloutFixtures.user(A, 't', 'u', 'Versão revertida', NOW - 2 * HOUR),
+    ]);
     home.touch(reverted, NOW);
     expect(resolved(A)).toBe(basename(original));
     // B: as duas últimas linhas com o mesmo horário; vale o mtime mais novo.
-    home.rollout(B, [RolloutFixtures.meta(B, { at: NOW - 5 * HOUR }), RolloutFixtures.user(B, 't', 'u', 'Original', NOW - 10 * MIN)], { mtime: NOW - DAY });
+    home.rollout(B, [RolloutFixtures.meta(B, { at: NOW - 5 * HOUR }), RolloutFixtures.user(B, 't', 'u', 'Original', NOW - 10 * MIN)], {
+      mtime: NOW - DAY,
+    });
     const tie = join(home.dir, 'sessions', ...day(NOW).split('/'), `rollout-2026-10-09T10-00-00-${B}_${uuidv7(NOW, 98)}.jsonl`);
     writeLines(tie, [RolloutFixtures.meta(B, { at: NOW - 5 * HOUR }), RolloutFixtures.user(B, 't', 'u', 'Revertida', NOW - 10 * MIN)]);
     home.touch(tie, NOW);
@@ -238,7 +311,8 @@ describe('histórico do Codex', () => {
     const path = home.rollout(A, [RolloutFixtures.meta(A), RolloutFixtures.user(A, 't', 'u', 'oi')]);
     const r = history.resolve('.codex', A);
     expect('path' in r && r.path).toContain(`rollout-2026-10-09T09-00-00-${A}.jsonl`);
-    if ('path' in r) expect(r.createParser().push(RolloutFixtures.user(A, 't', 'u2', 'olá'))[0]).toMatchObject({ kind: 'user', text: 'olá' });
+    if ('path' in r)
+      expect(r.createParser().push(RolloutFixtures.user(A, 't', 'u2', 'olá'))[0]).toMatchObject({ kind: 'user', text: 'olá' });
     expect(path).toBeTruthy();
     expect(history.resolve('.codex', '../../etc/passwd')).toEqual({ status: 400, error: 'id de sessão inválido' });
     expect(history.resolve('.outra', A)).toEqual({ status: 404, error: 'conta desconhecida' });
@@ -277,7 +351,10 @@ describe('histórico do Codex', () => {
 
   it('erro de leitura transitório no resto do rollout: a reserva vale só nesta listagem (não fica no cache); a próxima, do mesmo tamanho, relê', async () => {
     const { home, history, now } = setup();
-    const path = home.rollout(A, [RolloutFixtures.meta(A, { at: now - HOUR, cwd: '/projetos/loja' }), RolloutFixtures.user(A, 't', 'u', 'Arrume o checkout', now - HOUR + 1_000)]);
+    const path = home.rollout(A, [
+      RolloutFixtures.meta(A, { at: now - HOUR, cwd: '/projetos/loja' }),
+      RolloutFixtures.user(A, 't', 'u', 'Arrume o checkout', now - HOUR + 1_000),
+    ]);
     // 1ª abertura = a 1ª linha (fica no cache); 2ª = o resto, que falha.
     let opens = 0;
     fsFault.fail = (p) => p === path && ++opens === 2;
@@ -290,7 +367,10 @@ describe('histórico do Codex', () => {
   it('openAgentOf que lança: a listagem falha (e o HistorySet registra), em vez de tirar a conversa da lista em silêncio', async () => {
     const home = codexHome();
     cleanups.push(home.cleanup);
-    home.rollout(A, [RolloutFixtures.meta(A, { at: NOW - HOUR }), RolloutFixtures.user(A, 't', 'u', 'Arrume o checkout', NOW - HOUR + 1_000)]);
+    home.rollout(A, [
+      RolloutFixtures.meta(A, { at: NOW - HOUR }),
+      RolloutFixtures.user(A, 't', 'u', 'Arrume o checkout', NOW - HOUR + 1_000),
+    ]);
     const history = new CodexHistory({
       accounts: () => [{ id: '.codex', dir: home.dir }],
       openAgentOf: () => {

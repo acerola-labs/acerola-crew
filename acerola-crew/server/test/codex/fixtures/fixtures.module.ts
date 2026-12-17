@@ -87,15 +87,19 @@ export const RolloutFixtures = {
   turnAborted(turn: string, time = Date.now(), reason = 'interrupted'): string {
     return line('event_msg', { type: 'turn_aborted', turn_id: turn, reason }, time);
   },
+  // quality-allow: positional fixture builder, called with these arguments by many test files outside this change
   user(thread: string, turn: string, id: string, text: string, time = Date.now()): string {
     return item(thread, turn, { type: 'UserMessage', id, content: [{ type: 'text', text, text_elements: [] }] }, time);
   },
+  // quality-allow: positional fixture builder, called with these arguments by many test files outside this change
   agent(thread: string, turn: string, id: string, text: string, time = Date.now(), phase = 'final_answer'): string {
     return item(thread, turn, { type: 'AgentMessage', id, content: [{ type: 'Text', text }], phase }, time);
   },
+  // quality-allow: positional fixture builder, called with these arguments by many test files outside this change
   reasoning(thread: string, turn: string, id: string, summary: string[], time = Date.now()): string {
     return item(thread, turn, { type: 'Reasoning', id, summary_text: summary, raw_content: [] }, time);
   },
+  // quality-allow: positional fixture builder, called with these arguments by many test files outside this change
   command(
     thread: string,
     turn: string,
@@ -123,6 +127,7 @@ export const RolloutFixtures = {
     );
   },
   /** FileChange in the rollout format: a map {path: {type: add|delete|update, ...}}. */
+  // quality-allow: positional fixture builder, called with these arguments by many test files outside this change
   fileChange(
     thread: string,
     turn: string,
@@ -132,6 +137,7 @@ export const RolloutFixtures = {
   ): string {
     return item(thread, turn, { type: 'FileChange', id, changes, status: opts.status ?? 'completed' }, opts.at ?? Date.now());
   },
+  // quality-allow: positional fixture builder, called with these arguments by many test files outside this change
   mcp(
     thread: string,
     turn: string,
@@ -184,6 +190,7 @@ export const RolloutFixtures = {
       rate_limit_reached_type: opts.reached ?? null,
     };
   },
+  // quality-allow: positional fixture builder, called with these arguments by many test files outside this change
   functionCall(callId: string, name: string, args: Record<string, unknown>, time = Date.now(), namespace?: string): string {
     const payload: Record<string, unknown> = { type: 'function_call', name, arguments: JSON.stringify(args), call_id: callId };
     if (namespace) payload.namespace = namespace;

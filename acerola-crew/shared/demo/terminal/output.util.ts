@@ -28,7 +28,10 @@ interface OutputRule {
 }
 
 const OUTPUT_RULES: readonly OutputRule[] = [
-  { pattern: /playwright\s+test/, build: ({ between, secs }) => `Running ${between(8, 30)} tests using 4 workers\n\n  ✓ ${between(8, 30)} passed (${secs}s)` },
+  {
+    pattern: /playwright\s+test/,
+    build: ({ between, secs }) => `Running ${between(8, 30)} tests using 4 workers\n\n  ✓ ${between(8, 30)} passed (${secs}s)`,
+  },
   { pattern: /pytest/, build: ({ between, secs }) => `${'.'.repeat(between(12, 40))}\n${between(12, 40)} passed in ${secs}s` },
   {
     pattern: /\b(npm|pnpm|yarn)\s+(run\s+)?test\b|vitest|jest/,
@@ -36,16 +39,21 @@ const OUTPUT_RULES: readonly OutputRule[] = [
   },
   {
     pattern: /^git status/,
-    build: ({ branch, files }) => `On branch ${branch}\nChanges not staged for commit:\n\tmodified:   ${files[0]}\n\tmodified:   ${files[1]}\n\nno changes added to commit`,
+    build: ({ branch, files }) =>
+      `On branch ${branch}\nChanges not staged for commit:\n\tmodified:   ${files[0]}\n\tmodified:   ${files[1]}\n\nno changes added to commit`,
   },
   { pattern: /^git diff/, build: gitDiffOutput },
   { pattern: /^git commit/, build: gitCommitOutput },
   {
     pattern: /^git push/,
-    build: ({ ctx, seed, branch }) => `To git.example.com:empresa/${ctx.project}.git\n   ${shortHash(seed)}..${shortHash(hash32(String(seed)))}  ${branch} -> ${branch}`,
+    build: ({ ctx, seed, branch }) =>
+      `To git.example.com:empresa/${ctx.project}.git\n   ${shortHash(seed)}..${shortHash(hash32(String(seed)))}  ${branch} -> ${branch}`,
   },
   { pattern: /^git pull/, build: () => 'Already up to date.' },
-  { pattern: /\bdb:migrate\b/, build: ({ between }) => tr('Migração 004_refunds aplicada\nSeed concluído ({0} registros)', [between(10, 90)]) },
+  {
+    pattern: /\bdb:migrate\b/,
+    build: ({ between }) => tr('Migração 004_refunds aplicada\nSeed concluído ({0} registros)', [between(10, 90)]),
+  },
   {
     pattern: /\b(npm|pnpm|yarn)\s+(run\s+)?build\b|vite\s+build/,
     build: ({ between, secs }) => `vite v6.3.5 building for production...\n✓ ${between(80, 900)} modules transformed.\n✓ built in ${secs}s`,
@@ -53,17 +61,24 @@ const OUTPUT_RULES: readonly OutputRule[] = [
   { pattern: /\blint\b/, build: ({ between }) => tr('✓ Nenhum problema encontrado ({0} arquivos)', [between(20, 200)]) },
   {
     pattern: /\bnpm\s+(ci|install|i)\b/,
-    build: ({ between }) => `added ${between(120, 900)} packages, and audited ${between(900, 1200)} packages in ${between(3, 20)}s\n\nfound 0 vulnerabilities`,
+    build: ({ between }) =>
+      `added ${between(120, 900)} packages, and audited ${between(900, 1200)} packages in ${between(3, 20)}s\n\nfound 0 vulnerabilities`,
   },
   { pattern: /\bpip3?\s+install\b/, build: () => 'Successfully installed pandas-2.2.3 numpy-2.1.3 python-dateutil-2.9.0' },
-  { pattern: /docker\s+pull/, build: () => '17: Pulling from library/postgres\nDigest: sha256:3f1a…\nStatus: Downloaded newer image for postgres:17' },
+  {
+    pattern: /docker\s+pull/,
+    build: () => '17: Pulling from library/postgres\nDigest: sha256:3f1a…\nStatus: Downloaded newer image for postgres:17',
+  },
   {
     pattern: /docker\s+compose\s+up/,
     build: ({ ctx }) => `[+] Running 2/2\n ✔ Container ${ctx.project}-db-1   Started\n ✔ Container ${ctx.project}-api-1  Started`,
   },
   { pattern: /^psql\b/, build: ({ between }) => ` count\n-------\n  ${between(100, 9000)}\n(1 row)` },
   { pattern: /^curl\b/, build: ({ between }) => `{"status":"ok","uptime":${between(100, 99_999)}}` },
-  { pattern: /lighthouse/, build: ({ between }) => tr('Performance: {0}\nAcessibilidade: {1}\nBoas práticas: 100\nSEO: 100', [between(85, 99), between(90, 100)]) },
+  {
+    pattern: /lighthouse/,
+    build: ({ between }) => tr('Performance: {0}\nAcessibilidade: {1}\nBoas práticas: 100\nSEO: 100', [between(85, 99), between(90, 100)]),
+  },
   { pattern: /\b(expo\s+start|npm\s+run\s+dev)\b/, build: () => tr('Servidor de desenvolvimento rodando em http://localhost:5173') },
   { pattern: /^python3?\s/, build: ({ between, secs }) => tr('Processados {0} registros em {1}s', [between(500, 20_000), secs]) },
 ];

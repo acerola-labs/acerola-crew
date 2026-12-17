@@ -179,18 +179,26 @@ export function promptText(raw: string): string {
   return text;
 }
 
+/** The output of a tool written as JSON {output, metadata: {exit_code}}, or undefined when the text is not that. */
+function jsonOutput(raw: string): { text: string; exitCode?: number } | undefined {
+  try {
+    const parsed = rec(JSON.parse(raw));
+    if (parsed && typeof parsed.output === 'string') return { text: parsed.output, exitCode: num(rec(parsed.metadata)?.exit_code) };
+  } catch {
+    // plain text
+  }
+  return undefined;
+}
+
+/** The output of a tool written as plain text, with the "Exit code: N" header when it has one. */
+function textOutput(raw: string): { text: string; exitCode?: number } {
+  const exit = /^Exit code:\s*(-?\d+)/m.exec(raw.slice(0, 500))?.[1];
+  return { text: raw, exitCode: exit !== undefined ? Number(exit) : undefined };
+}
+
 /** Output of a tool (function_call_output): text, JSON {output, metadata: {exit_code}} or blocks. */
 export function outputOf(raw: unknown): { text: string; exitCode?: number } {
-  if (typeof raw === 'string') {
-    try {
-      const parsed = rec(JSON.parse(raw));
-      if (parsed && typeof parsed.output === 'string') return { text: parsed.output, exitCode: num(rec(parsed.metadata)?.exit_code) };
-    } catch {
-      // plain text
-    }
-    const exit = /^Exit code:\s*(-?\d+)/m.exec(raw.slice(0, 500))?.[1];
-    return { text: raw, exitCode: exit !== undefined ? Number(exit) : undefined };
-  }
+  if (typeof raw === 'string') return jsonOutput(raw) ?? textOutput(raw);
   const record = rec(raw);
   if (record) return outputOf(record.content ?? record.output ?? record.body ?? '');
   if (Array.isArray(raw)) return { text: contentText(raw).text };

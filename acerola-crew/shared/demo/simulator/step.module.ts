@@ -31,7 +31,12 @@ function closeIfDue(state: SimState, agent: SimAgent, now: number): boolean {
   setStatus(state, agent, 'offline', now);
   delete agent.info.canMessage;
   agent.removeAt = now + OFFLINE_GRACE_MS;
-  pushNotice(state, now, { level: 'info', text: tr('🚪 {0} encerrou a sessão', [agent.info.name]), agentId: agent.info.id, roomId: agent.info.roomId });
+  pushNotice(state, now, {
+    level: 'info',
+    text: tr('🚪 {0} encerrou a sessão', [agent.info.name]),
+    agentId: agent.info.id,
+    roomId: agent.info.roomId,
+  });
   return true;
 }
 
@@ -105,13 +110,23 @@ function finishTurn(state: SimState, agent: SimAgent, now: number): void {
   if (agent.info.provider !== 'codex' && agent.rng() < REPLY_CHANCE) leaveReply(state, agent, now);
   recordActivity(state, agent, now, SPECIAL.turnDone(randomMs(state, 40_000, 240_000) * state.speed));
   setStatus(state, agent, 'idle', now);
-  pushNotice(state, now, { level: 'success', text: tr('✅ {0} concluiu em {1}', [agent.info.name, agent.project.name]), agentId: agent.info.id, roomId: agent.info.roomId });
+  pushNotice(state, now, {
+    level: 'success',
+    text: tr('✅ {0} concluiu em {1}', [agent.info.name, agent.project.name]),
+    agentId: agent.info.id,
+    roomId: agent.info.roomId,
+  });
 }
 
 /** Delegates to 2-4 subagents and waits for them. */
 function delegate(state: SimState, agent: SimAgent, now: number): void {
   const count = 2 + Math.floor(agent.rng() * 3);
-  recordActivity(state, agent, now, describeTool('Agent', { description: tr('{0} frentes em paralelo', [count]), subagent_type: 'general-purpose' }));
+  recordActivity(
+    state,
+    agent,
+    now,
+    describeTool('Agent', { description: tr('{0} frentes em paralelo', [count]), subagent_type: 'general-purpose' }),
+  );
   for (let i = 0; i < count; i++) spawnSub(state, agent, now);
   agent.phase = 'delegating';
 }
@@ -123,10 +138,16 @@ function useRandomTool(state: SimState, agent: SimAgent, now: number): void {
 }
 
 /** What the roll of an action can lead to, in the order they are checked. */
-const ACTION_RULES: ReadonlyArray<{ applies: (roll: number, agent: SimAgent) => boolean; run: (state: SimState, agent: SimAgent, now: number) => void }> = [
+const ACTION_RULES: ReadonlyArray<{
+  applies: (roll: number, agent: SimAgent) => boolean;
+  run: (state: SimState, agent: SimAgent, now: number) => void;
+}> = [
   { applies: (roll) => roll < PERMISSION_ROLL_BELOW, run: (state, agent, now) => askPermission(state, agent, now) },
   { applies: (roll, agent) => roll < DELEGATE_ROLL_BELOW && agent.children.length === 0, run: delegate },
-  { applies: (roll, agent) => roll < DELEGATE_ROLL_BELOW + FOREGROUND_CHANCE && !agent.foregroundThisTurn && agent.actionsLeft > 0, run: startForeground },
+  {
+    applies: (roll, agent) => roll < DELEGATE_ROLL_BELOW + FOREGROUND_CHANCE && !agent.foregroundThisTurn && agent.actionsLeft > 0,
+    run: startForeground,
+  },
 ];
 
 /** Working: when the next action is due, a foreground command ends, shells report back, the turn ends or an action happens. */

@@ -66,7 +66,13 @@ describe('parseLine — atividades', () => {
 
   it('comando de barra de trabalho vira prompt', () => {
     const s = createTranscriptState();
-    const a = acts(feed(s, [LineFixtures.prompt('<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>123</command-args>')]));
+    const a = acts(
+      feed(s, [
+        LineFixtures.prompt(
+          '<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>123</command-args>',
+        ),
+      ]),
+    );
     expect(a).toHaveLength(1);
     expect(a[0].activity.kind).toBe('prompt');
     expect(a[0].activity.detail).toBe('/review 123');
@@ -86,7 +92,10 @@ describe('parseLine — atividades', () => {
   it('erro de ferramenta antiga vai para o histórico sem virar a atividade atual', () => {
     const s = createTranscriptState();
     const r = feed(s, [
-      LineFixtures.assistant([LineFixtures.tool('a', 'Bash', { command: 'npm test' }), LineFixtures.tool('b', 'Read', { file_path: '/x/y.ts' })], { at: T0 }),
+      LineFixtures.assistant(
+        [LineFixtures.tool('a', 'Bash', { command: 'npm test' }), LineFixtures.tool('b', 'Read', { file_path: '/x/y.ts' })],
+        { at: T0 },
+      ),
       LineFixtures.result('a', 'Exit code 1\nfalhou', { error: true, at: T0 + 10 }),
       LineFixtures.result('b', 'Arquivo inexistente', { error: true, at: T0 + 20 }),
     ]);
@@ -125,7 +134,9 @@ describe('parseLine — atividades', () => {
     const a = acts(r);
     expect(a.map((x) => x.activity.kind)).toEqual(['compact', 'wait', 'other']);
     expect(a[2].activity.detail).toBe('Tudo certo');
-    expect(r[3].signals).toEqual([{ type: 'notification', toolUseId: 'toolu_bg', taskId: 't1', status: 'completed', summary: 'Tudo certo' }]);
+    expect(r[3].signals).toEqual([
+      { type: 'notification', toolUseId: 'toolu_bg', taskId: 't1', status: 'completed', summary: 'Tudo certo' },
+    ]);
   });
 });
 
@@ -142,7 +153,11 @@ describe('parseLine — compactações', () => {
 
   it('COMPACT-02: conta com activities: false', () => {
     const s = createTranscriptState();
-    const r = parseLine(s, LineFixtures.system('compact_boundary', { compactMetadata: { trigger: 'auto' } }), { idPrefix: 'acc:1', now: T0, activities: false });
+    const r = parseLine(s, LineFixtures.system('compact_boundary', { compactMetadata: { trigger: 'auto' } }), {
+      idPrefix: 'acc:1',
+      now: T0,
+      activities: false,
+    });
     expect(s.stats.compactions).toBe(1);
     expect(r.activities).toEqual([]);
   });
@@ -181,7 +196,11 @@ describe('parseLine — títulos, tarefas e números', () => {
     const s = createTranscriptState();
     const r = feed(s, [
       LineFixtures.prompt(`${' '.repeat(990)}${tok}`),
-      LineFixtures.assistant([LineFixtures.tool('t1', 'TodoWrite', { todos: [{ content: `Testar com GITHUB_TOKEN=${tok}`, status: 'pending', activeForm: `Testando ${tok}` }] })]),
+      LineFixtures.assistant([
+        LineFixtures.tool('t1', 'TodoWrite', {
+          todos: [{ content: `Testar com GITHUB_TOKEN=${tok}`, status: 'pending', activeForm: `Testando ${tok}` }],
+        }),
+      ]),
       LineFixtures.assistant([LineFixtures.tool('a', 'Bash', { command: 'npm test' })]),
       LineFixtures.result('a', `Error: ${'x'.repeat(120)} ${tok}`, { error: true }),
     ]);
@@ -195,7 +214,13 @@ describe('parseLine — títulos, tarefas e números', () => {
     feed(s2, [
       LineFixtures.assistant([LineFixtures.tool('c1', 'TaskCreate', { subject: `Rodar com ${tok}`, activeForm: `Rodando com ${tok}` })]),
       LineFixtures.result('c1', 'Task #7 created successfully', { toolUseResult: { task: { id: '7', subject: 'x' } } }),
-      LineFixtures.assistant([LineFixtures.tool('u1', 'TaskUpdate', { taskId: '7', subject: `Rodar de novo com ${tok}`, activeForm: `Rodando de novo com ${tok}` })]),
+      LineFixtures.assistant([
+        LineFixtures.tool('u1', 'TaskUpdate', {
+          taskId: '7',
+          subject: `Rodar de novo com ${tok}`,
+          activeForm: `Rodando de novo com ${tok}`,
+        }),
+      ]),
     ]);
     expect(JSON.stringify(s2.tasks)).not.toContain('ghp_A');
     expect(s2.tasks[0]).toMatchObject({ title: 'Rodar de novo com gh*_***', activeForm: 'Rodando de novo com gh*_***' });
@@ -232,12 +257,18 @@ describe('parseLine — títulos, tarefas e números', () => {
   it('tokens: linhas da mesma mensagem contam uma vez (com o uso final)', () => {
     const s = createTranscriptState();
     feed(s, [
-      LineFixtures.assistant([LineFixtures.thinking()], { msgId: 'm1', usage: { input_tokens: 2, output_tokens: 3, cache_read_input_tokens: 1000, cache_creation_input_tokens: 50 } }),
+      LineFixtures.assistant([LineFixtures.thinking()], {
+        msgId: 'm1',
+        usage: { input_tokens: 2, output_tokens: 3, cache_read_input_tokens: 1000, cache_creation_input_tokens: 50 },
+      }),
       LineFixtures.assistant([LineFixtures.tool('x', 'Bash', { command: 'ls' })], {
         msgId: 'm1',
         usage: { input_tokens: 2, output_tokens: 40, cache_read_input_tokens: 1000, cache_creation_input_tokens: 50 },
       }),
-      LineFixtures.assistant([LineFixtures.text('ok')], { msgId: 'm2', usage: { input_tokens: 5, output_tokens: 7, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }),
+      LineFixtures.assistant([LineFixtures.text('ok')], {
+        msgId: 'm2',
+        usage: { input_tokens: 5, output_tokens: 7, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+      }),
     ]);
     expect(s.stats.tokensIn).toBe(1052 + 5);
     expect(s.stats.tokensOut).toBe(40 + 7);
@@ -264,11 +295,22 @@ describe('parseLine — sinais de subagentes', () => {
   it('Agent em primeiro plano: spawn e término', () => {
     const s = createTranscriptState();
     const r = feed(s, [
-      LineFixtures.assistant([LineFixtures.tool('toolu_a', 'Agent', { description: 'Revisar código', subagent_type: 'Explore', prompt: '...' })]),
+      LineFixtures.assistant([
+        LineFixtures.tool('toolu_a', 'Agent', { description: 'Revisar código', subagent_type: 'Explore', prompt: '...' }),
+      ]),
       LineFixtures.result('toolu_a', 'resumo', { toolUseResult: { status: 'completed', agentId: 'abc123', totalTokens: 10 } }),
     ]);
     expect(r[0].signals).toEqual([
-      { type: 'spawn', spawn: expect.objectContaining({ toolUseId: 'toolu_a', tool: 'Agent', description: 'Revisar código', subagentType: 'Explore', background: false }) },
+      {
+        type: 'spawn',
+        spawn: expect.objectContaining({
+          toolUseId: 'toolu_a',
+          tool: 'Agent',
+          description: 'Revisar código',
+          subagentType: 'Explore',
+          background: false,
+        }),
+      },
     ]);
     expect(r[1].signals).toEqual([{ type: 'finished', toolUseId: 'toolu_a', agentId: 'abc123', error: false }]);
     expect(s.stats.subagents).toBe(1);
@@ -277,7 +319,9 @@ describe('parseLine — sinais de subagentes', () => {
   it('em segundo plano: lançado (não termina) e depois notificação', () => {
     const s = createTranscriptState();
     const r = feed(s, [
-      LineFixtures.assistant([LineFixtures.tool('toolu_b', 'Agent', { description: 'Pesquisar', subagent_type: 'fork', run_in_background: 'true' })]),
+      LineFixtures.assistant([
+        LineFixtures.tool('toolu_b', 'Agent', { description: 'Pesquisar', subagent_type: 'fork', run_in_background: 'true' }),
+      ]),
       LineFixtures.result('toolu_b', 'lançado', { toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'bg1' } }),
       LineFixtures.assistant([LineFixtures.tool('toolu_w', 'Workflow', { scriptPath: '/x.js' })]),
       LineFixtures.result('toolu_w', 'ok', { toolUseResult: { status: 'async_launched', taskId: 'w1', runId: 'wf_1' } }),
@@ -293,9 +337,18 @@ describe('parseLine — sinais de subagentes', () => {
   it('membro de equipe (teammate_spawned): lançado, não concluído', () => {
     const s = createTranscriptState();
     const r = feed(s, [
-      LineFixtures.assistant([LineFixtures.tool('toolu_t', 'Agent', { description: 'Membro impl da equipe', subagent_type: 'impl', name: 'impl', prompt: '...' })]),
+      LineFixtures.assistant([
+        LineFixtures.tool('toolu_t', 'Agent', { description: 'Membro impl da equipe', subagent_type: 'impl', name: 'impl', prompt: '...' }),
+      ]),
       LineFixtures.result('toolu_t', 'Spawned successfully.', {
-        toolUseResult: { status: 'teammate_spawned', agentId: 'tm1', agent_id: 'tm1', name: 'impl', teammate_id: 'impl@session-x', tmux_session_name: 'in-process' },
+        toolUseResult: {
+          status: 'teammate_spawned',
+          agentId: 'tm1',
+          agent_id: 'tm1',
+          name: 'impl',
+          teammate_id: 'impl@session-x',
+          tmux_session_name: 'in-process',
+        },
       }),
     ]);
     expect(r[1].signals).toEqual([{ type: 'launched', toolUseId: 'toolu_t', agentId: 'tm1', taskId: 'impl' }]);
@@ -305,7 +358,9 @@ describe('parseLine — sinais de subagentes', () => {
     const s = createTranscriptState();
     const r = feed(s, [
       LineFixtures.assistant([LineFixtures.tool('st1', 'TaskStop', { task_id: 'impl@session-x' })]),
-      LineFixtures.result('st1', 'Successfully stopped task: tq1 (Membro impl)', { toolUseResult: { task_id: 'tq1', task_type: 'in_process_teammate', command: 'Membro impl' } }),
+      LineFixtures.result('st1', 'Successfully stopped task: tq1 (Membro impl)', {
+        toolUseResult: { task_id: 'tq1', task_type: 'in_process_teammate', command: 'Membro impl' },
+      }),
     ]);
     expect(r[1].signals).toEqual([{ type: 'stopped', taskId: 'impl' }]);
   });
@@ -331,7 +386,11 @@ describe('parseLine — sinais de subagentes', () => {
     const s = createTranscriptState();
     const r = parseLine(
       s,
-      JSON.stringify({ type: 'queue-operation', operation: 'enqueue', content: '<task-notification><tool-use-id>toolu_q</tool-use-id><status>completed</status></task-notification>' }),
+      JSON.stringify({
+        type: 'queue-operation',
+        operation: 'enqueue',
+        content: '<task-notification><tool-use-id>toolu_q</tool-use-id><status>completed</status></task-notification>',
+      }),
       { idPrefix: 'p', now: T0 },
     );
     expect(r.activities).toEqual([]);
@@ -353,11 +412,22 @@ describe('parseLine — sinais de shells', () => {
     const s = createTranscriptState();
     const r = feed(s, [
       LineFixtures.assistant(
-        [LineFixtures.tool('toolu_bg', 'Bash', { command: 'API_TOKEN=abc123456 vendor/bin/phpunit', description: 'Rodar a suíte completa em grupos com phpunit', run_in_background: true, timeout: 600000 })],
+        [
+          LineFixtures.tool('toolu_bg', 'Bash', {
+            command: 'API_TOKEN=abc123456 vendor/bin/phpunit',
+            description: 'Rodar a suíte completa em grupos com phpunit',
+            run_in_background: true,
+            timeout: 600000,
+          }),
+        ],
         { at: T0 },
       ),
       LineFixtures.bgLaunched('toolu_bg', 'bo0ov3q3l', { at: T0 + 500 }),
-      LineFixtures.shellNotification('queue', { taskId: 'bo0ov3q3l', toolUseId: 'toolu_bg', status: 'completed', summary: 'Background command "x" completed (exit code 0)' }, { at: T0 + 60_000 }),
+      LineFixtures.shellNotification(
+        'queue',
+        { taskId: 'bo0ov3q3l', toolUseId: 'toolu_bg', status: 'completed', summary: 'Background command "x" completed (exit code 0)' },
+        { at: T0 + 60_000 },
+      ),
       LineFixtures.shellNotification('message', { taskId: 'bo0ov3q3l', toolUseId: 'toolu_bg', status: 'completed' }, { at: T0 + 60_100 }),
     ]);
     expect(r[0].signals).toEqual([
@@ -377,7 +447,13 @@ describe('parseLine — sinais de shells', () => {
     expect(r[1].at).toBe(T0 + 500);
     expect(r[2]).toMatchObject({ activities: [], at: T0 + 60_000 });
     expect(r[2].signals).toEqual([
-      { type: 'notification', taskId: 'bo0ov3q3l', toolUseId: 'toolu_bg', status: 'completed', summary: 'Background command "x" completed (exit code 0)' },
+      {
+        type: 'notification',
+        taskId: 'bo0ov3q3l',
+        toolUseId: 'toolu_bg',
+        status: 'completed',
+        summary: 'Background command "x" completed (exit code 0)',
+      },
     ]);
     expect(r[3].signals[0]).toMatchObject({ type: 'notification', taskId: 'bo0ov3q3l' });
     expect(r[3].activities[0].activity.text).toBe('Recebeu resultado em segundo plano');
@@ -385,8 +461,13 @@ describe('parseLine — sinais de shells', () => {
 
   it('Bash em primeiro plano: início sem segundo plano e resultado sem id; sem description, o rótulo resume o comando', () => {
     const s = createTranscriptState();
-    const r = feed(s, [LineFixtures.assistant([LineFixtures.tool('fg', 'Bash', { command: 'npm test' })]), LineFixtures.result('fg', 'ok, 10 testes')]);
-    expect(r[0].signals).toEqual([{ type: 'shellStart', shell: expect.objectContaining({ toolUseId: 'fg', label: 'Rodando testes', background: false }) }]);
+    const r = feed(s, [
+      LineFixtures.assistant([LineFixtures.tool('fg', 'Bash', { command: 'npm test' })]),
+      LineFixtures.result('fg', 'ok, 10 testes'),
+    ]);
+    expect(r[0].signals).toEqual([
+      { type: 'shellStart', shell: expect.objectContaining({ toolUseId: 'fg', label: 'Rodando testes', background: false }) },
+    ]);
     expect(r[1].signals).toEqual([{ type: 'shellResult', toolUseId: 'fg', error: false }]);
   });
 
@@ -397,7 +478,10 @@ describe('parseLine — sinais de shells', () => {
       LineFixtures.result('fg', 'linha 1\nCommand running in background with ID: bzzzz'),
       LineFixtures.assistant([LineFixtures.tool('fg2', 'Bash', { command: 'jq . t.jsonl' })]),
       // Caso real: um comando que imprime o JSON de um tool_result com essa frase na primeira linha.
-      LineFixtures.result('fg2', '[{"tool_use_id":"toolu_x","type":"tool_result","content":"Command running in background with ID: bo0ov3q3l. Output"}]'),
+      LineFixtures.result(
+        'fg2',
+        '[{"tool_use_id":"toolu_x","type":"tool_result","content":"Command running in background with ID: bo0ov3q3l. Output"}]',
+      ),
       LineFixtures.assistant([LineFixtures.tool('bg', 'Bash', { command: 'sleep 99', run_in_background: true })]),
       // Versões sem toolUseResult.backgroundTaskId: o id vem do texto do próprio Claude Code.
       LineFixtures.result('bg', 'Command running in background with ID: b7x2k9. Output is being written to: /tmp/x'),
@@ -410,14 +494,25 @@ describe('parseLine — sinais de shells', () => {
   it('Monitor é um job em segundo plano do tipo monitor; KillShell/TaskStop param o id; fim de turno e interrupção', () => {
     const s = createTranscriptState();
     const r = feed(s, [
-      LineFixtures.assistant([LineFixtures.tool('mon', 'Monitor', { description: 'erros no deploy.log', command: 'tail -f deploy.log | grep --line-buffered ERROR', timeout_ms: 600000 })]),
+      LineFixtures.assistant([
+        LineFixtures.tool('mon', 'Monitor', {
+          description: 'erros no deploy.log',
+          command: 'tail -f deploy.log | grep --line-buffered ERROR',
+          timeout_ms: 600000,
+        }),
+      ]),
       LineFixtures.result('mon', 'Monitor started with ID: m4k2z9', { toolUseResult: { taskId: 'm4k2z9' } }),
       LineFixtures.assistant([LineFixtures.tool('k1', 'KillShell', { shell_id: 'bo0ov3q3l' })]),
       LineFixtures.result('k1', 'killed'),
       LineFixtures.system('turn_duration', { durationMs: 1_000 }),
       LineFixtures.prompt('[Request interrupted by user]'),
     ]);
-    expect(r[0].signals).toEqual([{ type: 'shellStart', shell: expect.objectContaining({ kind: 'monitor', background: true, label: 'erros no deploy.log', timeoutMs: 600000 }) }]);
+    expect(r[0].signals).toEqual([
+      {
+        type: 'shellStart',
+        shell: expect.objectContaining({ kind: 'monitor', background: true, label: 'erros no deploy.log', timeoutMs: 600000 }),
+      },
+    ]);
     expect(r[1].signals).toEqual([{ type: 'shellResult', toolUseId: 'mon', taskId: 'm4k2z9', error: false }]);
     expect(r[3].signals).toEqual([{ type: 'stopped', taskId: 'bo0ov3q3l' }]);
     expect(r[4].signals).toEqual([{ type: 'turnEnd' }]);
@@ -510,11 +605,17 @@ describe('janela final + prefixo em segundo plano', () => {
         LineFixtures.result('c1', 'Task #1 created successfully'),
         LineFixtures.raw('cost-state', { totalCostUSD: 2, totalLinesAdded: 5, totalLinesRemoved: 1 }),
         // Mensagem que atravessa a fronteira: primeira linha no prefixo...
-        LineFixtures.assistant([LineFixtures.thinking()], { msgId: 'mx', usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }),
+        LineFixtures.assistant([LineFixtures.thinking()], {
+          msgId: 'mx',
+          usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+        }),
       ];
       const tailLines = [
         // ...e a segunda (uso final) na janela.
-        LineFixtures.assistant([LineFixtures.tool('t9', 'Bash', { command: 'ls' })], { msgId: 'mx', usage: { input_tokens: 1, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }),
+        LineFixtures.assistant([LineFixtures.tool('t9', 'Bash', { command: 'ls' })], {
+          msgId: 'mx',
+          usage: { input_tokens: 1, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+        }),
         LineFixtures.assistant([LineFixtures.tool('u1', 'TaskUpdate', { taskId: '1', status: 'completed' })], { msgId: 't2' }),
       ];
       const prefixText = prefixLines.map((l) => `${l}\n`).join('');
@@ -643,17 +744,30 @@ describe('janela final + prefixo em segundo plano', () => {
   });
 
   it('update_plan do app: advance sem nada em andamento começa o primeiro pendente', () => {
-    expect(applyTaskOp([{ id: '1', title: 'A', status: 'pending' }], { op: 'advance' })).toEqual([{ id: '1', title: 'A', status: 'in_progress' }]);
+    expect(applyTaskOp([{ id: '1', title: 'A', status: 'pending' }], { op: 'advance' })).toEqual([
+      { id: '1', title: 'A', status: 'in_progress' },
+    ]);
     // Tudo concluído: nada a começar.
-    expect(applyTaskOp([{ id: '1', title: 'A', status: 'completed' }], { op: 'advance' })).toEqual([{ id: '1', title: 'A', status: 'completed' }]);
+    expect(applyTaskOp([{ id: '1', title: 'A', status: 'completed' }], { op: 'advance' })).toEqual([
+      { id: '1', title: 'A', status: 'completed' },
+    ]);
     // Posição que não existe é ignorada.
-    expect(applyTaskOp([{ id: '1', title: 'A', status: 'pending' }], { op: 'mark', done: [9], start: 9 })).toEqual([{ id: '1', title: 'A', status: 'pending' }]);
+    expect(applyTaskOp([{ id: '1', title: 'A', status: 'pending' }], { op: 'mark', done: [9], start: 9 })).toEqual([
+      { id: '1', title: 'A', status: 'pending' },
+    ]);
   });
 
   it('update_plan do app: o que mudou é reaplicado sobre a lista que veio do começo do arquivo', () => {
     const prefix = createTranscriptState();
     feed(prefix, [
-      LineFixtures.assistant([LineFixtures.tool('p1', APP_PLAN_TOOL, { items: [{ content: 'Primeira', status: 'in_progress' }, { content: 'Segunda', status: 'pending' }] })]),
+      LineFixtures.assistant([
+        LineFixtures.tool('p1', APP_PLAN_TOOL, {
+          items: [
+            { content: 'Primeira', status: 'in_progress' },
+            { content: 'Segunda', status: 'pending' },
+          ],
+        }),
+      ]),
     ]);
     const state = createTranscriptState({ trackPrefix: true });
     feed(state, [LineFixtures.assistant([LineFixtures.tool('p2', APP_PLAN_TOOL, { advance: true })])]);
@@ -689,7 +803,12 @@ describe('janela final + prefixo em segundo plano', () => {
     feed(s, [
       LineFixtures.assistant([LineFixtures.tool('t1', 'TodoWrite', { todos: [{ content: 'Publicar', status: 'in_progress' }] })]),
       LineFixtures.assistant([
-        LineFixtures.tool('w1', APP_WRAP_UP_TOOL, { recap: 'Falta a senha.', ask: 'Me passa a senha?', actions: [{ label: 'Segue' }], blocked: true }),
+        LineFixtures.tool('w1', APP_WRAP_UP_TOOL, {
+          recap: 'Falta a senha.',
+          ask: 'Me passa a senha?',
+          actions: [{ label: 'Segue' }],
+          blocked: true,
+        }),
       ]),
     ]);
     expect(s.tasks.map((t) => t.status)).toEqual(['in_progress']);
@@ -709,7 +828,10 @@ describe('janela final + prefixo em segundo plano', () => {
       LineFixtures.assistant([LineFixtures.text('Está no ar.')], { stop: 'end_turn' }),
     ]);
     expect(s.reply).toMatchObject({ id: 'w1', ask: 'Ligo a fase pela tela?', recap: 'Publiquei a 2.96.0.', blocked: true });
-    expect(s.reply?.options).toEqual([{ label: 'Liga você', message: 'Pode ligar a fase.' }, { label: 'Eu faço', message: 'Eu faço' }]);
+    expect(s.reply?.options).toEqual([
+      { label: 'Liga você', message: 'Pode ligar a fase.' },
+      { label: 'Eu faço', message: 'Eu faço' },
+    ]);
 
     // Pergunta nova substitui a anterior; uma chamada sem pergunta apaga.
     feed(s, [LineFixtures.assistant([LineFixtures.tool('w2', APP_WRAP_UP_TOOL, { ask: 'Commito?', actions: [{ label: 'Commita' }] })])]);

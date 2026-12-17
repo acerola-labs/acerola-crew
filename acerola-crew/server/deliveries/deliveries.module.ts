@@ -9,10 +9,15 @@ import { createHash } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { isAbsolute, join, normalize } from 'node:path';
 import { tr } from '../../shared/i18n.module';
-import type { DeliveryAttachment, DeliveryInfo, Provider, RecentSession, TerminalEntry } from '../../shared/types.type';
+import type { DeliveryAttachment, DeliveryInfo, RecentSession } from '../../shared/types.type';
 import type { TerminalParser } from '../sources/terminal.module';
 import { FileTail } from '../sources/tail.module';
 import { fileType, pathProblem } from './files.component';
+import { cut, headlineOf, linkedFiles, stripMarkdown, summaryOf } from './reply/text.util';
+import { parseTurns, type Turn } from './reply/turns.module';
+
+export { headlineOf, linkedFiles, summaryOf } from './reply/text.util';
+export { parseTurns } from './reply/turns.module';
 
 /** How much of the end of each transcript is included (the oldest requests of a long session are left out). */
 export const TAIL_BYTES = 6 * 1024 * 1024;
@@ -20,19 +25,10 @@ export const TAIL_BYTES = 6 * 1024 * 1024;
 export const MAX_SESSIONS = 30;
 /** Maximum number of deliveries that are listed. */
 export const MAX_DELIVERIES = 60;
-const CAPTURES_PER_DELIVERY = 2;
 /** Only the last requests of each conversation keep the captured screens (base64): the rest stays out of memory. */
 const TURNS_WITH_CAPTURES = 4;
-const HEADLINE_MAX = 180;
-const SUMMARY_MAX = 600;
 const REQUEST_MAX = 240;
 const MIN_TEXT = 30;
-const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch']);
-/** File paths to view that are cited in the reply: in markdown links or loose. */
-const LINK_RE = /\]\(\s*<?([^)\s>]+?\.(?:png|jpe?g|gif|webp|svg|pdf|mp4|mov|webm|html?))(?::\d+)?>?\s*\)/gi;
-const BARE_RE =
-  /(?:^|[\s(`"'])((?:\/|[A-Za-z]:[\\/])[^\s`"'()<>]+?\.(?:png|jpe?g|gif|webp|svg|pdf|mp4|mov|webm|html?))(?=$|[\s`"'),.;:!?])/gim;
-
 /** Where a session's transcript lives and how to parse it. */
 export interface SessionSource {
   path: string;
@@ -54,19 +50,7 @@ export interface DeliveryIndexOptions {
 export type StoredAttachment =
   { kind: 'capture'; type: string; data: Buffer; name: string } | { kind: 'file'; path: string; name: string; type: string };
 
-interface Turn {
-  start: TerminalEntry & { kind: 'user' };
-  tools: number;
-  edited: Set<string>;
-  text: string;
-  textAt: number;
-  files: Array<{ path: string; caption?: string }>;
-  captures: Array<{ type: string; data: string }>;
-  /** The transcript marks the stop reason (Claude Code): only the text that ended the turn (end_turn) counts as a delivery. */
-  marksStop: boolean;
-  ended: boolean;
-}
-
+/** A transcript read: the file signature it was read at and its requests. */
 interface Parsed {
   mtimeMs: number;
   size: number;
@@ -76,178 +60,92 @@ interface Parsed {
   last?: Turn;
 }
 
-type Rec = Record<string, unknown>;
-const rec = (value: unknown): Rec | undefined => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : undefined);
-
-function stripMarkdown(text: string): string {
-  return text
-    .replace(/`{3}[\s\S]*?`{3}/g, ' ')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/(\*\*|__)(.+?)\1/g, '$2')
-    .replace(/(^|\s)[*_](\S[^*_]*?)[*_](?=\s|$|[.,;:!?])/g, '$1$2')
-    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function cut(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const head = text.slice(0, max - 1);
-  const lastSpace = head.lastIndexOf(' ');
-  return `${(lastSpace > max * 0.6 ? head.slice(0, lastSpace) : head).replace(/[\s,;:.-]+$/, '')}…`;
-}
-
-function paragraphs(text: string): string[] {
-  return text
-    .replace(/`{3}[\s\S]*?`{3}/g, '\n\n')
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
-}
-
-const isProse = (paragraph: string) => !/^(\||#|>|[-*+]\s|\d+[.)]\s|`{3})/.test(paragraph) && !/^[A-Z_ ]+:\s/.test(paragraph);
-
-/** First sentence of the reply (the headline), without markdown. */
-export function headlineOf(text: string): string {
-  const first = paragraphs(text).find(isProse) ?? paragraphs(text)[0] ?? '';
-  const plain = stripMarkdown(first);
-  const match = /^(.+?[.!?])(\s|$)/.exec(plain);
-  return cut(match ? match[1] : plain, HEADLINE_MAX);
-}
-
-/** Last running-text paragraph (the plain-language summary), if it is different from the headline. */
-export function summaryOf(text: string, headline: string): string | undefined {
-  const paras = paragraphs(text).filter(isProse);
-  const last = paras[paras.length - 1];
-  if (!last || paras.length < 2) return undefined;
-  const plain = stripMarkdown(last);
-  if (plain.length < 60 || plain.startsWith(headline.replace(/…$/, ''))) return undefined;
-  return cut(plain, SUMMARY_MAX);
-}
-
-/** File paths to view that are cited in the reply (absolute, or relative to the project folder). */
-export function linkedFiles(text: string, project?: string): string[] {
-  const out = new Set<string>();
-  const add = (raw: string) => {
-    let filePath = raw.trim();
-    try {
-      filePath = decodeURIComponent(filePath);
-    } catch {
-      // keeps it as it came
-    }
-    if (filePath.startsWith('file://')) filePath = filePath.slice(7).replace(/^\/([A-Za-z]:)/, '$1');
-    // URL scheme (http:, mailto:...); a single letter is a Windows drive (C:\...), not a scheme.
-    if (/^[a-z][a-z0-9+.-]+:/i.test(filePath)) return;
-    if (!isAbsolute(filePath)) {
-      if (!project) return;
-      filePath = join(project, filePath);
-    }
-    filePath = normalize(filePath);
-    if (!pathProblem(filePath)) out.add(filePath);
-  };
-  for (const match of text.matchAll(LINK_RE)) add(match[1]);
-  for (const match of text.matchAll(BARE_RE)) add(match[1]);
-  return [...out];
-}
-
-function newTurn(start: TerminalEntry & { kind: 'user' }): Turn {
-  return { start, tools: 0, edited: new Set(), text: '', textAt: start.at, files: [], captures: [], marksStop: false, ended: false };
-}
-
-/** Images inside tool results (screen captures), in order. */
-function capturesIn(line: string): Array<{ type: string; data: string }> {
-  if (!line.includes('"image"')) return [];
-  let parsed: Rec | undefined;
-  try {
-    parsed = rec(JSON.parse(line));
-  } catch {
-    return [];
-  }
-  const content = rec(parsed?.message)?.content;
-  if (parsed?.type !== 'user' || !Array.isArray(content)) return [];
-  const out: Array<{ type: string; data: string }> = [];
-  const take = (block: unknown) => {
-    const src = rec(rec(block)?.source);
-    if (
-      rec(block)?.type === 'image' &&
-      src?.type === 'base64' &&
-      typeof src.data === 'string' &&
-      typeof src.media_type === 'string' &&
-      /^image\/(png|jpeg|webp|gif)$/.test(src.media_type)
-    ) {
-      out.push({ type: src.media_type, data: src.data });
-    }
-  };
-  for (const block of content) {
-    if (rec(block)?.type === 'tool_result' && Array.isArray(rec(block)?.content)) (rec(block)!.content as unknown[]).forEach(take);
-  }
-  return out;
-}
-
-/** Files sent with SendUserFile (path and caption). */
-function sentFilesIn(line: string): Array<{ path: string; caption?: string }> {
-  if (!line.includes('"SendUserFile"')) return [];
-  let parsed: Rec | undefined;
-  try {
-    parsed = rec(JSON.parse(line));
-  } catch {
-    return [];
-  }
-  const content = rec(parsed?.message)?.content;
-  if (parsed?.type !== 'assistant' || !Array.isArray(content)) return [];
-  const out: Array<{ path: string; caption?: string }> = [];
-  for (const block of content) {
-    const record = rec(block);
-    if (record?.type !== 'tool_use' || record.name !== 'SendUserFile') continue;
-    const input = rec(record.input);
-    const caption = typeof input?.caption === 'string' && input.caption.trim() ? input.caption.trim() : undefined;
-    for (const file of Array.isArray(input?.files) ? input.files : []) if (typeof file === 'string') out.push({ path: file, caption });
-  }
-  return out;
-}
-
-/** Stop reason of a Claude Code reply line ('end_turn', 'tool_use'...), if any. */
-function stopReasonOf(line: string): string | null | undefined {
-  if (!line.includes('"stop_reason"')) return undefined;
-  const match = /"stop_reason"\s*:\s*(null|"([a-z_]+)")/.exec(line);
-  return match ? (match[2] ?? null) : undefined;
-}
-
-/** Reads the end of a transcript and separates the requests. */
-export function parseTurns(lines: Iterable<string>, parser: TerminalParser): { turns: Turn[]; last?: Turn } {
-  const turns: Turn[] = [];
-  let cur: Turn | undefined;
-  for (const line of lines) {
-    for (const entry of parser.push(line)) {
-      if (entry.kind === 'user') {
-        if (cur) turns.push(cur);
-        cur = newTurn(entry);
-      } else if (!cur) continue;
-      else if (entry.kind === 'assistant') {
-        cur.text = entry.text;
-        cur.textAt = entry.at;
-        const stop = stopReasonOf(line);
-        if (stop !== undefined && stop !== null) {
-          cur.marksStop = true;
-          cur.ended = stop === 'end_turn';
-        }
-      } else if (entry.kind === 'tool') {
-        cur.tools++;
-        if (EDIT_TOOLS.has(entry.tool)) cur.edited.add(entry.title);
-      }
-    }
-    if (!cur) continue;
-    cur.files.push(...sentFilesIn(line));
-    const caps = capturesIn(line);
-    if (caps.length) cur.captures = [...cur.captures, ...caps].slice(-CAPTURES_PER_DELIVERY);
-  }
-  return { turns, last: cur };
-}
-
+/** Opaque short id of a value (the browser never sees paths). */
 const shortId = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 20);
+/** The last segment of a path, with either separator. */
 const baseName = (filePath: string) => filePath.split(/[\\/]/).pop() || filePath;
+
+/** Everything the attachments of one delivery are built from. */
+interface AttachmentSource {
+  id: string;
+  turn: Turn;
+  text: string;
+  project?: string;
+}
+
+/** The files to attach, by path, with their caption: the ones sent to the user first, then the ones the reply cites. */
+function pathsOf({ turn, text, project }: AttachmentSource): Map<string, string | undefined> {
+  const paths = new Map<string, string | undefined>();
+  for (const file of turn.files) if (!pathProblem(file.path) && !paths.has(file.path)) paths.set(file.path, file.caption);
+  for (const linkedPath of linkedFiles(text, project)) if (!paths.has(linkedPath)) paths.set(linkedPath, undefined);
+  return paths;
+}
+
+/** The file attachments of a delivery; registers each in `files` under its opaque id. */
+function fileAttachments(source: AttachmentSource, files: Map<string, StoredAttachment>): DeliveryAttachment[] {
+  const attachments: DeliveryAttachment[] = [];
+  for (const [path, caption] of pathsOf(source)) {
+    const fileInfo = fileType(path);
+    if (!fileInfo) continue;
+    const aid = shortId(`${source.id}|${path}`);
+    files.set(aid, { kind: 'file', path, name: baseName(path), type: fileInfo.type });
+    attachments.push({ id: aid, name: baseName(path), kind: fileInfo.kind, ...(caption ? { caption } : {}) });
+  }
+  return attachments;
+}
+
+/** The captured-screen attachments of a delivery; registers each in `files` under its opaque id. */
+function captureAttachments({ id, turn }: AttachmentSource, files: Map<string, StoredAttachment>): DeliveryAttachment[] {
+  return turn.captures.map((capture, i) => {
+    const aid = shortId(`${id}|capture|${i}`);
+    const ext = capture.type.split('/')[1] === 'jpeg' ? 'jpg' : capture.type.split('/')[1];
+    const name = `tela-${i + 1}.${ext}`;
+    files.set(aid, { kind: 'capture', type: capture.type, data: Buffer.from(capture.data, 'base64'), name });
+    return { id: aid, name, kind: 'image', caption: tr('Tela capturada pelo agente'), capture: true };
+  });
+}
+
+/** Reads the whole end of a transcript (up to 64 reads) as lines. */
+function readTailLines(path: string): string[] {
+  const tail = new FileTail(path);
+  tail.seekTail(TAIL_BYTES);
+  const lines: string[] = [];
+  for (let i = 0; i < 64; i++) {
+    const result = tail.read();
+    lines.push(...result.lines);
+    if (!result.more) break;
+  }
+  return lines;
+}
+
+/** Keeps the captured screens only in the last requests: the rest stays out of memory. */
+function dropOldCaptures(turns: Turn[], hasLast: boolean): void {
+  for (const turn of turns.slice(0, Math.max(0, turns.length - (hasLast ? TURNS_WITH_CAPTURES - 1 : TURNS_WITH_CAPTURES))))
+    turn.captures = [];
+}
+
+/** Whether the turn counts as a delivery: tools were used, the reply has substance and it ended the turn. */
+function isDeliverable(turn: Turn, text: string): boolean {
+  if (!turn.tools || text.length < MIN_TEXT) return false;
+  return !turn.marksStop || turn.ended;
+}
+
+/** The optional fields of a delivery that come from its session: provider, agent, name, appearance and project. */
+function sessionFields(
+  session: RecentSession,
+  agentName: string | undefined,
+  appearance: DeliveryInfo['appearance'],
+): Pick<DeliveryInfo, 'sessionId'> & Partial<DeliveryInfo> {
+  const provider = session.provider;
+  return {
+    ...(provider && provider !== 'claude' ? { provider } : {}),
+    sessionId: session.sessionId,
+    ...(session.agentId ? { agentId: session.agentId } : {}),
+    ...(agentName || session.title ? { agentName: agentName ?? session.title } : {}),
+    ...(appearance ? { appearance } : {}),
+    ...(session.project ? { project: session.project } : {}),
+  };
+}
 
 /** Keeps the deliveries of the recent sessions, re-reading each transcript only when it changes. */
 export class DeliveryIndex {
@@ -266,22 +164,27 @@ export class DeliveryIndex {
     const out: DeliveryInfo[] = [];
     const files = new Map<string, StoredAttachment>();
     const seen = new Set<string>();
-    for (const session of sessions) {
-      const src = this.opts.resolve(session.account, session.sessionId);
-      if (!src) continue;
-      seen.add(src.path);
-      const parsed = this.read(src);
-      if (!parsed) continue;
-      const busy = !!session.agentId && this.opts.isBusy(session.agentId);
-      const turns = parsed.last && !busy ? [...parsed.turns, parsed.last] : parsed.turns;
-      for (const turn of turns) {
-        const delivery = this.toDelivery(session, turn, files);
-        if (delivery) out.push(delivery);
-      }
-    }
+    for (const session of sessions) out.push(...this.deliveriesOf(session, seen, files));
     for (const path of this.cache.keys()) if (!seen.has(path)) this.cache.delete(path);
     this.files = files;
     return out.sort((first, second) => second.finishedAt - first.finishedAt).slice(0, MAX_DELIVERIES);
+  }
+
+  /** The deliveries of one session; marks its transcript as seen and registers the attachments in `files`. */
+  private deliveriesOf(session: RecentSession, seen: Set<string>, files: Map<string, StoredAttachment>): DeliveryInfo[] {
+    const src = this.opts.resolve(session.account, session.sessionId);
+    if (!src) return [];
+    seen.add(src.path);
+    const parsed = this.read(src);
+    if (!parsed) return [];
+    const busy = !!session.agentId && this.opts.isBusy(session.agentId);
+    const turns = parsed.last && !busy ? [...parsed.turns, parsed.last] : parsed.turns;
+    const out: DeliveryInfo[] = [];
+    for (const turn of turns) {
+      const delivery = this.toDelivery(session, turn, files);
+      if (delivery) out.push(delivery);
+    }
+    return out;
   }
 
   private read(src: SessionSource): Parsed | undefined {
@@ -293,18 +196,9 @@ export class DeliveryIndex {
     }
     const cached = this.cache.get(src.path);
     if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached;
-    const tail = new FileTail(src.path);
     try {
-      tail.seekTail(TAIL_BYTES);
-      const lines: string[] = [];
-      for (let i = 0; i < 64; i++) {
-        const result = tail.read();
-        lines.push(...result.lines);
-        if (!result.more) break;
-      }
-      const { turns, last } = parseTurns(lines, src.createParser());
-      for (const turn of turns.slice(0, Math.max(0, turns.length - (last ? TURNS_WITH_CAPTURES - 1 : TURNS_WITH_CAPTURES))))
-        turn.captures = [];
+      const { turns, last } = parseTurns(readTailLines(src.path), src.createParser());
+      dropOldCaptures(turns, !!last);
       const parsed: Parsed = { mtimeMs: stat.mtimeMs, size: stat.size, turns, last };
       this.cache.set(src.path, parsed);
       return parsed;
@@ -315,41 +209,18 @@ export class DeliveryIndex {
 
   private toDelivery(session: RecentSession, turn: Turn, files: Map<string, StoredAttachment>): DeliveryInfo | undefined {
     const text = turn.text.trim();
-    if (!turn.tools || text.length < MIN_TEXT || (turn.marksStop && !turn.ended)) return undefined;
+    if (!isDeliverable(turn, text)) return undefined;
     const id = `${session.account}:${session.sessionId}:${turn.start.id}`;
-    const attachments: DeliveryAttachment[] = [];
-    const paths = new Map<string, string | undefined>();
-    for (const file of turn.files) if (!pathProblem(file.path) && !paths.has(file.path)) paths.set(file.path, file.caption);
-    for (const linkedPath of linkedFiles(text, session.project)) if (!paths.has(linkedPath)) paths.set(linkedPath, undefined);
-    for (const [path, caption] of paths) {
-      const fileInfo = fileType(path);
-      if (!fileInfo) continue;
-      const aid = shortId(`${id}|${path}`);
-      files.set(aid, { kind: 'file', path, name: baseName(path), type: fileInfo.type });
-      attachments.push({ id: aid, name: baseName(path), kind: fileInfo.kind, ...(caption ? { caption } : {}) });
-    }
-    turn.captures.forEach((capture, i) => {
-      const aid = shortId(`${id}|capture|${i}`);
-      const ext = capture.type.split('/')[1] === 'jpeg' ? 'jpg' : capture.type.split('/')[1];
-      const name = `tela-${i + 1}.${ext}`;
-      files.set(aid, { kind: 'capture', type: capture.type, data: Buffer.from(capture.data, 'base64'), name });
-      attachments.push({ id: aid, name, kind: 'image', caption: tr('Tela capturada pelo agente'), capture: true });
-    });
+    const source: AttachmentSource = { id, turn, text, project: session.project };
+    const attachments = [...fileAttachments(source, files), ...captureAttachments(source, files)];
     const headline = headlineOf(text);
     const summary = summaryOf(text, headline);
     const seen = this.opts.lastSeen?.(session.account, session.sessionId);
     const agentName = (session.agentId ? this.opts.agentName?.(session.agentId) : undefined) ?? seen?.name;
-    const appearance = seen?.appearance;
-    const provider: Provider | undefined = session.provider;
     return {
       id,
       account: session.account,
-      ...(provider && provider !== 'claude' ? { provider } : {}),
-      sessionId: session.sessionId,
-      ...(session.agentId ? { agentId: session.agentId } : {}),
-      ...(agentName || session.title ? { agentName: agentName ?? session.title } : {}),
-      ...(appearance ? { appearance } : {}),
-      ...(session.project ? { project: session.project } : {}),
+      ...sessionFields(session, agentName, seen?.appearance),
       request: cut(stripMarkdown(turn.start.text), REQUEST_MAX),
       headline,
       ...(summary ? { summary } : {}),

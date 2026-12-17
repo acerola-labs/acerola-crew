@@ -21,8 +21,12 @@ function cloneAgent(info: AgentInfo): AgentInfo {
 
 /** A copy of a permission request, with its suggestions, questions and decisions copied too. */
 function clonePermission(permission: NonNullable<AgentInfo['permission']>): NonNullable<AgentInfo['permission']> {
-  const copy = { ...permission, suggestions: permission.suggestions?.map((suggestion) => ({ ...suggestion, rules: suggestion.rules.slice() })) };
-  if (permission.questions) copy.questions = permission.questions.map((question) => ({ ...question, options: question.options.map((option) => ({ ...option })) }));
+  const copy = {
+    ...permission,
+    suggestions: permission.suggestions?.map((suggestion) => ({ ...suggestion, rules: suggestion.rules.slice() })),
+  };
+  if (permission.questions)
+    copy.questions = permission.questions.map((question) => ({ ...question, options: question.options.map((option) => ({ ...option })) }));
   if (permission.decisions) copy.decisions = permission.decisions.slice();
   return copy;
 }

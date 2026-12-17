@@ -14,7 +14,9 @@ function makeOffice() {
     names: new NameStore(null),
     version: 't',
     startedAt: clock,
-    accounts: (s) => [{ id: 'acc', short: 'C', name: 'Conta C', color: '#f08a3c', configDir: '/x', sessions: s.get('acc') ?? 0, usageStatus: 'disabled' }],
+    accounts: (s) => [
+      { id: 'acc', short: 'C', name: 'Conta C', color: '#f08a3c', configDir: '/x', sessions: s.get('acc') ?? 0, usageStatus: 'disabled' },
+    ],
     sources: () => [],
     accountName: () => 'Conta C',
     now: () => clock,
@@ -22,7 +24,15 @@ function makeOffice() {
   const now = () => clock;
   office.addMain({ id: 'acc:1', account: 'acc', sessionId: 's1', cwd: '/p/a', role: 'x', startedAt: now(), status: 'working' });
   const addSub = (id: string, subagentType?: string) =>
-    office.addSub({ id, parentId: 'acc:1', sessionId: 's1', role: subagentType ?? 'Subagente', subagentType, background: false, startedAt: now() });
+    office.addSub({
+      id,
+      parentId: 'acc:1',
+      sessionId: 's1',
+      role: subagentType ?? 'Subagente',
+      subagentType,
+      background: false,
+      startedAt: now(),
+    });
   const nameOf = (id: string) => office.get(id)!.name;
   return { office, addSub, nameOf, advance: (ms: number) => (clock += ms) };
 }

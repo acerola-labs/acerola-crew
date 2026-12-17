@@ -8,6 +8,24 @@ import { errMsg, log } from '../log.module';
 import { BRAND_MAX_BYTES, BRAND_NAMES, type BrandStore } from './brand.module';
 import { parsePngUpload } from './images.module';
 
+/** Moves one brand file to the object store; true when it was moved. A failure is logged and the file stays. */
+async function importBrandFile(file: string, name: (typeof BRAND_NAMES)[number], brand: BrandStore): Promise<boolean> {
+  try {
+    if (brand.get(name)) {
+      log.warn(`the object store already has the brand '${name}'; ${file} stays where it is.`);
+      return false;
+    }
+    const upload = parsePngUpload({ data: readFileSync(file).toString('base64') }, BRAND_MAX_BYTES);
+    if ('error' in upload) throw new Error(upload.error);
+    await brand.set(name, upload.png);
+    renameSync(file, `${file}.imported`);
+    return true;
+  } catch (err) {
+    log.warn(`could not move ${file} to the object store (${errMsg(err)}); it stays where it is.`);
+    return false;
+  }
+}
+
 /** Returns how many brand images were moved. */
 export async function importBrandFiles(dirs: readonly string[], brand: BrandStore): Promise<number> {
   let moved = 0;
@@ -15,19 +33,7 @@ export async function importBrandFiles(dirs: readonly string[], brand: BrandStor
     for (const name of BRAND_NAMES) {
       const file = join(dir, 'brand', `${name}.png`);
       if (!existsSync(file)) continue;
-      try {
-        if (brand.get(name)) {
-          log.warn(`the object store already has the brand '${name}'; ${file} stays where it is.`);
-          continue;
-        }
-        const upload = parsePngUpload({ data: readFileSync(file).toString('base64') }, BRAND_MAX_BYTES);
-        if ('error' in upload) throw new Error(upload.error);
-        await brand.set(name, upload.png);
-        renameSync(file, `${file}.imported`);
-        moved++;
-      } catch (err) {
-        log.warn(`could not move ${file} to the object store (${errMsg(err)}); it stays where it is.`);
-      }
+      if (await importBrandFile(file, name, brand)) moved++;
     }
   }
   if (moved) log.info(`moved ${moved} brand image(s) to the object store.`);

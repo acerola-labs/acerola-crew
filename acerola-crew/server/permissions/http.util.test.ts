@@ -15,7 +15,8 @@ afterEach(async () => {
   srv = undefined;
 });
 
-const register = (s: PermissionServer, over: Record<string, unknown> = {}) => request(s.base, '/api/permissions', { method: 'POST', body: hookJson(over) });
+const register = (s: PermissionServer, over: Record<string, unknown> = {}) =>
+  request(s.base, '/api/permissions', { method: 'POST', body: hookJson(over) });
 
 describe('trava local', () => {
   it('desligado (sem bind local): 403 em todas as rotas; health diz permissions: false', async () => {
@@ -42,18 +43,33 @@ describe('trava local', () => {
       expect(r.json).toMatchObject({ error: expect.stringMatching(/próprio computador/) });
     }
     // Host local com porta e localhost: valem.
-    expect((await request(srv.base, '/api/permissions', { method: 'POST', body: hookJson(), headers: { Host: `localhost:${srv.port}` } })).status).toBe(201);
+    expect(
+      (await request(srv.base, '/api/permissions', { method: 'POST', body: hookJson(), headers: { Host: `localhost:${srv.port}` } }))
+        .status,
+    ).toBe(201);
   });
 
   it('guard: POST sem JSON (415) ou de outra origem (403) é barrado antes da rota', async () => {
     srv = await servePermissions();
     const id = ((await register(srv)).json as { id: string }).id;
-    const form = await request(srv.base, `/api/permissions/${id}/decision`, { method: 'POST', body: 'behavior=allow', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+    const form = await request(srv.base, `/api/permissions/${id}/decision`, {
+      method: 'POST',
+      body: 'behavior=allow',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
     expect(form.status).toBe(415);
-    const evil = await request(srv.base, `/api/permissions/${id}/decision`, { method: 'POST', body: { behavior: 'allow' }, headers: { Origin: 'https://evil.example' } });
+    const evil = await request(srv.base, `/api/permissions/${id}/decision`, {
+      method: 'POST',
+      body: { behavior: 'allow' },
+      headers: { Origin: 'https://evil.example' },
+    });
     expect(evil.status).toBe(403);
     // Da própria página (Origin local): passa.
-    const ok = await request(srv.base, `/api/permissions/${id}/decision`, { method: 'POST', body: { behavior: 'allow' }, headers: { Origin: srv.base } });
+    const ok = await request(srv.base, `/api/permissions/${id}/decision`, {
+      method: 'POST',
+      body: { behavior: 'allow' },
+      headers: { Origin: srv.base },
+    });
     expect(ok.status).toBe(200);
   });
 });
@@ -76,7 +92,9 @@ describe('rotas', () => {
     expect((await request(srv.base, '/api/permissions', { method: 'POST', body: '{quebrado' })).status).toBe(400);
     expect((await request(srv.base, '/api/permissions/nao-existe/wait?timeout=0.1')).status).toBe(404);
     expect((await request(srv.base, '/api/permissions/nao-existe')).status).toBe(404);
-    expect((await request(srv.base, '/api/permissions/nao-existe/decision', { method: 'POST', body: { behavior: 'allow' } })).status).toBe(404);
+    expect((await request(srv.base, '/api/permissions/nao-existe/decision', { method: 'POST', body: { behavior: 'allow' } })).status).toBe(
+      404,
+    );
     expect((await request(srv.base, '/api/permissions')).status).toBe(405);
     expect((await request(srv.base, '/api/permissions/x/wait', { method: 'POST', body: {} })).status).toBe(405);
     expect((await request(srv.base, '/api/permissions/x/decision')).status).toBe(405);
@@ -104,8 +122,13 @@ describe('rotas', () => {
     await new Promise((ok) => setTimeout(ok, 50));
     const bad = await request(srv.base, `/api/permissions/${id}/decision`, { method: 'POST', body: { behavior: 'talvez' } });
     expect(bad.status).toBe(400);
-    expect((await request(srv.base, `/api/permissions/${id}/decision`, { method: 'POST', body: { behavior: 'allow', suggestion: 3 } })).status).toBe(400);
-    const dec = await request(srv.base, `/api/permissions/${id}/decision`, { method: 'POST', body: { behavior: 'deny', message: 'agora não' } });
+    expect(
+      (await request(srv.base, `/api/permissions/${id}/decision`, { method: 'POST', body: { behavior: 'allow', suggestion: 3 } })).status,
+    ).toBe(400);
+    const dec = await request(srv.base, `/api/permissions/${id}/decision`, {
+      method: 'POST',
+      body: { behavior: 'deny', message: 'agora não' },
+    });
     expect(dec).toMatchObject({ status: 200, json: { ok: true } });
     expect((await waiting).json).toEqual({ status: 'decided', behavior: 'deny', message: 'agora não' });
     expect((await request(srv.base, `/api/permissions/${id}/decision`, { method: 'POST', body: { behavior: 'allow' } })).status).toBe(404);
@@ -164,7 +187,17 @@ describe('rotas', () => {
 
     const waiting = request(srv.base, `/api/permissions/${id}/wait?timeout=20`);
     await new Promise((ok) => setTimeout(ok, 50));
-    expect((await decide({ behavior: 'answer', answers: [{ question: 0, options: [1] }, { question: 1, options: [0], other: 'lint' }] })).status).toBe(200);
+    expect(
+      (
+        await decide({
+          behavior: 'answer',
+          answers: [
+            { question: 0, options: [1] },
+            { question: 1, options: [0], other: 'lint' },
+          ],
+        })
+      ).status,
+    ).toBe(200);
     expect((await waiting).json).toEqual({
       status: 'decided',
       behavior: 'answer',
@@ -186,7 +219,17 @@ describe('rotas', () => {
     expect((await decide({ behavior: 'allow' })).status).toBe(400);
     expect((await decide({ behavior: 'answer', answers: [{ question: 0, options: [0] }] })).status).toBe(400);
     const [single, multi] = p.questions!;
-    expect((await decide({ behavior: 'answer', answers: [{ question: single!.index, options: [0] }, { question: multi!.index, options: [0, 1] }] })).status).toBe(200);
+    expect(
+      (
+        await decide({
+          behavior: 'answer',
+          answers: [
+            { question: single!.index, options: [0] },
+            { question: multi!.index, options: [0, 1] },
+          ],
+        })
+      ).status,
+    ).toBe(200);
     const after = ((await request(srv.base, '/api/snapshot')).json as OfficeSnapshot).agents.find((a) => a.id === agentId)!;
     expect(after.permission).toBeUndefined();
     expect(after.status).toBe('working');
@@ -206,7 +249,10 @@ describe('rotas', () => {
     expect(p.id.startsWith('demo:')).toBe(true);
     expect(p.input).toBeTruthy();
     expect((await request(srv.base, `/api/permissions/${encodeURIComponent(p.id)}`)).json).toMatchObject({ id: p.id });
-    expect((await request(srv.base, `/api/permissions/${encodeURIComponent(p.id)}/decision`, { method: 'POST', body: { behavior: 'allow' } })).status).toBe(200);
+    expect(
+      (await request(srv.base, `/api/permissions/${encodeURIComponent(p.id)}/decision`, { method: 'POST', body: { behavior: 'allow' } }))
+        .status,
+    ).toBe(200);
     const after = ((await request(srv.base, '/api/snapshot')).json as OfficeSnapshot).agents.find((a) => a.id === agentId)!;
     expect(after.permission).toBeUndefined();
     expect(after.status).toBe('working');

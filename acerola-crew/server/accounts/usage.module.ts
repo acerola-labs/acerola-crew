@@ -15,6 +15,13 @@ export type UsageStatus = AccountInfo['usageStatus'];
 /** Numbers older than 30 min are shown as "stale". */
 export const STALE_AFTER_MS = 30 * 60_000;
 const WINDOW_KEYS = ['fiveHour', 'sevenDay', 'sevenDayOpus', 'sevenDaySonnet'] as const;
+/** Each window as Claude Code writes it, and the field of AccountUsage it fills. */
+const WINDOW_FIELDS = [
+  ['five_hour', 'fiveHour'],
+  ['seven_day', 'sevenDay'],
+  ['seven_day_opus', 'sevenDayOpus'],
+  ['seven_day_sonnet', 'sevenDaySonnet'],
+] as const;
 
 function num(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -52,15 +59,14 @@ export function usageFromWindows(raw: unknown, source: UsageSource, fetchedAt: n
   if (!raw || typeof raw !== 'object') return undefined;
   const record = raw as Record<string, unknown>;
   const usage: AccountUsage = { source, fetchedAt };
-  const five = parseWindow(record.five_hour);
-  const week = parseWindow(record.seven_day);
-  const opus = parseWindow(record.seven_day_opus);
-  const sonnet = parseWindow(record.seven_day_sonnet);
-  if (five) usage.fiveHour = five;
-  if (week) usage.sevenDay = week;
-  if (opus) usage.sevenDayOpus = opus;
-  if (sonnet) usage.sevenDaySonnet = sonnet;
-  return five || week || opus || sonnet ? usage : undefined;
+  let found = false;
+  for (const [rawKey, key] of WINDOW_FIELDS) {
+    const window = parseWindow(record[rawKey]);
+    if (!window) continue;
+    usage[key] = window;
+    found = true;
+  }
+  return found ? usage : undefined;
 }
 
 /** `cachedUsageUtilization` from .claude.json ({fetchedAtMs, utilization:{...}}) -> AccountUsage. */

@@ -77,6 +77,16 @@ export function keyProof(key: Buffer, role: 'hook' | 'server', nonce: string): s
   return createHmac('sha256', key).update(`${role}:${nonce}`).digest('hex');
 }
 
+/** Drops the nonces whose timestamp is older than the limit. */
+function forgetExpired(seen: Map<string, number>, currentMs: number): void {
+  for (const [seenNonce, seenAt] of seen) if (currentMs - seenAt > NONCE_MAX_AGE_MS) seen.delete(seenNonce);
+}
+
+/** Whether the hook's proof is the HMAC of the nonce, compared in constant time. */
+function proofMatches(key: Buffer, nonce: string, proof: string): boolean {
+  return timingSafeEqual(Buffer.from(keyProof(key, 'hook', nonce), 'hex'), Buffer.from(proof, 'hex'));
+}
+
 /**
  * Checks the nonce (age, reuse: keeps the ones seen in the last NONCE_MAX_AGE_MS) and the hook's proof, in constant time.
  * The age counts backwards and forwards (the Docker VM clock may drift). Only a nonce with a valid proof is kept (whoever
@@ -96,9 +106,8 @@ export function createProofChecker(
     const currentMs = now();
     const createdAt = Number(match[1]);
     if (Math.abs(currentMs - createdAt) > NONCE_MAX_AGE_MS) return false;
-    for (const [seenNonce, seenAt] of seen) if (currentMs - seenAt > NONCE_MAX_AGE_MS) seen.delete(seenNonce);
-    if (seen.has(nonce)) return false;
-    if (!timingSafeEqual(Buffer.from(keyProof(key, 'hook', nonce), 'hex'), Buffer.from(proof, 'hex'))) return false;
+    forgetExpired(seen, currentMs);
+    if (seen.has(nonce) || !proofMatches(key, nonce, proof)) return false;
     seen.set(nonce, createdAt);
     return true;
   };

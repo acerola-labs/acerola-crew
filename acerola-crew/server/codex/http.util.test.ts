@@ -30,7 +30,10 @@ const GATEWAY = '172.17.0.1';
 const REMOTE = 'x-test-remote';
 
 const nonceAt = (at = Date.now()) => `${at}.${randomBytes(16).toString('hex')}`;
-const signed = (nonce: string, key = KEY, role: 'hook' | 'server' = 'hook') => ({ [NONCE_HEADER]: nonce, [PROOF_HEADER]: keyProof(key, role, nonce) });
+const signed = (nonce: string, key = KEY, role: 'hook' | 'server' = 'hook') => ({
+  [NONCE_HEADER]: nonce,
+  [PROOF_HEADER]: keyProof(key, role, nonce),
+});
 
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
@@ -39,19 +42,31 @@ afterEach(async () => {
 });
 
 /** POST com JSON e cabeçalhos livres; devolve também a prova do servidor (x-crew-proof) da resposta. */
-function post(base: string, path: string, headers: Record<string, string>, body: unknown = { event: EVENT }): Promise<{ status: number; json: unknown; proof?: string }> {
+function post(
+  base: string,
+  path: string,
+  headers: Record<string, string>,
+  body: unknown = { event: EVENT },
+): Promise<{ status: number; json: unknown; proof?: string }> {
   const u = new URL(base);
   const data = JSON.stringify(body);
   return new Promise((ok, fail) => {
-    const req = http.request({ host: u.hostname, port: u.port, path, method: 'POST', headers: { 'Content-Type': 'application/json', ...headers } }, (res) => {
-      let text = '';
-      res.setEncoding('utf8');
-      res.on('data', (c: string) => (text += c));
-      res.on('end', () => {
-        const proof = res.headers[PROOF_HEADER];
-        ok({ status: res.statusCode ?? 0, json: text ? JSON.parse(text) : undefined, proof: typeof proof === 'string' ? proof : undefined });
-      });
-    });
+    const req = http.request(
+      { host: u.hostname, port: u.port, path, method: 'POST', headers: { 'Content-Type': 'application/json', ...headers } },
+      (res) => {
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', (c: string) => (text += c));
+        res.on('end', () => {
+          const proof = res.headers[PROOF_HEADER];
+          ok({
+            status: res.statusCode ?? 0,
+            json: text ? JSON.parse(text) : undefined,
+            proof: typeof proof === 'string' ? proof : undefined,
+          });
+        });
+      },
+    );
     req.on('error', fail);
     req.end(data);
   });
@@ -62,7 +77,14 @@ async function serve(
   opts: { inDocker?: boolean; codexHookKey?: Buffer; permissions?: ApiDeps['permissions'] } = {},
 ): Promise<{ base: string; accounts: AccountsService }> {
   const tmp = tempDir();
-  const office = new Office({ names: new NameStore(null), version: 't', startedAt: 0, accounts: () => [], sources: () => [], accountName: () => undefined });
+  const office = new Office({
+    names: new NameStore(null),
+    version: 't',
+    startedAt: 0,
+    accounts: () => [],
+    sources: () => [],
+    accountName: () => undefined,
+  });
   const hub = new Hub(office, { throttleMs: 10 });
   const accounts = new AccountsService({ dirs: [], home: tmp.dir, env: {}, onChange: () => {} });
   // Conta do Codex desambiguada (".codex~2"): o caminho do host é o que vale.
@@ -107,10 +129,16 @@ describe('POST /api/codex/events', () => {
   it('repassa o evento à fonte do Codex com a conta da pasta CODEX_HOME (ou a do hook) e devolve {ok}', async () => {
     const calls: Array<[string | undefined, Record<string, unknown>]> = [];
     const { base } = await serve({ applyHookEvent: (a, e) => (calls.push([a, e]), true) });
-    let r = await request(base, '/api/codex/events', { method: 'POST', body: { account: '.codex', codexHome: '/Volumes/y/.codex', event: EVENT } });
+    let r = await request(base, '/api/codex/events', {
+      method: 'POST',
+      body: { account: '.codex', codexHome: '/Volumes/y/.codex', event: EVENT },
+    });
     expect(r).toMatchObject({ status: 200, json: { ok: true } });
     r = await request(base, '/api/codex/events', { method: 'POST', body: { account: '.codex', codexHome: '/montada/a/', event: EVENT } });
-    r = await request(base, '/api/codex/events', { method: 'POST', body: { account: '.codex-nova', codexHome: '/outra/.codex-nova', event: EVENT } });
+    r = await request(base, '/api/codex/events', {
+      method: 'POST',
+      body: { account: '.codex-nova', codexHome: '/outra/.codex-nova', event: EVENT },
+    });
     r = await request(base, '/api/codex/events', { method: 'POST', body: { event: EVENT } });
     expect(calls).toEqual([
       ['.codex~2', EVENT],
@@ -122,14 +150,20 @@ describe('POST /api/codex/events', () => {
 
   it('sem a fonte do Codex (ou se ela falha): 200 {ok: false}', async () => {
     let s = await serve();
-    expect(await request(s.base, '/api/codex/events', { method: 'POST', body: { event: EVENT } })).toMatchObject({ status: 200, json: { ok: false } });
+    expect(await request(s.base, '/api/codex/events', { method: 'POST', body: { event: EVENT } })).toMatchObject({
+      status: 200,
+      json: { ok: false },
+    });
     await close!();
     s = await serve({
       applyHookEvent: () => {
         throw new Error('quebrou');
       },
     });
-    expect(await request(s.base, '/api/codex/events', { method: 'POST', body: { event: EVENT } })).toMatchObject({ status: 200, json: { ok: false } });
+    expect(await request(s.base, '/api/codex/events', { method: 'POST', body: { event: EVENT } })).toMatchObject({
+      status: 200,
+      json: { ok: false },
+    });
   });
 
   it('Host que não é local: 403; GET: 405; sem JSON: 415; corpo inválido: 400; acima de 256 KB: 413', async () => {
@@ -140,7 +174,9 @@ describe('POST /api/codex/events', () => {
       expect(r.status, host).toBe(403);
     }
     expect((await request(base, '/api/codex/events')).status).toBe(405);
-    expect((await request(base, '/api/codex/events', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status).toBe(415);
+    expect(
+      (await request(base, '/api/codex/events', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status,
+    ).toBe(415);
     for (const body of [{}, { event: 'x' }, { event: { session_id: 's' } }, []]) {
       expect((await request(base, '/api/codex/events', { method: 'POST', body })).status, JSON.stringify(body)).toBe(400);
     }
@@ -150,7 +186,11 @@ describe('POST /api/codex/events', () => {
   });
 
   it('peças puras: parseCodexEvent e codexAccountOf', () => {
-    expect(parseCodexEvent({ account: ' .codex ', codexHome: '/u/.codex', event: EVENT })).toEqual({ account: '.codex', codexHome: '/u/.codex', event: EVENT });
+    expect(parseCodexEvent({ account: ' .codex ', codexHome: '/u/.codex', event: EVENT })).toEqual({
+      account: '.codex',
+      codexHome: '/u/.codex',
+      event: EVENT,
+    });
     expect(() => parseCodexEvent({ event: {} })).toThrow();
     expect(codexAccountOf([], '.codex', 'relativo/.codex')).toBe('.codex');
   });
@@ -166,7 +206,12 @@ describe('POST /api/codex/events: chave local do hook (no Docker, tudo chega pel
       expect((await post(base, PATH, { [REMOTE]: remote })).status, remote).toBe(403);
     }
     const n = nonceAt();
-    const wrong: Array<Record<string, string>> = [signed(n, KEY, 'server'), signed(n, OTHER_KEY), { [NONCE_HEADER]: n }, { [PROOF_HEADER]: keyProof(KEY, 'hook', n) }];
+    const wrong: Array<Record<string, string>> = [
+      signed(n, KEY, 'server'),
+      signed(n, OTHER_KEY),
+      { [NONCE_HEADER]: n },
+      { [PROOF_HEADER]: keyProof(KEY, 'hook', n) },
+    ];
     for (const headers of wrong) {
       expect((await post(base, PATH, { [REMOTE]: GATEWAY, ...headers })).status, JSON.stringify(headers)).toBe(403);
     }
@@ -206,7 +251,10 @@ describe('POST /api/codex/events: chave local do hook (no Docker, tudo chega pel
     expect(await post(base, PATH, {})).toMatchObject({ status: 200, proof: undefined });
     expect(await post(base, PATH, { [REMOTE]: '::1', ...signed(nonceAt(), OTHER_KEY) })).toMatchObject({ status: 200, proof: undefined });
     const n = nonceAt();
-    expect(await post(base, PATH, { [REMOTE]: '::ffff:127.0.0.1', ...signed(n) })).toMatchObject({ status: 200, proof: keyProof(KEY, 'server', n) });
+    expect(await post(base, PATH, { [REMOTE]: '::ffff:127.0.0.1', ...signed(n) })).toMatchObject({
+      status: 200,
+      proof: keyProof(KEY, 'server', n),
+    });
     expect(calls).toHaveLength(3);
   });
 
@@ -223,7 +271,11 @@ describe('POST /api/codex/events: chave local do hook (no Docker, tudo chega pel
     expect((await post(base, PATH, { [REMOTE]: GATEWAY, ...signed(n) })).status).toBe(200);
     expect((await post(base, '/api/permissions', { [REMOTE]: GATEWAY, ...signed(n) }, {})).status).toBe(403);
     const n2 = nonceAt();
-    expect(await post(base, '/api/permissions', { [REMOTE]: GATEWAY, ...signed(n2) }, {})).toMatchObject({ status: 200, json: { r: 'proof' }, proof: keyProof(KEY, 'server', n2) });
+    expect(await post(base, '/api/permissions', { [REMOTE]: GATEWAY, ...signed(n2) }, {})).toMatchObject({
+      status: 200,
+      json: { r: 'proof' },
+      proof: keyProof(KEY, 'server', n2),
+    });
     expect(await post(base, '/api/permissions', {}, {})).toMatchObject({ status: 200, json: { r: 'loopback' }, proof: undefined });
     expect(seen).toEqual(['denied', 'proof', 'loopback']);
   });

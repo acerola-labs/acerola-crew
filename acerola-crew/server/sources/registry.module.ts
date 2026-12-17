@@ -93,21 +93,19 @@ export function compareVersions(versionA: string, versionB: string): number {
   return 0;
 }
 
+/** Character status of each registry status that is known. */
+const REGISTRY_STATUS: Record<string, (entry: RegistryEntry) => { status?: AgentStatus; waitingFor?: string }> = {
+  busy: () => ({ status: 'working' }),
+  idle: () => ({ status: 'idle' }),
+  // Idle, but with background shell(s) running (monitors do not count): waiting for the shell.
+  shell: () => ({ status: 'shell' }),
+  waiting: (entry) => ({ status: 'waiting', waitingFor: describeWaitingFor(entry.waitingFor) }),
+};
+
 /** Registry status -> character status (undefined = unknown; the transcript decides). */
 export function registryStatus(entry: RegistryEntry): { status?: AgentStatus; waitingFor?: string } {
-  switch (entry.status) {
-    case 'busy':
-      return { status: 'working' };
-    case 'idle':
-      return { status: 'idle' };
-    // Idle, but with background shell(s) running (monitors do not count): waiting for the shell.
-    case 'shell':
-      return { status: 'shell' };
-    case 'waiting':
-      return { status: 'waiting', waitingFor: describeWaitingFor(entry.waitingFor) };
-    default:
-      return {};
-  }
+  const status = entry.status;
+  return status !== undefined && Object.hasOwn(REGISTRY_STATUS, status) ? REGISTRY_STATUS[status](entry) : {};
 }
 
 /** Tells whether a process with this PID is running (EPERM counts as alive). */
@@ -201,9 +199,37 @@ export class RegistryReader {
   }
 
   poll(): RegistryPoll {
-    let names: string[];
+    const names = this.listSessionFiles();
+    if (!Array.isArray(names)) return names;
+    const scan = this.scan(names);
+    for (const file of [...this.cache.keys()]) if (!scan.seen.has(file)) this.cache.delete(file);
+    for (const key of [...this.same.keys()]) if (!scan.keys.has(key)) this.same.delete(key);
+    return { entries: scan.entries, ok: true };
+  }
+
+  /** Reads every session file: the live entries, the files seen and the process keys seen (to prune the caches). */
+  private scan(names: string[]): { entries: RegistryEntry[]; seen: Set<string>; keys: Set<string> } {
+    const seen = new Set<string>();
+    const keys = new Set<string>();
+    const entries: RegistryEntry[] = [];
+    for (const name of names) {
+      if (!name.endsWith('.json')) continue;
+      const file = join(this.sessionsDir, name);
+      seen.add(file);
+      const entry = this.entryOf(file);
+      if (!entry) continue;
+      const key = `${entry.pid}:${entry.procStart ?? entry.startedAt ?? ''}`;
+      keys.add(key);
+      if (this.opts.checkPid && !this.alive(entry, key)) continue;
+      entries.push(entry);
+    }
+    return { entries, seen, keys };
+  }
+
+  /** Names in the sessions folder, or the failed poll when it cannot be read (the cache is dropped then). */
+  private listSessionFiles(): string[] | RegistryPoll {
     try {
-      names = readdirSync(this.sessionsDir);
+      return readdirSync(this.sessionsDir);
     } catch (err) {
       this.cache.clear();
       const code = (err as NodeJS.ErrnoException).code;
@@ -213,44 +239,36 @@ export class RegistryReader {
         error: code === 'ENOENT' ? tr('pasta sessions/ não encontrada') : tr('sessions/ ilegível ({0})', [code ?? tr('erro')]),
       };
     }
-    const seen = new Set<string>();
-    const keys = new Set<string>();
-    const entries: RegistryEntry[] = [];
-    for (const name of names) {
-      if (!name.endsWith('.json')) continue;
-      const file = join(this.sessionsDir, name);
-      seen.add(file);
-      let stat;
-      try {
-        stat = statSync(file);
-      } catch {
-        continue;
-      }
-      let cached = this.cache.get(file);
-      // Written just now: two writes in the same clock tick (on Windows, up to ~16 ms) of the same size ("busy" -> "idle")
-      // leave mtime and size equal. Until the file settles, always reread it (it is small).
-      const settling = Date.now() - stat.mtimeMs < SETTLE_MS;
-      if (!cached || settling || cached.mtimeMs !== stat.mtimeMs || cached.size !== stat.size) {
-        let parsed: RegistryEntry | undefined;
-        try {
-          parsed = parseRegistryEntry(readFileSync(file, 'utf8'));
-        } catch {
-          parsed = undefined;
-        }
-        if (parsed) cached = { mtimeMs: stat.mtimeMs, size: stat.size, entry: parsed };
-        // Invalid JSON (file being written): keeps the last good version and tries again in the next cycle.
-        else cached = cached ? { ...cached } : { mtimeMs: 0, size: -1, entry: undefined };
-        this.cache.set(file, cached);
-      }
-      const entry = cached.entry;
-      if (!entry) continue;
-      const key = `${entry.pid}:${entry.procStart ?? entry.startedAt ?? ''}`;
-      keys.add(key);
-      if (this.opts.checkPid && !this.alive(entry, key)) continue;
-      entries.push(entry);
+  }
+
+  /** The record of a session file (cached by mtime and size); undefined when the file cannot be read or has no good version. */
+  private entryOf(file: string): RegistryEntry | undefined {
+    let stat;
+    try {
+      stat = statSync(file);
+    } catch {
+      return undefined;
     }
-    for (const file of [...this.cache.keys()]) if (!seen.has(file)) this.cache.delete(file);
-    for (const key of [...this.same.keys()]) if (!keys.has(key)) this.same.delete(key);
-    return { entries, ok: true };
+    let cached = this.cache.get(file);
+    // Written just now: two writes in the same clock tick (on Windows, up to ~16 ms) of the same size ("busy" -> "idle")
+    // leave mtime and size equal. Until the file settles, always reread it (it is small).
+    const settling = Date.now() - stat.mtimeMs < SETTLE_MS;
+    if (!cached || settling || cached.mtimeMs !== stat.mtimeMs || cached.size !== stat.size) {
+      const parsed = readRegistryFile(file);
+      if (parsed) cached = { mtimeMs: stat.mtimeMs, size: stat.size, entry: parsed };
+      // Invalid JSON (file being written): keeps the last good version and tries again in the next cycle.
+      else cached = cached ? { ...cached } : { mtimeMs: 0, size: -1, entry: undefined };
+      this.cache.set(file, cached);
+    }
+    return cached.entry;
+  }
+}
+
+/** Reads and parses a session record; undefined when it cannot be read or is not valid. */
+function readRegistryFile(file: string): RegistryEntry | undefined {
+  try {
+    return parseRegistryEntry(readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
   }
 }

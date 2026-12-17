@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { TerminalEntry } from '../../shared/types.type';
 import { LineFixtures } from '../test/fixtures.module';
-import { createTerminalParser, COMMAND_LINE_MAX, DETAIL_MAX, INPUT_MAX, RESULT_MAX, RESULT_MAX_LINES, TEXT_MAX, THINKING_MAX } from './terminal.module';
+import {
+  createTerminalParser,
+  COMMAND_LINE_MAX,
+  DETAIL_MAX,
+  INPUT_MAX,
+  RESULT_MAX,
+  RESULT_MAX_LINES,
+  TEXT_MAX,
+  THINKING_MAX,
+} from './terminal.module';
 
 const T0 = Date.parse('2026-10-06T10:00:00Z');
 // Token falso montado em partes (nada de segredo literal no repositório).
@@ -29,7 +38,13 @@ function queued(prompt: unknown, extra: Record<string, unknown> = {}, at = T0): 
 }
 
 function userBlocks(blocks: Array<Record<string, unknown>>, at = T0): string {
-  return JSON.stringify({ type: 'user', uuid: `u-${Math.random().toString(36).slice(2)}`, timestamp: new Date(at).toISOString(), cwd: '/projetos/demo', message: { role: 'user', content: blocks } });
+  return JSON.stringify({
+    type: 'user',
+    uuid: `u-${Math.random().toString(36).slice(2)}`,
+    timestamp: new Date(at).toISOString(),
+    cwd: '/projetos/demo',
+    message: { role: 'user', content: blocks },
+  });
 }
 
 describe('terminal — prompts do usuário', () => {
@@ -55,9 +70,14 @@ describe('terminal — prompts do usuário', () => {
 
   it('comandos de barra viram "/x args" e a saída local vira uma resposta (inclusive nas linhas system local_command)', () => {
     const e = run([
-      LineFixtures.prompt('<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>123</command-args>'),
+      LineFixtures.prompt(
+        '<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>123</command-args>',
+      ),
       LineFixtures.prompt('<local-command-stdout>\x1b[1mRevisão pronta\x1b[22m</local-command-stdout>'),
-      LineFixtures.system('local_command', { content: '<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args></command-args>', level: 'info' }),
+      LineFixtures.system('local_command', {
+        content: '<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args></command-args>',
+        level: 'info',
+      }),
       LineFixtures.system('local_command', { content: '<local-command-stdout>Modelo mantido</local-command-stdout>', level: 'info' }),
       LineFixtures.system('local_command', { content: '<local-command-stdout></local-command-stdout>', level: 'info' }),
     ]);
@@ -71,7 +91,10 @@ describe('terminal — prompts do usuário', () => {
 
   it('saída de comando de barra: as quebras de linha ficam e a linha comprida demais é encurtada', () => {
     const hook = `PostCompact [${'x'.repeat(COMMAND_LINE_MAX * 2)}] completed successfully: {}`;
-    const e = run([LineFixtures.prompt('<command-name>/compact</command-name>'), LineFixtures.prompt(`<local-command-stdout>\x1b[2mCompacted\x1b[22m\n${hook}</local-command-stdout>`)]);
+    const e = run([
+      LineFixtures.prompt('<command-name>/compact</command-name>'),
+      LineFixtures.prompt(`<local-command-stdout>\x1b[2mCompacted\x1b[22m\n${hook}</local-command-stdout>`),
+    ]);
     const lines = only(e, 'assistant')[0].text.split('\n');
     expect(lines[0]).toBe('Compacted');
     expect(lines[1]).toHaveLength(COMMAND_LINE_MAX + 1);
@@ -79,7 +102,10 @@ describe('terminal — prompts do usuário', () => {
   });
 
   it('modo bash do usuário: "! cmd" e a saída como system', () => {
-    const e = run([LineFixtures.prompt('<bash-input>ls -la</bash-input>'), LineFixtures.prompt('<bash-stdout>a.txt\nb.txt</bash-stdout><bash-stderr></bash-stderr>')]);
+    const e = run([
+      LineFixtures.prompt('<bash-input>ls -la</bash-input>'),
+      LineFixtures.prompt('<bash-stdout>a.txt\nb.txt</bash-stdout><bash-stderr></bash-stderr>'),
+    ]);
     expect(e[0]).toMatchObject({ kind: 'user', text: '! ls -la' });
     expect(e[1]).toMatchObject({ kind: 'system', text: 'Saída do comando', detail: 'a.txt\nb.txt', level: 'info' });
   });
@@ -87,7 +113,13 @@ describe('terminal — prompts do usuário', () => {
   it('prompt digitado com o agente ocupado (queued_command) vira user; mensagens de outros agentes (meta) não', () => {
     const e = run([
       queued('e também o rodapé', { commandMode: 'prompt', origin: { kind: 'human' } }),
-      queued([{ type: 'text', text: 'olha a tela' }, { type: 'image', source: { type: 'base64', data: 'AA' } }], { commandMode: 'prompt' }),
+      queued(
+        [
+          { type: 'text', text: 'olha a tela' },
+          { type: 'image', source: { type: 'base64', data: 'AA' } },
+        ],
+        { commandMode: 'prompt' },
+      ),
       queued('mensagem de outro agente', { commandMode: 'prompt', isMeta: true, origin: { kind: 'peer' } }),
     ]);
     expect(only(e, 'user').map((x) => x.text)).toEqual(['e também o rodapé', 'olha a tela\n[imagem]']);
@@ -102,7 +134,10 @@ describe('terminal — prompts do usuário', () => {
 
 describe('terminal — eventos da sessão', () => {
   it('interrupção (com e sem ferramenta) vira aviso', () => {
-    const e = run([LineFixtures.prompt('[Request interrupted by user]'), userBlocks([{ type: 'text', text: '[Request interrupted by user for tool use]' }])]);
+    const e = run([
+      LineFixtures.prompt('[Request interrupted by user]'),
+      userBlocks([{ type: 'text', text: '[Request interrupted by user for tool use]' }]),
+    ]);
     expect(e.map((x) => x.kind === 'system' && [x.text, x.level])).toEqual([
       ['Interrompido pelo usuário', 'warn'],
       ['Interrompido pelo usuário', 'warn'],
@@ -138,7 +173,11 @@ describe('terminal — eventos da sessão', () => {
       LineFixtures.system('compact_boundary', { compactMetadata: { trigger: 'manual' } }),
     ]);
     const s = only(e, 'system');
-    expect(s.map((x) => x.text)).toEqual(['Conversa compactada automaticamente', 'Resumo da conversa compactada', 'Conversa compactada (/compact)']);
+    expect(s.map((x) => x.text)).toEqual([
+      'Conversa compactada automaticamente',
+      'Resumo da conversa compactada',
+      'Conversa compactada (/compact)',
+    ]);
     expect(s[1].detail!.startsWith('Resumo da conversa anterior.')).toBe(true);
     expect(s[1].detail!.length).toBeLessThanOrEqual(DETAIL_MAX + 2);
     expect(s[1].detail!.endsWith('\n…')).toBe(true);
@@ -151,7 +190,11 @@ describe('terminal — eventos da sessão', () => {
       LineFixtures.system('api_error', { level: 'error', error: err, retryAttempt: 1, maxRetries: 10, retryInMs: 500 }),
       LineFixtures.system('api_error', { level: 'error', error: err, retryAttempt: 2, maxRetries: 10, retryInMs: 1000 }),
       LineFixtures.system('api_error', { level: 'error', error: err, retryAttempt: 3, maxRetries: 10, retryInMs: 2000 }),
-      JSON.stringify({ ...JSON.parse(LineFixtures.assistant([LineFixtures.text('API Error: 529 Overloaded. Try again.')], { model: '<synthetic>' })), isApiErrorMessage: true, error: 'server_error' }),
+      JSON.stringify({
+        ...JSON.parse(LineFixtures.assistant([LineFixtures.text('API Error: 529 Overloaded. Try again.')], { model: '<synthetic>' })),
+        isApiErrorMessage: true,
+        error: 'server_error',
+      }),
       LineFixtures.assistant([LineFixtures.text('No response requested.')], { model: '<synthetic>' }),
     ]);
     expect(e.map((x) => x.kind === 'system' && [x.text, x.level])).toEqual([
@@ -209,7 +252,10 @@ describe('terminal — respostas e ferramentas', () => {
       LineFixtures.assistant([{ type: 'thinking', thinking: 'Vou olhar o carrinho primeiro.', signature: 'sig1' }], { msgId: 'm1' }),
       LineFixtures.assistant([{ type: 'thinking', thinking: '', signature: 'sig2' }], { msgId: 'm1' }),
       LineFixtures.assistant([{ type: 'redacted_thinking', data: 'opaco' }], { msgId: 'm1' }),
-      LineFixtures.assistant([LineFixtures.text('## Pronto\n\n- corrigi o **total**\n- `npm test` passa')], { msgId: 'm1', stop: 'end_turn' }),
+      LineFixtures.assistant([LineFixtures.text('## Pronto\n\n- corrigi o **total**\n- `npm test` passa')], {
+        msgId: 'm1',
+        stop: 'end_turn',
+      }),
       LineFixtures.assistant([LineFixtures.text('   \n')], { msgId: 'm1' }),
     ]);
     expect(e.map((x) => x.kind)).toEqual(['thinking', 'thinking', 'thinking', 'assistant']);
@@ -224,13 +270,21 @@ describe('terminal — respostas e ferramentas', () => {
       LineFixtures.tool('t1', 'Bash', { command: 'npm test -- --run\necho fim', description: 'Roda os testes' }),
       LineFixtures.tool('t2', 'Read', { file_path: '/projetos/demo/src/Cart.tsx' }),
       LineFixtures.tool('t3', 'Read', { file_path: '/outro/lugar/x.ts', offset: 10, limit: 20 }),
-      LineFixtures.tool('t4', 'Edit', { file_path: '/projetos/demo/src/a.ts', old_string: 'const a = 1;\nconst b = 2;', new_string: 'const a = 3;' }),
+      LineFixtures.tool('t4', 'Edit', {
+        file_path: '/projetos/demo/src/a.ts',
+        old_string: 'const a = 1;\nconst b = 2;',
+        new_string: 'const a = 3;',
+      }),
       LineFixtures.tool('t5', 'Write', { file_path: '/projetos/demo/README.md', content: '# Demo\n\nOlá\n' }),
       LineFixtures.tool('t6', 'Grep', { pattern: 'useCart', path: '/projetos/demo/src', output_mode: 'content' }),
       LineFixtures.tool('t7', 'Glob', { pattern: '**/*.ts' }),
       LineFixtures.tool('t8', 'WebFetch', { url: 'https://exemplo.invalid/docs', prompt: 'Resuma a API' }),
       LineFixtures.tool('t9', 'WebSearch', { query: 'pix devolução api' }),
-      LineFixtures.tool('t10', 'Agent', { description: 'Mapear arquivos', subagent_type: 'Explore', prompt: 'Liste os arquivos do checkout' }),
+      LineFixtures.tool('t10', 'Agent', {
+        description: 'Mapear arquivos',
+        subagent_type: 'Explore',
+        prompt: 'Liste os arquivos do checkout',
+      }),
       LineFixtures.tool('t11', 'mcp__claude_ai_Exemplo__buscar_itens', { termo: 'x', limite: 3 }),
       LineFixtures.tool('t12', 'TodoWrite', {
         todos: [
@@ -242,7 +296,13 @@ describe('terminal — respostas e ferramentas', () => {
       LineFixtures.tool('t13', 'TaskUpdate', { taskId: '3', status: 'completed' }),
       LineFixtures.tool('t14', 'FerramentaNova', { alvo: 'servidor', vezes: 2 }),
       LineFixtures.tool('t15', 'mcp__srv__ping', {}),
-      LineFixtures.tool('t16', 'MultiEdit', { file_path: '/projetos/demo/b.ts', edits: [{ old_string: 'x', new_string: 'y' }, { old_string: 'p', new_string: 'q' }] }),
+      LineFixtures.tool('t16', 'MultiEdit', {
+        file_path: '/projetos/demo/b.ts',
+        edits: [
+          { old_string: 'x', new_string: 'y' },
+          { old_string: 'p', new_string: 'q' },
+        ],
+      }),
       LineFixtures.tool('t17', 'mcp__ccd_turn__update_plan', {
         items: [
           { content: 'Ler o plano', status: 'completed' },
@@ -280,11 +340,27 @@ describe('terminal — respostas e ferramentas', () => {
 
   it('resultados: texto, blocos, imagem, erro, recusa e id próprio', () => {
     const e = run([
-      LineFixtures.assistant([LineFixtures.tool('a', 'Bash', { command: 'npm test' }), LineFixtures.tool('b', 'Read', { file_path: '/projetos/demo/logo.png' })], { at: T0 }),
+      LineFixtures.assistant(
+        [LineFixtures.tool('a', 'Bash', { command: 'npm test' }), LineFixtures.tool('b', 'Read', { file_path: '/projetos/demo/logo.png' })],
+        { at: T0 },
+      ),
       LineFixtures.result('a', '\x1b[32m✓ 42 testes passaram\x1b[0m\n', { at: T0 + 2_000 }),
-      userBlocks([{ type: 'tool_result', tool_use_id: 'b', content: [{ type: 'text', text: 'Imagem lida' }, { type: 'image', source: { type: 'base64', data: 'AA' } }] }]),
+      userBlocks([
+        {
+          type: 'tool_result',
+          tool_use_id: 'b',
+          content: [
+            { type: 'text', text: 'Imagem lida' },
+            { type: 'image', source: { type: 'base64', data: 'AA' } },
+          ],
+        },
+      ]),
       LineFixtures.result('c', '<tool_use_error>Arquivo inexistente</tool_use_error>', { error: true }),
-      LineFixtures.result('d', "The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said:\nusa a outra pasta", { error: true }),
+      LineFixtures.result(
+        'd',
+        "The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said:\nusa a outra pasta",
+        { error: true },
+      ),
       LineFixtures.result('e', ''),
     ]);
     const r = only(e, 'result');
@@ -300,7 +376,10 @@ describe('terminal — respostas e ferramentas', () => {
   });
 
   it('fork: a cópia da chamada do pai não aparece; a instrução vira o prompt', () => {
-    const e = run([...LineFixtures.forkStart('afork1', 'toolu_pai', 'Revisa o checkout'), LineFixtures.assistant([LineFixtures.tool('f1', 'Read', { file_path: '/projetos/demo/a.ts' })])]);
+    const e = run([
+      ...LineFixtures.forkStart('afork1', 'toolu_pai', 'Revisa o checkout'),
+      LineFixtures.assistant([LineFixtures.tool('f1', 'Read', { file_path: '/projetos/demo/a.ts' })]),
+    ]);
     expect(e.map((x) => [x.kind, x.kind === 'user' ? x.text : x.id])).toEqual([
       ['user', 'Revisa o checkout'],
       ['tool', 'f1'],
@@ -315,9 +394,13 @@ describe('terminal — segurança, limites e duplicatas', () => {
       LineFixtures.assistant([{ type: 'thinking', thinking: `a chave é ${TOKEN}`, signature: 's' }]),
       LineFixtures.assistant([LineFixtures.text(`Configurei ${TOKEN}.`)]),
       LineFixtures.assistant([LineFixtures.tool('t1', 'Bash', { command: `ANTHROPIC_API_KEY=${TOKEN} npm start` })]),
-      LineFixtures.assistant([LineFixtures.tool('t2', 'WebFetch', { url: `https://api.exemplo.invalid/?k=${TOKEN}`, prompt: `token ${TOKEN}` })]),
+      LineFixtures.assistant([
+        LineFixtures.tool('t2', 'WebFetch', { url: `https://api.exemplo.invalid/?k=${TOKEN}`, prompt: `token ${TOKEN}` }),
+      ]),
       LineFixtures.assistant([LineFixtures.tool('t3', 'mcp__x__y', { header: `Authorization: Bearer ${TOKEN}` })]),
-      LineFixtures.assistant([LineFixtures.tool('t4', 'Edit', { file_path: '/projetos/demo/.env', old_string: 'KEY=antiga', new_string: `KEY=${TOKEN}` })]),
+      LineFixtures.assistant([
+        LineFixtures.tool('t4', 'Edit', { file_path: '/projetos/demo/.env', old_string: 'KEY=antiga', new_string: `KEY=${TOKEN}` }),
+      ]),
       LineFixtures.result('t1', `iniciado com ${TOKEN}`),
       LineFixtures.prompt(`<local-command-stdout>${TOKEN}</local-command-stdout>`),
       LineFixtures.notification('toolu_bg', 'completed', `resumo ${TOKEN}`),
@@ -367,7 +450,10 @@ describe('terminal — segurança, limites e duplicatas', () => {
       const r = only(run([LineFixtures.result('a', `${'a'.repeat(pad)} ${TOKEN} fim`)]), 'result')[0];
       expect(r.text).not.toMatch(/sk-ant|testeFALSO|testeF/);
     }
-    const t = only(run([LineFixtures.assistant([LineFixtures.tool('t', 'Bash', { command: `${'b'.repeat(INPUT_MAX - 6)} ${TOKEN}` })])]), 'tool')[0];
+    const t = only(
+      run([LineFixtures.assistant([LineFixtures.tool('t', 'Bash', { command: `${'b'.repeat(INPUT_MAX - 6)} ${TOKEN}` })])]),
+      'tool',
+    )[0];
     expect(t.input).not.toMatch(/sk-ant|teste/);
     // Muitos segredos encolhem o texto ao mascarar: o fim do recorte prévio (com meio token, curto demais
     // para as expressões) ficaria visível se não fosse descartado.
@@ -389,7 +475,10 @@ describe('terminal — segurança, limites e duplicatas', () => {
       LineFixtures.assistant([LineFixtures.text('Primeiro')], { msgId: 'm1' }),
       LineFixtures.assistant([LineFixtures.tool('t1', 'Bash', { command: 'ls' })], { msgId: 'm1' }),
       // Linha cumulativa (outra uuid, repetindo os blocos anteriores da mesma mensagem).
-      LineFixtures.assistant([LineFixtures.text('Primeiro'), LineFixtures.tool('t1', 'Bash', { command: 'ls' }), LineFixtures.text('Segundo')], { msgId: 'm1' }),
+      LineFixtures.assistant(
+        [LineFixtures.text('Primeiro'), LineFixtures.tool('t1', 'Bash', { command: 'ls' }), LineFixtures.text('Segundo')],
+        { msgId: 'm1' },
+      ),
       LineFixtures.result('t1', 'ok'),
     ];
     const e = run([...lines, lines[6]]);

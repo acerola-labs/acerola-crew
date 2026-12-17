@@ -43,44 +43,64 @@ function decode(segment: string): string | undefined {
   }
 }
 
-/** Handles /api/sessions/* (the route was already recognized by the prefix in http/app.ts). */
-export function handleSessionsRoute(req: IncomingMessage, res: ServerResponse, path: string, deps: SessionRoutesDeps): void {
-  const method = req.method ?? 'GET';
-  const terminalMatch = TERMINAL_ROUTE.exec(path);
-  const recent = path === RECENT_ROUTE;
-  if (!recent && !terminalMatch) return sendJson(res, 404, { error: tr('rota desconhecida') });
-  if (method !== 'GET' && !(recent && method === 'HEAD')) {
-    res.setHeader('Allow', recent ? 'GET, HEAD' : 'GET');
-    return sendJson(res, 405, { error: tr('método não permitido') });
-  }
-  const { history, terminals } = deps;
-  const locked = sessionsLockError(!!history && !!terminals, req.headers.host);
-  if (locked || !history || !terminals) return sendJson(res, 403, { error: locked });
+/** GET /api/sessions/recent: lists the history without the test sessions. */
+function sendRecentSessions(res: ServerResponse, history: SessionLookup): void {
+  history
+    .list()
+    .then((sessions) => {
+      const body: RecentSessionsResponse = {
+        sessions: sessions.filter((session) => !isTestSession(session)),
+        days: HISTORY_DAYS,
+        limit: HISTORY_LIMIT,
+      };
+      sendJson(res, 200, body);
+    })
+    .catch((err) => {
+      log.warnOnce(`history-list:${errMsg(err)}`, tr('Histórico de sessões: falha ao listar ({0}).', [errMsg(err)]));
+      if (!res.headersSent) sendJson(res, 500, { error: tr('não foi possível listar as sessões') });
+    });
+}
 
-  if (recent) {
-    history
-      .list()
-      .then((sessions) => {
-        const body: RecentSessionsResponse = {
-          sessions: sessions.filter((session) => !isTestSession(session)),
-          days: HISTORY_DAYS,
-          limit: HISTORY_LIMIT,
-        };
-        sendJson(res, 200, body);
-      })
-      .catch((err) => {
-        log.warnOnce(`history-list:${errMsg(err)}`, tr('Histórico de sessões: falha ao listar ({0}).', [errMsg(err)]));
-        if (!res.headersSent) sendJson(res, 500, { error: tr('não foi possível listar as sessões') });
-      });
-    return;
-  }
-
-  const account = decode(terminalMatch![1]);
-  const sessionId = decode(terminalMatch![2]);
+/** GET /api/sessions/:account/:sessionId/terminal: opens the SSE stream of one stored session. */
+function attachStoredSession(
+  { req, res }: { req: IncomingMessage; res: ServerResponse },
+  terminalMatch: RegExpExecArray,
+  { history, terminals }: { history: SessionLookup; terminals: TerminalStreams },
+): void {
+  const account = decode(terminalMatch[1]);
+  const sessionId = decode(terminalMatch[2]);
   if (account === undefined || sessionId === undefined) return sendJson(res, 400, { error: tr('endereço inválido') });
   const found = history.resolve(account, sessionId);
   if ('error' in found) return sendJson(res, found.status, { error: found.error });
-  terminals.attachSession(req, res, `session:${account}:${sessionId}`, found.path, found.createParser);
+  terminals.attachSession({
+    req,
+    res,
+    id: `session:${account}:${sessionId}`,
+    path: found.path,
+    createParser: found.createParser,
+  });
+}
+
+/** Answers 405 when the method is not allowed for the route (true = answered). */
+function rejectMethod(req: IncomingMessage, res: ServerResponse, recent: boolean): boolean {
+  const method = req.method ?? 'GET';
+  if (method === 'GET' || (recent && method === 'HEAD')) return false;
+  res.setHeader('Allow', recent ? 'GET, HEAD' : 'GET');
+  sendJson(res, 405, { error: tr('método não permitido') });
+  return true;
+}
+
+/** Handles /api/sessions/* (the route was already recognized by the prefix in http/app.ts). */
+export function handleSessionsRoute(req: IncomingMessage, res: ServerResponse, path: string, deps: SessionRoutesDeps): void {
+  const terminalMatch = TERMINAL_ROUTE.exec(path);
+  const recent = path === RECENT_ROUTE;
+  if (!recent && !terminalMatch) return sendJson(res, 404, { error: tr('rota desconhecida') });
+  if (rejectMethod(req, res, recent)) return;
+  const { history, terminals } = deps;
+  const locked = sessionsLockError(!!history && !!terminals, req.headers.host);
+  if (locked || !history || !terminals) return sendJson(res, 403, { error: locked });
+  if (recent) return sendRecentSessions(res, history);
+  attachStoredSession({ req, res }, terminalMatch!, { history, terminals });
 }
 
 /**

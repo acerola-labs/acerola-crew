@@ -97,7 +97,12 @@ interface EventActors {
 }
 
 /** The marked activity of an event; the detail defaults to its URL or repo. */
-function eventActivity(event: GitHubEvent, icon: string, text: string, extra: { detail?: string; error?: boolean } = {}): MarkedDescription {
+function eventActivity(
+  event: GitHubEvent,
+  icon: string,
+  text: string,
+  extra: { detail?: string; error?: boolean } = {},
+): MarkedDescription {
   const description: MarkedDescription = { kind: 'git', icon, text: clean(text, MAX_TEXT), tool: GITHUB_TOOL };
   const chosenDetail = extra.detail ?? event.url ?? event.repo;
   if (chosenDetail) description.detail = clean(chosenDetail, MAX_DETAIL);
@@ -117,12 +122,20 @@ function ciDetail(event: GitHubEvent): string | undefined {
 
 function describePrOpened(event: GitHubEvent, { agentName, roomName }: EventActors): GitHubEventText {
   const prText = prObject(event);
-  return { notice: tr('🎉 {0} abriu {1} em {2}', [agentName, prText, roomName]), level: 'success', activity: eventActivity(event, '🎉', tr('Abriu {0}', [prText])) };
+  return {
+    notice: tr('🎉 {0} abriu {1} em {2}', [agentName, prText, roomName]),
+    level: 'success',
+    activity: eventActivity(event, '🎉', tr('Abriu {0}', [prText])),
+  };
 }
 
 function describePrMerged(event: GitHubEvent, { agentName, roomName }: EventActors): GitHubEventText {
   const prText = prObject(event);
-  return { notice: tr('🎉 {0} mergeou {1} em {2}', [agentName, prText, roomName]), level: 'success', activity: eventActivity(event, '🎉', tr('Mergeou {0}', [prText])) };
+  return {
+    notice: tr('🎉 {0} mergeou {1} em {2}', [agentName, prText, roomName]),
+    level: 'success',
+    activity: eventActivity(event, '🎉', tr('Mergeou {0}', [prText])),
+  };
 }
 
 function describeRelease(event: GitHubEvent, { agentName, roomName }: EventActors): GitHubEventText {

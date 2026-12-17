@@ -22,13 +22,50 @@ export interface TimelineRoutesOptions {
   recording: boolean;
 }
 
+/** Answers a failed storage read: 500, or closes the connection when the answer already started. */
+function failed(res: ServerResponse, err: unknown): void {
+  log.warn(`timeline request failed: ${errMsg(err)}`);
+  if (!res.headersSent) sendJson(res, 500, { error: tr('não foi possível ler a linha do tempo') });
+  else res.destroy();
+}
+
+/** The day of /api/timeline/:day, decoded; '' when the path has none or is malformed. */
+function dayOfPath(path: string): string {
+  const match = DAY_ROUTE.exec(path);
+  try {
+    return match ? decodeURIComponent(match[1]) : '';
+  } catch {
+    return '';
+  }
+}
+
+/** What a request for a day needs: the request and response, the storage, the day and whether it is a HEAD. */
+interface DayRequest {
+  req: IncomingMessage;
+  res: ServerResponse;
+  storage: TimelineStorage;
+  day: string;
+  head: boolean;
+}
+
+/** Answers /api/timeline/:day: 400 for an invalid day, 404 for a day with nothing recorded, otherwise the day's records. */
+function handleDay(request: DayRequest): void {
+  const { res, storage, day } = request;
+  if (!isDayKey(day)) {
+    sendJson(res, 400, { error: tr('dia inválido: use AAAA-MM-DD') });
+    return;
+  }
+  storage.dayBytes(day).then(
+    (bytes) => {
+      if (bytes <= 0) sendJson(res, 404, { error: tr('nada gravado neste dia') });
+      else sendDay(request);
+    },
+    (err) => failed(res, err),
+  );
+}
+
 /** Returns a handler that handles /api/timeline/* and answers false for the rest. */
 export function createTimelineHandler(opts: TimelineRoutesOptions): (req: IncomingMessage, res: ServerResponse, url: URL) => boolean {
-  const failed = (res: ServerResponse, err: unknown) => {
-    log.warn(`timeline request failed: ${errMsg(err)}`);
-    if (!res.headersSent) sendJson(res, 500, { error: tr('não foi possível ler a linha do tempo') });
-    else res.destroy();
-  };
   return (req, res, url) => {
     const path = url.pathname;
     if (path !== '/api/timeline' && !path.startsWith('/api/timeline/')) return false;
@@ -36,39 +73,20 @@ export function createTimelineHandler(opts: TimelineRoutesOptions): (req: Incomi
     if (method !== 'GET' && method !== 'HEAD') {
       res.setHeader('Allow', 'GET');
       sendJson(res, 405, { error: tr('método não permitido') });
-      return true;
-    }
-    if (path === DAYS_PATH) {
+    } else if (path === DAYS_PATH) {
       opts.storage.days().then(
         (days) => sendJson(res, 200, { recording: opts.recording, days }),
         (err) => failed(res, err),
       );
-      return true;
+    } else {
+      handleDay({ req, res, storage: opts.storage, day: dayOfPath(path), head: method === 'HEAD' });
     }
-    const match = DAY_ROUTE.exec(path);
-    let day = '';
-    try {
-      day = match ? decodeURIComponent(match[1]) : '';
-    } catch {
-      day = '';
-    }
-    if (!isDayKey(day)) {
-      sendJson(res, 400, { error: tr('dia inválido: use AAAA-MM-DD') });
-      return true;
-    }
-    opts.storage.dayBytes(day).then(
-      (bytes) => {
-        if (bytes <= 0) sendJson(res, 404, { error: tr('nada gravado neste dia') });
-        else sendDay(req, res, opts.storage, day, method === 'HEAD');
-      },
-      (err) => failed(res, err),
-    );
     return true;
   };
 }
 
 /** Streams the day's records, in order, up to where the storage was when it started (the rest is left for the next request). */
-function sendDay(req: IncomingMessage, res: ServerResponse, storage: TimelineStorage, day: string, head: boolean): void {
+function sendDay({ req, res, storage, day, head }: DayRequest): void {
   const gzip = /\bgzip\b/i.test(String(req.headers['accept-encoding'] ?? ''));
   const headers: Record<string, string | number> = {
     'Content-Type': 'application/x-ndjson; charset=utf-8',

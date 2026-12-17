@@ -3,7 +3,20 @@
 // e close. Tudo em memória (PassThrough), sem processo nem rede.
 import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { acceptKey, encodeFrame, FrameDecoder, handshakeRequest, OP_BINARY, OP_CLOSE, OP_CONTINUATION, OP_PING, OP_PONG, OP_TEXT, WsConnection, type WsFrame } from './ws.module';
+import {
+  acceptKey,
+  encodeFrame,
+  FrameDecoder,
+  handshakeRequest,
+  OP_BINARY,
+  OP_CLOSE,
+  OP_CONTINUATION,
+  OP_PING,
+  OP_PONG,
+  OP_TEXT,
+  WsConnection,
+  type WsFrame,
+} from './ws.module';
 
 /** Servidor WebSocket de brinquedo sobre o par de streams da conexão (o lado do app-server). */
 function pair() {
@@ -28,7 +41,15 @@ function pair() {
   });
   const keyOf = () => /Sec-WebSocket-Key: (\S+)/.exec(request)?.[1] ?? '';
   const accept = (extra: Buffer = Buffer.alloc(0)) =>
-    toClient.write(Buffer.concat([Buffer.from(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acceptKey(keyOf())}\r\n\r\n`, 'latin1'), extra]));
+    toClient.write(
+      Buffer.concat([
+        Buffer.from(
+          `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acceptKey(keyOf())}\r\n\r\n`,
+          'latin1',
+        ),
+        extra,
+      ]),
+    );
   const events: string[] = [];
   const messages: string[] = [];
   ws.on('open', () => events.push('open'));
@@ -39,12 +60,20 @@ function pair() {
 }
 
 const tick = () => new Promise<void>((ok) => setImmediate(ok));
-const text = (s: string, opts: { fin?: boolean; opcode?: number } = {}) => encodeFrame(opts.opcode ?? OP_TEXT, Buffer.from(s, 'utf8'), { mask: false, fin: opts.fin });
+const text = (s: string, opts: { fin?: boolean; opcode?: number } = {}) =>
+  encodeFrame(opts.opcode ?? OP_TEXT, Buffer.from(s, 'utf8'), { mask: false, fin: opts.fin });
 
 describe('frames', () => {
   it('encodeFrame + FrameDecoder: 7, 16 e 64 bits de tamanho, com e sem máscara, em pedaços de 1 byte', () => {
     // Arrange
-    const payloads = [Buffer.alloc(0), Buffer.from('oi'), Buffer.alloc(125, 1), Buffer.alloc(126, 2), Buffer.alloc(65_535, 3), Buffer.alloc(65_536, 4)];
+    const payloads = [
+      Buffer.alloc(0),
+      Buffer.from('oi'),
+      Buffer.alloc(125, 1),
+      Buffer.alloc(126, 2),
+      Buffer.alloc(65_535, 3),
+      Buffer.alloc(65_536, 4),
+    ];
     for (const mask of [false, true]) {
       const dec = new FrameDecoder();
       const got: WsFrame[] = [];

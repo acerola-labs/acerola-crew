@@ -44,32 +44,60 @@ function shellOf(word: string): WrapperShell | undefined {
   return undefined;
 }
 
+/** Finds the index of the command's first word in the words of one shell's invocation, or -1. */
+type CommandStartFinder = (words: string[]) => number;
+
+/** `sh`: `-c`/`-lc`/`--command`, skipping `-o name` pairs and other options. */
+const shCommandStart: CommandStartFinder = (words) => {
+  for (let i = 1; i < words.length; i++) {
+    const word = words[i];
+    if (/^-[a-z]*c[a-z]*$/.test(word) || word.toLowerCase() === '--command') return i + 1;
+    if (word === '-o' || word === '+o') i++;
+    else if (!/^[-+]/.test(word)) return -1;
+  }
+  return -1;
+};
+
+/** Whether a pwsh option name (without dashes) takes a value, so the next word is skipped. */
+function pwshTakesValue(name: string): boolean {
+  return PWSH_VALUED_ALIASES.has(name) || (name.length >= 3 && PWSH_VALUED.some((option) => option.startsWith(name)));
+}
+
+/** `pwsh`/`powershell`: `-Command` (or any prefix of it, or `-c`), skipping valued options. */
+const pwshCommandStart: CommandStartFinder = (words) => {
+  for (let i = 1; i < words.length; i++) {
+    const word = words[i];
+    if (!/^(?:--?|\/)/.test(word)) return -1;
+    const name = word.toLowerCase().replace(/^(?:--?|\/)/, '');
+    if (name === 'c' || (name.length >= 3 && 'command'.startsWith(name))) return i + 1;
+    if (pwshTakesValue(name)) i++;
+  }
+  return -1;
+};
+
+/** `cmd`: /d /s /q /e:on /v:off... up to /c (or /k). */
+const cmdCommandStart: CommandStartFinder = (words) => {
+  for (let i = 1; i < words.length; i++) {
+    const lower = words[i].toLowerCase();
+    if (lower === '/c' || lower === '/k') return i + 1;
+    if (!words[i].startsWith('/')) return -1;
+  }
+  return -1;
+};
+
+/** Command-start finder of each wrapper shell. */
+const COMMAND_START_FINDERS: Record<WrapperShell, CommandStartFinder> = {
+  sh: shCommandStart,
+  pwsh: pwshCommandStart,
+  cmd: cmdCommandStart,
+};
+
 /**
  * Index of the command's first word (right after `-c`/`-lc`, `-Command`/`-c` or `/c`/`/k`), or -1 if it is not a wrapper
  * (`bash build.sh`, `pwsh -File x.ps1`, `pwsh -EncodedCommand …`).
  */
 function commandStart(shell: WrapperShell, words: string[]): number {
-  for (let i = 1; i < words.length; i++) {
-    const word = words[i];
-    const lower = word.toLowerCase();
-    if (shell === 'sh') {
-      if (/^-[a-z]*c[a-z]*$/.test(word) || lower === '--command') return i + 1;
-      if (word === '-o' || word === '+o') i++;
-      else if (!/^[-+]/.test(word)) return -1;
-      continue;
-    }
-    if (shell === 'pwsh') {
-      if (!/^(?:--?|\/)/.test(word)) return -1;
-      const name = lower.replace(/^(?:--?|\/)/, '');
-      if (name === 'c' || (name.length >= 3 && 'command'.startsWith(name))) return i + 1;
-      if (PWSH_VALUED_ALIASES.has(name) || (name.length >= 3 && PWSH_VALUED.some((option) => option.startsWith(name)))) i++;
-      continue;
-    }
-    // cmd: /d /s /q /e:on /v:off... up to /c (or /k).
-    if (lower === '/c' || lower === '/k') return i + 1;
-    if (!word.startsWith('/')) return -1;
-  }
-  return -1;
+  return COMMAND_START_FINDERS[shell](words);
 }
 
 /** Outer quotes of the cmd line: with /s, the first and the last always go; without it, only a pair that wraps everything with no other quote inside. */
@@ -108,6 +136,18 @@ interface Word {
   quoted: boolean;
 }
 
+/** Reads a quoted stretch whose opening quote is at `i`; returns its text and the index after the closing quote. */
+function readQuoted(source: string, i: number): { text: string; next: number } {
+  const quote = source[i];
+  let text = '';
+  i++;
+  while (i < source.length && source[i] !== quote) {
+    if (quote === '"' && source[i] === '\\' && source[i + 1] === '"') i++;
+    text += source[i++];
+  }
+  return { text, next: i + 1 }; // past the closing quote
+}
+
 /**
  * Reads the word that starts at `i` (skipping spaces). "…" quotes (with \") and '…' join spaces; outside the quotes the
  * backslash is literal (`C:\x\pwsh.exe` stays whole). An unclosed quote goes to the end.
@@ -119,26 +159,40 @@ function readWord(source: string, i: number): Word | undefined {
   let value = '';
   let quoted = false;
   while (i < source.length && !/\s/.test(source[i])) {
-    const quote = source[i];
-    if (quote !== '"' && quote !== "'") {
+    if (source[i] !== '"' && source[i] !== "'") {
       value += source[i++];
       continue;
     }
     quoted = true;
-    i++;
-    while (i < source.length && source[i] !== quote) {
-      if (quote === '"' && source[i] === '\\' && source[i + 1] === '"') i++;
-      value += source[i++];
-    }
-    i++; // the closing quote
+    const part = readQuoted(source, i);
+    value += part.text;
+    i = part.next;
   }
   return { value, start, end: Math.min(i, source.length), quoted };
 }
 
-function fromText(raw: string): ShellCommand {
-  const text = raw.trim();
+/** Reads up to MAX_HEAD_WORDS words from the start of the text. */
+function readHeadWords(text: string): Word[] {
   const words: Word[] = [];
   for (let word = readWord(text, 0); word && words.length < MAX_HEAD_WORDS; word = readWord(text, word.end)) words.push(word);
+  return words;
+}
+
+/** The command text after the wrapper words: the raw rest, or the value of a quoted word that runs to the end. */
+function commandFromWords(text: string, words: Word[], commandIndex: number, shell: WrapperShell): string {
+  const word = words[commandIndex];
+  // The raw rest (inner quotes stay); a quoted word that runs to the end loses its outer quotes.
+  const rest = text.slice(word.start).trim();
+  if (shell === 'cmd') {
+    const slashS = words.slice(1, commandIndex).some((item) => item.value.toLowerCase() === '/s');
+    return dequoteCmd(rest, slashS).trim();
+  }
+  return (word.quoted && word.end >= text.length ? word.value : rest).trim();
+}
+
+function fromText(raw: string): ShellCommand {
+  const text = raw.trim();
+  const words = readHeadWords(text);
   const shell = words.length ? shellOf(words[0].value) : undefined;
   const commandIndex = shell
     ? commandStart(
@@ -147,15 +201,7 @@ function fromText(raw: string): ShellCommand {
       )
     : -1;
   if (!shell || commandIndex <= 0 || commandIndex >= words.length) return { text, shell: null };
-  // The raw rest (inner quotes stay); a quoted word that runs to the end loses its outer quotes.
-  const rest = text.slice(words[commandIndex].start).trim();
-  let cmd = words[commandIndex].quoted && words[commandIndex].end >= text.length ? words[commandIndex].value : rest;
-  if (shell === 'cmd')
-    cmd = dequoteCmd(
-      rest,
-      words.slice(1, commandIndex).some((item) => item.value.toLowerCase() === '/s'),
-    );
-  cmd = cmd.trim();
+  const cmd = commandFromWords(text, words, commandIndex, shell);
   return cmd ? { text: cmd, shell } : { text, shell: null };
 }
 

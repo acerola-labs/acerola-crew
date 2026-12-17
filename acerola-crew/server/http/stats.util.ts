@@ -29,6 +29,24 @@ function parseTz(url: URL, fallback: string): { tz?: string; error?: string } {
   return { tz: zone };
 }
 
+/** The `source` parameter: undefined when absent, 'real' or 'demo', or the error of the response. */
+function parseSource(url: URL): { source?: StatsSource; error?: string } {
+  const sourceParam = single(url, 'source');
+  if (sourceParam.error) return { error: sourceParam.error };
+  if (sourceParam.value === undefined) return {};
+  if (sourceParam.value !== 'real' && sourceParam.value !== 'demo') return { error: tr('fonte inválida: use real ou demo') };
+  return { source: sourceParam.value };
+}
+
+/** The error response for a day that is not valid against `now`, or undefined when the day is acceptable. */
+function dayError(day: string, now: string): StatsQuery | undefined {
+  if (!parseDayKey(day)) return { ok: false, status: 400, error: tr('dia inválido: use AAAA-MM-DD (ex.: 2026-10-08)') };
+  if (day > now) return { ok: false, status: 400, error: tr('dia no futuro') };
+  if (day < addDays(now, -RETENTION_DAYS))
+    return { ok: false, status: 404, error: tr('o Crew guarda só os últimos {0} dias', [RETENTION_DAYS]) };
+  return undefined;
+}
+
 /**
  * Validates the query of GET /api/stats. `today(tz)` gives today's day in the requested timezone. Errors: 400 (format,
  * a date that does not exist, a day in the future, a repeated parameter, an invalid timezone or source) and 404 (outside retention).
@@ -40,20 +58,43 @@ export function parseStatsQuery(url: URL, defaultTz: string, today: (tz: string)
   if (dayParam.error) return { ok: false, status: 400, error: dayParam.error };
   const now = today(tzResult.tz);
   const day = dayParam.value ?? now;
-  if (!parseDayKey(day)) return { ok: false, status: 400, error: tr('dia inválido: use AAAA-MM-DD (ex.: 2026-10-08)') };
-  if (day > now) return { ok: false, status: 400, error: tr('dia no futuro') };
-  if (day < addDays(now, -RETENTION_DAYS))
-    return { ok: false, status: 404, error: tr('o Crew guarda só os últimos {0} dias', [RETENTION_DAYS]) };
-  const sourceParam = single(url, 'source');
-  if (sourceParam.error) return { ok: false, status: 400, error: sourceParam.error };
-  if (sourceParam.value !== undefined && sourceParam.value !== 'real' && sourceParam.value !== 'demo')
-    return { ok: false, status: 400, error: tr('fonte inválida: use real ou demo') };
+  const invalidDay = dayError(day, now);
+  if (invalidDay) return invalidDay;
+  const sourceResult = parseSource(url);
+  if (sourceResult.error) return { ok: false, status: 400, error: sourceResult.error };
   const out: StatsQuery = { ok: true, day, tz: tzResult.tz };
-  if (sourceParam.value) out.source = sourceParam.value;
+  if (sourceResult.source) out.source = sourceResult.source;
   return out;
 }
 
+/** What a stats route needs from the request: the response, the URL, the service (when there is one) and how to send JSON. */
+export interface StatsRouteContext {
+  req: IncomingMessage;
+  res: ServerResponse;
+  url: URL;
+  stats: DayStatsService | undefined;
+  send: Send;
+}
+
+/** Serves GET /api/stats/days: the days that have data, in the requested timezone. */
+function serveDays({ res, url, send }: StatsRouteContext, stats: DayStatsService): void {
+  const tzResult = parseTz(url, stats.tz);
+  if (!tzResult.tz) send(res, 400, { error: tzResult.error ?? tr('fuso inválido') });
+  else send(res, 200, stats.days(tzResult.tz));
+}
+
+/** Serves GET /api/stats: the numbers of one day. */
+function serveDay({ res, url, send }: StatsRouteContext, stats: DayStatsService): void {
+  const query = parseStatsQuery(url, stats.tz, (zone) => stats.today(zone));
+  if (!query.ok) return send(res, query.status, { error: query.error });
+  if (query.source === 'demo' && !stats.isDemo()) return send(res, 404, { error: tr('o modo demonstração está desligado') });
+  const body = stats.day(query.day, query.tz, query.source);
+  if (body) send(res, 200, body);
+  else send(res, 404, { error: tr('sem estatísticas para este dia') });
+}
+
 /** Serves /api/stats and /api/stats/*. */
+// quality-allow: positional signature kept for the callers of the HTTP app; the context object is used inside
 export function handleStatsRoute(
   req: IncomingMessage,
   res: ServerResponse,
@@ -61,37 +102,15 @@ export function handleStatsRoute(
   stats: DayStatsService | undefined,
   send: Send,
 ): void {
-  const method = req.method ?? 'GET';
+  const context: StatsRouteContext = { req, res, url, stats, send };
   const path = url.pathname;
-  if (path !== '/api/stats' && path !== '/api/stats/days') {
-    send(res, 404, { error: tr('rota desconhecida') });
-    return;
-  }
+  if (path !== '/api/stats' && path !== '/api/stats/days') return send(res, 404, { error: tr('rota desconhecida') });
+  const method = req.method ?? 'GET';
   if (method !== 'GET' && method !== 'HEAD') {
     res.setHeader('Allow', 'GET');
-    send(res, 405, { error: tr('método não permitido') });
-    return;
+    return send(res, 405, { error: tr('método não permitido') });
   }
-  if (!stats) {
-    send(res, 404, { error: tr('estatísticas indisponíveis') });
-    return;
-  }
-  if (path === '/api/stats/days') {
-    const tzResult = parseTz(url, stats.tz);
-    if (!tzResult.tz) send(res, 400, { error: tzResult.error ?? tr('fuso inválido') });
-    else send(res, 200, stats.days(tzResult.tz));
-    return;
-  }
-  const query = parseStatsQuery(url, stats.tz, (zone) => stats.today(zone));
-  if (!query.ok) {
-    send(res, query.status, { error: query.error });
-    return;
-  }
-  if (query.source === 'demo' && !stats.isDemo()) {
-    send(res, 404, { error: tr('o modo demonstração está desligado') });
-    return;
-  }
-  const body = stats.day(query.day, query.tz, query.source);
-  if (body) send(res, 200, body);
-  else send(res, 404, { error: tr('sem estatísticas para este dia') });
+  if (!stats) return send(res, 404, { error: tr('estatísticas indisponíveis') });
+  if (path === '/api/stats/days') return serveDays(context, stats);
+  serveDay(context, stats);
 }

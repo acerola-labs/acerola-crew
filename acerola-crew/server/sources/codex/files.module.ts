@@ -2,11 +2,10 @@
 // archived_sessions/) and the locks of the loaded threads (thread-writer-locks/<thread>.lock). Read-only: nothing is
 // created and the locks are only PROBED (locks.ts: never acquired; holding the lock would break Codex).
 // auth.json, config.toml, history.jsonl, shell_snapshots/, logs and the SQLite files are never opened.
-import { closeSync, existsSync, openSync, readdirSync, readSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LockProber, LockState } from './locks.util';
 import { lineTimestamp, scanBackward } from './reader.module';
-import { createCodexState, metaFromLine, parseRolloutLine, type RolloutMeta } from './rollout/rollout.util';
 
 /** rollout-<AAAA-MM-DDThh-mm-ss>-<thread>[_<rollout>].jsonl[.zst] (the `_<rollout>` is from a reverted thread). */
 const ROLLOUT_FILE =
@@ -257,80 +256,4 @@ export class RolloutIndex {
   }
 }
 
-// ------------------------------------------------------------------ start of the rollout
-
-/** Maximum read back from the end of the first line (session_meta carries the base instructions: tens of KB). */
-export const META_MAX_BYTES = 4 * 1024 * 1024;
-/** Excerpt after the session_meta read back from the first instruction (the title). */
-export const HEAD_SCAN_BYTES = 256 * 1024;
-
-/** Head of a rollout file: its metadata, its first instruction (title) and its first timestamp. */
-export interface RolloutHead {
-  meta?: RolloutMeta;
-  /** First instruction (already masked and cut). */
-  title?: string;
-  firstAt?: number;
-}
-
-/** Reads `length` bytes from `start` (synchronous). */
-function readRange(fileDescriptor: number, start: number, length: number): Buffer {
-  const buf = Buffer.alloc(Math.max(0, length));
-  const bytesRead = length > 0 ? readSync(fileDescriptor, buf, 0, length, start) : 0;
-  return buf.subarray(0, bytesRead);
-}
-
-/**
- * The start of the rollout: the session_meta (1st line) and the first instruction. The end window read when opening a
- * long session has neither of the two.
- */
-export function readRolloutHead(path: string): RolloutHead {
-  let fileDescriptor: number;
-  try {
-    fileDescriptor = openSync(path, 'r');
-  } catch {
-    return {};
-  }
-  try {
-    const chunks: Buffer[] = [];
-    let pos = 0;
-    let newlineAt = -1;
-    while (pos < META_MAX_BYTES) {
-      const chunk = readRange(fileDescriptor, pos, 64 * 1024);
-      if (!chunk.length) break;
-      const i = chunk.indexOf(0x0a);
-      if (i !== -1) {
-        chunks.push(chunk.subarray(0, i));
-        newlineAt = pos + i;
-        break;
-      }
-      chunks.push(chunk);
-      pos += chunk.length;
-    }
-    const first = Buffer.concat(chunks).toString('utf8');
-    const head: RolloutHead = {};
-    const meta = metaFromLine(first);
-    if (meta) {
-      head.meta = meta;
-      if (meta.startedAt !== undefined) head.firstAt = meta.startedAt;
-    }
-    if (newlineAt < 0) return head;
-    const rest = readRange(fileDescriptor, newlineAt + 1, HEAD_SCAN_BYTES)
-      .toString('utf8')
-      .split('\n');
-    rest.pop(); // the last line may have been cut off
-    const state = createCodexState(meta);
-    const ctx = { idPrefix: '', now: 0, activities: false };
-    for (const line of rest) {
-      if (!line.trim()) continue;
-      parseRolloutLine(state, line, ctx);
-      if (state.title !== undefined) break;
-    }
-    if (state.title) head.title = state.title;
-    if (head.firstAt === undefined && state.firstAt !== undefined) head.firstAt = state.firstAt;
-    return head;
-  } catch {
-    return {};
-  } finally {
-    closeSync(fileDescriptor);
-  }
-}
+export { HEAD_SCAN_BYTES, META_MAX_BYTES, readRolloutHead, type RolloutHead } from './rollout/head.module';

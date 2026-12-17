@@ -128,9 +128,7 @@ describe('parseSubagentMeta', () => {
   });
 
   it('SUBAG-15: texto é aparado; vazio, só espaços ou não string omite a chave', () => {
-    const meta = parseSubagentMeta(
-      JSON.stringify({ agentType: '  Explore ', description: '   ', toolUseId: 3, requestShape: '' }),
-    );
+    const meta = parseSubagentMeta(JSON.stringify({ agentType: '  Explore ', description: '   ', toolUseId: 3, requestShape: '' }));
     expect(meta).toStrictEqual({ agentType: 'Explore' });
     expect(meta).not.toBeUndefined();
     expect('description' in meta!).toBe(false);
@@ -172,9 +170,7 @@ describe('parseJournal', () => {
   const jl = (...rows: Record<string, unknown>[]): string => rows.map((r) => JSON.stringify(r)).join('\n');
 
   it('SUBAG-21: uma entrada por agente, sem misturar, com done false enquanto nada é terminal', () => {
-    const map = parseJournal(
-      jl({ agentId: 'a', type: 'started', label: 'Revisar' }, { agentId: 'b', type: 'running', label: 'Testar' }),
-    );
+    const map = parseJournal(jl({ agentId: 'a', type: 'started', label: 'Revisar' }, { agentId: 'b', type: 'running', label: 'Testar' }));
     expect(map.size).toBe(2);
     expect(map.get('a')).toEqual({ label: 'Revisar', done: false });
     expect(map.get('b')).toEqual({ label: 'Testar', done: false });
@@ -238,8 +234,14 @@ describe('parseJournal', () => {
 
   it('SUBAG-27: linha sem agentId ou sem type (ou com valor que não é string não vazia) não cria entrada', () => {
     const map = parseJournal(
-      jl({ type: 'started' }, { agentId: 'a' }, { agentId: 1, type: 'started' }, { agentId: 'a', type: '' },
-        { agentId: '   ', type: 'started' }, { agentId: 'a', type: '   ' }),
+      jl(
+        { type: 'started' },
+        { agentId: 'a' },
+        { agentId: 1, type: 'started' },
+        { agentId: 'a', type: '' },
+        { agentId: '   ', type: 'started' },
+        { agentId: 'a', type: '   ' },
+      ),
     );
     expect(map.size).toBe(0);
   });
@@ -351,11 +353,7 @@ describe('listSubagentFiles', () => {
   });
 
   it('SUBAG-38: agente solto e agentes de vários runs saem todos, cada um com o runId certo', () => {
-    touch(
-      join(sub, 'agent-a1.jsonl'),
-      join(sub, 'workflows', 'r1', 'agent-b1.jsonl'),
-      join(sub, 'workflows', 'r2', 'agent-c1.jsonl'),
-    );
+    touch(join(sub, 'agent-a1.jsonl'), join(sub, 'workflows', 'r1', 'agent-b1.jsonl'), join(sub, 'workflows', 'r2', 'agent-c1.jsonl'));
     const porId = Object.fromEntries(list().map((f) => [f.agentId, f.runId]));
     expect(list()).toHaveLength(3);
     expect(porId).toStrictEqual({ a1: undefined, b1: 'r1', c1: 'r2' });

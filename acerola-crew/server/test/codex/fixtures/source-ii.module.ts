@@ -53,6 +53,7 @@ export const SpawnFixtures = {
     );
   },
   /** SubAgentActivity started (in the parent's rollout): the child was born, with its thread id. */
+  // quality-allow: positional fixture builder, called with these arguments by many test files outside this change
   started(thread: string, turn: string, callId: string, child: string, time: number, taskName = 'tarefa_sintetica'): string {
     return itemLine(
       thread,
@@ -100,6 +101,7 @@ export const BashFixtures = {
     );
   },
   /** item_completed CommandExecution of session N's process, when it ends. */
+  // quality-allow: positional fixture builder, called with these arguments by many test files outside this change
   procDone(thread: string, turn: string, id: string, session: number, exit: number, time: number, script = 'npm run dev'): string {
     return itemLine(
       thread,
@@ -142,6 +144,7 @@ export const BashFixtures = {
  * item_completed CommandExecution (pwsh) with the given parsed_cmd: with a known type, reclassifies the exec_command
  * function_call of the same id (RolloutFixtures.command always writes `zsh -lc` and parsed unknown).
  */
+// quality-allow: positional fixture builder, called with these arguments by many test files outside this change
 export function commandParsed(thread: string, turn: string, id: string, script: string, parsed: unknown[], time: number): string {
   const entry = JSON.parse(RolloutFixtures.command(thread, turn, id, script, { at: time, output: 'ok' }));
   entry.payload.item.command = ['pwsh.exe', '-Command', script];

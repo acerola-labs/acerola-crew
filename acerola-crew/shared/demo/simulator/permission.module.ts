@@ -60,7 +60,9 @@ export function askPermission(state: SimState, agent: SimAgent, now: number, opt
   const codex = agent.info.provider === 'codex';
   const source = { ...agent.project, cwd: `${ROOT}/${agent.project.name}` };
   const channel = options.mode ?? (agent.parallel ? 'parallel' : 'blocking');
-  const request = codex ? demoCodexPermission(id, source, agent.rng, now, channel) : demoPermission(id, source, agent.rng, now, options.kind);
+  const request = codex
+    ? demoCodexPermission(id, source, agent.rng, now, channel)
+    : demoPermission(id, source, agent.rng, now, options.kind);
   agent.info.permission = request;
   const reason = waitingReason(request, codex);
   agent.info.waitingFor = reason;
@@ -116,10 +118,20 @@ interface DecisionRecord {
 function decisionActivity({ request, decision, answers }: DecisionRecord): AgentActivity {
   const { title } = request;
   if (answers) {
-    return { kind: 'other', icon: '💬', text: tr('Respondido no Crew'), detail: answerSummary(request.questions ?? [], answers), tool: PERMISSION_TOOL };
+    return {
+      kind: 'other',
+      icon: '💬',
+      text: tr('Respondido no Crew'),
+      detail: answerSummary(request.questions ?? [], answers),
+      tool: PERMISSION_TOOL,
+    };
   }
   if (decision.behavior === 'allow') {
-    const text = decision.forSession ? tr('Aprovado no Crew (nesta sessão)') : decision.suggestion !== undefined ? tr('Aprovado no Crew (sempre permitir)') : tr('Aprovado no Crew');
+    const text = decision.forSession
+      ? tr('Aprovado no Crew (nesta sessão)')
+      : decision.suggestion !== undefined
+        ? tr('Aprovado no Crew (sempre permitir)')
+        : tr('Aprovado no Crew');
     return { kind: 'other', icon: '✅', text, detail: title, tool: PERMISSION_TOOL };
   }
   // The parallel channel does not carry the reason to Codex.
@@ -171,8 +183,13 @@ export interface ForcePermissionOptions {
  */
 export function forcePermission(state: SimState, now: number, options: ForcePermissionOptions = {}): string | undefined {
   const { kind, provider = 'claude', mode = 'blocking' } = options;
-  const mains = [...state.agents.values()].filter((agent) => agent.info.kind === 'main' && agent.removeAt === undefined && (agent.info.provider ?? 'claude') === provider);
-  const agent = mains.find((candidate) => candidate.phase === 'working') ?? mains.find((candidate) => candidate.phase === 'idle') ?? mains.find((candidate) => candidate.phase === 'shell');
+  const mains = [...state.agents.values()].filter(
+    (agent) => agent.info.kind === 'main' && agent.removeAt === undefined && (agent.info.provider ?? 'claude') === provider,
+  );
+  const agent =
+    mains.find((candidate) => candidate.phase === 'working') ??
+    mains.find((candidate) => candidate.phase === 'idle') ??
+    mains.find((candidate) => candidate.phase === 'shell');
   if (!agent) return undefined;
   if (agent.phase !== 'working') {
     agent.phase = 'working';
@@ -185,7 +202,9 @@ export function forcePermission(state: SimState, now: number, options: ForcePerm
 
 /** Makes a main agent end the turn with an end-of-turn question waiting for an answer. For tests and screenshots. */
 export function forceReply(state: SimState, now: number): string | undefined {
-  const mains = [...state.agents.values()].filter((agent) => agent.info.kind === 'main' && agent.removeAt === undefined && (agent.info.provider ?? 'claude') === 'claude');
+  const mains = [...state.agents.values()].filter(
+    (agent) => agent.info.kind === 'main' && agent.removeAt === undefined && (agent.info.provider ?? 'claude') === 'claude',
+  );
   const agent = mains.find((candidate) => candidate.phase === 'idle') ?? mains[0];
   if (!agent) return undefined;
   if (agent.phase !== 'idle') {

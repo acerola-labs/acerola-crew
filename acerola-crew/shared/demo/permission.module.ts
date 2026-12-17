@@ -5,6 +5,7 @@ import type { CodexDecision, PermissionRequestInfo } from '../types.type';
 import { describeTool } from '../activity/activity.module';
 import { explainForLayperson } from '../explain/explain.module';
 import { tr } from '../i18n.module';
+import { DEMO_DIFFS, DEMO_QUESTIONS, questionsText } from './permission/content.data';
 
 /** The fake project a request is drawn for. */
 export interface DemoPermissionSource {
@@ -24,70 +25,6 @@ function withPlain(request: PermissionRequestInfo, input: unknown, source: DemoP
 
 /** How long the fake "hook" waits before handing the request back to the terminal. */
 export const DEMO_PERMISSION_MS = 5 * 60_000;
-
-/** Lines of a fake diff, in the terminal format ("- old" / "+ new"). */
-const DEMO_DIFFS: readonly string[][] = [
-  ['- const total = items.reduce((s, i) => s + i.price, 0);', '+ const total = items.reduce((s, i) => s + i.price * i.qty, 0);', '+ if (total < 0) throw new Error("total inválido");'],
-  ['- export const TIMEOUT = 5_000;', '+ export const TIMEOUT = 15_000;'],
-  ['- <button onClick={save}>Salvar</button>', '+ <button onClick={save} disabled={saving}>', '+   {saving ? "Salvando…" : "Salvar"}', '+ </button>'],
-];
-
-/** A fake AskUserQuestion question. */
-interface DemoQuestion {
-  header: string;
-  question: string;
-  multiSelect?: boolean;
-  options: Array<{ label: string; description?: string }>;
-}
-
-/** Fake AskUserQuestion questions: one single-choice and one where several can be ticked. */
-const DEMO_QUESTIONS: readonly DemoQuestion[][] = [
-  [
-    {
-      header: 'Cache',
-      question: tr('Onde guardo o cache das sessões de login?'),
-      options: [
-        { label: 'Redis', description: tr('Rápido, e já roda no docker-compose do projeto') },
-        { label: 'PostgreSQL', description: tr('Uma tabela a mais no banco que já existe') },
-        { label: tr('Memória'), description: tr('Mais simples, mas some quando o servidor reinicia') },
-      ],
-    },
-    {
-      header: tr('Testes'),
-      question: tr('Quais testes eu rodo antes do commit?'),
-      multiSelect: true,
-      options: [
-        { label: tr('Unidade'), description: tr('npm test, cerca de 40 s') },
-        { label: tr('Integração'), description: tr('Sobe um banco de teste no Docker') },
-        { label: 'E2E', description: tr('Playwright no navegador, uns 5 min') },
-      ],
-    },
-  ],
-  [
-    {
-      header: tr('Erro de rede'),
-      question: tr('Como trato a falha de rede no checkout?'),
-      options: [
-        { label: tr('Tentar de novo'), description: tr('Até 3 tentativas, com espera crescente') },
-        { label: tr('Avisar o cliente'), description: tr('Mensagem com um botão para tentar de novo') },
-        { label: tr('Guardar e enviar depois'), description: tr('Fila local até a conexão voltar') },
-      ],
-    },
-    {
-      header: tr('Telas'),
-      question: tr('Em quais telas aplico a mudança?'),
-      multiSelect: true,
-      options: [{ label: tr('Carrinho') }, { label: tr('Pagamento') }, { label: tr('Confirmação do pedido') }],
-    },
-  ],
-];
-
-/** The questions as text, the way the terminal shows the AskUserQuestion arguments. */
-function questionsText(questions: readonly DemoQuestion[]): string {
-  const lines = (question: DemoQuestion): string =>
-    [question.question, ...question.options.map((option) => `  - ${option.label}${option.description ? `: ${option.description}` : ''}`)].join('\n');
-  return questions.map(lines).join('\n\n');
-}
 
 /** Kind of fake request: permission (command, edit, page) or an AskUserQuestion question. */
 export type DemoPermissionKind = 'permission' | 'question';
@@ -187,7 +124,13 @@ function rollFor(rng: () => number, kind?: DemoPermissionKind): number {
  * suggestion Claude Code usually offers for commands. `kind` forces the kind (tests and screenshots); without it, it is drawn.
  */
 // quality-allow: positional signature kept, the existing permission.module.test.ts and the simulator call it this way
-export function demoPermission(id: string, src: DemoPermissionSource, rng: () => number, now: number, kind?: DemoPermissionKind): PermissionRequestInfo {
+export function demoPermission(
+  id: string,
+  src: DemoPermissionSource,
+  rng: () => number,
+  now: number,
+  kind?: DemoPermissionKind,
+): PermissionRequestInfo {
   const roll = rollFor(rng, kind);
   const base = { id, createdAt: now, expiresAt: now + DEMO_PERMISSION_MS };
   if (roll >= QUESTION_ROLL_FROM) return questionRequest(base, rng);
@@ -211,7 +154,9 @@ const DEMO_NETWORK: ReadonlyArray<[host: string, command: string]> = [
 
 /** The diff of an apply_patch in the Codex format (Begin/End Patch, "-old" and "+new" lines). */
 export function demoPatchText(file: string, lines: readonly string[], add = false): string {
-  const body = lines.map((line) => (line.startsWith('- ') ? `-${line.slice(2)}` : line.startsWith('+ ') ? `+${line.slice(2)}` : add ? `+${line}` : ` ${line}`));
+  const body = lines.map((line) =>
+    line.startsWith('- ') ? `-${line.slice(2)}` : line.startsWith('+ ') ? `+${line.slice(2)}` : add ? `+${line}` : ` ${line}`,
+  );
   return ['*** Begin Patch', `*** ${add ? 'Add' : 'Update'} File: ${file}`, ...(add ? [] : ['@@']), ...body, '*** End Patch'].join('\n');
 }
 
@@ -255,19 +200,49 @@ function codexCommandRequest(base: ReturnType<typeof codexBase>, command: string
 }
 
 /** A Codex apply_patch request (the patch is what gets approved). */
-function codexPatchRequest(base: ReturnType<typeof codexBase>, source: DemoPermissionSource, rng: () => number, mode: CodexMode): PermissionRequestInfo {
+function codexPatchRequest(
+  base: ReturnType<typeof codexBase>,
+  source: DemoPermissionSource,
+  rng: () => number,
+  mode: CodexMode,
+): PermissionRequestInfo {
   const file = pickFrom(source.files, rng);
   const description = describeTool('Edit', { file_path: file });
   const patch = demoPatchText(file, pickFrom(DEMO_DIFFS, rng));
-  const request = withPlain({ ...base, tool: 'apply_patch', title: `apply_patch(${file})`, text: description.text, icon: description.icon, input: patch, inputKind: 'diff' }, { command: patch }, source);
+  const request = withPlain(
+    {
+      ...base,
+      tool: 'apply_patch',
+      title: `apply_patch(${file})`,
+      text: description.text,
+      icon: description.icon,
+      input: patch,
+      inputKind: 'diff',
+    },
+    { command: patch },
+    source,
+  );
   return mode === 'parallel' ? { ...request, decisions: [...DEMO_PATCH_DECISIONS] } : request;
 }
 
 /** A Codex network access request: a Bash with the "network-access <host>" description (on the parallel channel it is just the command). */
-function codexNetworkRequest(base: ReturnType<typeof codexBase>, source: DemoPermissionSource, rng: () => number, mode: CodexMode): PermissionRequestInfo {
+function codexNetworkRequest(
+  base: ReturnType<typeof codexBase>,
+  source: DemoPermissionSource,
+  rng: () => number,
+  mode: CodexMode,
+): PermissionRequestInfo {
   const [host, command] = pickFrom(DEMO_NETWORK, rng);
   if (mode === 'parallel') return codexCommandRequest(base, command, mode);
-  const request: PermissionRequestInfo = { ...base, tool: 'Bash', title: `Bash(${command})`, text: tr('Acesso à rede: {0}', [host]), icon: '🌐', input: command, inputKind: 'command' };
+  const request: PermissionRequestInfo = {
+    ...base,
+    tool: 'Bash',
+    title: `Bash(${command})`,
+    text: tr('Acesso à rede: {0}', [host]),
+    icon: '🌐',
+    input: command,
+    inputKind: 'command',
+  };
   return withPlain(request, { command, description: `network-access ${host}` }, source);
 }
 
@@ -279,7 +254,13 @@ function codexNetworkRequest(base: ReturnType<typeof codexBase>, source: DemoPer
  * are the same in both modes.
  */
 // quality-allow: positional signature kept, the existing permission.module.test.ts and the simulator call it this way
-export function demoCodexPermission(id: string, src: DemoPermissionSource, rng: () => number, now: number, mode: CodexMode = 'blocking'): PermissionRequestInfo {
+export function demoCodexPermission(
+  id: string,
+  src: DemoPermissionSource,
+  rng: () => number,
+  now: number,
+  mode: CodexMode = 'blocking',
+): PermissionRequestInfo {
   const roll = rng();
   const base = codexBase(id, now, mode);
   if (roll < CODEX_PATCH_ROLL_BELOW && src.files.length) return codexPatchRequest(base, src, rng, mode);

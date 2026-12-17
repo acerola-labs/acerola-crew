@@ -78,7 +78,15 @@ function setup(storage: DayStatsStorage | null) {
 
 /** A stored day with one hour of work, as the storage keeps it. */
 const storedDay = (key: string, t: number) =>
-  JSON.stringify({ version: 1, day: key, updatedAt: t, hours: [{ t, ms: { working: MIN, waiting: 0, idle: 0, shell: 0 } }], rooms: [], accounts: [], waits: [] });
+  JSON.stringify({
+    version: 1,
+    day: key,
+    updatedAt: t,
+    hours: [{ t, ms: { working: MIN, waiting: 0, idle: 0, shell: 0 } }],
+    rooms: [],
+    accounts: [],
+    waits: [],
+  });
 
 describe('DayStatsService: persistência', () => {
   it('grava o dia, recarrega no boot e continua somando', async () => {
@@ -194,7 +202,14 @@ describe('DayStatsService: modo demonstração', () => {
     const real = agent({ id: '.claude:1' });
     // Uma pasta de conta chamada "demo" continua real.
     const realDemoDir = agent({ id: 'demo:42', sessionId: 'sess-42', account: 'demo', status: 'idle' });
-    const demo = agent({ id: 'demo:abc-1', roomId: '/demo/loja-virtual', account: 'demo:.claude', name: 'Bruno', status: 'waiting', statusSince: T0 });
+    const demo = agent({
+      id: 'demo:abc-1',
+      roomId: '/demo/loja-virtual',
+      account: 'demo:.claude',
+      name: 'Bruno',
+      status: 'waiting',
+      statusSince: T0,
+    });
     env.set(snapOf([real, realDemoDir, demo], true));
     svc.sample();
     env.run(svc, T0 + 20 * S);

@@ -8,7 +8,15 @@ import { setQuiet } from '../log.module';
 import { NameStore } from '../model/names.module';
 import { Office } from '../model/office.module';
 import { appendLines, LineFixtures, tempDir, writeLines } from '../test/fixtures.module';
-import { DEFAULT_TIMEOUT_MS, EXPIRY_GRACE_MS, parseDecision, pickSuggestions, PermissionRegistry, UNWATCHED_MS, type WaitResult } from './registry.module';
+import {
+  DEFAULT_TIMEOUT_MS,
+  EXPIRY_GRACE_MS,
+  parseDecision,
+  pickSuggestions,
+  PermissionRegistry,
+  UNWATCHED_MS,
+  type WaitResult,
+} from './registry.module';
 import { callSignature, scanToolCall } from './transcript.module';
 
 setQuiet(true);
@@ -31,7 +39,15 @@ function setup(opts: { viewers?: number; transcript?: string; orphanMs?: number 
     permissions: () => permissions?.snapshot() ?? new Map(),
     now: clock.now,
   });
-  office.addMain({ id: MAIN, account: 'acc', sessionId: SESSION, cwd: '/p/loja', role: 'Agente principal', startedAt: 0, status: 'working' });
+  office.addMain({
+    id: MAIN,
+    account: 'acc',
+    sessionId: SESSION,
+    cwd: '/p/loja',
+    role: 'Agente principal',
+    startedAt: 0,
+    status: 'working',
+  });
   let viewers = opts.viewers ?? 1;
   const paths = new Map<string, string>();
   if (opts.transcript) paths.set(MAIN, opts.transcript);
@@ -52,7 +68,9 @@ function hookInput(over: Record<string, unknown> = {}) {
     hook_event_name: 'PermissionRequest',
     tool_name: 'Bash',
     tool_input: { command: 'npm test', description: 'Rodar os testes' },
-    permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'npm test:*' }], behavior: 'allow', destination: 'localSettings' }],
+    permission_suggestions: [
+      { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'npm test:*' }], behavior: 'allow', destination: 'localSettings' },
+    ],
     timeout_ms: 60_000,
     ...over,
   };
@@ -71,13 +89,24 @@ function registered(r: ReturnType<PermissionRegistry['register']>): string {
  */
 const ASK_INPUT = {
   questions: [
-    { question: 'Qual banco usar? (Authorization: Bearer abcdef123456)', header: 'Banco', multiSelect: false, options: [{ label: 'Postgres', description: 'Já usado no projeto' }, { label: 'SQLite' }] },
+    {
+      question: 'Qual banco usar? (Authorization: Bearer abcdef123456)',
+      header: 'Banco',
+      multiSelect: false,
+      options: [{ label: 'Postgres', description: 'Já usado no projeto' }, { label: 'SQLite' }],
+    },
     'lixo',
-    { question: 'Quais testes rodar?', header: 'Testes', multiSelect: true, options: [{ label: 'Unidade' }, { label: '' }, { label: 'E2E' }] },
+    {
+      question: 'Quais testes rodar?',
+      header: 'Testes',
+      multiSelect: true,
+      options: [{ label: 'Unidade' }, { label: '' }, { label: 'E2E' }],
+    },
   ],
 };
 
-const askInput = (over: Record<string, unknown> = {}) => hookInput({ tool_name: 'AskUserQuestion', tool_input: ASK_INPUT, permission_suggestions: [], ...over });
+const askInput = (over: Record<string, unknown> = {}) =>
+  hookInput({ tool_name: 'AskUserQuestion', tool_input: ASK_INPUT, permission_suggestions: [], ...over });
 
 describe('PermissionRegistry: registro', () => {
   it('sem página local aberta, com sessão desconhecida ou AskUserQuestion sem perguntas para mostrar: não desvia (skip)', () => {
@@ -129,7 +158,9 @@ describe('PermissionRegistry: registro', () => {
   it('explicação em linguagem de leigo: no snapshot e no detalhe, com o risco; não nas perguntas', () => {
     const { office, registry } = setup();
     office.commit();
-    const id = registered(registry.register(hookInput({ tool_name: 'Write', tool_input: { file_path: '/p/loja/src/novo.ts', content: 'x' } })));
+    const id = registered(
+      registry.register(hookInput({ tool_name: 'Write', tool_input: { file_path: '/p/loja/src/novo.ts', content: 'x' } })),
+    );
     const a = office.commit().snapshot.agents.find((x) => x.id === MAIN)!;
     expect(a.permission!.plain).toEqual({
       risk: 'baixo',
@@ -139,7 +170,10 @@ describe('PermissionRegistry: registro', () => {
     expect(registry.detail(id)!.plain).toEqual(a.permission!.plain);
     // rm -rf fora do projeto: alto. O cwd do hook é o projeto da sessão.
     const rm = registered(registry.register(hookInput({ tool_input: { command: 'rm -rf /p/outro/dist' } })));
-    expect(registry.detail(rm)!.plain).toMatchObject({ risk: 'alto', what: 'O agente quer apagar a pasta dist e tudo que há dentro, fora do projeto (/p/outro/dist).' });
+    expect(registry.detail(rm)!.plain).toMatchObject({
+      risk: 'alto',
+      what: 'O agente quer apagar a pasta dist e tudo que há dentro, fora do projeto (/p/outro/dist).',
+    });
     // Pergunta: o cartão mostra as perguntas; sem explicação.
     const q = registered(registry.register(askInput()));
     expect(registry.detail(q)!.plain).toBeUndefined();
@@ -150,8 +184,25 @@ describe('PermissionRegistry: registro', () => {
     const refine = () => new Promise<string | undefined>((r) => (resolveIt = r));
     let now = 1_000_000;
     let permissions: PermissionRegistry | undefined;
-    const office = new Office({ names: new NameStore(null), version: 't', startedAt: 0, accounts: () => [], sources: () => [], accountName: () => undefined, permissions: () => permissions?.snapshot() ?? new Map(), now: () => now });
-    office.addMain({ id: MAIN, account: 'acc', sessionId: SESSION, cwd: '/p/loja', role: 'Agente principal', startedAt: 0, status: 'working' });
+    const office = new Office({
+      names: new NameStore(null),
+      version: 't',
+      startedAt: 0,
+      accounts: () => [],
+      sources: () => [],
+      accountName: () => undefined,
+      permissions: () => permissions?.snapshot() ?? new Map(),
+      now: () => now,
+    });
+    office.addMain({
+      id: MAIN,
+      account: 'acc',
+      sessionId: SESSION,
+      cwd: '/p/loja',
+      role: 'Agente principal',
+      startedAt: 0,
+      status: 'working',
+    });
     permissions = new PermissionRegistry({ office, viewers: () => 1, now: () => now, refine });
     office.commit();
     const id = registered(permissions.register(hookInput({ tool_input: { command: 'rm -rf dist' } })));
@@ -236,7 +287,12 @@ describe('PermissionRegistry: decisões e esperas do hook', () => {
     const id = registered(registry.register(hookInput()));
     expect(registry.decide(id, { behavior: 'deny', message: 'use pnpm', interrupt: true })).toBe('ok');
     expect(registry.decide(id, { behavior: 'allow' })).toBe('conflict');
-    await expect(registry.wait(id, 25_000)!.result).resolves.toEqual({ status: 'decided', behavior: 'deny', message: 'use pnpm', interrupt: true });
+    await expect(registry.wait(id, 25_000)!.result).resolves.toEqual({
+      status: 'decided',
+      behavior: 'deny',
+      message: 'use pnpm',
+      interrupt: true,
+    });
     // Entregue: some.
     expect(registry.wait(id, 10)).toBeUndefined();
   });
@@ -280,8 +336,17 @@ describe('PermissionRegistry: perguntas (AskUserQuestion)', () => {
     expect(qs.map((q) => q.index)).toEqual([0, 2]);
     expect(qs[0]!.question).not.toContain('abcdef123456');
     expect(qs[0]!.multiSelect).toBeUndefined();
-    expect(qs[1]).toMatchObject({ header: 'Testes', multiSelect: true, options: [{ index: 0, label: 'Unidade' }, { index: 2, label: 'E2E' }] });
-    expect(commit.feed.map((f) => f.activity)).toEqual([expect.objectContaining({ icon: '❓', text: expect.stringMatching(/^Pergunta: Qual banco usar\?/) })]);
+    expect(qs[1]).toMatchObject({
+      header: 'Testes',
+      multiSelect: true,
+      options: [
+        { index: 0, label: 'Unidade' },
+        { index: 2, label: 'E2E' },
+      ],
+    });
+    expect(commit.feed.map((f) => f.activity)).toEqual([
+      expect.objectContaining({ icon: '❓', text: expect.stringMatching(/^Pergunta: Qual banco usar\?/) }),
+    ]);
     expect(commit.notices.map((n) => n.text)).toEqual([expect.stringMatching(/^❓ .+ tem uma pergunta em loja: Qual banco usar\?/)]);
     expect(commit.notices[0]!.text).not.toContain('abcdef123456');
   });
@@ -290,7 +355,13 @@ describe('PermissionRegistry: perguntas (AskUserQuestion)', () => {
     const { office, registry } = setup();
     const id = registered(registry.register(askInput()));
     const w = registry.wait(id, 25_000)!;
-    const d = parseDecision({ behavior: 'answer', answers: [{ question: 2, options: [2, 0], other: '  lint  ' }, { question: 0, options: [1] }] })!;
+    const d = parseDecision({
+      behavior: 'answer',
+      answers: [
+        { question: 2, options: [2, 0], other: '  lint  ' },
+        { question: 0, options: [1] },
+      ],
+    })!;
     expect(registry.decide(id, d)).toBe('ok');
     await expect(w.result).resolves.toEqual({
       status: 'decided',
@@ -318,9 +389,24 @@ describe('PermissionRegistry: perguntas (AskUserQuestion)', () => {
     expect(answer([{ question: 0, options: [0] }])).toBe('invalid-answer'); // falta uma pergunta
     expect(answer([{ question: 0, options: [0, 1] }, multi])).toBe('invalid-answer'); // escolha única com duas
     expect(answer([{ question: 0, options: [0], other: 'e mais' }, multi])).toBe('invalid-answer');
-    expect(answer([{ question: 0, options: [0] }, { question: 2, options: [1] }])).toBe('invalid-answer'); // opção sem rótulo
-    expect(answer([{ question: 0, options: [0] }, { question: 2, options: [7] }])).toBe('invalid-answer');
-    expect(answer([{ question: 0, options: [0] }, { question: 1, options: [0] }])).toBe('invalid-answer'); // entrada inválida
+    expect(
+      answer([
+        { question: 0, options: [0] },
+        { question: 2, options: [1] },
+      ]),
+    ).toBe('invalid-answer'); // opção sem rótulo
+    expect(
+      answer([
+        { question: 0, options: [0] },
+        { question: 2, options: [7] },
+      ]),
+    ).toBe('invalid-answer');
+    expect(
+      answer([
+        { question: 0, options: [0] },
+        { question: 1, options: [0] },
+      ]),
+    ).toBe('invalid-answer'); // entrada inválida
     expect(answer([{ question: 0, options: [0] }, { question: 2 }])).toBe('invalid-answer'); // várias, mas nenhuma
     expect(registry.size).toBe(1);
     const bash = registered(registry.register(hookInput()));
@@ -419,11 +505,13 @@ describe('PermissionRegistry: pedidos órfãos', () => {
       clock.advance(1_100);
       registry.tick();
       expect(registry.size).toBe(1);
-      appendLines(file, [LineFixtures.assistant([LineFixtures.tool('toolu_new', 'Bash', { command: 'npm test', description: 'x' })], { at })]);
+      appendLines(file, [
+        LineFixtures.assistant([LineFixtures.tool('toolu_new', 'Bash', { command: 'npm test', description: 'x' })], { at }),
+      ]);
       clock.advance(1_100);
       registry.tick();
       expect(registry.size).toBe(1);
-      appendLines(file, [LineFixtures.result('toolu_new', 'The user doesn\'t want to proceed', { at: at + 2_000, error: true })]);
+      appendLines(file, [LineFixtures.result('toolu_new', "The user doesn't want to proceed", { at: at + 2_000, error: true })]);
       clock.advance(1_100);
       registry.tick();
       await expect(w.result).resolves.toEqual({ status: 'released', reason: 'answered' });
@@ -486,7 +574,12 @@ describe('peças puras', () => {
     expect(
       pickSuggestions([
         { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
-        { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'git status:*' }, { toolName: 'Read' }], behavior: 'allow', destination: 'session' },
+        {
+          type: 'addRules',
+          rules: [{ toolName: 'Bash', ruleContent: 'git status:*' }, { toolName: 'Read' }],
+          behavior: 'allow',
+          destination: 'session',
+        },
         { type: 'addRules', rules: [{ toolName: 'Bash' }], behavior: 'deny', destination: 'localSettings' },
         { type: 'addRules', rules: [{ toolName: 'Bash' }], behavior: 'allow', destination: 'policySettings' },
         { type: 'addRules', rules: [], behavior: 'allow', destination: 'userSettings' },
@@ -497,7 +590,11 @@ describe('peças puras', () => {
 
   it('parseDecision', () => {
     expect(parseDecision({ behavior: 'allow' })).toEqual({ behavior: 'allow' });
-    expect(parseDecision({ behavior: 'deny', message: '  não  ', interrupt: true })).toEqual({ behavior: 'deny', message: 'não', interrupt: true });
+    expect(parseDecision({ behavior: 'deny', message: '  não  ', interrupt: true })).toEqual({
+      behavior: 'deny',
+      message: 'não',
+      interrupt: true,
+    });
     expect(parseDecision({ behavior: 'terminal', message: 'x' })).toEqual({ behavior: 'terminal' });
     expect(parseDecision({ behavior: 'allow', suggestion: 2 })).toEqual({ behavior: 'allow', suggestion: 2 });
     expect(parseDecision({ behavior: 'allow', suggestion: -1 })).toBeUndefined();
@@ -507,7 +604,16 @@ describe('peças puras', () => {
   });
 
   it('parseDecision: answer (posições inteiras, opções distintas em ordem, texto livre aparado até 2.000)', () => {
-    expect(parseDecision({ behavior: 'answer', answers: [{ question: 1, options: [3, 0], other: '  x  ', extra: 1 }, { question: 0, options: [], other: ' ' }], message: 'ignorado' })).toEqual({
+    expect(
+      parseDecision({
+        behavior: 'answer',
+        answers: [
+          { question: 1, options: [3, 0], other: '  x  ', extra: 1 },
+          { question: 0, options: [], other: ' ' },
+        ],
+        message: 'ignorado',
+      }),
+    ).toEqual({
       behavior: 'answer',
       answers: [{ question: 1, options: [0, 3], other: 'x' }, { question: 0 }],
     });
@@ -531,7 +637,9 @@ describe('peças puras', () => {
 
   it('callSignature: o argumento principal das ferramentas conhecidas, o resto inteiro', () => {
     expect(callSignature('Bash', { command: 'ls', description: 'a' })).toBe(callSignature('Bash', { command: 'ls', timeout: 5 }));
-    expect(callSignature('Edit', { file_path: '/a.ts', old_string: 'x' })).toBe(callSignature('Edit', { file_path: '/a.ts', replace_all: false }));
+    expect(callSignature('Edit', { file_path: '/a.ts', old_string: 'x' })).toBe(
+      callSignature('Edit', { file_path: '/a.ts', replace_all: false }),
+    );
     expect(callSignature('mcp__x__y', { b: 1, a: 'z' })).toBe(callSignature('mcp__x__y', { a: 'z', b: 1 }));
     expect(callSignature('mcp__x__y', { a: 'z' })).not.toBe(callSignature('mcp__x__y', { a: 'w' }));
   });
@@ -541,11 +649,18 @@ describe('peças puras', () => {
     try {
       const file = join(tmp.dir, 't.jsonl');
       const at = 5_000_000;
-      writeLines(file, [LineFixtures.assistant([LineFixtures.tool('t1', 'Bash', { command: 'ls' })], { at }), 'linha quebrada {', LineFixtures.assistant([LineFixtures.tool('t2', 'Bash', { command: 'ls' })], { at: at + 1 })]);
+      writeLines(file, [
+        LineFixtures.assistant([LineFixtures.tool('t1', 'Bash', { command: 'ls' })], { at }),
+        'linha quebrada {',
+        LineFixtures.assistant([LineFixtures.tool('t2', 'Bash', { command: 'ls' })], { at: at + 1 }),
+      ]);
       const sig = callSignature('Bash', { command: 'ls' });
       expect(scanToolCall(file, { tool: 'Bash', signature: sig, createdAt: at })).toEqual({ toolUseId: 't2', answered: false });
       appendLines(file, [LineFixtures.result('t2', 'ok', { at: at + 2 })]);
-      expect(scanToolCall(file, { tool: 'Bash', signature: sig, knownId: 't2', createdAt: at })).toEqual({ toolUseId: 't2', answered: true });
+      expect(scanToolCall(file, { tool: 'Bash', signature: sig, knownId: 't2', createdAt: at })).toEqual({
+        toolUseId: 't2',
+        answered: true,
+      });
       // Muito antes do pedido: não é candidata.
       expect(scanToolCall(file, { tool: 'Bash', signature: sig, createdAt: at + 3_600_000 })).toEqual({ answered: false });
     } finally {

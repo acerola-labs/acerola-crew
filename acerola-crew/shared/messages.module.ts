@@ -99,9 +99,13 @@ export function panelCommandReason(text: string, source?: SessionCommand['source
   const slash = slashCommandOf(text);
   if (!slash || (source !== undefined && source !== 'builtin')) return undefined;
   const name = slash.command.toLowerCase();
-  if (PANEL_ALWAYS.has(name)) return tr('/{0} abre um painel no terminal da sessão, que o escritório não mostra: rode esse comando no Claude Code', [name]);
+  if (PANEL_ALWAYS.has(name))
+    return tr('/{0} abre um painel no terminal da sessão, que o escritório não mostra: rode esse comando no Claude Code', [name]);
   if (PANEL_WITHOUT_ARGS.has(name) && !slash.args) {
-    return tr('/{0} sem argumento abre um painel no terminal da sessão, que o escritório não mostra: mande com o argumento (ex.: /model opus) ou rode no Claude Code', [name]);
+    return tr(
+      '/{0} sem argumento abre um painel no terminal da sessão, que o escritório não mostra: mande com o argumento (ex.: /model opus) ou rode no Claude Code',
+      [name],
+    );
   }
   return undefined;
 }
@@ -142,6 +146,11 @@ export function rankFiles(files: readonly string[], query: string, limit = FILE_
     const rank = rankOf(foldPath(path), folded);
     if (rank >= 0) scored.push({ path, rank });
   }
-  scored.sort((first, second) => first.rank - second.rank || first.path.length - second.path.length || (first.path < second.path ? -1 : first.path > second.path ? 1 : 0));
+  scored.sort(
+    (first, second) =>
+      first.rank - second.rank ||
+      first.path.length - second.path.length ||
+      (first.path < second.path ? -1 : first.path > second.path ? 1 : 0),
+  );
   return scored.slice(0, limit).map((entry) => entry.path);
 }

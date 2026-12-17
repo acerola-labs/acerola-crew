@@ -12,182 +12,61 @@
 // end of the request. No shell (execFile), with a deadline, and the request goes after `--` (it never becomes an option
 // or a subcommand).
 // Plain Node with no dependencies: it is also imported by the host helper (via tsx).
-import { execFile } from 'node:child_process';
+// The ways to run a request live in `launch/`; this file keeps the request check and the service that tracks them.
 import { randomUUID } from 'node:crypto';
-import { statSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { tr } from '../../shared/i18n.module';
-import { claudeLaunch } from '../claude-bin.util';
 import { attachmentsRoot, promptWithAttachments, writeAttachments, type Attachment, type AttachmentStore } from './attachments.module';
+import {
+  ERROR_MAX,
+  FOLDER_MAX,
+  HOST_PRESENCE_MS,
+  KEEP_MS,
+  MAX_OPEN,
+  PROMPT_MAX,
+  QUEUED_TIMEOUT_MS,
+  SENT_TIMEOUT_MS,
+} from './launch/limits.config';
+import { folderProblem, launch } from './launch/runner.module';
+import type { CliRunner, LaunchResult, OpenResult, Opener, SpawnHow, SpawnInfo, SpawnRequest } from './launch/types.type';
 
-/** Maximum size of the request (the whole link goes through the command line of `open`). */
-export const PROMPT_MAX = 8_000;
-/** Maximum length of the folder path of a request. */
-export const FOLDER_MAX = 1_024;
-/** Deadline of `open`. */
-export const OPEN_TIMEOUT_MS = 10_000;
-/** Deadline of `claude --bg` (it starts the background service the first time and comes back). */
-export const CLI_TIMEOUT_MS = 30_000;
-const NAME_MAX = 48;
-/** The helper counts as present until this long after its last round. */
-export const HOST_PRESENCE_MS = 10_000;
-/**
- * A request that was fetched but not confirmed becomes a failure; so does one nobody fetched. Whoever runs it may take
- * `claude --bg` plus `open` (CLI_TIMEOUT_MS + OPEN_TIMEOUT_MS): the "fetched" deadline covers both with some slack, and
- * the page waits longer than the sum of the two deadlines (client/src/ui/spawn.ts), so it never says "not confirmed"
- * about something that still opens.
- */
-export const SENT_TIMEOUT_MS = CLI_TIMEOUT_MS + OPEN_TIMEOUT_MS + 10_000;
-/** A request nobody fetched from the helper within this time becomes a failure. */
-export const QUEUED_TIMEOUT_MS = 30_000;
-/** Resolved requests stay this long for the GET. */
-export const KEEP_MS = 10 * 60_000;
-const MAX_OPEN = 5;
-const ERROR_MAX = 300;
+export {
+  CLI_TIMEOUT_MS,
+  FOLDER_MAX,
+  HOST_PRESENCE_MS,
+  KEEP_MS,
+  OPEN_TIMEOUT_MS,
+  PROMPT_MAX,
+  QUEUED_TIMEOUT_MS,
+  SENT_TIMEOUT_MS,
+} from './launch/limits.config';
+export { cliArgs, cliNote, createCliRunner, createOpener, folderProblem, launch, sessionName, spawnUrl } from './launch/runner.module';
+export type {
+  CliResult,
+  CliRunner,
+  LaunchResult,
+  OpenResult,
+  Opener,
+  SpawnHow,
+  SpawnInfo,
+  SpawnRequest,
+  SpawnStatus,
+} from './launch/types.type';
 
-/** A request to start a new agent: the folder to work in and the first message. */
-export interface SpawnRequest {
-  folder: string;
-  prompt: string;
+/** Whether the folder is a usable absolute path (POSIX or Windows drive). */
+function validFolder(folder: string): boolean {
+  if (!folder || folder.length > FOLDER_MAX || folder.includes('\0')) return false;
+  return isAbsolute(folder) || /^[A-Za-z]:[\\/]/.test(folder);
 }
-
-/** Lifecycle of a spawn request: queued, sent to the helper, opened, or failed. */
-export type SpawnStatus = 'queued' | 'sent' | 'opened' | 'failed';
-
-/** How it opened: `cli` = already running in the background; `app` = the app's screen filled in, waiting for Enter on the Mac. */
-export type SpawnHow = 'cli' | 'app';
-
-/** The state of a spawn request as the page sees it. */
-export interface SpawnInfo {
-  id: string;
-  folder: string;
-  status: SpawnStatus;
-  error?: string;
-  how?: SpawnHow;
-  /** With how `app` after trying `claude --bg`: why it did not run by itself. */
-  note?: string;
-}
-
-/** Outcome of opening a URL: ok, or the error text. */
-export type OpenResult = { ok: true } | { ok: false; error: string };
-/** Opens a URL in the operating system, returning whether it worked. */
-export type Opener = (url: string) => Promise<OpenResult>;
-/** Outcome of running `claude --bg`: the session id, or the error text. */
-export type CliResult = { ok: true; id: string } | { ok: false; error: string };
-/** Runs the request as a background session of Claude Code. */
-export type CliRunner = (req: SpawnRequest) => Promise<CliResult>;
-/** Outcome of launching a request: how it opened, with an optional note, or the error text. */
-export type LaunchResult = { ok: true; how: SpawnHow; note?: string } | { ok: false; error: string };
 
 /** Checks the body of POST /api/spawn; returns the request or the reason for refusing it. */
 export function parseSpawn(raw: unknown): SpawnRequest | { error: string } {
   const body = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const folder = typeof body.folder === 'string' ? body.folder.trim() : '';
   const prompt = typeof body.prompt === 'string' ? body.prompt.replace(/\s+$/, '') : '';
-  if (!folder || folder.length > FOLDER_MAX || folder.includes('\0') || !(isAbsolute(folder) || /^[A-Za-z]:[\\/]/.test(folder))) {
-    return { error: tr('escolha uma pasta (caminho absoluto, ex.: /Users/voce/projeto)') };
-  }
+  if (!validFolder(folder)) return { error: tr('escolha uma pasta (caminho absoluto, ex.: /Users/voce/projeto)') };
   if (prompt.length > PROMPT_MAX || prompt.includes('\0')) return { error: tr('o pedido passa de {0} caracteres', [PROMPT_MAX]) };
   return { folder, prompt };
-}
-
-/** The link the Claude app understands (claude://code/new; `q` = request already written). */
-export function spawnUrl(req: SpawnRequest): string {
-  const params = new URLSearchParams();
-  params.set('folder', req.folder);
-  if (req.prompt.trim()) params.set('q', req.prompt);
-  params.set('source', 'crew');
-  return `claude://code/new?${params.toString().replace(/\+/g, '%20')}`;
-}
-
-/** Name of the background session: "Crew: " + start of the first line of the request. */
-export function sessionName(prompt: string): string {
-  const line =
-    prompt
-      .split('\n')
-      .map((rawLine) => rawLine.trim())
-      .find(Boolean) ?? '';
-  const cut = line.length > NAME_MAX ? `${line.slice(0, NAME_MAX - 1)}…` : line;
-  return cut ? `Crew: ${cut}` : 'Crew';
-}
-
-/** Arguments of `claude`: the request after `--` (a request "doctor" or "-x" is still a request). */
-export function cliArgs(req: SpawnRequest): string[] {
-  const args = ['--bg', '-n', sessionName(req.prompt)];
-  return req.prompt.trim() ? [...args, '--', req.prompt] : args;
-}
-
-/** `claude --bg` in the request's folder; returns the short id it prints ("backgrounded · 7eacc670 · name"). */
-export function createCliRunner(bin: string, timeoutMs = CLI_TIMEOUT_MS): CliRunner {
-  return (req) =>
-    new Promise((resolve) => {
-      // Launcher of npm/bun on Windows: runs the real program; an unknown .cmd, through cmd.exe, escaped.
-      const run = claudeLaunch(bin, cliArgs(req));
-      const opts = {
-        cwd: req.folder,
-        timeout: timeoutMs,
-        windowsHide: true,
-        windowsVerbatimArguments: run.verbatim,
-        encoding: 'utf8',
-      } as const;
-      const child = execFile(run.file, run.args, opts, (err, out, stderr) => {
-        const id = /backgrounded\s*·\s*([\w-]+)/.exec(out ?? '')?.[1];
-        if (!err && id) return resolve({ ok: true, id });
-        const line = [stderr, out, err?.message]
-          .map((text) =>
-            (text ?? '')
-              .split('\n')
-              .map((rawLine) => rawLine.trim())
-              .find(Boolean),
-          )
-          .find(Boolean);
-        resolve({ ok: false, error: (line ?? tr('o claude não começou a sessão')).slice(0, ERROR_MAX) });
-      });
-      child.stdin?.end();
-    });
-}
-
-/** Sentence for the screen when `claude --bg` did not run. */
-export function cliNote(error: string): string {
-  return /not trusted/i.test(error)
-    ? tr('a pasta ainda não é confiável para o Claude Code: rode `claude` nela uma vez no computador e aceite o aviso')
-    : error;
-}
-
-/** Runs in the background; if that fails, opens the app's screen filled in (and says why). */
-export async function launch(req: SpawnRequest, open: Opener, cli?: CliRunner): Promise<LaunchResult> {
-  let note: string | undefined;
-  if (cli) {
-    const cliResult = await cli(req).catch((err: unknown) => ({ ok: false as const, error: String((err as Error)?.message ?? err) }));
-    if (cliResult.ok) return { ok: true, how: 'cli' };
-    note = cliNote(cliResult.error);
-  }
-  const openResult = await open(spawnUrl(req)).catch(() => ({ ok: false as const, error: tr('falhou ao abrir o app') }));
-  if (!openResult.ok)
-    return note ? { ok: false, error: tr('{0}; e o app não abriu ({1})', [note, openResult.error]).slice(0, ERROR_MAX) } : openResult;
-  return note ? { ok: true, how: 'app', note } : { ok: true, how: 'app' };
-}
-
-/** The folder exists on this computer (the helper checks before opening; Docker cannot see the host's folders). */
-export function folderProblem(folder: string, stat: (target: string) => { isDirectory(): boolean } = statSync): string | undefined {
-  try {
-    return stat(folder).isDirectory() ? undefined : tr('não é uma pasta');
-  } catch {
-    return tr('pasta não encontrada neste computador');
-  }
-}
-
-/** `open`/`xdg-open`/`start` without a shell. */
-export function createOpener(platform: NodeJS.Platform = process.platform, timeoutMs = OPEN_TIMEOUT_MS): Opener {
-  const [bin, pre] = platform === 'darwin' ? ['open', []] : platform === 'win32' ? ['cmd', ['/c', 'start', '""']] : ['xdg-open', []];
-  return (url) =>
-    new Promise((resolve) => {
-      execFile(bin, [...pre, url], { timeout: timeoutMs, windowsHide: true, encoding: 'utf8' }, (err, _out, stderr) => {
-        if (!err) return resolve({ ok: true });
-        const line = (stderr || err.message || '').split('\n').find((rawLine) => rawLine.trim()) ?? tr('falhou');
-        resolve({ ok: false, error: `${bin}: ${line.trim()}`.slice(0, ERROR_MAX) });
-      });
-    });
 }
 
 interface Entry {
@@ -222,6 +101,28 @@ export interface SpawnServiceOptions {
 /** Result of submitting a request: the new spawn, or an error kind with the reason. */
 export type SpawnSubmit = { spawn: SpawnInfo } | { error: 'invalid' | 'unavailable' | 'too-many'; reason: string };
 
+/** The refusal kinds of {@link SpawnSubmit}. */
+type SpawnRefusal = Exclude<SpawnSubmit, { spawn: SpawnInfo }>;
+
+/** What the helper's confirmation of one request says happened. */
+function resolutionOf(item: Record<string, unknown>): LaunchResult {
+  if (item.ok !== true)
+    return {
+      ok: false,
+      error: typeof item.error === 'string' && item.error ? item.error.slice(0, ERROR_MAX) : tr('o auxiliar não abriu o app'),
+    };
+  const how: SpawnHow = item.how === 'cli' ? 'cli' : 'app';
+  const note = typeof item.note === 'string' && item.note ? item.note.slice(0, ERROR_MAX) : undefined;
+  return { ok: true, how, ...(note ? { note } : {}) };
+}
+
+/** The `results` list of a helper confirmation (anything else = empty). */
+function ackList(raw: unknown): unknown[] {
+  return raw && typeof raw === 'object' && Array.isArray((raw as { results?: unknown }).results)
+    ? (raw as { results: unknown[] }).results
+    : [];
+}
+
 /** Keeps the spawn requests of the office: queues them for the host helper or opens them directly, and tracks their status. */
 export class SpawnService {
   private readonly entries = new Map<string, Entry>();
@@ -251,22 +152,31 @@ export class SpawnService {
         reason: tr('o auxiliar do computador não está rodando: deixe npm run codex:bridge no ar (o Crew está no Docker)'),
       };
     }
-    let open = 0;
-    for (const stored of this.entries.values()) if (stored.info.status === 'queued' || stored.info.status === 'sent') open++;
-    if (open >= MAX_OPEN) return { error: 'too-many', reason: tr('já há {0} agentes novos esperando para abrir', [MAX_OPEN]) };
-    const ids = raw && typeof raw === 'object' ? (raw as { attachments?: unknown }).attachments : undefined;
-    let files: Attachment[] = [];
-    if (ids !== undefined && !(Array.isArray(ids) && !ids.length)) {
-      if (!this.opts.attachments) return { error: 'invalid', reason: tr('anexos desligados') };
-      const taken = this.opts.attachments.take(ids);
-      if ('error' in taken) return { error: 'invalid', reason: taken.error };
-      files = taken;
-    }
+    if (this.openCount() >= MAX_OPEN) return { error: 'too-many', reason: tr('já há {0} agentes novos esperando para abrir', [MAX_OPEN]) };
+    const files = this.takeFiles(raw);
+    if (!Array.isArray(files)) return files;
     const info: SpawnInfo = { id: this.opts.newId?.() ?? randomUUID(), folder: req.folder, status: 'queued' };
     const entry: Entry = { info, req, files, at: this.now() };
     this.entries.set(info.id, entry);
     if (this.opts.opener) void this.openDirect(entry, this.opts.opener);
     return { spawn: { ...info } };
+  }
+
+  /** Requests still waiting to open (queued or sent). */
+  private openCount(): number {
+    let open = 0;
+    for (const stored of this.entries.values()) if (stored.info.status === 'queued' || stored.info.status === 'sent') open++;
+    return open;
+  }
+
+  /** Takes the request's attachments out of the store; or the refusal telling why that is not possible. */
+  private takeFiles(raw: unknown): Attachment[] | SpawnRefusal {
+    const ids = raw && typeof raw === 'object' ? (raw as { attachments?: unknown }).attachments : undefined;
+    if (ids === undefined || (Array.isArray(ids) && !ids.length)) return [];
+    const store = this.opts.attachments;
+    if (!store) return { error: 'invalid', reason: tr('anexos desligados') };
+    const taken = store.take(ids);
+    return 'error' in taken ? { error: 'invalid', reason: taken.error } : taken;
   }
 
   get(id: string): SpawnInfo | undefined {
@@ -293,22 +203,11 @@ export class SpawnService {
 
   ack(raw: unknown): void {
     this.hostSeenAt = this.now();
-    const list =
-      raw && typeof raw === 'object' && Array.isArray((raw as { results?: unknown }).results)
-        ? (raw as { results: unknown[] }).results
-        : [];
-    for (const item of list) {
+    for (const item of ackList(raw)) {
       const x = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
       const entry = typeof x.id === 'string' ? this.entries.get(x.id) : undefined;
       if (!entry || entry.info.status !== 'sent') continue;
-      const how: SpawnHow = x.how === 'cli' ? 'cli' : 'app';
-      const note = typeof x.note === 'string' && x.note ? x.note.slice(0, ERROR_MAX) : undefined;
-      this.resolve(
-        entry,
-        x.ok === true
-          ? { ok: true, how, ...(note ? { note } : {}) }
-          : { ok: false, error: typeof x.error === 'string' && x.error ? x.error.slice(0, ERROR_MAX) : tr('o auxiliar não abriu o app') },
-      );
+      this.resolve(entry, resolutionOf(x));
     }
   }
 

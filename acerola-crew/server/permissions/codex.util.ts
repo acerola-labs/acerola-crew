@@ -95,58 +95,97 @@ export function networkTarget(input: Rec): string | undefined {
   return NETWORK.exec(str(input.description)?.trim() ?? '')?.[1];
 }
 
+/** A Codex tool call to describe: its name, the arguments the hook sent and the working directory. */
+interface CodexCall {
+  tool: string;
+  input: Rec;
+  cwd?: string;
+}
+
+type CodexBuilder = (call: CodexCall) => CodexToolView;
+
+/** Network access (Bash with description "network-access <target>"). */
+function networkView(target: string, command: string | undefined): CodexToolView {
+  return {
+    title: tr('Rede({0})', [line(target, TITLE_ARG_MAX)]),
+    text: line(tr('Acessar a rede: {0}', [target]), TEXT_MAX),
+    icon: '🌐',
+    ...shown(command, 'command'),
+  };
+}
+
+/** Bash and exec_command: the command as the terminal shows it, with the summary of describeTool. */
+const bashView: CodexBuilder = ({ input, cwd }) => {
+  const command = str(input.command);
+  const target = networkTarget(input);
+  if (target) return networkView(target, command);
+  const view = toolView('Bash', { command: command ?? '' }, cwd);
+  const description = str(input.description);
+  const desc = describeTool('Bash', {
+    command: masked(command ?? '', COMMAND_MASK_MAX),
+    description: description === undefined ? undefined : masked(description),
+  });
+  return { title: view.title, text: desc.text, icon: desc.icon, ...shown(command, 'command') };
+};
+
+type PatchFile = ReturnType<typeof patchFiles>[number];
+
+/** Summary text and icon of a patch, by the operation of its single file (or by the count when there are several). */
+const PATCH_SUMMARY: Record<PatchFile['op'], (name: string) => [string, string]> = {
+  Add: (name) => [tr('Criando {0}', [name]), '📝'],
+  Delete: (name) => [tr('Apagando {0}', [name]), '🗑️'],
+  Update: (name) => [tr('Editando {0}', [name]), '✏️'],
+};
+
+/** Text and icon of an apply_patch request. */
+function patchSummary(files: PatchFile[]): [string, string] {
+  const first = files[0];
+  if (files.length > 1) return [tr('Editando {0} arquivos', [files.length]), '✏️'];
+  if (!first) return [tr('Aplicando um patch'), '✏️'];
+  return PATCH_SUMMARY[first.op](line(basename(first.path), TEXT_MAX));
+}
+
+/** apply_patch: the files it touches in the title and the patch as a diff. */
+const applyPatchView: CodexBuilder = ({ input, cwd }) => {
+  const patch = str(input.command) ?? str(input.patch) ?? str(input.input);
+  const files = patchFiles(patch);
+  const first = files[0];
+  const more = files.length > 1 ? ` +${files.length - 1}` : '';
+  const title = first ? `apply_patch(${line(relPath(first.path, cwd), TITLE_ARG_MAX)}${more})` : 'apply_patch';
+  const [text, icon] = patchSummary(files);
+  return { title, text: truncate(text, TEXT_MAX), icon, ...shown(patch, 'diff') };
+};
+
+const requestPermissionsView: CodexBuilder = ({ tool, input, cwd }) => ({
+  ...toolView(tool, input, cwd),
+  text: tr('Pedindo mais permissões'),
+  icon: '🔐',
+});
+
+/** write_stdin: only the size in the title; the text (masked, control characters visible) stays in the detail. */
+const writeStdinView: CodexBuilder = ({ input }) => {
+  const chars = typeof input.chars === 'string' ? input.chars : '';
+  const title = chars ? `write_stdin(${chars.length} caractere${chars.length === 1 ? '' : 's'})` : 'write_stdin';
+  return { title, text: tr('Digitando num processo do terminal'), icon: '⌨️', ...shown(chars ? escaped(chars) : undefined, 'text') };
+};
+
+/** Any other tool (MCP, ...): the terminal's view, with the summary of describeTool over the masked fields. */
+const genericView: CodexBuilder = ({ tool, input, cwd }) => {
+  const view = toolView(tool, input, cwd);
+  const desc = describeTool(tool, maskedFields(input));
+  return { ...view, text: desc.text, icon: desc.icon };
+};
+
+const BUILDERS: Record<string, CodexBuilder> = {
+  Bash: bashView,
+  exec_command: bashView,
+  apply_patch: applyPatchView,
+  request_permissions: requestPermissionsView,
+  write_stdin: writeStdinView,
+};
+
 /** Title, summary and arguments of a Codex request (the view of a permission request). */
 export function codexToolView(tool: string, input: Rec, cwd?: string): CodexToolView {
-  switch (tool) {
-    case 'Bash':
-    case 'exec_command': {
-      const command = str(input.command);
-      const target = networkTarget(input);
-      if (target)
-        return {
-          title: tr('Rede({0})', [line(target, TITLE_ARG_MAX)]),
-          text: line(tr('Acessar a rede: {0}', [target]), TEXT_MAX),
-          icon: '🌐',
-          ...shown(command, 'command'),
-        };
-      const view = toolView('Bash', { command: command ?? '' }, cwd);
-      const description = str(input.description);
-      const desc = describeTool('Bash', {
-        command: masked(command ?? '', COMMAND_MASK_MAX),
-        description: description === undefined ? undefined : masked(description),
-      });
-      return { title: view.title, text: desc.text, icon: desc.icon, ...shown(command, 'command') };
-    }
-    case 'apply_patch': {
-      const patch = str(input.command) ?? str(input.patch) ?? str(input.input);
-      const files = patchFiles(patch);
-      const first = files[0];
-      const more = files.length > 1 ? ` +${files.length - 1}` : '';
-      const title = first ? `apply_patch(${line(relPath(first.path, cwd), TITLE_ARG_MAX)}${more})` : 'apply_patch';
-      const name = first ? line(basename(first.path), TEXT_MAX) : '';
-      const [text, icon] =
-        files.length > 1
-          ? [tr('Editando {0} arquivos', [files.length]), '✏️']
-          : first?.op === 'Add'
-            ? [tr('Criando {0}', [name]), '📝']
-            : first?.op === 'Delete'
-              ? [tr('Apagando {0}', [name]), '🗑️']
-              : [first ? tr('Editando {0}', [name]) : tr('Aplicando um patch'), '✏️'];
-      return { title, text: truncate(text, TEXT_MAX), icon, ...shown(patch, 'diff') };
-    }
-    case 'request_permissions': {
-      const view = toolView(tool, input, cwd);
-      return { ...view, text: tr('Pedindo mais permissões'), icon: '🔐' };
-    }
-    case 'write_stdin': {
-      const chars = typeof input.chars === 'string' ? input.chars : '';
-      const title = chars ? `write_stdin(${chars.length} caractere${chars.length === 1 ? '' : 's'})` : 'write_stdin';
-      return { title, text: tr('Digitando num processo do terminal'), icon: '⌨️', ...shown(chars ? escaped(chars) : undefined, 'text') };
-    }
-    default: {
-      const view = toolView(tool, input, cwd);
-      const desc = describeTool(tool, maskedFields(input));
-      return { ...view, text: desc.text, icon: desc.icon };
-    }
-  }
+  const builder = Object.hasOwn(BUILDERS, tool) ? BUILDERS[tool] : genericView;
+  return builder({ tool, input, cwd });
 }

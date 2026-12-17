@@ -1,15 +1,7 @@
 import { addWaitsTo, aggregateHours, aggregateOf, finishAggregate, type Aggregate } from './aggregate.module';
 import type { DayData } from './part-day-data.module';
 import type { AccountMeta, HourBucket, WaitRecord } from './part-day-data.type';
-import {
-  DAY_MS,
-  DEFAULT_ACCOUNT_COLOR,
-  DEFAULT_ACCOUNT_SHORT,
-  HOUR_MS,
-  MIN_WAIT_MS,
-  ONGOING_WAIT_MS,
-  TOP_WAITS,
-} from './limits.config';
+import { DAY_MS, DEFAULT_ACCOUNT_COLOR, DEFAULT_ACCOUNT_SHORT, HOUR_MS, MIN_WAIT_MS, ONGOING_WAIT_MS, TOP_WAITS } from './limits.config';
 import { hourStart, roundMs, totalMs, zeroMs } from './numbers.util';
 import { pathBasename } from './path.util';
 import type { AccountDayStats, DayStats, HourDayStats, RoomDayStats, WaitDayStats } from './protocol.type';

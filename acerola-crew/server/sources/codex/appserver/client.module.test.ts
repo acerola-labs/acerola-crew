@@ -22,7 +22,13 @@ afterEach(() => {
 function make(fake: FakeAppServer) {
   const client = new CodexAppServerClient({ input: fake.toClient, output: fake.fromClient, clientName: 'crew', version: '9.9.9' });
   clients.push(client);
-  const ev = { approvals: [] as ApprovalRequest[], resolved: [] as unknown[], started: [] as string[], threadClosed: [] as string[], closes: [] as string[] };
+  const ev = {
+    approvals: [] as ApprovalRequest[],
+    resolved: [] as unknown[],
+    started: [] as string[],
+    threadClosed: [] as string[],
+    closes: [] as string[],
+  };
   client.on('approval', (a: ApprovalRequest) => ev.approvals.push(a));
   client.on('approvalResolved', (r: unknown) => ev.resolved.push(r));
   client.on('threadStarted', (id: string) => ev.started.push(id));
@@ -103,12 +109,22 @@ describe('CodexAppServerClient: conexão', () => {
     await until(() => fake.received.length === 2);
     expect(client.start()).toBe(started);
     expect(fake.received[0]).toMatchObject({ method: 'initialize' });
-    expect(fake.received[0].params).toEqual({ clientInfo: { name: 'crew', version: '9.9.9' }, capabilities: { optOutNotificationMethods: [...OPT_OUT_NOTIFICATIONS] } });
+    expect(fake.received[0].params).toEqual({
+      clientInfo: { name: 'crew', version: '9.9.9' },
+      capabilities: { optOutNotificationMethods: [...OPT_OUT_NOTIFICATIONS] },
+    });
     expect(fake.received[1]).toEqual({ method: 'initialized' });
   });
 
   it('opt-out: nunca as notificações que o canal usa (threads, itens, patch e resolved)', () => {
-    for (const used of ['thread/started', 'thread/closed', 'item/started', 'item/completed', 'item/fileChange/patchUpdated', 'serverRequest/resolved']) {
+    for (const used of [
+      'thread/started',
+      'thread/closed',
+      'item/started',
+      'item/completed',
+      'item/fileChange/patchUpdated',
+      'serverRequest/resolved',
+    ]) {
       expect(OPT_OUT_NOTIFICATIONS).not.toContain(used);
     }
     expect(OPT_OUT_NOTIFICATIONS.filter((m) => m.startsWith('thread/') && !m.startsWith('thread/realtime/'))).toEqual([]);
@@ -202,7 +218,9 @@ describe('CodexAppServerClient: threads', () => {
   it('listLoadedThreads: pagina por cursor/nextCursor e junta os ids', async () => {
     // Arrange
     const { fake, client } = await ready();
-    fake.handlers.set('thread/loaded/list', (p) => (p.cursor === 'c1' ? { data: [OTHER, THREAD], nextCursor: null } : { data: [THREAD, CHILD], nextCursor: 'c1' }));
+    fake.handlers.set('thread/loaded/list', (p) =>
+      p.cursor === 'c1' ? { data: [OTHER, THREAD], nextCursor: null } : { data: [THREAD, CHILD], nextCursor: 'c1' },
+    );
 
     // Act
     const ids = await client.listLoadedThreads();
@@ -240,16 +258,25 @@ describe('CodexAppServerClient: threads', () => {
     });
 
     // Act
-    const results = [await client.resumeThread(THREAD), await client.resumeThread(OTHER), await client.resumeThread(CHILD), await client.resumeThread(GUARD)];
+    const results = [
+      await client.resumeThread(THREAD),
+      await client.resumeThread(OTHER),
+      await client.resumeThread(CHILD),
+      await client.resumeThread(GUARD),
+    ];
 
     // Assert
     expect(results).toEqual(['ok', 'no-rollout', 'not-daemon', 'error']);
-    expect(fake.calls('thread/resume').map((m) => m.params)).toEqual([THREAD, OTHER, CHILD, GUARD].map((threadId) => ({ threadId, excludeTurns: true })));
+    expect(fake.calls('thread/resume').map((m) => m.params)).toEqual(
+      [THREAD, OTHER, CHILD, GUARD].map((threadId) => ({ threadId, excludeTurns: true })),
+    );
   });
 
   it('-32600 com outra mensagem, ou a mensagem certa com outro código: "error"', async () => {
     const { fake, client } = await ready();
-    fake.handlers.set('thread/resume', (p) => (p.threadId === THREAD ? rpcFail(-32600, 'Not initialized') : rpcFail(-32000, 'no rollout found')));
+    fake.handlers.set('thread/resume', (p) =>
+      p.threadId === THREAD ? rpcFail(-32600, 'Not initialized') : rpcFail(-32000, 'no rollout found'),
+    );
     expect(await client.resumeThread(THREAD)).toBe('error');
     expect(await client.resumeThread(OTHER)).toBe('error');
   });
@@ -276,8 +303,16 @@ describe('CodexAppServerClient: threads', () => {
     // Act
     fake.notify('thread/started', { thread: { id: THREAD, source: 'cli' } });
     fake.notify('thread/started', { thread: { id: GUARD, source: { subAgent: { other: 'guardian' } } } });
-    fake.notify('thread/started', { thread: { id: OTHER, threadSource: 'guardian_review', source: { subAgent: { thread_spawn: { parent_thread_id: THREAD, depth: 1 } } } } });
-    fake.notify('thread/started', { thread: { id: CHILD, source: { subAgent: { thread_spawn: { parent_thread_id: THREAD, depth: 1, agent_role: 'worker' } } } } });
+    fake.notify('thread/started', {
+      thread: {
+        id: OTHER,
+        threadSource: 'guardian_review',
+        source: { subAgent: { thread_spawn: { parent_thread_id: THREAD, depth: 1 } } },
+      },
+    });
+    fake.notify('thread/started', {
+      thread: { id: CHILD, source: { subAgent: { thread_spawn: { parent_thread_id: THREAD, depth: 1, agent_role: 'worker' } } } },
+    });
     fake.notify('thread/started', { thread: { source: 'cli' } });
     fake.notify('thread/closed', { threadId: CHILD });
     await until(() => ev.threadClosed.length === 1);
@@ -302,7 +337,13 @@ describe('CodexAppServerClient: aprovações', () => {
       cwd: '/p/loja',
       reason: 'rodar os testes',
       commandActions: [],
-      availableDecisions: ['accept', 'acceptForSession', { applyNetworkPolicyAmendment: { network_policy_amendment: {} } }, 'decline', 'cancel'],
+      availableDecisions: [
+        'accept',
+        'acceptForSession',
+        { applyNetworkPolicyAmendment: { network_policy_amendment: {} } },
+        'decline',
+        'cancel',
+      ],
     });
     fake.request('0', COMMAND, { ...BASE, threadId: OTHER, itemId: 'call-2', command: 'ls' });
     await until(() => ev.approvals.length === 2);
@@ -314,7 +355,15 @@ describe('CodexAppServerClient: aprovações', () => {
 
     // Assert
     expect(ev.approvals).toEqual([
-      { requestId: 0, threadId: THREAD, kind: 'command', command: 'npm test', cwd: '/p/loja', reason: 'rodar os testes', decisions: ['accept', 'acceptForSession', 'decline', 'cancel'] },
+      {
+        requestId: 0,
+        threadId: THREAD,
+        kind: 'command',
+        command: 'npm test',
+        cwd: '/p/loja',
+        reason: 'rodar os testes',
+        decisions: ['accept', 'acceptForSession', 'decline', 'cancel'],
+      },
       { requestId: '0', threadId: OTHER, kind: 'command', command: 'ls' },
     ]);
     expect(fake.responses()).toEqual([
@@ -329,8 +378,17 @@ describe('CodexAppServerClient: aprovações', () => {
     const update = { path: 'src/app.ts', kind: { type: 'update', move_path: null }, diff: '@@\n-a\n+b' };
 
     // Act
-    fake.notify('item/started', { ...BASE, threadId: THREAD, item: { type: 'fileChange', id: 'patch-1', status: 'inProgress', changes: [update] } });
-    fake.notify('item/fileChange/patchUpdated', { ...BASE, threadId: THREAD, itemId: 'patch-1', changes: [update, { path: 'src/novo.ts', kind: { type: 'add' }, diff: '+x\n' }] });
+    fake.notify('item/started', {
+      ...BASE,
+      threadId: THREAD,
+      item: { type: 'fileChange', id: 'patch-1', status: 'inProgress', changes: [update] },
+    });
+    fake.notify('item/fileChange/patchUpdated', {
+      ...BASE,
+      threadId: THREAD,
+      itemId: 'patch-1',
+      changes: [update, { path: 'src/novo.ts', kind: { type: 'add' }, diff: '+x\n' }],
+    });
     fake.request('req-7', FILE, { ...BASE, threadId: THREAD, itemId: 'patch-1', grantRoot: '/p/loja/src' });
     fake.request('req-8', FILE, { ...BASE, threadId: OTHER, itemId: 'patch-1', reason: 'escrever fora do projeto', grantRoot: '/tmp' });
     await until(() => ev.approvals.length === 2);
@@ -342,7 +400,16 @@ describe('CodexAppServerClient: aprovações', () => {
         threadId: THREAD,
         kind: 'fileChange',
         reason: 'pede para escrever em /p/loja/src',
-        patch: ['*** Begin Patch', '*** Update File: src/app.ts', '@@', '-a', '+b', '*** Add File: src/novo.ts', '+x', '*** End Patch'].join('\n'),
+        patch: [
+          '*** Begin Patch',
+          '*** Update File: src/app.ts',
+          '@@',
+          '-a',
+          '+b',
+          '*** Add File: src/novo.ts',
+          '+x',
+          '*** End Patch',
+        ].join('\n'),
       },
       { requestId: 'req-8', threadId: OTHER, kind: 'fileChange', reason: 'escrever fora do projeto' },
     ]);
@@ -350,7 +417,12 @@ describe('CodexAppServerClient: aprovações', () => {
 
   it('item/completed esquece o patch do item', async () => {
     const { fake, ev } = await ready();
-    const item = { type: 'fileChange', id: 'patch-2', status: 'inProgress', changes: [{ path: 'a.txt', kind: { type: 'add' }, diff: '+a' }] };
+    const item = {
+      type: 'fileChange',
+      id: 'patch-2',
+      status: 'inProgress',
+      changes: [{ path: 'a.txt', kind: { type: 'add' }, diff: '+a' }],
+    };
     fake.notify('item/started', { ...BASE, threadId: THREAD, item });
     fake.notify('item/completed', { ...BASE, threadId: THREAD, item: { ...item, status: 'completed' } });
     fake.request(9, FILE, { ...BASE, threadId: THREAD, itemId: 'patch-2' });
@@ -469,7 +541,8 @@ describe('CodexAppServerClient: aprovações', () => {
   it('pedido que chega durante o unsubscribe (antes da resposta) não fica aberto, nem depois dela', async () => {
     // Arrange: o app-server manda o pedido da thread depois do unsubscribe do cliente e antes de respondê-lo.
     const { fake, client, ev } = await ready();
-    const openIds = () => ev.approvals.filter((a) => !ev.resolved.some((r) => (r as { requestId: unknown }).requestId === a.requestId)).map((a) => a.requestId);
+    const openIds = () =>
+      ev.approvals.filter((a) => !ev.resolved.some((r) => (r as { requestId: unknown }).requestId === a.requestId)).map((a) => a.requestId);
     fake.handlers.set('thread/unsubscribe', (p) => {
       fake.request(50, COMMAND, { ...BASE, threadId: p.threadId, itemId: 'call-50', command: 'ls' });
       return { status: 'unsubscribed' };

@@ -150,7 +150,12 @@ const session = (provider: Provider | undefined, account: string, sessionId: str
   return s;
 };
 
-function fakeHistory(provider: Provider, accounts: string[], list: () => Promise<RecentSession[]>, resolved?: HistoryResolveResult): HistoryProvider {
+function fakeHistory(
+  provider: Provider,
+  accounts: string[],
+  list: () => Promise<RecentSession[]>,
+  resolved?: HistoryResolveResult,
+): HistoryProvider {
   return {
     provider,
     hasAccount: (a) => accounts.includes(a),
@@ -161,7 +166,10 @@ function fakeHistory(provider: Provider, accounts: string[], list: () => Promise
 
 describe('HistorySet', () => {
   it('junta as listas de todas as ferramentas: da mais recente para a mais antiga, até o limite', async () => {
-    const claude = fakeHistory('claude', ['.claude'], async () => [session(undefined, '.claude', 'c2', 50), session(undefined, '.claude', 'c1', 10)]);
+    const claude = fakeHistory('claude', ['.claude'], async () => [
+      session(undefined, '.claude', 'c2', 50),
+      session(undefined, '.claude', 'c1', 10),
+    ]);
     const codex = fakeHistory('codex', ['.codex'], async () => [session('codex', '.codex', 'x1', 30), session('codex', '.codex', 'x0', 5)]);
     expect((await new HistorySet([claude, codex]).list()).map((s) => s.sessionId)).toEqual(['c2', 'x1', 'c1', 'x0']);
     expect((await new HistorySet([claude, codex], 3).list()).map((s) => s.sessionId)).toEqual(['c2', 'x1', 'c1']);

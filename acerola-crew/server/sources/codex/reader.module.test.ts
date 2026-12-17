@@ -24,7 +24,8 @@ const text = (lines: string[]) => lines.map((l) => `${l}\n`).join('');
 const offsetOf = (lines: string[], i: number) => Buffer.byteLength(text(lines.slice(0, i)));
 const sizeOf = (p: string) => statSync(p).size;
 /** event_msg de um tipo qualquer (os aliases turn_started/turn_complete não têm construtor nas fixtures). */
-const event = (type: string) => JSON.stringify({ timestamp: new Date(T0).toISOString(), type: 'event_msg', payload: { type, turn_id: 't1' } });
+const event = (type: string) =>
+  JSON.stringify({ timestamp: new Date(T0).toISOString(), type: 'event_msg', payload: { type, turn_id: 't1' } });
 
 describe('isTurnBoundary', () => {
   it('task_started, task_complete e turn_aborted, e os aliases turn_started e turn_complete', () => {
@@ -66,11 +67,21 @@ describe('scanBackward', () => {
   });
 
   it('linha acima do teto por linha (padrão 8 MiB, como no tail): pulada sem juntar os pedaços, em qualquer alinhamento', () => {
-    const lines = [RolloutFixtures.taskStarted('t1', T0), RolloutFixtures.agent(T, 't1', 'a1', 'antes', T0 + 1), `{"enorme":"${'x'.repeat(3000)}"}`, RolloutFixtures.agent(T, 't1', 'a2', 'depois', T0 + 2)];
+    const lines = [
+      RolloutFixtures.taskStarted('t1', T0),
+      RolloutFixtures.agent(T, 't1', 'a1', 'antes', T0 + 1),
+      `{"enorme":"${'x'.repeat(3000)}"}`,
+      RolloutFixtures.agent(T, 't1', 'a2', 'depois', T0 + 2),
+    ];
     writeFileSync(file, text(lines));
     const size = sizeOf(file);
     for (let blockBytes = 1; blockBytes <= 4000; blockBytes += 37) {
-      expect(scanBackward(file, { size, blockBytes, maxLineBytes: 1000 })).toEqual({ lines: [lines[0], lines[1], lines[3]], start: 0, end: size, hitBoundary: true });
+      expect(scanBackward(file, { size, blockBytes, maxLineBytes: 1000 })).toEqual({
+        lines: [lines[0], lines[1], lines[3]],
+        start: 0,
+        end: size,
+        hitBoundary: true,
+      });
     }
     // No limite, a linha entra.
     expect(scanBackward(file, { size, blockBytes: 16, maxLineBytes: Buffer.byteLength(lines[2]) }).lines).toEqual(lines);
@@ -88,7 +99,10 @@ describe('scanBackward', () => {
     ];
     const big = 'x'.repeat(4000);
     for (let i = 0; i < 640; i++) {
-      lines.push(RolloutFixtures.functionCall(`call_${i}`, 'shell_command', { command: `echo ${i}` }, T0 + 6 + i), RolloutFixtures.functionOutput(`call_${i}`, big, T0 + 6 + i));
+      lines.push(
+        RolloutFixtures.functionCall(`call_${i}`, 'shell_command', { command: `echo ${i}` }, T0 + 6 + i),
+        RolloutFixtures.functionOutput(`call_${i}`, big, T0 + 6 + i),
+      );
     }
     writeFileSync(file, text(lines));
     const size = sizeOf(file);
@@ -98,12 +112,32 @@ describe('scanBackward', () => {
   });
 
   it('para na fronteira mais recente: task_complete e turn_aborted também', () => {
-    const done = [RolloutFixtures.meta(T, { at: T0 }), RolloutFixtures.taskStarted('t1', T0 + 1), RolloutFixtures.agent(T, 't1', 'a1', 'ok', T0 + 2), RolloutFixtures.taskComplete('t1', T0 + 3), RolloutFixtures.tokens({ input: 10, output: 2, at: T0 + 4 })];
+    const done = [
+      RolloutFixtures.meta(T, { at: T0 }),
+      RolloutFixtures.taskStarted('t1', T0 + 1),
+      RolloutFixtures.agent(T, 't1', 'a1', 'ok', T0 + 2),
+      RolloutFixtures.taskComplete('t1', T0 + 3),
+      RolloutFixtures.tokens({ input: 10, output: 2, at: T0 + 4 }),
+    ];
     writeFileSync(file, text(done));
-    expect(scanBackward(file, { size: sizeOf(file) })).toEqual({ lines: done.slice(3), start: offsetOf(done, 3), end: sizeOf(file), hitBoundary: true });
-    const aborted = [RolloutFixtures.meta(T, { at: T0 }), RolloutFixtures.taskStarted('t1', T0 + 1), RolloutFixtures.turnAborted('t1', T0 + 2)];
+    expect(scanBackward(file, { size: sizeOf(file) })).toEqual({
+      lines: done.slice(3),
+      start: offsetOf(done, 3),
+      end: sizeOf(file),
+      hitBoundary: true,
+    });
+    const aborted = [
+      RolloutFixtures.meta(T, { at: T0 }),
+      RolloutFixtures.taskStarted('t1', T0 + 1),
+      RolloutFixtures.turnAborted('t1', T0 + 2),
+    ];
     writeFileSync(file, text(aborted));
-    expect(scanBackward(file, { size: sizeOf(file) })).toEqual({ lines: aborted.slice(2), start: offsetOf(aborted, 2), end: sizeOf(file), hitBoundary: true });
+    expect(scanBackward(file, { size: sizeOf(file) })).toEqual({
+      lines: aborted.slice(2),
+      start: offsetOf(aborted, 2),
+      end: sizeOf(file),
+      hitBoundary: true,
+    });
   });
 
   it('fronteira, acentos e \\r\\n cortados entre blocos, em qualquer alinhamento (blocos de 1 a 200 bytes)', () => {
@@ -119,7 +153,12 @@ describe('scanBackward', () => {
       const raw = lines.map((l) => `${l}${eol}`).join('');
       writeFileSync(file, raw);
       const size = Buffer.byteLength(raw);
-      const start = Buffer.byteLength(lines.slice(0, 2).map((l) => `${l}${eol}`).join(''));
+      const start = Buffer.byteLength(
+        lines
+          .slice(0, 2)
+          .map((l) => `${l}${eol}`)
+          .join(''),
+      );
       for (let blockBytes = 1; blockBytes <= 200; blockBytes++) {
         expect(scanBackward(file, { size, blockBytes })).toEqual({ lines: lines.slice(2), start, end: size, hitBoundary: true });
       }
@@ -127,7 +166,11 @@ describe('scanBackward', () => {
   });
 
   it('a última linha sem \\n fica de fora, mesmo sendo uma fronteira inteira, e end fica logo depois do último \\n', () => {
-    const done = [RolloutFixtures.taskStarted('t1', T0), RolloutFixtures.agent(T, 't1', 'a1', 'pronto', T0 + 1), RolloutFixtures.taskComplete('t1', T0 + 2)];
+    const done = [
+      RolloutFixtures.taskStarted('t1', T0),
+      RolloutFixtures.agent(T, 't1', 'a1', 'pronto', T0 + 1),
+      RolloutFixtures.taskComplete('t1', T0 + 2),
+    ];
     const expected = { lines: [done[2]], start: offsetOf(done, 2), end: Buffer.byteLength(text(done)), hitBoundary: true };
     for (const tail of [RolloutFixtures.taskStarted('t2', T0 + 3).slice(0, 50), RolloutFixtures.taskStarted('t2', T0 + 3)]) {
       writeFileSync(file, text(done) + tail);
@@ -146,14 +189,28 @@ describe('scanBackward', () => {
 
     expect(scanBackward(file, { size, blockBytes: 16 })).toEqual({ lines: first, start: 0, end: size, hitBoundary: true });
     // size no meio de uma linha: ela conta como parcial.
-    expect(scanBackward(file, { size: size - 3, blockBytes: 16 })).toEqual({ lines: [first[0]], start: 0, end: offsetOf(first, 1), hitBoundary: true });
+    expect(scanBackward(file, { size: size - 3, blockBytes: 16 })).toEqual({
+      lines: [first[0]],
+      start: 0,
+      end: offsetOf(first, 1),
+      hitBoundary: true,
+    });
     // size além do fim real: vale o fim real.
     const all = [...first, ...later];
-    expect(scanBackward(file, { size: sizeOf(file) + 1000 })).toEqual({ lines: [later[1]], start: offsetOf(all, 3), end: offsetOf(all, 4), hitBoundary: true });
+    expect(scanBackward(file, { size: sizeOf(file) + 1000 })).toEqual({
+      lines: [later[1]],
+      start: offsetOf(all, 3),
+      end: offsetOf(all, 4),
+      hitBoundary: true,
+    });
   });
 
   it('sem fronteira até o começo do arquivo: todas as linhas completas, hitBoundary false', () => {
-    const lines = [RolloutFixtures.meta(T, { at: T0 }), RolloutFixtures.user(T, 't1', 'u1', 'oi', T0 + 1), RolloutFixtures.agent(T, 't1', 'a1', 'olá', T0 + 2)];
+    const lines = [
+      RolloutFixtures.meta(T, { at: T0 }),
+      RolloutFixtures.user(T, 't1', 'u1', 'oi', T0 + 1),
+      RolloutFixtures.agent(T, 't1', 'a1', 'olá', T0 + 2),
+    ];
     writeFileSync(file, text(lines));
     for (const blockBytes of [5, SCAN_BLOCK_BYTES]) {
       expect(scanBackward(file, { size: sizeOf(file), blockBytes })).toEqual({ lines, start: 0, end: sizeOf(file), hitBoundary: false });
@@ -190,13 +247,22 @@ describe('scanBackward', () => {
     const started = RolloutFixtures.taskStarted('t1', T0);
     const reply = RolloutFixtures.agent(T, 't1', 'a1', 'ok', T0 + 1);
     writeFileSync(file, `${started}\r\n\n  \n${reply}\r\n`);
-    expect(scanBackward(file, { size: sizeOf(file), blockBytes: 5 })).toEqual({ lines: [started, reply], start: 0, end: sizeOf(file), hitBoundary: true });
+    expect(scanBackward(file, { size: sizeOf(file), blockBytes: 5 })).toEqual({
+      lines: [started, reply],
+      start: 0,
+      end: sizeOf(file),
+      hitBoundary: true,
+    });
     writeFileSync(file, '\n\r\n  \n');
     expect(scanBackward(file, { size: 6, blockBytes: 2 })).toEqual({ lines: [], start: 6, end: 6, hitBoundary: false });
   });
 
   it('isBoundary próprio: para na linha mais recente em que ele diz true (ex.: a última com timestamp)', () => {
-    const lines = [RolloutFixtures.taskStarted('t1', T0), RolloutFixtures.agent(T, 't1', 'a1', 'ok', T0 + 2000), JSON.stringify({ type: 'sem_timestamp' })];
+    const lines = [
+      RolloutFixtures.taskStarted('t1', T0),
+      RolloutFixtures.agent(T, 't1', 'a1', 'ok', T0 + 2000),
+      JSON.stringify({ type: 'sem_timestamp' }),
+    ];
     writeFileSync(file, `${text(lines)}${RolloutFixtures.agent(T, 't1', 'a2', 'parcial', T0 + 9000).slice(0, 40)}`);
     const r = scanBackward(file, { size: sizeOf(file), isBoundary: (l) => lineTimestamp(l) !== undefined, maxBytes: 64 * 1024 });
     expect(r).toEqual({ lines: lines.slice(1), start: offsetOf(lines, 1), end: Buffer.byteLength(text(lines)), hitBoundary: true });
@@ -204,7 +270,11 @@ describe('scanBackward', () => {
   });
 
   it('arquivo que encolhe no meio da varredura (reescrito): para sem exceção, com as linhas já lidas e sem fronteira', () => {
-    const lines = [RolloutFixtures.taskStarted('t1', T0), RolloutFixtures.user(T, 't1', 'u1', 'primeira instrução', T0 + 1), RolloutFixtures.agent(T, 't1', 'a1', 'resposta', T0 + 2)];
+    const lines = [
+      RolloutFixtures.taskStarted('t1', T0),
+      RolloutFixtures.user(T, 't1', 'u1', 'primeira instrução', T0 + 1),
+      RolloutFixtures.agent(T, 't1', 'a1', 'resposta', T0 + 2),
+    ];
     writeFileSync(file, text(lines));
     const size = sizeOf(file);
     let shrunk = false;
@@ -227,7 +297,9 @@ it('o leitor só abre arquivos para leitura (o servidor não escreve no CODEX_HO
   const src = readFileSync(fileURLToPath(new URL('./reader.module.ts', import.meta.url)), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/.*$/gm, '');
-  expect(src).not.toMatch(/\b(?:writeSync|writeFileSync|appendFileSync|ftruncateSync|truncateSync|renameSync|unlinkSync|rmSync|mkdirSync)\b/);
+  expect(src).not.toMatch(
+    /\b(?:writeSync|writeFileSync|appendFileSync|ftruncateSync|truncateSync|renameSync|unlinkSync|rmSync|mkdirSync)\b/,
+  );
   // Modo de escrita em qualquer aspa; flags O_ de escrita soltas (desestruturadas de constants); open assíncrono e streams.
   expect(src).not.toMatch(/['"`](?:r\+|rs\+|w\+?|wx\+?|a\+?|ax\+?|as\+?)['"`]/);
   expect(src).not.toMatch(/\bO_(?:RDWR|WRONLY|CREAT|APPEND|TRUNC|EXLOCK)\b/);

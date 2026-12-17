@@ -86,8 +86,16 @@ function remember(scan: CodexShellScan, callId: string, call: ShellCall): void {
   capped(scan.calls, callId, call);
 }
 
+/** A process that started running on its own: the call that left it running and the id and label it gets. */
+interface StartedProcess {
+  callId: string;
+  taskId: string;
+  label: string;
+  command?: string;
+}
+
 /** A process that started running on its own. The same session again is another process (the previous one died without notice). */
-function started(scan: CodexShellScan, callId: string, taskId: string, label: string, command?: string): CodexShellEvent[] {
+function started(scan: CodexShellScan, { callId, taskId, label, command }: StartedProcess): CodexShellEvent[] {
   capped(scan.open, taskId, callId);
   const event: CodexShellEvent = { type: 'start', callId, taskId, label };
   if (command) event.command = command;
@@ -104,14 +112,8 @@ function ended(scan: CodexShellScan, taskId: string, status: CodexShellStatus, s
   return [event];
 }
 
-function onCall(scan: CodexShellScan, payload: Rec): void {
-  const callId = str(payload.call_id);
-  const name = str(payload.name);
-  if (!callId || !name) return;
-  if (payload.type === 'custom_tool_call') {
-    if (name === 'exec') remember(scan, callId, { name: 'exec' });
-    return;
-  }
+/** Remembers a function call that may leave a process running (exec_command, write_stdin or wait). */
+function onFunctionCall(scan: CodexShellScan, callId: string, name: string, payload: Rec): void {
   if (name !== 'exec_command' && name !== 'write_stdin' && name !== 'wait') return;
   const args = parseArguments(payload.arguments);
   if (name === 'exec_command') {
@@ -125,39 +127,55 @@ function onCall(scan: CodexShellScan, payload: Rec): void {
   if (ref) remember(scan, callId, { name, ref });
 }
 
+function onCall(scan: CodexShellScan, payload: Rec): void {
+  const callId = str(payload.call_id);
+  const name = str(payload.name);
+  if (!callId || !name) return;
+  if (payload.type === 'custom_tool_call') {
+    if (name === 'exec') remember(scan, callId, { name: 'exec' });
+    return;
+  }
+  onFunctionCall(scan, callId, name, payload);
+}
+
+/** What a call's output means, given the call, its call_id and the output text. */
+type OutputReader = (scan: CodexShellScan, call: ShellCall, callId: string, text: string) => CodexShellEvent[];
+
+/** How the output of each kind of call says that a process started or ended. */
+const OUTPUT_READERS: Record<ShellCall['name'], OutputReader> = {
+  exec_command(scan, call, callId, text) {
+    const session = PROC_RUNNING.exec(header(text))?.[1];
+    if (!session) return [];
+    const job = describeShellJob('Bash', { command: call.command ?? '' });
+    return started(scan, { callId, taskId: `proc:${session}`, label: job.label, command: job.command });
+  },
+  write_stdin(scan, call, _callId, text) {
+    const code = PROC_EXITED.exec(header(text))?.[1];
+    if (code === undefined) return [];
+    return ended(scan, `proc:${call.ref}`, Number(code) === 0 ? 'completed' : 'failed', `exit code ${Number(code)}`);
+  },
+  exec(scan, _call, callId, text) {
+    const cell = CELL_RUNNING.exec(text.trimStart())?.[1];
+    return cell ? started(scan, { callId, taskId: `cell:${cell}`, label: tr('Rodando script') }) : [];
+  },
+  wait(scan, call, _callId, text) {
+    const head = text.trimStart();
+    if (CELL_RUNNING.test(head)) return [];
+    const status: CodexShellStatus = head.startsWith('Script terminated')
+      ? 'killed'
+      : head.startsWith('Script failed')
+        ? 'failed'
+        : 'completed';
+    return ended(scan, `cell:${call.ref}`, status);
+  },
+};
+
 function onOutput(scan: CodexShellScan, payload: Rec): CodexShellEvent[] {
   const callId = str(payload.call_id);
   const call = callId ? scan.calls.get(callId) : undefined;
   if (!callId || !call) return [];
   scan.calls.delete(callId);
-  const text = outputText(payload.output);
-  switch (call.name) {
-    case 'exec_command': {
-      const session = PROC_RUNNING.exec(header(text))?.[1];
-      if (!session) return [];
-      const job = describeShellJob('Bash', { command: call.command ?? '' });
-      return started(scan, callId, `proc:${session}`, job.label, job.command);
-    }
-    case 'write_stdin': {
-      const code = PROC_EXITED.exec(header(text))?.[1];
-      if (code === undefined) return [];
-      return ended(scan, `proc:${call.ref}`, Number(code) === 0 ? 'completed' : 'failed', `exit code ${Number(code)}`);
-    }
-    case 'exec': {
-      const cell = CELL_RUNNING.exec(text.trimStart())?.[1];
-      return cell ? started(scan, callId, `cell:${cell}`, tr('Rodando script')) : [];
-    }
-    case 'wait': {
-      const head = text.trimStart();
-      if (CELL_RUNNING.test(head)) return [];
-      const status: CodexShellStatus = head.startsWith('Script terminated')
-        ? 'killed'
-        : head.startsWith('Script failed')
-          ? 'failed'
-          : 'completed';
-      return ended(scan, `cell:${call.ref}`, status);
-    }
-  }
+  return OUTPUT_READERS[call.name](scan, call, callId, outputText(payload.output));
 }
 
 /** item_completed CommandExecution with process_id: the process of session N has ended. */
@@ -170,29 +188,41 @@ function onItem(scan: CodexShellScan, payload: Rec): CodexShellEvent[] {
   return ended(scan, `proc:${session}`, failed ? 'failed' : 'completed', exit !== undefined ? `exit code ${exit}` : undefined);
 }
 
-/**
- * Shell events of a raw rollout line. `historyStart` is the thread's subagent_history_start_ordinal (the lines with a
- * smaller ordinal are inherited from the parent). An invalid or uninteresting line returns [].
- */
-export function scanShellLine(scan: CodexShellScan, raw: string, opts: { historyStart?: number } = {}): CodexShellEvent[] {
-  if (!PREFILTER.test(raw)) return [];
-  let j: Rec | undefined;
+/** Parses a raw rollout line into an object, or undefined when it is not JSON or not an object. */
+function parseLine(raw: string): Rec | undefined {
   try {
-    j = rec(JSON.parse(raw));
+    return rec(JSON.parse(raw));
   } catch {
-    return [];
+    return undefined;
   }
-  if (!j) return [];
-  const ordinal = typeof j.ordinal === 'number' ? j.ordinal : undefined;
-  if (opts.historyStart !== undefined && ordinal !== undefined && ordinal < opts.historyStart) return [];
-  const payload = rec(j.payload);
-  if (!payload) return [];
-  if (j.type === 'event_msg') return payload.type === 'item_completed' ? onItem(scan, payload) : [];
-  if (j.type !== 'response_item') return [];
+}
+
+/** True when the line was inherited from the parent thread (its ordinal comes before the subagent history start). */
+function isInherited(line: Rec, historyStart: number | undefined): boolean {
+  const ordinal = typeof line.ordinal === 'number' ? line.ordinal : undefined;
+  return historyStart !== undefined && ordinal !== undefined && ordinal < historyStart;
+}
+
+/** Shell events of the payload of a response_item line. */
+function onResponseItem(scan: CodexShellScan, payload: Rec): CodexShellEvent[] {
   if (payload.type === 'function_call' || payload.type === 'custom_tool_call') {
     onCall(scan, payload);
     return [];
   }
   if (payload.type === 'function_call_output' || payload.type === 'custom_tool_call_output') return onOutput(scan, payload);
   return [];
+}
+
+/**
+ * Shell events of a raw rollout line. `historyStart` is the thread's subagent_history_start_ordinal (the lines with a
+ * smaller ordinal are inherited from the parent). An invalid or uninteresting line returns [].
+ */
+export function scanShellLine(scan: CodexShellScan, raw: string, opts: { historyStart?: number } = {}): CodexShellEvent[] {
+  if (!PREFILTER.test(raw)) return [];
+  const line = parseLine(raw);
+  if (!line || isInherited(line, opts.historyStart)) return [];
+  const payload = rec(line.payload);
+  if (!payload) return [];
+  if (line.type === 'event_msg') return payload.type === 'item_completed' ? onItem(scan, payload) : [];
+  return line.type === 'response_item' ? onResponseItem(scan, payload) : [];
 }

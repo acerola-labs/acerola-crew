@@ -21,14 +21,28 @@ describe('parseStatsQuery', () => {
 
   it('padrões: hoje, fuso do servidor, fonte automática', () => {
     expect(q('')).toEqual({ ok: true, day: '2026-10-08', tz: 'UTC' });
-    expect(q('?day=2026-10-01&tz=America/Sao_Paulo&source=real')).toEqual({ ok: true, day: '2026-10-01', tz: 'America/Sao_Paulo', source: 'real' });
+    expect(q('?day=2026-10-01&tz=America/Sao_Paulo&source=real')).toEqual({
+      ok: true,
+      day: '2026-10-01',
+      tz: 'America/Sao_Paulo',
+      source: 'real',
+    });
     expect(q('?source=demo')).toMatchObject({ ok: true, source: 'demo' });
     // O fuso volta no nome canônico (variações de caixa não viram fusos diferentes).
     expect(q('?tz=america/sao_PAULO')).toMatchObject({ ok: true, tz: 'America/Sao_Paulo' });
   });
 
   it('recusa dias malformados, inexistentes, no futuro ou repetidos (400)', () => {
-    for (const bad of ['?day=', '?day=hoje', '?day=2026-10-8', '?day=2026-02-30', '?day=%202026-10-08', '?day=2026-10-08T00:00', '?day=../../etc', '?day=2026-10-09']) {
+    for (const bad of [
+      '?day=',
+      '?day=hoje',
+      '?day=2026-10-8',
+      '?day=2026-02-30',
+      '?day=%202026-10-08',
+      '?day=2026-10-08T00:00',
+      '?day=../../etc',
+      '?day=2026-10-09',
+    ]) {
       expect(q(bad), bad).toMatchObject({ ok: false, status: 400 });
     }
     expect(q('?day=2026-10-01&day=2026-10-02')).toMatchObject({ ok: false, status: 400, error: expect.stringContaining('repetido') });
@@ -55,7 +69,14 @@ describe('GET /api/stats', () => {
     cleanup = tmp.cleanup;
     const late: { office?: Office } = {};
     const accounts = new AccountsService({ dirs: [], home: tmp.dir, env: {}, onChange: () => late.office?.markDirty() });
-    office = new Office({ names: new NameStore(null), version: '9.9.9', startedAt: Date.now(), accounts: (s) => accounts.list(s), sources: () => [], accountName: () => undefined });
+    office = new Office({
+      names: new NameStore(null),
+      version: '9.9.9',
+      startedAt: Date.now(),
+      accounts: (s) => accounts.list(s),
+      sources: () => [],
+      accountName: () => undefined,
+    });
     late.office = office;
     const hub = new Hub(office, { throttleMs: 10 });
     hub.start();
@@ -69,7 +90,15 @@ describe('GET /api/stats', () => {
     });
     await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    office.addMain({ id: '.claude:1', account: '.claude', sessionId: 's1', cwd: '/p/loja', role: 'Agente principal', startedAt: Date.now(), status: 'working' });
+    office.addMain({
+      id: '.claude:1',
+      account: '.claude',
+      sessionId: 's1',
+      cwd: '/p/loja',
+      role: 'Agente principal',
+      startedAt: Date.now(),
+      status: 'working',
+    });
     close = () =>
       new Promise((ok) => {
         hub.stop();

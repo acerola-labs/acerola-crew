@@ -96,29 +96,34 @@ export function parseOpenCodeConfig(env: NodeJS.ProcessEnv): { config?: OpenCode
   } catch {
     return { warning: tr('CREW_OPENCODE_URL recusada: não é uma URL. OpenCode desligado.') };
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:')
-    return { warning: tr('CREW_OPENCODE_URL recusada: use http:// ou https://. OpenCode desligado.') };
-  if (url.username || url.password || url.search || url.hash || (url.pathname !== '/' && url.pathname !== '')) {
-    return {
-      warning: tr(
-        'CREW_OPENCODE_URL recusada: só a origem (http://127.0.0.1:4096), sem usuário, caminho nem parâmetros. OpenCode desligado.',
-      ),
-    };
-  }
-  const file = env.CREW_OPENCODE_PASSWORD_FILE?.trim();
-  let password: string | undefined;
-  if (file) {
-    try {
-      const path = file === '~' || file.startsWith('~/') ? join(env.HOME || homedir(), file.slice(1)) : resolve(file);
-      password = readFileSync(path, 'utf8').trim() || undefined;
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code ?? tr('erro de leitura');
-      return { warning: tr('CREW_OPENCODE_PASSWORD_FILE não pôde ser lido ({0}). OpenCode desligado.', [code]) };
-    }
-  } else {
-    password = env.CREW_OPENCODE_PASSWORD?.trim() || undefined;
-  }
+  const urlWarning = openCodeUrlWarning(url);
+  if (urlWarning) return { warning: urlWarning };
+  const secret = readOpenCodePassword(env);
+  if ('warning' in secret) return { warning: secret.warning };
+  const { password } = secret;
   return { config: { url: url.origin, ...(password ? { password } : {}) } };
+}
+
+/** Why an OpenCode URL is refused (undefined = acceptable: an http(s) origin without user, path or parameters). */
+function openCodeUrlWarning(url: URL): string | undefined {
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    return tr('CREW_OPENCODE_URL recusada: use http:// ou https://. OpenCode desligado.');
+  const hasExtras = url.username || url.password || url.search || url.hash || (url.pathname !== '/' && url.pathname !== '');
+  if (!hasExtras) return undefined;
+  return tr('CREW_OPENCODE_URL recusada: só a origem (http://127.0.0.1:4096), sem usuário, caminho nem parâmetros. OpenCode desligado.');
+}
+
+/** Reads the OpenCode password from the password file (preferred) or from the variable; an unreadable file is a warning. */
+function readOpenCodePassword(env: NodeJS.ProcessEnv): { password?: string } | { warning: string } {
+  const file = env.CREW_OPENCODE_PASSWORD_FILE?.trim();
+  if (!file) return { password: env.CREW_OPENCODE_PASSWORD?.trim() || undefined };
+  try {
+    const path = file === '~' || file.startsWith('~/') ? join(env.HOME || homedir(), file.slice(1)) : resolve(file);
+    return { password: readFileSync(path, 'utf8').trim() || undefined };
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code ?? tr('erro de leitura');
+    return { warning: tr('CREW_OPENCODE_PASSWORD_FILE não pôde ser lido ({0}). OpenCode desligado.', [code]) };
+  }
 }
 
 /** True when an environment flag is set to a truthy word (1, true, yes, sim, on). */
@@ -129,19 +134,23 @@ export function isTruthy(value: string | undefined): boolean {
 /** Names the project's package.json has had ('crew' until the rename to acerola-crew). */
 const PACKAGE_NAMES = ['acerola-crew', 'crew'];
 
+/** True when the folder has a package.json named like this project (unreadable or foreign ones do not count). */
+function isProjectRoot(dir: string): boolean {
+  const pkg = join(dir, 'package.json');
+  if (!existsSync(pkg)) return false;
+  try {
+    const name = (JSON.parse(readFileSync(pkg, 'utf8')) as { name?: unknown }).name;
+    return !!name && PACKAGE_NAMES.includes(name as string);
+  } catch {
+    return false; // package.json unreadable: keeps walking up
+  }
+}
+
 /** Walks up from `from` until it finds the project's package.json. */
 export function findRoot(from: string): string {
   let dir = from;
   for (let i = 0; i < 6; i++) {
-    const pkg = join(dir, 'package.json');
-    if (existsSync(pkg)) {
-      try {
-        const name = (JSON.parse(readFileSync(pkg, 'utf8')) as { name?: unknown }).name;
-        if (name && PACKAGE_NAMES.includes(name as string)) return dir;
-      } catch {
-        // package.json unreadable: keeps walking up
-      }
-    }
+    if (isProjectRoot(dir)) return dir;
     const parent = dirname(dir);
     if (parent === dir) break;
     dir = parent;
@@ -236,17 +245,27 @@ function s3Settings(env: NodeJS.ProcessEnv): { s3?: S3Config; s3Warning?: string
   return { ...(config ? { s3: config } : {}), ...(warning ? { s3Warning: warning } : {}) };
 }
 
+/** The listen port from CREW_PORT (4747 when absent or out of range). */
+function parsePort(env: NodeJS.ProcessEnv): number {
+  const port = Number.parseInt(env.CREW_PORT ?? '', 10);
+  return Number.isFinite(port) && port > 0 && port < 65536 ? port : 4747;
+}
+
+/** Where the app keeps its data: CREW_DATA_DIR, or /data in Docker, or <repo>/data/app. */
+function resolveDataDir(env: NodeJS.ProcessEnv, inDocker: boolean, rootDir: string): string {
+  return resolve(env.CREW_DATA_DIR?.trim() || (inDocker ? '/data' : join(rootDir, '..', 'data', 'app')));
+}
+
 /** Builds the server configuration from the environment and the command-line arguments. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] = process.argv): ServerConfig {
   const home = env.HOME || homedir();
   const inDocker = detectDocker(env);
-  const port = Number.parseInt(env.CREW_PORT ?? '', 10);
   const rootDir = findRoot(dirname(fileURLToPath(import.meta.url)));
   const host = env.CREW_HOST?.trim() || '127.0.0.1';
   const pkg = readPackage(rootDir);
   const opencode = parseOpenCodeConfig(env);
   return {
-    port: Number.isFinite(port) && port > 0 && port < 65536 ? port : 4747,
+    port: parsePort(env),
     host,
     dev: argv.includes('--dev'),
     demo: isTruthy(env.CREW_DEMO) || argv.includes('--demo'),
@@ -255,7 +274,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     claudeDirs: discoverObservedClaudeDirs(env, home),
     databaseUrl: env.CREW_DATABASE_URL?.trim() || 'postgres://crew:crew@127.0.0.1:5432/crew',
     ...s3Settings(env),
-    dataDir: resolve(env.CREW_DATA_DIR?.trim() || (inDocker ? '/data' : join(rootDir, '..', 'data', 'app'))),
+    dataDir: resolveDataDir(env, inDocker, rootDir),
     legacyDirs: inDocker ? [] : [join(home, '.crew')],
     usageDir: resolve(env.CREW_USAGE_DIR?.trim() || join(home, '.crew', 'usage')),
     allowedHosts: parseAllowedHosts(env.CREW_ALLOWED_HOSTS),
