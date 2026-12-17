@@ -1,6 +1,6 @@
 // "Testing the local API" / "Calling api.github.com": the words for a curl, wget or httpie command.
 import { tr } from './i18n.module';
-import { withoutRedirects } from './shell-command.util';
+import { withoutRedirects } from './shell/command.util';
 import { maskedCut } from './text-mask.util';
 
 /** Flags of curl and wget that take a value as the next word. */

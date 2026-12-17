@@ -1,7 +1,7 @@
 // Character editor, pure part (no DOM): when the drawer offers editing, how the parts are grouped, the Portuguese labels
 // and what goes to the server in `parts`. The interface lives in character-editor.component.ts.
-import { PART_KEYS, type AppearanceParts, type PartKey } from '../../../shared/appearance.module';
-import { isDemoId } from '../../../shared/timeline.module';
+import { PART_KEYS, type AppearanceParts, type PartKey } from '../../../shared/appearance/appearance.module';
+import { isDemoId } from '../../../shared/timeline/timeline.module';
 import type { AgentInfo } from '../../../shared/types.type';
 import type { Appearance } from '../art/api.type';
 import { tr } from '../../../shared/i18n.module';

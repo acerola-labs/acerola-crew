@@ -1,7 +1,7 @@
 // Pure rules of the permission card: what it offers for each request, the plain-language view, the agent queue and the
 // answers of AskUserQuestion. No DOM, so everything here is testable on its own (see permission.component.test.ts).
 import { ANSWER_OTHER_MAX, ASK_TOOL, checkAnswers } from '../../../shared/answers.module';
-import { riskLabel } from '../../../shared/explain.module';
+import { riskLabel } from '../../../shared/explain/explain.module';
 import type {
   AgentInfo,
   AskQuestion,

@@ -4,7 +4,7 @@
 // the snapshot, takes no part in the social life, reserves no spot and neither turns lights on nor off. In v1 nobody else
 // sees it (no step leaves here: the position in there does not go to the world server). Pure rules (no DOM).
 import type { AgentInfo } from '../../../../shared/types.type';
-import type { AppearanceParts } from '../../../../shared/appearance.module';
+import type { AppearanceParts } from '../../../../shared/appearance/appearance.module';
 import { hash32 } from '../../../../shared/hash.util';
 import { tr } from '../../../../shared/i18n.module';
 import type { Dir } from '../../art/api.type';

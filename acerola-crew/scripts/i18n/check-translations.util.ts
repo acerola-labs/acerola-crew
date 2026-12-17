@@ -3,7 +3,7 @@
 // It does not fail the build: a text without a translation simply shows up in PT.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { EN } from '../../shared/locales/en.data';
+import { EN } from '../../shared/locales/en/en.data';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const DIRS = ['client/src', 'shared', 'server', 'scripts', '../.claude/plugins'];

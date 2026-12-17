@@ -1,5 +1,5 @@
 // Builds an activity description with its text and detail masked and cut to the visible size.
-import type { ActivityDescription } from './activity-description.type';
+import type { ActivityDescription } from './activity/part-description.type';
 import { maskedCut } from './text-mask.util';
 import type { ActivityKind } from './types.type';
 

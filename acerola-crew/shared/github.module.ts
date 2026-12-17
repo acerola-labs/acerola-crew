@@ -1,7 +1,7 @@
 // GitHub in the office: an opened or merged PR, a push, CI and releases become notices and effects in the project's
 // room (party or alarm). Pure code, used by the server (events detected in the transcripts, see
 // server/sources/github.ts) and by the demo simulator.
-import { maskedCut, type MarkedDescription } from './activity.module';
+import { maskedCut, type MarkedDescription } from './activity/activity.module';
 import type { NoticeLevel, RoomEffect } from './types.type';
 import { tr } from './i18n.module';
 

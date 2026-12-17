@@ -6,7 +6,7 @@ import { closeSync, existsSync, openSync, readdirSync, readSync, realpathSync, s
 import { join } from 'node:path';
 import type { LockProber, LockState } from './locks.util';
 import { lineTimestamp, scanBackward } from './reader.module';
-import { createCodexState, metaFromLine, parseRolloutLine, type RolloutMeta } from './rollout.util';
+import { createCodexState, metaFromLine, parseRolloutLine, type RolloutMeta } from './rollout/rollout.util';
 
 /** rollout-<AAAA-MM-DDThh-mm-ss>-<thread>[_<rollout>].jsonl[.zst] (the `_<rollout>` is from a reverted thread). */
 const ROLLOUT_FILE =

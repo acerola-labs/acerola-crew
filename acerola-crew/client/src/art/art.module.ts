@@ -5,7 +5,7 @@
  * becomes a canvas, once per parameter combination (cache). The draw* functions called on every
  * frame (screens, board, window, clock, floors, walls) only do fillRect/drawImage of ready-made tiles.
  */
-import { partsKey, type AppearanceParts } from '../../../shared/appearance.module';
+import { partsKey, type AppearanceParts } from '../../../shared/appearance/appearance.module';
 import { hash32 } from '../../../shared/hash.util';
 import {
   type Appearance,

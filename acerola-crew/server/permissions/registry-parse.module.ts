@@ -3,7 +3,7 @@
 // AskUserQuestion answers against the original format (askFormat, fitsFormat), the decision rules per request kind
 // (Claude Code, Codex and the parallel channel), and applyPermission, which Office uses on the snapshot. Nothing here
 // keeps state or imports from registry.ts, which re-exports what the other modules already imported from it.
-import { codexApprovalReason, maskSecrets, truncate } from '../../shared/activity.module';
+import { codexApprovalReason, maskSecrets, truncate } from '../../shared/activity/activity.module';
 import { ANSWER_OTHER_MAX, ASK_TOOL } from '../../shared/answers.module';
 import { tr } from '../../shared/i18n.module';
 import type {

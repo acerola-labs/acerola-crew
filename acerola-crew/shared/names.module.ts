@@ -1,4 +1,4 @@
-import { nameKey, parseCharacterName } from './appearance.module';
+import { nameKey, parseCharacterName } from './appearance/appearance.module';
 import { hash32 } from './hash.util';
 
 /** A character name plus the visual hint (female/male look) that goes with it. */

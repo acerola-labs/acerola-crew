@@ -16,7 +16,7 @@ import {
   truncate,
   wrapUpReply,
   type ActivityDescription,
-} from '../../shared/activity.module';
+} from '../../shared/activity/activity.module';
 import type { GitHubEvent } from '../../shared/github.module';
 import { detectGitHubNotification, detectGitHubResult, githubCallOf, type GitHubCall } from './github.util';
 import type { ShellStart } from './shells.module';

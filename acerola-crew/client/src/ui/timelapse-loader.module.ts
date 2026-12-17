@@ -1,6 +1,6 @@
 // Data loading of the timelapse player (ui/timelapse.component.ts): the list of recorded days and the replay of the
 // chosen day, with the status and message the bar shows while loading, when nothing was recorded and on errors.
-import { dayKey } from '../../../shared/timeline.module';
+import { dayKey } from '../../../shared/timeline/timeline.module';
 import { fetchTimelineDay, fetchTimelineDays, TimelineReplay, type TimelineDayInfo, type TimelineDays } from '../net/timeline.module';
 import { tr } from '../../../shared/i18n.module';
 

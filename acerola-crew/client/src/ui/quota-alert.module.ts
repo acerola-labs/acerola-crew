@@ -2,7 +2,7 @@
 // was crossed just now and has not been warned about in this cycle. Pure functions: no DOM, clock or storage
 // (the quota-watch.module.ts component handles the storage and the push). Tests in ui/quota-alert.module.test.ts.
 import { tr } from '../../../shared/i18n.module';
-import { isDemoId } from '../../../shared/timeline.module';
+import { isDemoId } from '../../../shared/timeline/timeline.module';
 import type { AccountInfo, Notice } from '../../../shared/types.type';
 import { FIVE_HOURS_MS, formatResetAt, usageWindowView, WEEK_MS } from './format.module';
 import { providerOf, showsProviderTag } from './provider.module';

@@ -1,9 +1,9 @@
 // Terminal do Codex: linhas sintéticas de rollout (paginated e legacy) viram as entradas do terminal.
 import { describe, expect, it } from 'vitest';
 import type { TerminalEntry } from '../../../shared/types.type';
-import { RolloutFixtures, threadId } from '../../test/codex-fixtures.module';
-import { fernet, sendEncrypted, spawnEncrypted } from '../../test/codex-fixtures-live.util';
-import { parseSessionMeta } from './rollout.util';
+import { RolloutFixtures, threadId } from '../../test/codex/fixtures/fixtures.module';
+import { fernet, sendEncrypted, spawnEncrypted } from '../../test/codex/fixtures/live.util';
+import { parseSessionMeta } from './rollout/rollout.util';
 import { createCodexTerminalParser } from './terminal.util';
 
 const T = threadId(1);

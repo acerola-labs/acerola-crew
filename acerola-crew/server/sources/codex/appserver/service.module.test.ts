@@ -14,7 +14,7 @@ import { log, setQuiet } from '../../../log.module';
 import { NameStore } from '../../../model/names.module';
 import { Office } from '../../../model/office.module';
 import { PermissionRegistry, type ParallelRequestInput } from '../../../permissions/registry.module';
-import { FakeAppServer, NO_REPLY, rpcFail, until } from '../../../test/codex-fixtures-appserver.module';
+import { FakeAppServer, NO_REPLY, rpcFail, until } from '../../../test/codex/fixtures/appserver.module';
 import {
   BACKOFF_MAX_MS,
   BACKOFF_MIN_MS,

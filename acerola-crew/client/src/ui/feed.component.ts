@@ -1,5 +1,5 @@
 // Activity feed (collapsible bottom panel): the latest office events, from the oldest to the newest.
-import { partsKey } from '../../../shared/appearance.module';
+import { partsKey } from '../../../shared/appearance/appearance.module';
 import type { AgentInfo, FeedItem } from '../../../shared/types.type';
 import { createAvatar, createAvatarPlaceholder, updateAvatar } from './avatar.component';
 import type { UiComponent, UiContext } from './context.type';

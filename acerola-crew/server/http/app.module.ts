@@ -1,6 +1,6 @@
 // API routes (/api/*). JSON responses; unknown routes -> 404 JSON.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { NAME_MAX, parseAppearanceParts, parseCharacterName, parseSeed } from '../../shared/appearance.module';
+import { NAME_MAX, parseAppearanceParts, parseCharacterName, parseSeed } from '../../shared/appearance/appearance.module';
 import type { SearchHit } from '../db/repositories/search.module';
 import { BRAND_MAX_BYTES, isBrandName, type BrandName } from '../storage/brand.module';
 import { ENGINE_ICON_MAX_BYTES, type EngineIconImage } from '../storage/engine-icons.module';

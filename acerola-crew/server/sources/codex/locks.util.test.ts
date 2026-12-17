@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:f
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { threadId } from '../../test/codex-fixtures.module';
+import { threadId } from '../../test/codex/fixtures/fixtures.module';
 import { tempDir } from '../../test/fixtures.module';
 import { readLocks } from './files.module';
 import { createLockProber, decodeDev, probeProc, probeWin32, type LockProber, type ProbeFs } from './locks.util';

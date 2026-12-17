@@ -2,7 +2,7 @@
 // the URL has ?mock=1) and notifies subscribers.
 // Alternative source (the timelapse, ui/timelapse.ts): pushReplay() publishes reconstructed snapshots while the SSE stays
 // connected underneath. Stream: store-stream.module.ts; simulator: store-mock.module.ts; server calls: store-api.module.ts.
-import type { AppearanceParts } from '../../../shared/appearance.module';
+import type { AppearanceParts } from '../../../shared/appearance/appearance.module';
 import type {
   Activity,
   AgentInfo,

@@ -12,14 +12,14 @@
 import { closeSync, openSync, readdirSync, readSync, realpathSync, statSync, type Stats } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import { maskSecrets, truncate } from '../../../shared/activity.module';
+import { maskSecrets, truncate } from '../../../shared/activity/activity.module';
 import type { RecentSession } from '../../../shared/types.type';
 import { errMsg, log } from '../../log.module';
 import { HISTORY_LIMIT, HISTORY_MAX_AGE_MS } from '../history.module';
 import type { HistoryProvider, HistoryResolveResult } from '../source.module';
 import { encodeCwd } from '../watcher.module';
 import { compareRollouts, parseRolloutName, readRolloutHead as readHeadSync, rolloutDirs } from './files.module';
-import { createCodexState, isThreadId, metaFromLine, parseRolloutLine, type CodexState, type RolloutMeta } from './rollout.util';
+import { createCodexState, isThreadId, metaFromLine, parseRolloutLine, type CodexState, type RolloutMeta } from './rollout/rollout.util';
 import { createCodexTerminalParser } from './terminal.util';
 import { tr } from '../../../shared/i18n.module';
 

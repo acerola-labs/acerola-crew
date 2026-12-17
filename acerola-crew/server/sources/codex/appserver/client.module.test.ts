@@ -3,7 +3,7 @@
 // (loaded/list paginado, resume SEM overrides e as duas recusas -32600), pedidos de aprovação de comando e de
 // arquivo (patch do item), resposta com o id original, resolved, pedidos que nunca são respondidos e queda.
 import { afterEach, describe, expect, it } from 'vitest';
-import { FakeAppServer, NO_REPLY, rpcFail, until } from '../../../test/codex-fixtures-appserver.module';
+import { FakeAppServer, NO_REPLY, rpcFail, until } from '../../../test/codex/fixtures/appserver.module';
 import { CodexAppServerClient, isGuardianThread, OPT_OUT_NOTIFICATIONS, patchFromChanges, type ApprovalRequest } from './client.module';
 
 const THREAD = '00000000-0000-7000-8000-00000000000a';

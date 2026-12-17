@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
 import { join, sep } from 'node:path';
-import { truncate } from '../../shared/activity.module';
+import { truncate } from '../../shared/activity/activity.module';
 import type { AgentInfo, RecentSession } from '../../shared/types.type';
 import { errMsg, log } from '../log.module';
 import type { HistoryProvider, HistoryResolveResult } from './source.module';

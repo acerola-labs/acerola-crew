@@ -1,7 +1,7 @@
 // Character styles the user saved in the editor to reuse on other agents: a name plus the look (body, seed and the
 // parts chosen on top of it). Kept in memory and saved through `StyleStorage` (Postgres).
 import { randomUUID } from 'node:crypto';
-import { parseAppearanceParts, parseCharacterName, parseSeed, type AppearanceParts } from '../../shared/appearance.module';
+import { parseAppearanceParts, parseCharacterName, parseSeed, type AppearanceParts } from '../../shared/appearance/appearance.module';
 import { errMsg, log } from '../log.module';
 
 /** Maximum number of saved styles. */

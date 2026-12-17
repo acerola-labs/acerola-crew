@@ -24,9 +24,9 @@ import type {
   SourceInfo,
   TaskItem,
 } from '../../shared/types.type';
-import { SHELL_WAIT_TOOL, SPECIAL, type ShellOutcome } from '../../shared/activity.module';
-import { nameKey, type AppearanceParts } from '../../shared/appearance.module';
-import { DemoSimulator } from '../../shared/demo/simulator.module';
+import { SHELL_WAIT_TOOL, SPECIAL, type ShellOutcome } from '../../shared/activity/activity.module';
+import { nameKey, type AppearanceParts } from '../../shared/appearance/appearance.module';
+import { DemoSimulator } from '../../shared/demo/simulator/simulator.module';
 import { describeGitHubEvent, githubEventKey, RoomEffects, type GitHubEvent } from '../../shared/github.module';
 import { hash32 } from '../../shared/hash.util';
 import { nameFromType, uniqueName } from '../../shared/names.module';

@@ -1,6 +1,6 @@
 // Pure helpers of the "New agent" panel: folder list, short paths, relative time and sizes.
 import { tr } from '../../../shared/i18n.module';
-import { isDemoId } from '../../../shared/timeline.module';
+import { isDemoId } from '../../../shared/timeline/timeline.module';
 import type { OfficeSnapshot } from '../../../shared/types.type';
 
 const MS_PER_MINUTE = 60_000;

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../hash.util';
 import { setLocale, tr } from '../i18n.module';
 import { DEMO_CODEX_PERMISSION_MS, demoCodexPermission, demoPermission } from './permission.module';
-import { DemoSimulator } from './simulator.module';
+import { DemoSimulator } from './simulator/simulator.module';
 
 describe('demoPermission', () => {
   it('monta pedidos completos (título, resumo, argumentos) com prazo', () => {

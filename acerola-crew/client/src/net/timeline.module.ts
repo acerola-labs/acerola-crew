@@ -15,7 +15,7 @@ import {
   type TimelineFrame,
   type TimelinePatch,
   type TimelineRecord,
-} from '../../../shared/timeline.module';
+} from '../../../shared/timeline/timeline.module';
 import {
   buildBuckets,
   DEFAULT_KEYFRAME_EVERY_MS,

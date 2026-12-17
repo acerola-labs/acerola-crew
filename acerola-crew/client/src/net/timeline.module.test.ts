@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DemoSimulator } from '../../../shared/demo/simulator.module';
+import { DemoSimulator } from '../../../shared/demo/simulator/simulator.module';
 import {
   compactSnapshot,
   diffFrames,
@@ -8,7 +8,7 @@ import {
   type TimelineFrame,
   type TimelineKeyframe,
   type TimelineRecord,
-} from '../../../shared/timeline.module';
+} from '../../../shared/timeline/timeline.module';
 import { TimelineReplay } from './timeline.module';
 
 const T0 = new Date(2026, 9, 7, 9, 0).getTime();

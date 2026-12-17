@@ -1,6 +1,6 @@
 // Activity of an OpenCode tool in the office format (shared/activity.ts): the names of the built-in tools become those of
 // Claude Code, so the same text and icon show; the rest falls back to the generic description.
-import { describeTool, truncate, type ActivityDescription } from '../../../shared/activity.module';
+import { describeTool, truncate, type ActivityDescription } from '../../../shared/activity/activity.module';
 
 const TOOL_NAMES: Record<string, string> = {
   shell: 'Bash',

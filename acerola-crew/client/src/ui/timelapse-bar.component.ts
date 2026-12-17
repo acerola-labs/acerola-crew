@@ -1,6 +1,6 @@
 // Playback bar of the timelapse: the DOM of the controls (play, clock, day, speed, demo, back to live), the timeline
 // track, the "REPLAY" badge and the sepia vignette. It only draws what the player tells it and reports the user's actions.
-import { dayKey } from '../../../shared/timeline.module';
+import { dayKey } from '../../../shared/timeline/timeline.module';
 import type { TimelineDayInfo, TimelineReplay } from '../net/timeline.module';
 import { h, iconButton, setAttr, setHidden, setText, setTitle } from './dom.component';
 import { TIMELAPSE_ICONS } from './timelapse-icons.data';

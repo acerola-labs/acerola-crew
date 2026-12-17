@@ -4,7 +4,7 @@ import { tr } from '../../shared/i18n.module';
 import { isDefaultDir } from '../../server/accounts/detect.module';
 import { claudeBinFrom, claudeLaunch } from '../../server/claude-bin.util';
 import type { ClaudeResult } from './claude-output.util';
-import { CLI_TIMEOUT_MS } from './mod-plugins.config';
+import { CLI_TIMEOUT_MS } from './mod/plugins.config';
 
 /** Runs `claude <args>` with the given environment (the CLAUDE_CONFIG_DIR of the account comes in it). */
 export type ClaudeRunner = (args: string[], env: NodeJS.ProcessEnv) => ClaudeResult;

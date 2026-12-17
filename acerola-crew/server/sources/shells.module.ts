@@ -10,7 +10,7 @@
 // /clear or session ended (tracker discarded); age.
 import { tr } from '../../shared/i18n.module';
 import type { ShellJob } from '../../shared/types.type';
-import type { ShellOutcome } from '../../shared/activity.module';
+import type { ShellOutcome } from '../../shared/activity/activity.module';
 import type { Office, ShellDoneInput } from '../model/office.module';
 
 /** Jobs older than this are discarded (the process has certainly died or the notification was lost). */

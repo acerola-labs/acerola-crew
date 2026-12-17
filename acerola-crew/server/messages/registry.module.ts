@@ -18,7 +18,7 @@
 // POST /api/codex/bridge/ack. Same states, deadlines and limits; canMessage = there is a deliverer (the binary in Node mode or
 // the helper seen within PRESENCE_MS). `delivered` = entered the session's queue (it goes in when it becomes idle).
 import { randomBytes } from 'node:crypto';
-import { maskSecrets, truncate } from '../../shared/activity.module';
+import { maskSecrets, truncate } from '../../shared/activity/activity.module';
 import { describeMessage, MESSAGE_MAX, panelCommandReason, slashCommandOf } from '../../shared/messages.module';
 import type { Activity, AgentInfo, InboxMessage, OutboxMessage, SessionCommand } from '../../shared/types.type';
 import { errMsg, log } from '../log.module';

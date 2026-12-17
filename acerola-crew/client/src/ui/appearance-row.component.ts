@@ -1,5 +1,5 @@
 // One row of the appearance editor: a radio group of color swatches or of style tiles (a carousel with scroll arrows).
-import type { PartKey } from '../../../shared/appearance.module';
+import type { PartKey } from '../../../shared/appearance/appearance.module';
 import { characterSprite, editorConflict, fitToOptions } from '../art/art.module';
 import type { Appearance } from '../art/api.type';
 import { styleLabel, type EditorRow } from './character-model.module';

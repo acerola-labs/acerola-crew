@@ -11,7 +11,7 @@
 // function_call_output pairs. Only the 1st session_meta counts, and the inherited history of a subagent with fork
 // (ordinal < historyStart) is left out.
 import type { TerminalEntry, TerminalInputKind } from '../../../shared/types.type';
-import { formatDuration, maskSecrets } from '../../../shared/activity.module';
+import { formatDuration, maskSecrets } from '../../../shared/activity/activity.module';
 import {
   marked,
   oneLine,
@@ -40,7 +40,7 @@ import {
   userMessagingText,
   type HistoryMode,
   type RolloutMeta,
-} from './rollout.util';
+} from './rollout/rollout.util';
 import { tr } from '../../../shared/i18n.module';
 
 type Rec = Record<string, unknown>;

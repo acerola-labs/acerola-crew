@@ -1,7 +1,7 @@
 // Character editor in the agent drawer: name, "Sortear" and the parts (skin, hair, clothes...) with a full-body preview
 // (appearance-fields.component.ts, the same one as the Crew World character). "Salvar" saves the project's character (the
 // room) on the server; the pure rules (when it shows, labels, what goes in `parts`) are in character-model.module.ts.
-import { NAME_MAX } from '../../../shared/appearance.module';
+import { NAME_MAX } from '../../../shared/appearance/appearance.module';
 import type { AgentInfo } from '../../../shared/types.type';
 import { appearanceFromSeed } from '../art/art.module';
 import type { Appearance } from '../art/api.type';
