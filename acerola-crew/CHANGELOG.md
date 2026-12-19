@@ -13,10 +13,21 @@ pública `ghcr.io/acerola-labs/acerola-crew:X.Y.Z` (amd64 e arm64) para quem qui
 
 ## [Não lançado]
 
+## [1.0.0] - 2026-12-19
+
+Primeira versão do Acerola Crew, o escritório virtual dos seus agentes de código, a partir do Habblaud 1.0.6 (Márcio Junior, MIT).
+
 ### Adicionado
 
-- **Imagem pública no GHCR.** Cada versão sai também como `ghcr.io/acerola-labs/acerola-crew:X.Y.Z`, para amd64 e
-  arm64, montada do mesmo `dockerfile` de `.config/docker/`.
+- **Mapa com floresta e versões de Natal e Halloween.** Árvores cobrem o mapa todo, e cada evento troca o cenário (neve no Natal, cemitério outonal no Halloween).
+- **Dados reais da sessão.** O modo demonstração saiu do uso normal: o escritório mostra só o que os agentes estão fazendo de verdade.
+- **Imagem pública no GHCR.** Cada versão sai também como `ghcr.io/acerola-labs/acerola-crew:X.Y.Z`, para amd64 e arm64, montada do mesmo `dockerfile` de `.config/docker/`.
+- **Estilos salvos num armário**, com o botão só com a estrela.
+
+### Mudado
+
+- **Código reorganizado por contexto.** Todo o TypeScript (cliente, servidor, código comum, scripts e plugins) passou a seguir o guarda de qualidade: sem `switch`, sem `index.ts`, arquivos `<nome>.<tipo>.ts` em pastas por contexto, funções pequenas e tudo que é exportado documentado, com testes de regressão gravados antes de cada refatoração (2.734 testes).
+- **Prettier** passa a formatar `client/src`, `server`, `shared` e `scripts`, e `npm run verify` roda o mesmo que o CI.
 
 ## [1.0.6] - 2026-12-05
 
