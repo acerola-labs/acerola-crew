@@ -1,0 +1,15 @@
+done pt: Ditado em português: confira o texto.
+done en: Ditado em inglês: confira o texto.
+done es: Ditado em espanhol: confira o texto.
+done fr: Ditado pronto: confira o texto.
+done undefined: Ditado pronto: confira o texto.
+insert ["",0,0,"hello"] => {"value":"hello","caret":5}
+insert ["abc",3,3,"hello"] => {"value":"abc hello","caret":9}
+insert ["abc ",4,4," hello "] => {"value":"abc hello","caret":9}
+insert ["abc def",3,3,"hello"] => {"value":"abc hello def","caret":9}
+insert ["abc def",4,7,"x"] => {"value":"abc x","caret":5}
+insert ["abc",1,1,"   "] => {"value":"abc","caret":1}
+insert ["one\ntwo",3,3,"mid"] => {"value":"one mid\ntwo","caret":7}
+mime undefined audio/webm audio/mp4 undefined
+canRecord true
+canRecord insecure false

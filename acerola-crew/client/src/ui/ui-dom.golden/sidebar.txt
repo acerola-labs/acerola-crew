@@ -1,0 +1,173 @@
+<aside aria-label="Salas e agentes" class="ui-panel ui-sidebar" id="ui-sidebar">
+  <div class="ui-side__head">
+    <div class="ui-side__title">
+      <h2>
+        "Escritório"
+      <button aria-label="Fechar painel lateral" class="ui-icon-btn ui-side__close" title="Fechar painel lateral" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+    <label class="ui-search">
+      <span aria-hidden="true" class="ui-search__icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 0h4v1h-4zM0 1h1v1h-1zM5 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM0 4h1v1h-1zM5 4h1v1h-1zM1 5h4v1h-4zM5 6h2v1h-2zM6 7h2v1h-2zM7 8h2v1h-2zM8 9h1v1h-1z\"/></svg>">
+      <input aria-label="Buscar agente, projeto ou conta" autocomplete="off" class="ui-search__input" placeholder="Buscar agente, projeto ou conta" spellcheck="false" type="search" on:input,keydown>
+      <kbd class="ui-kbd" title="Atalho: /">
+        "/"
+    <div aria-label="Filtrar por conta" class="ui-acc-filters" role="group">
+  <div class="ui-side__scroll">
+    <div aria-label="Salas" class="ui-rooms" role="list">
+    <div class="ui-side__empty" hidden="">
+      <p>
+      <button class="ui-link-btn" type="button" on:click>
+        "Limpar filtros"
+    <p class="ui-side__dismissed" hidden="">
+      <span>
+      <button class="ui-link-btn" type="button" on:click>
+        "Trazer de volta"
+=====
+<aside aria-label="Salas e agentes" class="ui-panel ui-sidebar" id="ui-sidebar">
+  <div class="ui-side__head">
+    <div class="ui-side__title">
+      <h2>
+        "Escritório"
+      <button aria-label="Fechar painel lateral" class="ui-icon-btn ui-side__close" title="Fechar painel lateral" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+    <label class="ui-search">
+      <span aria-hidden="true" class="ui-search__icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 0h4v1h-4zM0 1h1v1h-1zM5 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM0 4h1v1h-1zM5 4h1v1h-1zM1 5h4v1h-4zM5 6h2v1h-2zM6 7h2v1h-2zM7 8h2v1h-2zM8 9h1v1h-1z\"/></svg>">
+      <input aria-label="Buscar agente, projeto ou conta" autocomplete="off" class="ui-search__input" placeholder="Buscar agente, projeto ou conta" spellcheck="false" type="search" on:input,keydown>
+      <kbd class="ui-kbd" title="Atalho: /">
+        "/"
+    <div aria-label="Filtrar por conta" class="ui-acc-filters" role="group">
+      <button aria-pressed="true" class="ui-acc-filter" title="Ocultar a Conta C na lista, no feed e nos avisos (o escritório continua mostrando todos)" type="button" data.key=".claude" on:click>
+        <span aria-label="Conta C" class="ui-acc-chip ui-acc-chip--sm" title="Conta C" var(--acc)="var(--primary)">
+          "C"
+        <span class="ui-acc-filter__name">
+          "Conta C"
+      <button aria-pressed="true" class="ui-acc-filter" title="Ocultar a Codex na lista, no feed e nos avisos (o escritório continua mostrando todos)" type="button" data.key=".codex" on:click>
+        <span aria-label="Codex" class="ui-acc-chip ui-acc-chip--sm" data-provider="codex" title="Codex" var(--acc)="var(--chart-2)">
+          "X"
+        <span class="ui-acc-filter__name">
+          "Codex"
+  <div class="ui-side__scroll">
+    <div aria-label="Salas" class="ui-rooms" role="list">
+      <section class="ui-room" role="listitem" data.key="/p/loja">
+        <button aria-label="Sala loja, 2 agentes" class="ui-room__head" draggable="true" title="/p/loja\nClique para ver a sala" type="button" var(--room)="#e47aa8" on:click,contextmenu,dragend,dragleave,dragover,dragstart,drop>
+          <span aria-hidden="true" class="ui-room__swatch">
+            "L"
+          <span class="ui-room__line">
+            <span class="ui-room__name">
+              "loja"
+            <span class="ui-room__count" title="2 agentes">
+              "2"
+            <span class="ui-room__accs">
+              <span aria-label="Conta C" class="ui-acc-chip ui-acc-chip--sm" title="Conta C" data.key=".claude" var(--acc)="var(--primary)">
+                "C"
+          <span class="ui-room__path">
+            "/p/loja"
+          <span class="ui-room__tasks" hidden="">
+            <span aria-label="Progresso das tarefas da sala" aria-valuemax="100" aria-valuemin="0" class="ui-progress" role="progressbar">
+              <span class="ui-progress__fill">
+            <span class="ui-room__tasks-text">
+        <ul class="ui-nodes">
+          <li class="ui-node" data.key="ana">
+            <div class="ui-node__head" draggable="true" data.id="ana" data.room="/p/loja" on:dragend,dragleave,dragover,dragstart,drop>
+              <button aria-label="ana, agente principal, Conta C, Trabalhando: Editando app.ts" class="ui-agent is-working" type="button" data.id="ana" var(--acc)="var(--primary)" on:click>
+                <span aria-hidden="true" class="ui-avatar ui-avatar--md" data.sig="3|f|main|">
+                  <img alt="" decoding="async" draggable="false">
+                <span class="ui-agent__main">
+                  <span class="ui-agent__top">
+                    <span class="ui-agent__name">
+                      "ana"
+                    <span aria-label="Conta C" class="ui-acc-chip ui-acc-chip--sm" title="Conta C" var(--acc)="var(--primary)">
+                      "C"
+                    <span class="ui-agent__since" hidden="">
+                    <span class="ui-role ui-role--main" title="Agente principal">
+                      "Principal"
+                  <span class="ui-agent__task" hidden="">
+                  <span class="ui-activity" title="Editando app.ts">
+                    <span aria-hidden="true" class="ui-activity__icon">
+                      "✏️"
+                    <span class="ui-activity__text">
+                      "Editando app.ts"
+                    <span class="ui-activity__time" hidden="">
+                    <span class="ui-activity__count" hidden="">
+                <span aria-label="Trabalhando" class="ui-status-dot is-working" role="img" title="Trabalhando">
+              <button class="ui-node__term" hidden="" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"18\" viewBox=\"0 0 10 9\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M0 0h10v1h-10zM0 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM9 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM5 6h3v1h-3zM9 6h1v1h-1zM0 7h1v1h-1zM9 7h1v1h-1zM0 8h10v1h-10z\"/></svg>" on:click>
+                <span class="ui-node__term-label">
+            <div class="ui-subs">
+              <span class="ui-subs__caption">
+                "1 subagente"
+              <ul class="ui-subs__list">
+                <li class="ui-subs__item" data.key="ana:s1" var(--ui-sub-level)="1">
+                  <button aria-label="Explorador, subagente Explore, Conta C, Trabalhando: Editando app.ts" class="ui-agent is-working" type="button" data.id="ana:s1" var(--acc)="var(--primary)" on:click>
+                    <span aria-hidden="true" class="ui-avatar ui-avatar--sm" data.sig="3|f|sub|">
+                      <img alt="" decoding="async" draggable="false">
+                    <span class="ui-agent__main">
+                      <span class="ui-agent__top">
+                        <span class="ui-agent__name">
+                          "Explorador"
+                        <span aria-label="Conta C" class="ui-acc-chip ui-acc-chip--sm" title="Conta C" var(--acc)="var(--primary)">
+                          "C"
+                        <span class="ui-agent__since" hidden="">
+                        <span class="ui-role ui-role--sub" title="Subagente: Explore">
+                          "Explore"
+                      <span class="ui-agent__task" hidden="">
+                      <span class="ui-activity" title="Editando app.ts">
+                        <span aria-hidden="true" class="ui-activity__icon">
+                          "✏️"
+                        <span class="ui-activity__text">
+                          "Editando app.ts"
+                        <span class="ui-activity__time" hidden="">
+                        <span class="ui-activity__count" hidden="">
+                    <span aria-label="Trabalhando" class="ui-status-dot is-working" role="img" title="Trabalhando">
+      <section class="ui-room" role="listitem" data.key="/p/api">
+        <button aria-label="Sala api, 1 agente" class="ui-room__head" draggable="true" title="/p/api\nClique para ver a sala" type="button" var(--room)="#c9713f" on:click,contextmenu,dragend,dragleave,dragover,dragstart,drop>
+          <span aria-hidden="true" class="ui-room__swatch">
+            "A"
+          <span class="ui-room__line">
+            <span class="ui-room__name">
+              "api"
+            <span class="ui-room__count" title="1 agente">
+              "1"
+            <span class="ui-room__accs">
+              <span aria-label="Codex" class="ui-acc-chip ui-acc-chip--sm" data-provider="codex" title="Codex" data.key=".codex" var(--acc)="var(--chart-2)">
+                "X"
+          <span class="ui-room__path">
+            "/p/api"
+          <span class="ui-room__tasks" hidden="">
+            <span aria-label="Progresso das tarefas da sala" aria-valuemax="100" aria-valuemin="0" class="ui-progress" role="progressbar">
+              <span class="ui-progress__fill">
+            <span class="ui-room__tasks-text">
+        <ul class="ui-nodes">
+          <li class="ui-node" data.key="caio">
+            <div class="ui-node__head" draggable="true" data.id="caio" data.room="/p/api" on:dragend,dragleave,dragover,dragstart,drop>
+              <button aria-label="caio, agente principal, Codex (Codex), Ocioso: Editando app.ts" class="ui-agent is-idle" type="button" data.id="caio" var(--acc)="var(--chart-2)" on:click>
+                <span aria-hidden="true" class="ui-avatar ui-avatar--md" data.sig="3|f|main|">
+                  <img alt="" decoding="async" draggable="false">
+                <span class="ui-agent__main">
+                  <span class="ui-agent__top">
+                    <span class="ui-agent__name">
+                      "caio"
+                    <span aria-label="Codex" class="ui-acc-chip ui-acc-chip--sm" data-provider="codex" title="Codex" var(--acc)="var(--chart-2)">
+                      "X"
+                    <span class="ui-agent__since" title="Ocioso há 5 min">
+                      "ocioso 5 min"
+                    <span class="ui-role ui-role--main" hidden="" title="Agente principal">
+                      "Principal"
+                  <span class="ui-agent__task" hidden="">
+                  <span class="ui-activity" title="Editando app.ts">
+                    <span aria-hidden="true" class="ui-activity__icon">
+                      "✏️"
+                    <span class="ui-activity__text">
+                      "Editando app.ts"
+                    <span class="ui-activity__time" hidden="">
+                    <span class="ui-activity__count" hidden="">
+                <span aria-label="Ocioso" class="ui-status-dot is-idle" role="img" title="Ocioso">
+              <button class="ui-node__term" hidden="" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"18\" viewBox=\"0 0 10 9\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M0 0h10v1h-10zM0 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM9 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM5 6h3v1h-3zM9 6h1v1h-1zM0 7h1v1h-1zM9 7h1v1h-1zM0 8h10v1h-10z\"/></svg>" on:click>
+                <span class="ui-node__term-label">
+            <div class="ui-subs" hidden="">
+              <span class="ui-subs__caption">
+              <ul class="ui-subs__list">
+    <div class="ui-side__empty" hidden="">
+      <p>
+      <button class="ui-link-btn" type="button" on:click>
+        "Limpar filtros"
+    <p class="ui-side__dismissed" hidden="">
+      <span>
+      <button class="ui-link-btn" type="button" on:click>
+        "Trazer de volta"

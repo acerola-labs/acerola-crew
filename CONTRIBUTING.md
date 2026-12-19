@@ -1,66 +1,54 @@
 # Como contribuir
 
-Obrigado por querer contribuir com o Habblaud! Relatos de bugs, ideias e melhorias são bem-vindos.
+Este projeto segue o padrão Acerola, o mesmo de todos os repositórios Acerola. As regras completas
+estão nas skills em `.claude/skills/`.
 
-## Antes de começar
+## Preparar a máquina
 
-- Para bugs e ideias, procure nas [issues](https://github.com/marmottajr/habblaud/issues) se o assunto já foi registrado.
-- Para relatar uma vulnerabilidade, use o relato privado do GitHub e veja o [SECURITY.md](SECURITY.md); não abra
-  issue pública.
-- Para mudanças maiores ou que alterem o comportamento do Habblaud, abra uma issue para conversar sobre a proposta antes de implementar.
-- Prefira mudanças pequenas e focadas. Se a alteração muda o que aparece ou acontece no escritório, descreva esse comportamento no pull request.
+1. Node 22.12 ou mais novo e [lefthook](https://github.com/evilmartians/lefthook)
+   (`scoop install lefthook`, `winget install evilmartians.lefthook` ou `npm i -g lefthook`).
+2. Na raiz: `node scripts/git/setup-git.mjs`. Grava o Git-Flow, o template de commit e instala os hooks.
+3. [Docker](https://docs.docker.com/get-started/get-docker/): o app precisa do Postgres 19 (e, para a marca e os ícones, do Garage).
+   Na raiz, `docker compose -f acerola-crew/.config/docker/compose.yml -f acerola-crew/.config/docker/compose.dev.yml up -d postgres garage garage-init`.
+4. O app fica em `acerola-crew/`: `cd acerola-crew && npm install`. Para rodar, `npm run dev`. Como configurar o banco e o Garage está
+   no [README](README.md#como-rodar).
 
-## Preparar o ambiente
+## Fluxo
 
-O Habblaud requer Node.js 22.12 ou mais recente e npm. Depois de clonar o repositório:
+- Trabalhe sempre numa worktree, com branch `feature/<nome>` ou `bugfix/<nome>` a partir da `develop`:
+  `git worktree add .worktree/<nome> -b feature/<nome> origin/develop` (a pasta `.worktree/` fica no projeto e é ignorada pelo git).
+- A `main` e a `develop` são travadas. Tudo entra por pull request para a `develop`.
+- Commit `[tipo](local): Mensagem`, um local por commit. Tipos: `feat`, `fix`, `refactor`, `test`,
+  `docs`, `style`, `perf`, `build`, `ci`, `chore`, `merge`. Locais em `acerola.config.json`.
+- Depois do merge, apague a worktree e a branch (`git worktree remove`, `git branch -d`).
 
-```sh
-npm install
-npm run dev
-```
+## Banco de dados
 
-O escritório de desenvolvimento fica em <http://localhost:4747>.
+- Todo banco, schema, tabela e coluna tem `COMMENT ON`, em inglês, como o resto do que o usuário não vê. O teste
+  `server/db/database.test.ts` reprova o que ficar sem.
+- Migração: mude o esquema em `server/db/schema/`, rode `npx drizzle-kit generate --name <o_que_muda>` e **acrescente os `COMMENT`** no
+  `.sql` gerado (o Drizzle não os escreve). As migrações rodam sozinhas no boot do servidor.
+- Os repositórios (`server/db/repositories/`) são a única parte que fala com o Drizzle; o resto do app usa as interfaces de
+  armazenamento (`NamesStorage`, `DayStatsStorage`, `TimelineStorage`, `ObjectStore`...), com uma versão em memória para os testes.
 
-## Textos e traduções
+## Antes do PR
 
-O Habblaud tem interface em português, inglês, espanhol e francês. O português é a língua de origem:
+Dentro de `acerola-crew/`:
 
-- Todo texto que aparece para quem usa (interface, erros, logs, scripts de instalação) é escrito em português dentro
-  de `tr()` (`shared/i18n.ts`). Valores entram por lacunas numeradas: `tr('Lendo {0}', [arquivo])`, nunca uma
-  template string dentro do `tr()`.
-- A chave da tradução é o próprio texto em português: mudar o texto muda a chave. Atualize as traduções dele em
-  `shared/locales/` (`en.ts`, `es.ts`, `fr.ts`) ou deixe sem: um texto sem tradução aparece em português.
-- `npm run i18n:check` lista os textos sem tradução e as traduções que sobraram.
-
-## Verificar uma mudança
-
-Antes de abrir o pull request, rode:
-
-```sh
+```bash
 npm run typecheck
 npm test
+npm run i18n:check
 npm run build
 ```
 
-Se a mudança alterar um plugin do Claude Code, valide também o plugin afetado:
+Os testes de banco só rodam com `CREW_TEST_DATABASE_URL=postgres://crew:crew@127.0.0.1:5432/postgres` (cada arquivo cria e apaga um
+banco só dele) e os do S3 com `CREW_TEST_S3_ENDPOINT`, `CREW_TEST_S3_ACCESS_KEY` e `CREW_TEST_S3_SECRET_KEY` (o Garage do compose de
+desenvolvimento). Sem essas variáveis eles ficam pulados; o CI roda os de banco, não os do S3. **Rode a suíte também sem elas**, como o
+CI faz no job `verificar`: um teste que só passa com o ambiente configurado esconde o caminho de quem não o tem.
 
-```sh
-claude plugin validate mod/habblaud
-claude plugin test mod/habblaud
-```
+## Licença
 
-Use o caminho do plugin alterado (`mod/habblaud-permissoes` ou `mod/habblaud-mensagens`) quando for o caso.
-
-## Abrir um pull request
-
-- Use um título claro e explique o problema, a mudança e como ela foi verificada.
-- Referencie a issue relacionada, se houver.
-- Para mudanças visuais, inclua uma captura de tela ou um GIF, se ajudar a mostrar o resultado. Faça as capturas no
-  modo demonstração (`?mock=1` na URL ou `npm run demo`), que mostra só agentes fictícios.
-- Atualize a seção **Não lançado** do `CHANGELOG.md` quando a mudança trouxer algo visível para quem usa o Habblaud.
-- PRs que tocam `shared/world/` ou `server/world/` (Habblaud World) explicam o que muda no que sai do computador, e a
-  revisão confere a lista de [`docs/world/privacidade.md`](docs/world/privacidade.md) contra o código. Leia antes o
-  [`shared/world/README.md`](shared/world/README.md).
-- Não inclua dados pessoais, credenciais ou conteúdo privado de sessões em capturas, exemplos ou logs.
-
-Se algo não estiver claro, pergunte na issue relacionada antes de seguir por uma direção que possa mudar o comportamento do projeto.
+O código novo sai sob a MPL-2.0. O código vindo do Habblaud segue a licença MIT original, no
+arquivo [LICENSE](LICENSE). A base veio do [Habblaud](https://github.com/marmottajr/habblaud), de
+Márcio Junior.

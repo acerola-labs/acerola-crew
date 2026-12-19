@@ -1,0 +1,67 @@
+<div aria-hidden="true" class="ui-tip">
+  <div class="ui-tip__top">
+    <strong class="ui-tip__name">
+    <span class="ui-acc-chip ui-acc-chip--sm">
+    <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+      "Codex"
+  <div class="ui-tip__task" hidden="">
+  <div class="ui-tip__line">
+    <span class="ui-status-dot" role="img">
+    <span class="ui-tip__status">
+    <span class="ui-tip__since">
+  <span class="ui-activity">
+    <span aria-hidden="true" class="ui-activity__icon">
+    <span class="ui-activity__text">
+    <span class="ui-activity__time" hidden="">
+    <span class="ui-activity__count" hidden="">
+  <div class="ui-tip__mood" hidden="">
+---
+<div aria-hidden="true" class="ui-tip is-working">
+  <div class="ui-tip__top">
+    <strong class="ui-tip__name">
+      "ana"
+    <span aria-label="Conta C" class="ui-acc-chip ui-acc-chip--sm" title="Conta C" var(--acc)="var(--primary)">
+      "C"
+    <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+      "Claude Code"
+  <div class="ui-tip__task">
+    "Corrigir o carrinho"
+  <div class="ui-tip__line">
+    <span aria-label="Trabalhando" class="ui-status-dot is-working" role="img" title="Trabalhando">
+    <span class="ui-tip__status">
+      "Trabalhando"
+    <span class="ui-tip__since">
+      "há 5 min"
+  <span class="ui-activity" title="Editando app.ts">
+    <span aria-hidden="true" class="ui-activity__icon">
+      "✏️"
+    <span class="ui-activity__text">
+      "Editando app.ts"
+    <span class="ui-activity__time" hidden="">
+    <span class="ui-activity__count" hidden="">
+  <div class="ui-tip__mood" hidden="">
+---
+<div aria-hidden="true" class="ui-tip is-waiting">
+  <div class="ui-tip__top">
+    <strong class="ui-tip__name">
+      "bia"
+    <span aria-label="Conta C" class="ui-acc-chip ui-acc-chip--sm" title="Conta C" var(--acc)="var(--primary)">
+      "C"
+    <span class="ui-prov ui-prov--xs" hidden="" title="Agente do Codex (OpenAI)">
+      "Claude Code"
+  <div class="ui-tip__task" hidden="">
+    "Corrigir o carrinho"
+  <div class="ui-tip__line">
+    <span aria-label="Precisa de você" class="ui-status-dot is-waiting" role="img" title="Precisa de você">
+    <span class="ui-tip__status">
+      "Precisa de você: aprovar uma permissão"
+    <span class="ui-tip__since">
+      "há 5 min"
+  <span class="ui-activity" title="Editando app.ts">
+    <span aria-hidden="true" class="ui-activity__icon">
+      "✏️"
+    <span class="ui-activity__text">
+      "Editando app.ts"
+    <span class="ui-activity__time" hidden="">
+    <span class="ui-activity__count" hidden="">
+  <div class="ui-tip__mood" hidden="">

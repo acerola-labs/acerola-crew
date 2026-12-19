@@ -1,0 +1,7 @@
+# Generated files and non-code: the formatter leaves them alone.
+server/db/migrations/
+**/*.md
+**/tsconfig*.json
+dist/
+**/*.golden.json
+**/*.golden.txt

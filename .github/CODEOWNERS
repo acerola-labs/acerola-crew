@@ -1,0 +1,13 @@
+# Dono padrão: qualquer arquivo sem regra mais específica abaixo cai aqui.
+*                     @vinicius-gpl
+
+# O app
+/acerola-crew/        @vinicius-gpl
+
+# Padrão: skills, scripts e hooks
+/.claude/             @vinicius-gpl
+/scripts/             @vinicius-gpl
+/lefthook.yml         @vinicius-gpl
+
+# CI/CD e configuração do repositório
+/.github/             @vinicius-gpl

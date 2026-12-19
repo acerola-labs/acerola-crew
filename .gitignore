@@ -1,10 +1,14 @@
 node_modules/
+.worktree/
+
+# Local data (Postgres files and, later, object storage): never versioned
+data/
 dist/
 .DS_Store
 *.log
 .env
-docker-compose.override.yml
-scripts/assets/.cache/
+acerola-crew/.config/docker/compose.override.yml
+acerola-crew/scripts/assets/.cache/
 
-# Configurações locais do Claude Code e caches de geração
-.claude/
+# Configuração local do Claude Code (o resto de .claude/ é versionado)
+.claude/settings.local.json

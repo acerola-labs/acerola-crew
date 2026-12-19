@@ -1,0 +1,31 @@
+<div aria-live="polite" class="ui-splash" role="status">
+  <div class="ui-splash__inner">
+    <span class="ui-brand__mark">
+      <img alt="" draggable="false" height="64" src="/assets/brand/logo-mark@4x.png" width="64" on:error,load>
+    <span aria-label="Acerola Crew" class="ui-splash__name ui-wordmark">
+      "Acerola "
+      <b>
+        "Crew"
+    <p class="ui-splash__text">
+      "Conectando ao escritório…"
+    <span class="ui-splash__bar">
+---
+<section aria-labelledby="ui-empty-title" class="ui-empty">
+  <div aria-hidden="true" class="ui-empty__art">
+    <img alt="" draggable="false" src="/assets/illustrations/empty-office.png" on:error>
+  <h2 class="ui-empty__title" id="ui-empty-title">
+    "O escritório está vazio"
+  <p class="ui-empty__text">
+    "Abra o Claude Code (atalho c) ou o Codex em qualquer projeto e veja seu agente chegar."
+  <button class="ui-btn ui-btn--primary" type="button" on:click>
+    "Ver demonstração"
+---
+<div class="ui-banner" role="alert">
+  <span aria-hidden="true" class="ui-banner__dot">
+  <span class="ui-banner__text">
+    <span>
+      "O servidor do Crew não responde. Confira se ele está rodando (npm run dev ou npm start)."
+    <span class="ui-banner__retry">
+      " Tentando reconectar…"
+  <button class="ui-btn ui-btn--sm" type="button" on:click>
+    "Tentar agora"

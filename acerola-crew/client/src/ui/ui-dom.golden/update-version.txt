@@ -1,0 +1,31 @@
+<div class="ui-banner ui-banner--update" hidden="" role="status">
+  <span aria-hidden="true" class="ui-banner__dot">
+  <span class="ui-banner__text">
+    <span>
+  <button class="ui-btn ui-btn--sm" type="button" on:click>
+    "Recarregar agora"
+  <button class="ui-btn ui-btn--sm" type="button" on:click>
+    "Depois"
+---
+<div class="ui-banner ui-banner--update" role="status">
+  <span aria-hidden="true" class="ui-banner__dot">
+  <span class="ui-banner__text">
+    <span>
+      "O Crew foi atualizado. Recarregando em 5 s…"
+  <button class="ui-btn ui-btn--sm" type="button" on:click>
+    "Recarregar agora"
+  <button class="ui-btn ui-btn--sm" type="button" on:click>
+    "Depois"
+---
+<button aria-label="Crew v1.2.3. Clique para ver detalhes." class="ui-version" title="Crew v1.2.3. Clique para ver detalhes." type="button" on:click>
+  <span class="ui-version__text">
+    "v1.2.3"
+---
+<div class="ui-set-group ui-about" id="ui-about">
+  <h3 tabindex="-1">
+    "Sobre"
+  <div class="ui-about__head">
+    <span class="ui-about__name">
+      "Acerola Crew "
+      <strong class="ui-about__version">
+        "v1.2.3"

@@ -1,0 +1,395 @@
+<div aria-label="Configurações" class="ui-popover ui-settings" id="ui-settings" popover="auto" role="dialog" tabindex="-1" on:toggle>
+  <div class="ui-popover__head">
+    <h2>
+      "Configurações"
+    <button aria-label="Fechar configurações" class="ui-icon-btn ui-icon-btn--sm" title="Fechar configurações" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+  <div class="ui-set-group">
+    <h3>
+      "Aparência"
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Tema do escritório"
+      <div aria-label="Tema do escritório" class="ui-seg" role="radiogroup">
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Automático"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Nenhum"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Natal"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Halloween"
+      <span class="ui-set__hint">
+        "Automático: Halloween em outubro e Natal de 1º de novembro a 26 de dezembro; no resto do ano, o visual original. Nenhum: sempre o original."
+  <div class="ui-set-group">
+    <h3>
+      "Escritório"
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-sw-mostrar-nomes">
+          "Mostrar nomes"
+        <span class="ui-set__hint">
+          "Etiqueta com o nome acima de cada personagem."
+      <button aria-checked="false" aria-labelledby="ui-sw-mostrar-nomes" class="ui-switch" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Balões de atividade"
+      <div aria-label="Balões de atividade" class="ui-seg" role="radiogroup">
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Todos"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Importantes"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Nenhum"
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Movimento pelo escritório"
+      <div aria-label="Movimento pelo escritório" class="ui-seg" role="radiogroup">
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Calmo"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Normal"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Agitado"
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Ciclo dia/noite"
+      <div aria-label="Ciclo dia/noite" class="ui-seg" role="radiogroup">
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Automático"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Sempre dia"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Sempre noite"
+      <span class="ui-set__hint">
+        "Automático: céu, luzes e sol nas janelas seguem a hora local."
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Salas comuns"
+      <div aria-label="Salas comuns" class="ui-seg" role="radiogroup">
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Completas"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Compactas"
+      <span class="ui-set__hint">
+        "Compactas: só a recepção e um lounge com copa, sem banheiros, deixando mais espaço para as salas de projeto. A página recarrega."
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-sw-economia-de-energia">
+          "Economia de energia"
+        <span class="ui-set__hint">
+          "Escritório sempre a 10 quadros por segundo (5 com a janela sem foco), mesmo com gente andando, e cenário em resolução menor. Menos CPU e bateria; quem anda fica um pouco aos saltos."
+      <button aria-checked="false" aria-labelledby="ui-sw-economia-de-energia" class="ui-switch" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+  <div class="ui-set-group">
+    <h3>
+      "Avisos"
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-sw-notifica-es-do-navegador">
+          "Notificações do navegador"
+        <span class="ui-set__hint">
+          "Avisa quando alguém precisa de você e a aba está em segundo plano."
+      <button aria-checked="false" aria-labelledby="ui-sw-notifica-es-do-navegador" class="ui-switch" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-sw-avisos-de-limite-de-uso">
+          "Avisos de limite de uso"
+        <span class="ui-set__hint">
+          "Avisa uma vez quando uma janela de 5 h ou da semana chega a 80% e a 95% (por conta, até reiniciar)."
+      <button aria-checked="false" aria-labelledby="ui-sw-avisos-de-limite-de-uso" class="ui-switch" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+  <div class="ui-set-group ui-snd">
+    <h3>
+      "Sons"
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-snd-master">
+          "Sons do escritório"
+        <span class="ui-set__hint">
+          "Sintetizados no navegador e baixinhos. Com a aba oculta, só o sino de \"precisa de você\"."
+      <button aria-checked="false" aria-labelledby="ui-snd-master" class="ui-switch" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+    <div class="ui-snd__details">
+      <div class="ui-set ui-snd__vol">
+        <span class="ui-set__label">
+          "Volume"
+        <input aria-label="Volume dos sons" class="ui-snd__range" max="100" min="0" step="5" type="range" on:change,input>
+        <span aria-hidden="true" class="ui-snd__value">
+      <div class="ui-set ui-set--stack">
+        <span class="ui-set__label">
+          "Tocar"
+        <div aria-label="Categorias de som" class="ui-snd__chips" role="group">
+          <button aria-pressed="true" class="ui-snd__chip" title="Sino quando alguém precisa de você; estalo quando uma tarefa termina." type="button" on:click>
+            "Avisos"
+          <button aria-pressed="true" class="ui-snd__chip" title="Digitação baixinha de quem trabalha nas salas à vista." type="button" on:click>
+            "Teclado"
+          <button aria-pressed="true" class="ui-snd__chip" title="\"Ding\" quando alguém chega ou vai embora." type="button" on:click>
+            "Elevador"
+          <button aria-pressed="true" class="ui-snd__chip" title="Pingue-pongue e fliperama no lounge." type="button" on:click>
+            "Rodas"
+        <span class="ui-set__hint">
+          "Avisos: sino e estalo · Teclado: quem digita nas salas à vista · Elevador: chegadas e saídas · Rodas: pingue-pongue e fliperama."
+  <div class="ui-set-group">
+    <h3>
+      "Ferramentas"
+    <div class="ui-engines">
+      <div class="ui-engine">
+        <input aria-label="Cor da ferramenta" class="ui-engine__color" type="color" on:change>
+        <input aria-label="Nome da ferramenta" class="ui-engine__name" maxlength="24" spellcheck="false" type="text" on:change,keydown,keyup>
+        <span aria-hidden="true" class="ui-engine__icon">
+          <img alt="" class="ui-engine__img">
+        <button aria-label="Enviar ícone (PNG)" class="ui-icon-btn ui-icon-btn--sm" title="Enviar ícone (PNG)" type="button" html="<svg class=\"ui-px-icon\" width=\"16\" height=\"16\" viewBox=\"0 0 8 8\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M3 0h3v1h-3zM2 1h1v1h-1zM6 1h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM3 7h3v1h-3z\"/></svg>" on:click>
+        <button aria-label="Voltar ao ícone de fábrica" class="ui-icon-btn ui-icon-btn--sm ui-engine__remove" title="Voltar ao ícone de fábrica" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+        <input accept="image/png" aria-label="Ícone da ferramenta" class="ui-engine__file" hidden="" type="file" on:change>
+      <div class="ui-engine">
+        <input aria-label="Cor da ferramenta" class="ui-engine__color" type="color" on:change>
+        <input aria-label="Nome da ferramenta" class="ui-engine__name" maxlength="24" spellcheck="false" type="text" on:change,keydown,keyup>
+        <span aria-hidden="true" class="ui-engine__icon">
+          <img alt="" class="ui-engine__img">
+        <button aria-label="Enviar ícone (PNG)" class="ui-icon-btn ui-icon-btn--sm" title="Enviar ícone (PNG)" type="button" html="<svg class=\"ui-px-icon\" width=\"16\" height=\"16\" viewBox=\"0 0 8 8\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M3 0h3v1h-3zM2 1h1v1h-1zM6 1h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM3 7h3v1h-3z\"/></svg>" on:click>
+        <button aria-label="Voltar ao ícone de fábrica" class="ui-icon-btn ui-icon-btn--sm ui-engine__remove" title="Voltar ao ícone de fábrica" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+        <input accept="image/png" aria-label="Ícone da ferramenta" class="ui-engine__file" hidden="" type="file" on:change>
+      <div class="ui-engine">
+        <input aria-label="Cor da ferramenta" class="ui-engine__color" type="color" on:change>
+        <input aria-label="Nome da ferramenta" class="ui-engine__name" maxlength="24" spellcheck="false" type="text" on:change,keydown,keyup>
+        <span aria-hidden="true" class="ui-engine__icon">
+          <img alt="" class="ui-engine__img">
+        <button aria-label="Enviar ícone (PNG)" class="ui-icon-btn ui-icon-btn--sm" title="Enviar ícone (PNG)" type="button" html="<svg class=\"ui-px-icon\" width=\"16\" height=\"16\" viewBox=\"0 0 8 8\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M3 0h3v1h-3zM2 1h1v1h-1zM6 1h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM3 7h3v1h-3z\"/></svg>" on:click>
+        <button aria-label="Voltar ao ícone de fábrica" class="ui-icon-btn ui-icon-btn--sm ui-engine__remove" title="Voltar ao ícone de fábrica" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+        <input accept="image/png" aria-label="Ícone da ferramenta" class="ui-engine__file" hidden="" type="file" on:change>
+    <span class="ui-set__hint">
+      "O nome e a cor de cada ferramenta nos cartões, nas etiquetas e no histórico."
+  <div class="ui-set-group">
+    <h3>
+      "Idioma"
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Idioma da interface"
+      <div aria-label="Idioma da interface" class="ui-seg" role="radiogroup">
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Automático"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "Português"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" type="button" on:click,keydown>
+          "English"
+      <span class="ui-set__hint">
+        "Os textos das atividades vêm do servidor: seguem CREW_LANG ou o idioma do sistema onde o Crew roda (o inglês, só com CREW_LANG=en)."
+  <div class="ui-set-group">
+    <h3>
+      "Dados"
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-sw-modo-demonstra-o">
+          "Modo demonstração"
+        <span class="ui-set__hint">
+          "Coloca agentes fictícios no escritório, junto com os reais."
+      <button aria-checked="false" aria-labelledby="ui-sw-modo-demonstra-o" class="ui-switch" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+  <div class="ui-set-group ui-about" id="ui-about">
+    <h3 tabindex="-1">
+      "Sobre"
+    <div class="ui-about__head">
+      <span class="ui-about__name">
+        "Acerola Crew "
+        <strong class="ui-about__version">
+=====
+<div aria-label="Configurações" class="ui-popover ui-settings" id="ui-settings" popover="auto" role="dialog" tabindex="-1" on:toggle>
+  <div class="ui-popover__head">
+    <h2>
+      "Configurações"
+    <button aria-label="Fechar configurações" class="ui-icon-btn ui-icon-btn--sm" title="Fechar configurações" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+  <div class="ui-set-group">
+    <h3>
+      "Aparência"
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Tema do escritório"
+      <div aria-label="Tema do escritório" class="ui-seg" role="radiogroup">
+        <button aria-checked="true" class="ui-seg__opt" role="radio" tabindex="0" type="button" on:click,keydown>
+          "Automático"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "Nenhum"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "Natal"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "Halloween"
+      <span class="ui-set__hint">
+        "Automático: Halloween em outubro e Natal de 1º de novembro a 26 de dezembro; no resto do ano, o visual original. Nenhum: sempre o original."
+  <div class="ui-set-group">
+    <h3>
+      "Escritório"
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-sw-mostrar-nomes">
+          "Mostrar nomes"
+        <span class="ui-set__hint">
+          "Etiqueta com o nome acima de cada personagem."
+      <button aria-checked="true" aria-labelledby="ui-sw-mostrar-nomes" class="ui-switch" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Balões de atividade"
+      <div aria-label="Balões de atividade" class="ui-seg" role="radiogroup">
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "Todos"
+        <button aria-checked="true" class="ui-seg__opt" role="radio" tabindex="0" type="button" on:click,keydown>
+          "Importantes"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "Nenhum"
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Movimento pelo escritório"
+      <div aria-label="Movimento pelo escritório" class="ui-seg" role="radiogroup">
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "Calmo"
+        <button aria-checked="true" class="ui-seg__opt" role="radio" tabindex="0" type="button" on:click,keydown>
+          "Normal"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "Agitado"
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Ciclo dia/noite"
+      <div aria-label="Ciclo dia/noite" class="ui-seg" role="radiogroup">
+        <button aria-checked="true" class="ui-seg__opt" role="radio" tabindex="0" type="button" on:click,keydown>
+          "Automático"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "Sempre dia"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "Sempre noite"
+      <span class="ui-set__hint">
+        "Automático: céu, luzes e sol nas janelas seguem a hora local."
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Salas comuns"
+      <div aria-label="Salas comuns" class="ui-seg" role="radiogroup">
+        <button aria-checked="true" class="ui-seg__opt" role="radio" tabindex="0" type="button" on:click,keydown>
+          "Completas"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "Compactas"
+      <span class="ui-set__hint">
+        "Compactas: só a recepção e um lounge com copa, sem banheiros, deixando mais espaço para as salas de projeto. A página recarrega."
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-sw-economia-de-energia">
+          "Economia de energia"
+        <span class="ui-set__hint">
+          "Escritório sempre a 10 quadros por segundo (5 com a janela sem foco), mesmo com gente andando, e cenário em resolução menor. Menos CPU e bateria; quem anda fica um pouco aos saltos."
+      <button aria-checked="false" aria-labelledby="ui-sw-economia-de-energia" class="ui-switch" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+  <div class="ui-set-group">
+    <h3>
+      "Avisos"
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-sw-notifica-es-do-navegador">
+          "Notificações do navegador"
+        <span class="ui-set__hint">
+          "Este navegador não oferece notificações."
+      <button aria-checked="false" aria-labelledby="ui-sw-notifica-es-do-navegador" class="ui-switch" disabled="" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-sw-avisos-de-limite-de-uso">
+          "Avisos de limite de uso"
+        <span class="ui-set__hint">
+          "Avisa uma vez quando uma janela de 5 h ou da semana chega a 80% e a 95% (por conta, até reiniciar)."
+      <button aria-checked="true" aria-labelledby="ui-sw-avisos-de-limite-de-uso" class="ui-switch" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+  <div class="ui-set-group ui-snd">
+    <h3>
+      "Sons"
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-snd-master">
+          "Sons do escritório"
+        <span class="ui-set__hint">
+          "Sintetizados no navegador e baixinhos. Com a aba oculta, só o sino de \"precisa de você\"."
+      <button aria-checked="false" aria-labelledby="ui-snd-master" class="ui-switch" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+    <div class="ui-snd__details is-off">
+      <div class="ui-set ui-snd__vol">
+        <span class="ui-set__label">
+          "Volume"
+        <input aria-label="Volume dos sons" class="ui-snd__range" disabled="" max="100" min="0" step="5" type="range" value="60" on:change,input>
+        <span aria-hidden="true" class="ui-snd__value">
+          "60%"
+      <div class="ui-set ui-set--stack">
+        <span class="ui-set__label">
+          "Tocar"
+        <div aria-label="Categorias de som" class="ui-snd__chips" role="group">
+          <button aria-pressed="true" class="ui-snd__chip" disabled="" title="Sino quando alguém precisa de você; estalo quando uma tarefa termina." type="button" on:click>
+            "Avisos"
+          <button aria-pressed="true" class="ui-snd__chip" disabled="" title="Digitação baixinha de quem trabalha nas salas à vista." type="button" on:click>
+            "Teclado"
+          <button aria-pressed="true" class="ui-snd__chip" disabled="" title="\"Ding\" quando alguém chega ou vai embora." type="button" on:click>
+            "Elevador"
+          <button aria-pressed="true" class="ui-snd__chip" disabled="" title="Pingue-pongue e fliperama no lounge." type="button" on:click>
+            "Rodas"
+        <span class="ui-set__hint">
+          "Avisos: sino e estalo · Teclado: quem digita nas salas à vista · Elevador: chegadas e saídas · Rodas: pingue-pongue e fliperama."
+  <div class="ui-set-group">
+    <h3>
+      "Ferramentas"
+    <div class="ui-engines">
+      <div class="ui-engine">
+        <input aria-label="Cor da ferramenta" class="ui-engine__color" type="color" value="#e07a5f" on:change>
+        <input aria-label="Nome da ferramenta" class="ui-engine__name" maxlength="24" spellcheck="false" type="text" value="Claude Code" on:change,keydown,keyup>
+        <span aria-hidden="true" class="ui-engine__icon is-empty">
+          <img alt="" class="ui-engine__img">
+        <button aria-label="Enviar ícone (PNG)" class="ui-icon-btn ui-icon-btn--sm" hidden="" title="Enviar ícone (PNG)" type="button" html="<svg class=\"ui-px-icon\" width=\"16\" height=\"16\" viewBox=\"0 0 8 8\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M3 0h3v1h-3zM2 1h1v1h-1zM6 1h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM3 7h3v1h-3z\"/></svg>" on:click>
+        <button aria-label="Voltar ao ícone de fábrica" class="ui-icon-btn ui-icon-btn--sm ui-engine__remove is-empty" disabled="" hidden="" title="Voltar ao ícone de fábrica" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+        <input accept="image/png" aria-label="Ícone da ferramenta" class="ui-engine__file" hidden="" type="file" on:change>
+      <div class="ui-engine">
+        <input aria-label="Cor da ferramenta" class="ui-engine__color" type="color" value="#4f8fe0" on:change>
+        <input aria-label="Nome da ferramenta" class="ui-engine__name" maxlength="24" spellcheck="false" type="text" value="Codex" on:change,keydown,keyup>
+        <span aria-hidden="true" class="ui-engine__icon is-empty">
+          <img alt="" class="ui-engine__img">
+        <button aria-label="Enviar ícone (PNG)" class="ui-icon-btn ui-icon-btn--sm" hidden="" title="Enviar ícone (PNG)" type="button" html="<svg class=\"ui-px-icon\" width=\"16\" height=\"16\" viewBox=\"0 0 8 8\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M3 0h3v1h-3zM2 1h1v1h-1zM6 1h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM3 7h3v1h-3z\"/></svg>" on:click>
+        <button aria-label="Voltar ao ícone de fábrica" class="ui-icon-btn ui-icon-btn--sm ui-engine__remove is-empty" disabled="" hidden="" title="Voltar ao ícone de fábrica" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+        <input accept="image/png" aria-label="Ícone da ferramenta" class="ui-engine__file" hidden="" type="file" on:change>
+      <div class="ui-engine">
+        <input aria-label="Cor da ferramenta" class="ui-engine__color" type="color" value="#8a7fd8" on:change>
+        <input aria-label="Nome da ferramenta" class="ui-engine__name" maxlength="24" spellcheck="false" type="text" value="OpenCode" on:change,keydown,keyup>
+        <span aria-hidden="true" class="ui-engine__icon is-empty">
+          <img alt="" class="ui-engine__img">
+        <button aria-label="Enviar ícone (PNG)" class="ui-icon-btn ui-icon-btn--sm" hidden="" title="Enviar ícone (PNG)" type="button" html="<svg class=\"ui-px-icon\" width=\"16\" height=\"16\" viewBox=\"0 0 8 8\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M3 0h3v1h-3zM2 1h1v1h-1zM6 1h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM3 7h3v1h-3z\"/></svg>" on:click>
+        <button aria-label="Voltar ao ícone de fábrica" class="ui-icon-btn ui-icon-btn--sm ui-engine__remove is-empty" disabled="" hidden="" title="Voltar ao ícone de fábrica" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+        <input accept="image/png" aria-label="Ícone da ferramenta" class="ui-engine__file" hidden="" type="file" on:change>
+    <span class="ui-set__hint">
+      "O nome e a cor de cada ferramenta nos cartões, nas etiquetas e no histórico."
+  <div class="ui-set-group">
+    <h3>
+      "Idioma"
+    <div class="ui-set ui-set--stack">
+      <span class="ui-set__label">
+        "Idioma da interface"
+      <div aria-label="Idioma da interface" class="ui-seg" role="radiogroup">
+        <button aria-checked="true" class="ui-seg__opt" role="radio" tabindex="0" type="button" on:click,keydown>
+          "Automático"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "Português"
+        <button aria-checked="false" class="ui-seg__opt" role="radio" tabindex="-1" type="button" on:click,keydown>
+          "English"
+      <span class="ui-set__hint">
+        "Os textos das atividades vêm do servidor: seguem CREW_LANG ou o idioma do sistema onde o Crew roda (o inglês, só com CREW_LANG=en)."
+  <div class="ui-set-group">
+    <h3>
+      "Dados"
+    <div class="ui-set">
+      <div class="ui-set__text">
+        <span class="ui-set__label" id="ui-sw-modo-demonstra-o">
+          "Modo demonstração"
+        <span class="ui-set__hint">
+          "Coloca agentes fictícios no escritório, junto com os reais."
+      <button aria-checked="false" aria-labelledby="ui-sw-modo-demonstra-o" class="ui-switch" role="switch" type="button" on:click>
+        <span class="ui-switch__knob">
+  <div class="ui-set-group ui-about" id="ui-about">
+    <h3 tabindex="-1">
+      "Sobre"
+    <div class="ui-about__head">
+      <span class="ui-about__name">
+        "Acerola Crew "
+        <strong class="ui-about__version">
+          "v1.2.3"

@@ -1,0 +1,4 @@
+{
+  "description": "Módulo de hooks do mod do Crew (uso do plano, aviso embaixo do prompt e /crew)",
+  "modules": ["./register.ts"]
+}

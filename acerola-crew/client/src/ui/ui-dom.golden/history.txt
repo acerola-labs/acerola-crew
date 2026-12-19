@@ -1,0 +1,85 @@
+<div aria-label="Histórico de sessões" class="ui-popover ui-hist" id="ui-history" popover="auto" role="dialog" tabindex="-1" on:toggle>
+  <div class="ui-popover__head">
+    <h2>
+      "Histórico de sessões"
+    <button aria-label="Fechar histórico" class="ui-icon-btn ui-icon-btn--sm" title="Fechar histórico" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+  <p class="ui-hist__hint">
+    "Últimos 7 dias, de todas as contas. Clique para ler a conversa no terminal."
+  <label class="ui-search ui-hist__search">
+    <span aria-hidden="true" class="ui-search__icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 0h4v1h-4zM0 1h1v1h-1zM5 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM0 4h1v1h-1zM5 4h1v1h-1zM1 5h4v1h-4zM5 6h2v1h-2zM6 7h2v1h-2zM7 8h2v1h-2zM8 9h1v1h-1z\"/></svg>">
+    <input aria-label="Buscar sessões por título, projeto ou conta" autocomplete="off" class="ui-search__input" placeholder="Buscar por título, projeto ou conta" spellcheck="false" type="search" on:input,keydown>
+  <p class="ui-hist__state" role="status">
+    <span>
+    <button class="ui-link-btn" hidden="" type="button" on:click>
+      "Tentar de novo"
+  <div aria-label="Sessões recentes" class="ui-hist__list" on:keydown>
+  <p class="ui-hist__foot">
+=====
+<div aria-label="Histórico de sessões" class="ui-popover ui-hist is-open" id="ui-history" popover="auto" role="dialog" tabindex="-1" style.right="1276px" style.top="8px" on:toggle>
+  <div class="ui-popover__head">
+    <h2>
+      "Histórico de sessões"
+    <button aria-label="Fechar histórico" class="ui-icon-btn ui-icon-btn--sm" title="Fechar histórico" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z\"/></svg>" on:click>
+  <p class="ui-hist__hint">
+    "Últimos 7 dias, de todas as contas. Clique para ler a conversa no terminal."
+  <label class="ui-search ui-hist__search">
+    <span aria-hidden="true" class="ui-search__icon" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M1 0h4v1h-4zM0 1h1v1h-1zM5 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM0 4h1v1h-1zM5 4h1v1h-1zM1 5h4v1h-4zM5 6h2v1h-2zM6 7h2v1h-2zM7 8h2v1h-2zM8 9h1v1h-1z\"/></svg>">
+    <input aria-label="Buscar sessões por título, projeto ou conta" autocomplete="off" class="ui-search__input" placeholder="Buscar por título, projeto ou conta" spellcheck="false" type="search" on:input,keydown>
+  <p class="ui-hist__state" hidden="" role="status">
+    <span>
+    <button class="ui-link-btn" hidden="" type="button" on:click>
+      "Tentar de novo"
+  <div aria-label="Sessões recentes" class="ui-hist__list" on:keydown>
+    <section aria-label="Hoje" class="ui-hist__day">
+      <h3 class="ui-hist__day-label">
+        "Hoje"
+      <div class="ui-hist__row">
+        <button aria-label="Sessão sem título, loja, Conta C, aberta" class="ui-hist__item is-live" title="Sessão sem título\n/p/loja\nConta C · 08 de out., 14:59 · 1 KB\nAinda aberta: abre o terminal ao vivo do agente" type="button" data.session=".claude:s3" on:click>
+          <span aria-label="Conta C" class="ui-acc-chip ui-acc-chip--sm" title="Conta C" var(--acc)="var(--primary)">
+            "C"
+          <span class="ui-hist__text">
+            <span class="ui-hist__title">
+              "Sessão sem título"
+            <span class="ui-hist__meta">
+              <span class="ui-hist__project">
+                "loja"
+              <span class="ui-hist__time">
+                "14:59"
+              <span class="ui-hist__live">
+                "aberta"
+        <button aria-label="Favoritar sessão" aria-pressed="false" class="ui-icon-btn ui-hist__fav" title="Favoritar sessão" type="button" data.fav=".claude:s3" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 0h2v1h-2zM4 1h2v1h-2zM3 2h1v1h-1zM6 2h1v1h-1zM0 3h4v1h-4zM6 3h4v1h-4zM0 4h1v1h-1zM9 4h1v1h-1zM1 5h1v1h-1zM8 5h1v1h-1zM2 6h1v1h-1zM7 6h1v1h-1zM2 7h1v1h-1zM4 7h2v1h-2zM7 7h1v1h-1zM1 8h1v1h-1zM3 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM1 9h2v1h-2zM7 9h2v1h-2z\"/></svg>" on:click>
+      <div class="ui-hist__row">
+        <button aria-label="Corrigir o carrinho, loja, Conta C, última atividade hoje às 14:00" class="ui-hist__item" title="Corrigir o carrinho\n/p/loja\nConta C · 08 de out., 13:00 → 14:00 · 1,9 MB\nEncerrada: abre a conversa no terminal" type="button" data.session=".claude:s1" on:click>
+          <span aria-label="Conta C" class="ui-acc-chip ui-acc-chip--sm" title="Conta C" var(--acc)="var(--primary)">
+            "C"
+          <span class="ui-hist__text">
+            <span class="ui-hist__title">
+              "Corrigir o carrinho"
+            <span class="ui-hist__meta">
+              <span class="ui-hist__project">
+                "loja"
+              <span class="ui-hist__time">
+                "14:00"
+        <button aria-label="Favoritar sessão" aria-pressed="false" class="ui-icon-btn ui-hist__fav" title="Favoritar sessão" type="button" data.fav=".claude:s1" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 0h2v1h-2zM4 1h2v1h-2zM3 2h1v1h-1zM6 2h1v1h-1zM0 3h4v1h-4zM6 3h4v1h-4zM0 4h1v1h-1zM9 4h1v1h-1zM1 5h1v1h-1zM8 5h1v1h-1zM2 6h1v1h-1zM7 6h1v1h-1zM2 7h1v1h-1zM4 7h2v1h-2zM7 7h1v1h-1zM1 8h1v1h-1zM3 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM1 9h2v1h-2zM7 9h2v1h-2z\"/></svg>" on:click>
+    <section aria-label="Ontem" class="ui-hist__day">
+      <h3 class="ui-hist__day-label">
+        "Ontem"
+      <div class="ui-hist__row">
+        <button aria-label="Sessão sem título, /p/api, Codex, Codex, última atividade ontem às 14:00" class="ui-hist__item" title="Sessão sem título\n/p/api\nCodex (Codex) · 07 de out., 14:00 · 1 KB\nEncerrada: abre a conversa no terminal" type="button" data.session=".codex:s2" on:click>
+          <span aria-label="Codex" class="ui-acc-chip ui-acc-chip--sm" data-provider="codex" title="Codex" var(--acc)="var(--chart-2)">
+            "X"
+          <span class="ui-hist__text">
+            <span class="ui-hist__title">
+              "Sessão sem título"
+            <span class="ui-hist__meta">
+              <span class="ui-prov ui-prov--xs">
+                "Codex"
+              <span class="ui-hist__project">
+                "/p/api"
+              <span class="ui-hist__time">
+                "14:00"
+        <button aria-label="Favoritar sessão" aria-pressed="false" class="ui-icon-btn ui-hist__fav" title="Favoritar sessão" type="button" data.fav=".codex:s2" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M4 0h2v1h-2zM4 1h2v1h-2zM3 2h1v1h-1zM6 2h1v1h-1zM0 3h4v1h-4zM6 3h4v1h-4zM0 4h1v1h-1zM9 4h1v1h-1zM1 5h1v1h-1zM8 5h1v1h-1zM2 6h1v1h-1zM7 6h1v1h-1zM2 7h1v1h-1zM4 7h2v1h-2zM7 7h1v1h-1zM1 8h1v1h-1zM3 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM1 9h2v1h-2zM7 9h2v1h-2z\"/></svg>" on:click>
+  <p class="ui-hist__foot">
+    "3 sessões"
+=====
+<button aria-expanded="true" aria-haspopup="dialog" aria-label="Histórico de sessões" class="ui-icon-btn ui-hist-btn is-on" title="Histórico de sessões" type="button" html="<svg class=\"ui-px-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 10 10\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" focusable=\"false\"><path fill=\"currentColor\" d=\"M2 0h6v1h-6zM1 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM5 4h3v1h-3zM9 4h1v1h-1zM0 5h1v1h-1zM9 5h1v1h-1zM0 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM2 8h6v1h-6z\"/></svg>" on:click>

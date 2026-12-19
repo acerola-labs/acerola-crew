@@ -1,0 +1,17 @@
+# Garage (S3-compatible object store) for Crew: a single node that keeps the files the app owns (the brand logo, the icon of
+# each engine). Secrets do not live here: the RPC secret comes from GARAGE_RPC_SECRET (compose.yml).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+
+# SQLite instead of the default LMDB: LMDB memory-maps its file, which fails on the bind mounts of Docker Desktop.
+db_engine = "sqlite"
+
+# One node: no replication.
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "garage:3901"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"

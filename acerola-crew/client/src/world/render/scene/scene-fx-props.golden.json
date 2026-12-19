@@ -1,0 +1,12 @@
+{
+  "props.exterior": "27e7cc0a2119",
+  "props.misc": "ac5571270a1d",
+  "fx.helpers": "2e538197db24",
+  "fx.world.false": "2683da8deadc",
+  "fx.world.true": "865b76515ab6",
+  "fx.banner.false": "c239e83b071d",
+  "fx.banner.true": "207dac9efda3",
+  "scene.areaVis": "212559a89007",
+  "scene.helpers": "ce7785b2cb56",
+  "scene.shell": "0124164dd479"
+}

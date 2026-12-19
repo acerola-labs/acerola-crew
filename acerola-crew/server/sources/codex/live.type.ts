@@ -1,0 +1,13 @@
+// Events of the Codex hooks (the "live" part of the Codex source): the hook script sends the event's stdin to
+// POST /api/codex/events and the route passes it on here. The Codex source (sources/codex/source.ts) implements it.
+
+/** Applies Codex hook events to the office; implemented by the Codex source. */
+export interface CodexLive {
+  /**
+   * Applies a Codex hook event (its stdin: `hook_event_name`, `session_id`, `agent_id`, `cwd`, `tool_name`,
+   * `tool_use_id`, `tool_input`, `transcript_path`...) to the office. `account` = the Codex account of whoever sent it
+   * (account id or the CODEX_HOME folder; absent = deduced from `transcript_path` or the thread). Returns false for an
+   * unknown event or a session that does not match any Codex account.
+   */
+  applyHookEvent(account: string | undefined, input: Record<string, unknown>): boolean;
+}

@@ -1,0 +1,136 @@
+# Crew no Docker.
+#
+#   docker compose -f acerola-crew/.config/docker/compose.yml up --build -d
+#
+# O container não enxerga o seu computador: as sessões do Claude Code e do Codex só aparecem se as pastas delas forem
+# montadas, SOMENTE LEITURA, num compose.override.yml (fora do controle de versão, passado com -f junto com este).
+name: crew
+
+services:
+  # Database: the only place the app keeps its data. Not published to the host (see compose.dev.yml for local work).
+  postgres:
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    container_name: crew-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crew
+      # The database is only reachable from the compose network. Set a strong value when anything else can reach it.
+      POSTGRES_PASSWORD: ${CREW_DB_PASSWORD:-crew}
+      POSTGRES_DB: crew
+    volumes:
+      # <repo>/data/postgres: easy to find and to back up. Postgres 19 keeps its files under /var/lib/postgresql/19/.
+      - ${CREW_DATA_HOST_DIR:-../../../data}/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crew -d crew"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
+  # Object store (S3 API) for the files the app owns: the brand logo and the icon of each engine. Not published to the host
+  # (see compose.dev.yml for local work). One node, no replication; the data is <repo>/data/garage.
+  garage:
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    container_name: crew-garage
+    restart: unless-stopped
+    environment:
+      # Only the compose network reaches Garage. Set strong values in .env when anything else can.
+      GARAGE_RPC_SECRET: ${CREW_S3_RPC_SECRET:-319f7232a33245cd9f3f11b2d8276dde11ea69ff1be37637823f9a4a4ebc6bcf}
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+      - ${CREW_DATA_HOST_DIR:-../../../data}/garage/meta:/var/lib/garage/meta
+      - ${CREW_DATA_HOST_DIR:-../../../data}/garage/data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
+  # One-shot: gives the node its role, imports the key the app uses and creates the bucket (idempotent, so it is safe on every up).
+  garage-init:
+    build:
+      context: ./garage
+      dockerfile: dockerfile
+    image: crew-garage-init:local
+    container_name: crew-garage-init
+    restart: "no"
+    depends_on:
+      garage:
+        condition: service_healthy
+    environment:
+      GARAGE_RPC_SECRET: ${CREW_S3_RPC_SECRET:-319f7232a33245cd9f3f11b2d8276dde11ea69ff1be37637823f9a4a4ebc6bcf}
+      CREW_S3_ACCESS_KEY: ${CREW_S3_ACCESS_KEY:-GK88d755023a78eb15ab49d9fb}
+      CREW_S3_SECRET_KEY: ${CREW_S3_SECRET_KEY:-721a6fbae9202b8bd6b83b92288576d9528ec0880c4adf86dcade0fe71b14bce}
+      CREW_S3_BUCKET: ${CREW_S3_BUCKET:-crew}
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+      # The CLI finds the node to talk to by its key, which Garage keeps in the metadata folder (read only here).
+      - ${CREW_DATA_HOST_DIR:-../../../data}/garage/meta:/var/lib/garage/meta:ro
+    security_opt:
+      - no-new-privileges:true
+
+  crew:
+    build:
+      # A pasta do app (acerola-crew/), onde estão o package.json e o .dockerignore.
+      context: ../..
+      dockerfile: .config/docker/dockerfile
+    image: crew:local
+    container_name: crew
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
+    # Os transcripts são sensíveis: por padrão a porta é publicada SÓ na interface local do host
+    # (CREW_BIND=0.0.0.0 no .env libera a rede local; veja o README).
+    ports:
+      - "${CREW_BIND:-127.0.0.1}:${CREW_PORT:-4747}:4747"
+    volumes:
+      - crew-data:/data
+    # Opções que podem vir do .env (ou do ambiente) para dentro do container.
+    environment:
+      CREW_DATABASE_URL: postgres://crew:${CREW_DB_PASSWORD:-crew}@postgres:5432/crew
+      CREW_S3_ENDPOINT: http://garage:3900
+      CREW_S3_REGION: garage
+      CREW_S3_BUCKET: ${CREW_S3_BUCKET:-crew}
+      CREW_S3_ACCESS_KEY: ${CREW_S3_ACCESS_KEY:-GK88d755023a78eb15ab49d9fb}
+      CREW_S3_SECRET_KEY: ${CREW_S3_SECRET_KEY:-721a6fbae9202b8bd6b83b92288576d9528ec0880c4adf86dcade0fe71b14bce}
+      CREW_ALLOWED_HOSTS: ${CREW_ALLOWED_HOSTS:-}
+      CREW_DEMO: ${CREW_DEMO:-}
+      CREW_ROOM_TITLES: ${CREW_ROOM_TITLES:-}
+      # O mesmo valor da porta publicada acima: o terminal (e o que age sobre as sessões) só liga com bind local.
+      CREW_BIND: ${CREW_BIND:-127.0.0.1}
+      CREW_TERMINAL: ${CREW_TERMINAL:-}
+      # 0 desliga as mensagens pelo escritório (mandar mensagens aos agentes pela página e pelo terminal).
+      CREW_MENSAGENS: ${CREW_MENSAGENS:-}
+      CREW_LANG: ${CREW_LANG:-}
+      # 0 desliga as sessões do Codex no escritório. Vale também só no .env.
+      CREW_CODEX: ${CREW_CODEX:-}
+      # 1 liga o Novo agente pelo escritório (o terminal interativo em si não roda no container).
+      CREW_PTY: ${CREW_PTY:-}
+    # O host visto de dentro do container (ex.: o servidor do OpenCode no PC: CREW_OPENCODE_URL=http://host.docker.internal:4096).
+    # No Docker Desktop o nome já existe; no Linux, host-gateway o aponta para o host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Endurecimento: sistema de arquivos só leitura (exceto /data e /tmp), sem capabilities extras.
+    read_only: true
+    # /tmp em memória, com teto: sem `size` o Docker deixa usar metade da RAM do host.
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Processo init mínimo: repassa sinais e recolhe processos órfãos.
+    init: true
+
+volumes:
+  crew-data:

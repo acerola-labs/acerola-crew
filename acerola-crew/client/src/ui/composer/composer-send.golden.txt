@@ -1,0 +1,564 @@
+=== drawer
+key Enter{} prevented=true stopped=true
+key Enter{"shiftKey":true} prevented=false stopped=true
+key Enter{"isComposing":true} prevented=false stopped=true
+invalidate
+sendMessage a1 "hello" []
+key Enter{} prevented=true stopped=true
+sending: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px" value="hello   
+
+"></textarea><button class="ui-msg__mic" hidden=""></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+invalidate
+invalidate
+messageStatus m1
+invalidate
+queued: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="ui-msg__status" role="status">Entregando à sessão…</p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+messageStatus m1
+invalidate
+sent: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" role="status">Entregue ✓ (se o agente estiver ocupado, entra quando ele terminar)</p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+delivered: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" role="status">Entregue ✓ (se o agente estiver ocupado, entra quando ele terminar)</p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+delivered faded: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+invalidate
+key Enter{} prevented=true stopped=true
+upload one.png image/png B64(one.png)
+upload two.txt text/plain B64(two.txt)
+invalidate
+upload failed: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"><li class="ui-spawn__file"><img alt="" class="ui-spawn__thumb" src="blob:1"></img><span class="ui-spawn__file-name" title="one.png">one.png</span><span class="ui-spawn__file-size">10 B</span><button aria-label="Tirar one.png" class="ui-icon-btn ui-icon-btn--sm ui-spawn__file-x" title="Tirar one.png" type="button"><svg class="ui-px-icon" width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z"/></svg></button></li><li class="ui-spawn__file"><span aria-hidden="true" class="ui-spawn__thumb ui-spawn__thumb--doc">TXT</span><span class="ui-spawn__file-name" title="two.txt">two.txt</span><span class="ui-spawn__file-size">20 B</span><button aria-label="Tirar two.txt" class="ui-icon-btn ui-icon-btn--sm ui-spawn__file-x" title="Tirar two.txt" type="button"><svg class="ui-px-icon" width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z"/></svg></button></li></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px" value="with files"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+invalidate
+key Enter{} prevented=true stopped=true
+upload one.png image/png B64(one.png)
+upload two.txt text/plain B64(two.txt)
+sendMessage a1 "with files" ["u1","u2"]
+revoke blob:1
+invalidate
+sent with attachments: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+invalidate
+sendMessage a1 "rejected text" []
+key Enter{} prevented=true stopped=true
+invalidate
+rejected: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px" value="rejected text"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+invalidate
+sendMessage a1 "rejected text" []
+key Enter{} prevented=true stopped=true
+invalidate
+offline: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px" value="rejected text"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+invalidate
+sendMessage a1 "rejected text" []
+key Enter{} prevented=true stopped=true
+invalidate
+failed on arrival: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+invalidate
+sendMessage a1 "lost text" []
+key Enter{} prevented=true stopped=true
+invalidate
+messageStatus m4
+messageStatus m4
+messageStatus m4
+messageStatus m4
+messageStatus m4
+messageStatus m4
+messageStatus m4
+lost: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+invalidate
+sendMessage a1 "slow text" []
+key Enter{} prevented=true stopped=true
+invalidate
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+invalidate
+timed out: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+invalidate
+sendMessage a1 "typing during send" []
+key Enter{} prevented=true stopped=true
+invalidate
+kept the newer text: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px" value="typing during send, more"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+invalidate
+sendMessage a1 "replaced by another send" []
+key Enter{} prevented=true stopped=true
+invalidate
+invalidate
+sendMessage a1 "via reply" []
+sendText true
+invalidate
+messageStatus m8
+invalidate
+messageStatus m8
+messageStatus m8
+messageStatus m8
+messageStatus m8
+messageStatus m8
+messageStatus m8
+after sendText: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1…" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+sendText empty false
+sendText off false
+invalidate
+sendMessage c1 "to codex" []
+key Enter{} prevented=true stopped=true
+invalidate
+codex delivered: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent c1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent c1…" rows="1" style="height:0px" title=""></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na fila da sessão e vira o próximo prompt quando o Codex terminar o que está fazendo. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+invalidate
+sendMessage c1 "to codex again" []
+key Enter{} prevented=true stopped=true
+invalidate
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+invalidate
+messageStatus m10
+messageStatus m10
+invalidate
+codex timed out: <div class="ui-msg ui-msg--drawer"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-drawer" role="listbox"></ul><div class="ui-msg__row"><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-drawer" aria-expanded="false" aria-label="Mensagem para Agent c1" autocomplete="off" class="ui-msg__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent c1…" rows="1" style="height:0px" title=""></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-btn ui-msg__send" disabled="" title="Mandar (Enter)" type="button">Enviar</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="ui-msg__status" hidden="" role="status"></p><p class="ui-msg__tip">Entra na fila da sessão e vira o próximo prompt quando o Codex terminar o que está fazendo. Enter manda; Shift+Enter quebra a linha. Cole ou arraste imagens e arquivos para anexar.</p></div>
+=== terminal
+key Enter{} prevented=true stopped=true
+key Enter{"shiftKey":true} prevented=false stopped=true
+key Enter{"isComposing":true} prevented=false stopped=true
+invalidate
+sendMessage a1 "hello" []
+key Enter{} prevented=true stopped=true
+sending: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px" value="hello   
+
+"></textarea><button class="ui-msg__mic" hidden=""></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="ui-msg__status" hidden="" role="status"></p></div>
+invalidate
+invalidate
+messageStatus m1
+invalidate
+queued: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="ui-msg__status" role="status">Entregando à sessão…</p></div>
+messageStatus m1
+invalidate
+sent: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" role="status">Entregue ✓ (se o agente estiver ocupado, entra quando ele terminar)</p></div>
+delivered: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" role="status">Entregue ✓ (se o agente estiver ocupado, entra quando ele terminar)</p></div>
+delivered faded: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p></div>
+invalidate
+key Enter{} prevented=true stopped=true
+upload one.png image/png B64(one.png)
+upload two.txt text/plain B64(two.txt)
+invalidate
+upload failed: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"><li class="ui-spawn__file"><img alt="" class="ui-spawn__thumb" src="blob:2"></img><span class="ui-spawn__file-name" title="one.png">one.png</span><span class="ui-spawn__file-size">10 B</span><button aria-label="Tirar one.png" class="ui-icon-btn ui-icon-btn--sm ui-spawn__file-x" title="Tirar one.png" type="button"><svg class="ui-px-icon" width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z"/></svg></button></li><li class="ui-spawn__file"><span aria-hidden="true" class="ui-spawn__thumb ui-spawn__thumb--doc">TXT</span><span class="ui-spawn__file-name" title="two.txt">two.txt</span><span class="ui-spawn__file-size">20 B</span><button aria-label="Tirar two.txt" class="ui-icon-btn ui-icon-btn--sm ui-spawn__file-x" title="Tirar two.txt" type="button"><svg class="ui-px-icon" width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z"/></svg></button></li></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px" value="with files"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p></div>
+invalidate
+key Enter{} prevented=true stopped=true
+upload one.png image/png B64(one.png)
+upload two.txt text/plain B64(two.txt)
+sendMessage a1 "with files" ["u1","u2"]
+revoke blob:2
+invalidate
+sent with attachments: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p></div>
+invalidate
+sendMessage a1 "rejected text" []
+key Enter{} prevented=true stopped=true
+invalidate
+rejected: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px" value="rejected text"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p></div>
+invalidate
+sendMessage a1 "rejected text" []
+key Enter{} prevented=true stopped=true
+invalidate
+offline: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px" value="rejected text"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p></div>
+invalidate
+sendMessage a1 "rejected text" []
+key Enter{} prevented=true stopped=true
+invalidate
+failed on arrival: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p></div>
+invalidate
+sendMessage a1 "lost text" []
+key Enter{} prevented=true stopped=true
+invalidate
+messageStatus m4
+messageStatus m4
+messageStatus m4
+messageStatus m4
+messageStatus m4
+messageStatus m4
+messageStatus m4
+lost: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p></div>
+invalidate
+sendMessage a1 "slow text" []
+key Enter{} prevented=true stopped=true
+invalidate
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+messageStatus m5
+invalidate
+timed out: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p></div>
+invalidate
+sendMessage a1 "typing during send" []
+key Enter{} prevented=true stopped=true
+invalidate
+kept the newer text: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px" value="typing during send, more"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p></div>
+invalidate
+sendMessage a1 "replaced by another send" []
+key Enter{} prevented=true stopped=true
+invalidate
+invalidate
+sendMessage a1 "via reply" []
+sendText true
+invalidate
+messageStatus m8
+invalidate
+messageStatus m8
+messageStatus m8
+messageStatus m8
+messageStatus m8
+messageStatus m8
+messageStatus m8
+after sendText: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent a1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent a1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px"></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="is-ok ui-msg__status" hidden="" role="status"></p></div>
+sendText empty false
+sendText off false
+invalidate
+sendMessage c1 "to codex" []
+key Enter{} prevented=true stopped=true
+invalidate
+codex delivered: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent c1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent c1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px" title=""></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="ui-msg__status" hidden="" role="status"></p></div>
+invalidate
+sendMessage c1 "to codex again" []
+key Enter{} prevented=true stopped=true
+invalidate
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+messageStatus m10
+messageStatus m8
+invalidate
+messageStatus m10
+messageStatus m10
+invalidate
+codex timed out: <div class="ui-msg ui-msg--terminal"><p class="ui-msg__hint" hidden=""></p><ul aria-label="Anexos" class="ui-msg__files ui-spawn__files"></ul><div class="ui-msg__anchor"><ul aria-label="Comandos de barra" class="ui-msg__menu" hidden="" id="ui-msg-menu-terminal" role="listbox"></ul><div class="ui-msg__row ui-term__prompt ui-term__prompt--mic"><span aria-hidden="true" class="ui-term__caret">&gt;</span><textarea aria-autocomplete="list" aria-controls="ui-msg-menu-terminal" aria-expanded="false" aria-label="Mensagem para Agent c1" autocomplete="off" class="ui-msg__input ui-term__input" enterkeyhint="send" maxlength="20000" placeholder="Mensagem para Agent c1 (Enter manda, Shift+Enter quebra a linha)" rows="1" style="height:0px" title=""></textarea><button class="ui-msg__mic"></button><button aria-label="Mandar a mensagem" class="ui-msg__send" disabled="" title="Mandar (Enter)" type="button">↵</button></div></div><p aria-live="polite" class="ui-msg__dictation ui-msg__status" hidden="" role="status"></p><p aria-live="polite" class="ui-msg__status" hidden="" role="status"></p></div>

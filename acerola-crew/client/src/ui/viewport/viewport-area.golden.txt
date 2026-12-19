@@ -1,0 +1,20 @@
+setViewInsets {"top":72,"right":0,"bottom":218,"left":308}
+vars --toast-bottom=10px --toast-w=344px --free-top=72px --free-right=0px --free-bottom=218px --free-left=308px insets={"top":72,"right":0,"bottom":218,"left":308}
+setViewInsets {"top":72,"right":208,"bottom":218,"left":308}
+drawer open: --toast-bottom=218px --toast-w=344px --free-top=72px --free-right=208px --free-bottom=218px --free-left=308px
+guarding=true drawer=is-opening
+guard over guarding=false drawer=
+cleared guarding=false
+setViewInsets {"top":72,"right":208,"bottom":56,"left":0}
+focusAgent a2 {"follow":true}
+setViewInsets {"top":72,"right":0,"bottom":56,"left":308}
+focusAgent a2 {"follow":false}
+setViewInsets {"top":72,"right":0,"bottom":218,"left":308}
+focusRoom r1
+setViewInsets {"top":72,"right":0,"bottom":218,"left":0}
+setViewInsets {"top":72,"right":208,"bottom":218,"left":0}
+toasts --toast-bottom=218px --toast-w=344px --free-top=72px --free-right=208px --free-bottom=218px --free-left=0px
+setViewInsets {"top":72,"right":0,"bottom":408,"left":0}
+phone --toast-bottom=408px --toast-w=344px --free-top=72px --free-right=0px --free-bottom=408px --free-left=0px
+frames=1
+frames after events=1
