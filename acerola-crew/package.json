@@ -37,7 +37,7 @@
     "verify": "node ../scripts/quality/check-quality.mjs && node ../scripts/design/check-design.mjs && npm run typecheck && npm run format:check && npm run i18n:check && npm test && npm run build"
   },
   "devDependencies": {
-    "@babel/parser": "^7.29.17",
+    "@babel/parser": "^8.1.8",
     "@fontsource/pixelify-sans": "^5.3.0",
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
