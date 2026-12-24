@@ -8,7 +8,7 @@ await build({
   outfile: 'dist/server/main.js',
   bundle: true,
   platform: 'node',
-  target: 'node22',
+  target: 'node26',
   format: 'esm',
   // Left out of the bundle: optional native or dev-only packages that the server loads on demand with import().
   // (pg-native: C binding pg only tries when asked; vite: dev server; node-pty and the xterm packages: terminal feature.)

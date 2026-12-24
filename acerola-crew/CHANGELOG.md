@@ -13,6 +13,11 @@ pública `ghcr.io/acerola-labs/acerola-crew:X.Y.Z` (amd64 e arm64) para quem qui
 
 ## [Não lançado]
 
+### Mudado
+
+- **Node 26 para rodar pelo código.** O Crew passa a pedir o Node 26 (LTS), o mesmo da imagem. Quem usa a imagem do GHCR não precisa
+  fazer nada, e os hooks do Codex continuam aceitando o Node 22 ou mais novo.
+
 ## [1.0.0] - 2026-12-19
 
 Primeira versão do Acerola Crew, o escritório virtual dos seus agentes de código, a partir do Habblaud 1.0.6 (Márcio Junior, MIT).
