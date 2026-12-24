@@ -11,12 +11,12 @@ updates:
     commit-message:
       prefix: "[chore](deps)"
     ignore:
-      # The types follow the lowest Node version Crew supports (engines: >=26). With newer ones, the typecheck would
+      # The types follow the lowest Node version Crew supports (engines: >=22.18). With newer ones, the typecheck would
       # let through APIs that version lacks. Bumped by hand, together with engines, CI and the image.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
 
-  # Base images of the dockerfile (node:26-alpine)
+  # Base images of the dockerfile (node:24-alpine)
   - package-ecosystem: "docker"
     directory: "/acerola-crew/.config/docker"
     schedule:
@@ -25,7 +25,7 @@ updates:
     commit-message:
       prefix: "[chore](deps)"
     ignore:
-      # The image stays on a Node LTS. A new major (e.g. 26 -> 28 once 28 is LTS) is bumped by hand.
+      # The image stays on a Node LTS. A new major (e.g. 24 -> 26) is bumped by hand.
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
 
