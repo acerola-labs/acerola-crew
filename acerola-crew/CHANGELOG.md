@@ -15,8 +15,8 @@ pública `ghcr.io/acerola-labs/acerola-crew:X.Y.Z` (amd64 e arm64) para quem qui
 
 ### Mudado
 
-- **Node 26 para rodar pelo código.** O Crew passa a pedir o Node 26 (LTS), o mesmo da imagem. Quem usa a imagem do GHCR não precisa
-  fazer nada, e os hooks do Codex continuam aceitando o Node 22 ou mais novo.
+- **Node 22.18 para rodar pelo código.** O mínimo sobe do 22.12 para o 22.18 (ou 24.11 em diante), por causa do Babel 8. Quem usa a
+  imagem do GHCR não precisa fazer nada.
 
 ## [1.0.0] - 2026-12-19
 
