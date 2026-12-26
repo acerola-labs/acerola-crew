@@ -10,7 +10,7 @@
 # ---------------------------------------------------------------------------------------------
 # A imagem base fica presa pelo digest (o mesmo nos dois estágios), para o build ser reproduzível; o Dependabot
 # (.github/dependabot.yml, ecossistema docker) troca a tag e o digest juntos quando sai versão nova.
-FROM node:24-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /app
 
 # Dependências primeiro: a camada fica em cache enquanto o lockfile não mudar.
@@ -24,7 +24,7 @@ RUN npm run build
 # Estágio 2: runtime enxuto. O bundle do servidor já leva as dependências (pg, drizzle-orm) e as
 # migrações, então basta o dist/ e o package.json (nome, versão e "type": "module").
 # ---------------------------------------------------------------------------------------------
-FROM node:24-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS runtime
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
 
 # CREW_USAGE_DIR: onde o uso capturado pelo mod é montado (somente leitura).
 ENV NODE_ENV=production \
