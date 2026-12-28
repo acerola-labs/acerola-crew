@@ -16,7 +16,7 @@ updates:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
 
-  # Base images of the dockerfile (node:24-alpine)
+  # Base images of the dockerfile (node:26.15.1-alpine)
   - package-ecosystem: "docker"
     directory: "/acerola-crew/.config/docker"
     schedule:
