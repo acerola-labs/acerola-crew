@@ -2569,6 +2569,9 @@
 /* Lápis do nome da conta: só aparece com o mouse ou o foco dentro do card. */
 .ui-usage-card__rename {
   flex: none;
+  align-self: center;
+  /* The 26px button must not stretch the 14px name line: the card would grow taller than the top bar. */
+  margin-block: -6px;
   opacity: 0;
 }
 
