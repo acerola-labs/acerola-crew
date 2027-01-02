@@ -42,9 +42,10 @@ const PREFIX_MIN_MODULES = quality.prefixMinModules ?? 3;
 const PREFIX_EXEMPT = new Set(quality.prefixExempt ?? ['part']);
 const SHORT_NAMES_ALLOWED = new Set(quality.shortNames ?? ['i', 'j', 'k', 'x', 'y', 'w', 'h', 'dx', 'dy', 'cx', 'cy', 'id']);
 
-// The parser lives in the app's node_modules (the repository root has no package.json of its own).
+// The parser lives in the app's node_modules (the repository root has no package.json of its own). It is loaded on first use, so
+// --summary also works before `npm ci`.
 const appRequire = createRequire(join(ROOT, quality.app ?? 'acerola-crew', 'package.json'));
-const { parse } = appRequire('@babel/parser');
+const loadParser = () => appRequire('@babel/parser');
 
 /** Rule ids and what the terminal says about them. */
 export const RULES = {
@@ -179,6 +180,7 @@ export function checkSource(source, file = 'source.ts') {
   else if (!FILE_NAME.test(basename(file)) && !SUFFIX_EXEMPT.some((pattern) => pattern.test(file.split(sep).join('/')))) report(1, 'file-suffix', undefined, basename(file));
   if (lines.length > LIMITS.fileLines) report(1, 'file-too-long', lines.length);
 
+  const { parse } = loadParser(); // outside the try: a missing parser is not a syntax error in the file
   let ast;
   try {
     ast = parse(source, { sourceType: 'module', plugins: ['typescript'], errorRecovery: true, attachComment: true });
