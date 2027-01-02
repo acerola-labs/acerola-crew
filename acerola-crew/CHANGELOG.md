@@ -13,10 +13,17 @@ pública `ghcr.io/acerola-labs/acerola-crew:X.Y.Z` (amd64 e arm64) para quem qui
 
 ## [Não lançado]
 
+## [1.0.1] - 2027-01-01
+
 ### Mudado
 
 - **Node 22.18 para rodar pelo código.** O mínimo sobe do 22.12 para o 22.18 (ou 24.11 em diante), por causa do Babel 8. Quem usa a
   imagem do GHCR não precisa fazer nada.
+
+### Corrigido
+
+- **Claude Code no Windows sem Git Bash.** Quem abre o repositório do Crew no Claude Code não vê mais o erro
+  `SyntaxError: Unexpected token ':'` ao começar a sessão, e as conferências de design e de qualidade voltam a rodar a cada edição.
 
 ## [1.0.0] - 2026-12-19
 
