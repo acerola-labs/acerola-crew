@@ -13,6 +13,10 @@ pública `ghcr.io/acerola-labs/acerola-crew:X.Y.Z` (amd64 e arm64) para quem qui
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Cartão de uso dentro da barra.** O cartão da conta ficava mais alto que a barra de cima e vazava para fora dela.
+
 ## [1.0.1] - 2027-01-01
 
 ### Mudado
